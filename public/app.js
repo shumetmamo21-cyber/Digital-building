@@ -39,5 +39,10 @@
     text.addEventListener('input', show); show();
   }
   const zone = $('select[data-guess-zone]');
-  if (zone) { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; if ([...zone.options].some((o) => o.value === z)) zone.value = z; }
+  if (zone) {
+    // Browsers and servers can use different names for one place, such as Kolkata and Calcutta. This compares what each name stands for.
+    const real = (z) => { try { return new Intl.DateTimeFormat('en', { timeZone: z }).resolvedOptions().timeZone; } catch { return ''; } };
+    const mine = Intl.DateTimeFormat().resolvedOptions().timeZone, all = [...zone.options], found = all.find((o) => o.value === mine) || all.find((o) => real(o.value) === mine);
+    if (found) zone.value = found.value;
+  }
 })();

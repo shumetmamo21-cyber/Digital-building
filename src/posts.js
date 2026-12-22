@@ -18,7 +18,7 @@ export const NETWORKS = {
   whatsapp: { name: 'WhatsApp', why: 'WhatsApp has no official way to post to a status or channel for you.' },
 };
 export const STATUS = {
-  draft: 'Draft', planned: 'Planned', sending: 'Sending', sent: 'Posted', reminded: 'Reminder emailed', partly: 'Partly posted', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed',
+  draft: 'Draft', planned: 'Planned', sending: 'Sending', sent: 'Posted', reminded: 'Reminder emailed', mixed: 'Posted, and reminder emailed', partly: 'Partly posted', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed',
 };
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 export function photoType(buf) {
@@ -35,8 +35,9 @@ export function planner(app) {
   const typeOf = (name) => Object.keys(TYPES).find((t) => TYPES[t] === name.split('.').pop());
   const settle = (postId) => {
     const all = db.all('SELECT status FROM targets WHERE post_id=?', postId).map((t) => t.status);
+    if (!all.length) return null;
     const has = (s) => all.includes(s);
-    const status = has('waiting') || has('sending') ? 'planned' : has('unsure') ? 'unsure' : all.every((s) => s === 'sent') ? 'sent' : all.every((s) => s === 'reminded') ? 'reminded' : all.every((s) => s === 'sent' || s === 'reminded') ? 'sent' : has('sent') || has('reminded') ? 'partly' : has('missed') ? 'missed' : 'failed';
+    const status = has('waiting') || has('sending') ? 'planned' : has('unsure') ? 'unsure' : all.every((s) => s === 'sent') ? 'sent' : all.every((s) => s === 'reminded') ? 'reminded' : all.every((s) => s === 'sent' || s === 'reminded') ? 'mixed' : has('sent') || has('reminded') ? 'partly' : has('missed') ? 'missed' : 'failed';
     db.run('UPDATE posts SET status=?, updated_at=? WHERE id=?', status, app.now(), postId);
     return status;
   };

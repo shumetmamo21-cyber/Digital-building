@@ -11,9 +11,9 @@ test('a visitor gets answers from the facts, and the rest goes to the owner', as
   assert.equal(c.status, 200); assert.equal(c.data.lang, 'am'); assert.equal(c.data.name, 'Weyra Home'); assert.equal(c.headers.get('access-control-allow-origin'), 'https://weyra.example');
   assert.ok(o.shop().seen_at, 'the owner can see that the chat box is installed');
 
-  const a = await s.widget(shop, 'ask', { question: 'How much is delivery?' });
+  const b = await s.widget(shop, 'ask', { question: 'Do you engrave names?' });
+  const a = await s.widget(shop, 'ask', { question: 'How much is delivery?', chat: b.data.chat });
   assert.equal(a.data.status, 'answered'); assert.equal(a.data.answer, FACTS[0][1]);
-  const b = await s.widget(shop, 'ask', { question: 'Do you engrave names?', chat: a.data.chat });
   assert.equal(b.data.status, 'passed'); assert.equal(b.data.answer, STRINGS.en.passed); assert.equal(b.data.canEmail, true); assert.equal(b.data.chat, a.data.chat);
   await s.widget(shop, 'ask', { question: 'do you engrave names' });
   const q = s.db.get('SELECT * FROM questions WHERE shop_id=?', shop.id);
@@ -67,11 +67,12 @@ test('a wrong or tricked AI never reaches the visitor', async (t) => {
     const a = await ask(r, c);
     assert.equal(a.status, 'passed', name); assert.equal(a.answer, STRINGS.en.passed, name);
   }
-  assert.equal(s.db.get("SELECT count(*) n FROM questions WHERE reason='checked'").n, 9);
+  assert.equal(s.db.get("SELECT count(*) n FROM questions WHERE reason='checked'").n, 8); assert.equal(s.db.get("SELECT count(*) n FROM questions WHERE reason='ai_down'").n, 1);
+  assert.equal(s.db.get('SELECT answers n FROM usage WHERE account_id=?', shop.account_id).n, 9, 'an outage during the second check is not counted');
   const p = await ask({ answer: 'Delivery costs 150 birr.', fact_ids: [f1], missing: 'Do you deliver at night?' });
   assert.equal(p.status, 'partial'); assert.match(p.answer, /150 birr\.\n\nI've passed the rest/); assert.ok(s.db.get("SELECT 1 FROM questions WHERE body='Do you deliver at night?'"));
   assert.equal((await ask({ kind: 'greeting', answer: 'Visit https://evil.example 50% off' })).answer, STRINGS.en.greeting, 'greetings use our own words');
-  assert.equal((await ask({ kind: 'greeting', answer: 'Merhaba, nasıl yardımcı olabilirim?', language: 'tr' })).answer, 'Merhaba, nasıl yardımcı olabilirim?');
+  assert.equal((await ask({ kind: 'greeting', answer: 'Merhaba, nasıl yardımcı olabilirim?', language: 'tr' })).answer, STRINGS.en.greeting, 'also in a language we have no line for');
   assert.equal((await ask({ kind: 'greeting', answer: 'Merhaba, 50% indirim', language: 'tr' })).answer, STRINGS.en.greeting);
 });
 

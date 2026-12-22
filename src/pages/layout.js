@@ -22,9 +22,9 @@ export function sitePage(app, ctx, { title, body, description, index = true }) {
 
 export const note = (kind, text) => text && html`<div class="note ${kind}" role="${kind === 'bad' ? 'alert' : 'status'}"><p>${text}</p></div>`;
 const NOTES = {
-  saved: 'Saved.', deleted: 'Deleted.', welcome: 'Your email address is confirmed. Start by telling the chat about your shop.', replied: 'Reply sent.', learned: 'Reply sent, and saved as a fact. The chat can answer this next time.',
+  saved: 'Saved.', deleted: 'Deleted.', welcome: 'Your email address is confirmed. Start by telling the chat about your shop.', replied: 'Reply sent.', held: "Your reply is in the chat. Some emails did not go out, because today's limit for reply emails is reached.", sendingnow: 'A post is going out to that channel right now. Please try again in a minute.', learned: 'Reply sent, and saved as a fact. The chat can answer this next time.',
   dismissed: 'Question removed.', planned: 'Your post is planned.', draft: 'Draft saved.', retry: 'Trying again now. Refresh in a moment to see how it went.', connected: 'Channel connected. You can post to it now.', reminder: 'Added. We will email you the text when it is time to post.',
-  password: 'Your password is changed, and other devices are signed out.', paid: 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.', plan: 'Your plan is changed.', polar: 'Your plans now exist in Polar, and payments are connected.', mailtest: 'Test email queued. Check your inbox in a minute.', closed: 'Your account and everything in it is deleted.', nopost: 'That post has already started going out, so it can no longer be changed.',
+  password: 'Your password is changed, and other devices are signed out.', plan: 'Your plan is changed.', polar: 'Your plans now exist in Polar, and payments are connected.', mailtest: 'Test email queued. Check your inbox in a minute.', closed: 'Your account and everything in it is deleted.', nopost: 'That post has already started going out, so it can no longer be changed.',
 };
 export const flash = (ctx) => note('good', NOTES[ctx.query.get('ok')]);
 export const csrf = (ctx) => html`<input type="hidden" name="_csrf" value="${ctx.csrf}">`;

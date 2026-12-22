@@ -39,8 +39,8 @@ export function jobs(app) {
         const plan = entitlement(a, now);
         if (!plan.active) continue;
         const level = a.used >= plan.answers ? 2 : a.used >= plan.answers * 0.8 ? 1 : 0;
-        if (!level || (a.warned_month === month && a.warned_level >= level)) continue;
-        db.run('UPDATE accounts SET warned_month=?, warned_level=? WHERE id=?', month, level, a.id);
+        if (!level || (a.warned_month === month && a.warned_plan === plan.key && a.warned_level >= level)) continue;
+        db.run('UPDATE accounts SET warned_month=?, warned_level=?, warned_plan=? WHERE id=?', month, level, plan.key, a.id);
         app.mail({ to: a.email, subject: level === 2 ? "This month's answers are used up" : "80% of this month's answers are used", body: `Your plan has ${plan.answers.toLocaleString('en-US')} AI answers a month, and ${a.used.toLocaleString('en-US')} are used.\n\n${level === 2 ? 'Your chat still takes questions, and passes each one to you.' : 'After that, your chat still takes questions, and passes each one to you.'}\n\nSee your plan: ${config.baseUrl}/app/billing` });
       }
     },
@@ -71,10 +71,12 @@ export function jobs(app) {
       db.run('DELETE FROM tokens WHERE expires_at<?', now);
       db.run('DELETE FROM chats WHERE last_at<?', now - config.chatRetentionDays * DAY);
       db.run("DELETE FROM questions WHERE status!='open' AND closed_at<?", now - config.chatRetentionDays * DAY);
+      // An open question goes with the last chat that asked it.
+      db.run('DELETE FROM questions WHERE created_at<? AND NOT EXISTS(SELECT 1 FROM askers WHERE question_id=questions.id)', now - config.chatRetentionDays * DAY);
       db.run("DELETE FROM outbox WHERE status!='waiting' AND created_at<?", now - 30 * DAY);
       db.run("DELETE FROM events WHERE status!='waiting' AND created_at<?", now - 60 * DAY);
       db.run('DELETE FROM accounts WHERE verified_at IS NULL AND is_system=0 AND created_at<?', now - 14 * DAY);
-      for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded') AND updated_at<?", now - 30 * DAY)) {
+      for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 30 * DAY)) {
         db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
         app.posts.dropPhoto(p.shop_id, p.photo);
       }

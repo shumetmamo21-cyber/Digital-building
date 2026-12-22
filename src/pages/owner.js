@@ -5,11 +5,11 @@ import { PAID, PLANS, entitlement } from '../plans.js';
 import { usageOf } from '../usage.js';
 import { REASONS, ask, replyToQuestion } from '../answer.js';
 import { LANGS, STRINGS, pickLang } from '../lang.js';
-import { ago, localParts, localToUtc, showDay, showTime, validZone, zones } from '../time.js';
+import { ago, localParts, localToUtc, showDay, showTime, validZone, zoneName, zones } from '../time.js';
 import { NETWORKS, STATUS } from '../posts.js';
 import { TelegramError } from '../telegram.js';
 import { clean, unsupported } from '../guard.js';
-import { addCost, budgetLeft, take } from '../usage.js';
+import { addCost, budgetLeft, giveBack, take } from '../usage.js';
 import { numbersFor, report } from '../report.js';
 import { csrf, note, ownerPage } from './layout.js';
 import { planCards } from './site.js';
@@ -17,7 +17,7 @@ import { passwordProblem } from '../auth.js';
 
 const n = (x) => Number(x).toLocaleString('en-US');
 const one = (x, a, b) => `${n(x)} ${x === 1 ? a : b}`;
-const text = (f, name, max) => String(f.get(name) ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
+const text = (f, name, max) => String(f.get(name) ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
 
 // "https://www.Example.com/shop" becomes "example.com".
 export function cleanDomain(s) {
@@ -53,7 +53,7 @@ export function ownerRoutes(app, router) {
   };
 
   // ---- Shops
-  const zoneSelect = (value, guess) => html`<select id="timezone" name="timezone"${guess ? raw(' data-guess-zone') : ''}>${zones().map((z) => html`<option value="${z}"${z === value ? raw(' selected') : ''}>${z.replace(/_/g, ' ')}</option>`)}</select>`;
+  const zoneSelect = (value, guess) => html`<select id="timezone" name="timezone"${guess ? raw(' data-guess-zone') : ''}>${zones().map((z) => html`<option value="${z}"${z === value ? raw(' selected') : ''}>${zoneName(z)}</option>`)}</select>`;
   const newShop = (ctx, v = {}, error = '', status) => {
     const has = db.get('SELECT count(*) n FROM shops WHERE account_id=?', ctx.account.id).n;
     return show(ctx, { title: 'Add a shop', body: html`<h1>${has ? 'Add a shop' : 'Tell us about your shop'}</h1>${note('bad', error)}${has >= plan(ctx).shops ? html`<p>Your plan includes ${one(plan(ctx).shops, 'website', 'websites')}. <a href="/app/billing">See the plans</a></p>` : html`<form class="narrow" method="post" action="/app/new">${csrf(ctx)}
@@ -126,10 +126,12 @@ ${all.length ? html`<ul class="items">${all.map((f) => html`<li id="f${f.id}"><h
     const shop = own(ctx), f = await ctx.form(), bulk = text(f, 'bulk', 60000);
     const rows = bulk.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
       const m = /^([^:：፡]{1,120})[:：፡]\s*(.+)$/u.exec(l);
-      return m ? { topic: m[1].trim(), body: m[2].trim().slice(0, 1500) } : { bad: l };
+      return m ? { topic: m[1].trim(), body: m[2].trim() } : { bad: l };
     });
     const bad = rows.findIndex((r) => r.bad || !r.topic || !r.body);
     if (!rows.length || bad >= 0) return factsPage(ctx, shop, { error: rows.length ? `Line ${bad + 1} needs a subject, a colon, then the fact. Nothing was added.` : 'Please write at least one line.', bulk }, 422);
+    const long = rows.findIndex((r) => r.body.length > 1500);
+    if (long >= 0) return factsPage(ctx, shop, { error: `Line ${long + 1} is too long. A fact can have up to 1,500 characters, so split it into two. Nothing was added.`, bulk }, 422);
     // All or nothing, so a half-added list never has to be sorted out by hand.
     let error = '';
     try {
@@ -168,8 +170,8 @@ ${all.length ? html`<ul class="items">${all.map((f) => html`<li id="f${f.id}"><h
         const r = await app.ai.post({ shop, fact, language: shop.language === 'auto' ? 'the same language as the fact' : STRINGS[shop.language].name, note: '' });
         addCost(db, ctx.account.id, r.cost, now);
         const t = clean(r.data.post);
-        if (t && t.length <= 1000 && !unsupported(t, [`${fact.topic}\n${fact.body}`, shop.name])) body = t;
-      } catch (e) { addCost(db, ctx.account.id, e.cost || 0, now, true); app.log('ai_failed', { shop: shop.id, error: String(e.message).slice(0, 200) }); }
+        if (t && t.length <= 1000 && !unsupported(t.replaceAll(shop.name, ' '), [`${fact.topic}\n${fact.body}`])) body = t;
+      } catch (e) { addCost(db, ctx.account.id, e.cost || 0, now, true); giveBack(db, ctx.account.id, 'answers', now); app.log('ai_failed', { shop: shop.id, error: String(e.message).slice(0, 200) }); }
     }
     const id = posts.save(shop, null, { text: body, photo: null, channels: db.all('SELECT id FROM channels WHERE shop_id=?', shop.id).map((c) => c.id), due: undefined });
     return back(shop, `posts/${id}`, 'draft');
@@ -209,8 +211,8 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     const reply = text(f, 'reply', 1500), topic = text(f, 'topic', 120) || q.body.slice(0, 120), learn = f.get('learn') === 'yes';
     if (!reply) throw new HttpError(422, 'Please write a reply first.');
     if (learn) { const error = roomFor(ctx, shop, topic, reply); if (error) throw new HttpError(422, `${error} To reply without saving a fact, go back and untick the box.`); }
-    replyToQuestion(app, shop, ctx.account, q, reply, { topic, learn });
-    return back(shop, 'questions', learn ? 'learned' : 'replied');
+    const { held } = replyToQuestion(app, shop, ctx.account, q, reply, { topic, learn });
+    return back(shop, 'questions', held ? 'held' : learn ? 'learned' : 'replied');
   });
   router.post('/app/s/:shop/questions/:id/dismiss', async (ctx) => {
     const shop = own(ctx), q = row('questions', ctx.params.id, shop.id);
@@ -228,7 +230,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.get('/app/s/:shop/chats/:id', (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
     const topics = new Map(db.all('SELECT id, topic FROM facts WHERE shop_id=?', shop.id).map((f) => [f.id, f.topic]));
-    return show(ctx, { title: 'Chat', shop, tab: 'chats', body: html`<h1>Chat</h1><p class="soft">${showTime(c.created_at, shop.timezone)} (${shop.timezone.replace(/_/g, ' ')})${c.contact ? `. Wants replies at ${c.contact}` : ''}</p><div class="talk">${db.all('SELECT * FROM messages WHERE chat_id=? ORDER BY id', c.id).map((m) => {
+    return show(ctx, { title: 'Chat', shop, tab: 'chats', body: html`<h1>Chat</h1><p class="soft">${showTime(c.created_at, shop.timezone)} (${zoneName(shop.timezone)})${c.contact ? `. Wants replies at ${c.contact}` : ''}</p><div class="talk">${db.all('SELECT * FROM messages WHERE chat_id=? ORDER BY id', c.id).map((m) => {
       const used = JSON.parse(m.fact_ids || '[]').map((i) => topics.get(i)).filter(Boolean);
       return html`<div class="${m.role} ${m.status || ''}" dir="auto">${m.body}${used.length > 0 && html`<small>From: ${used.join(', ')}</small>`}${m.helpful === 0 && html`<small><b>The visitor said this was wrong</b></small>`}${m.helpful === 1 && html`<small>The visitor said this was right</small>`}</div>`;
     })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete" data-confirm="Delete this chat for good?">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form>` });
@@ -236,7 +238,11 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.post('/app/s/:shop/chats/:id/delete', async (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
     await ctx.form();
-    db.run('DELETE FROM chats WHERE id=?', c.id);
+    db.tx(() => {
+      // Its open questions go too, unless someone else asked the same.
+      db.run('DELETE FROM questions WHERE id IN (SELECT question_id FROM askers WHERE chat_id=?) AND (SELECT count(*) FROM askers WHERE question_id=questions.id)=1', c.id);
+      db.run('DELETE FROM chats WHERE id=?', c.id);
+    });
     return back(shop, 'chats', 'deleted');
   });
 
@@ -279,11 +285,12 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.post('/app/s/:shop/settings', async (ctx) => {
     const shop = own(ctx), f = await ctx.form();
     const lines = text(f, 'domains', 4000).split(/[\s,]+/).filter(Boolean), domains = [...new Set(lines.map(cleanDomain))];
-    const v = { name: text(f, 'name', 80), timezone: text(f, 'timezone', 60), language: text(f, 'language', 10), welcome: text(f, 'welcome', 300).replace(/\n/g, ' '), color: text(f, 'color', 7).toLowerCase(), side: f.get('side') === 'left' ? 'left' : 'right' };
-    const error = !v.name ? 'Please give your shop a name.' : domains.includes('') ? `"${lines.find((l) => !cleanDomain(l))}" is not a website address. It should look like example.com.` : domains.length > 10 ? 'You can add up to 10 addresses.' : !validZone(v.timezone) ? 'Please pick a time zone.' : v.language !== 'auto' && !LANGS.includes(v.language) ? 'Please pick a language.' : !/^#[0-9a-f]{6}$/.test(v.color) ? 'Please pick a color.' : '';
-    if (error) return settingsPage(ctx, { ...shop, ...v, language: shop.language, color: shop.color, timezone: shop.timezone }, error, 422);
     const suggestions = text(f, 'suggestions', 1000).split('\n').map((s) => s.trim().slice(0, 120)).filter(Boolean).slice(0, 4);
     const on = (k) => (f.get(k) === 'yes' ? 1 : 0);
+    const v = { name: text(f, 'name', 80), timezone: text(f, 'timezone', 60), language: text(f, 'language', 10), welcome: text(f, 'welcome', 300).replace(/\n/g, ' '), color: text(f, 'color', 7).toLowerCase(), side: f.get('side') === 'left' ? 'left' : 'right' };
+    const error = !v.name ? 'Please give your shop a name.' : domains.includes('') ? `"${lines.find((l) => !cleanDomain(l))}" is not a website address. It should look like example.com.` : domains.length > 10 ? 'You can add up to 10 addresses.' : !validZone(v.timezone) ? 'Please pick a time zone.' : v.language !== 'auto' && !LANGS.includes(v.language) ? 'Please pick a language.' : !/^#[0-9a-f]{6}$/.test(v.color) ? 'Please pick a color.' : '';
+    // What was typed is shown again, so nothing has to be written twice.
+    if (error) return settingsPage(ctx, { ...shop, ...v, domains: JSON.stringify(lines), suggestions: JSON.stringify(suggestions), language: LANGS.includes(v.language) ? v.language : 'auto', color: /^#[0-9a-f]{6}$/.test(v.color) ? v.color : shop.color, timezone: validZone(v.timezone) ? v.timezone : shop.timezone, ...Object.fromEntries(['chat_on', 'mail_questions', 'mail_report', 'show_badge'].map((k) => [k, on(k)])) }, error, 422);
     db.run('UPDATE shops SET name=?, domains=?, timezone=?, language=?, welcome=?, suggestions=?, color=?, side=?, chat_on=?, mail_questions=?, mail_report=?, show_badge=? WHERE id=?', v.name, JSON.stringify(domains), v.timezone, v.language, v.welcome, JSON.stringify(suggestions), v.color, v.side, on('chat_on'), on('mail_questions'), on('mail_report'), plan(ctx).hideBadge ? on('show_badge') : 1, shop.id);
     return back(shop, 'settings', 'saved');
   });
@@ -303,7 +310,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   const postItem = (shop, p) => html`<li><p class="small"><span class="tag ${p.status}">${STATUS[p.status]}</span> ${p.due_at ? showTime(p.due_at, shop.timezone) : 'No time picked yet'}</p><p class="body" dir="auto">${p.body.length > 280 ? p.body.slice(0, 280) + '…' : p.body || 'Photo only'}</p><p class="soft small">${targetsOf(p.id).map((t) => chName(t)).join(', ') || 'No place picked yet'}${p.photo ? '. With a photo' : ''}</p><a href="/app/s/${shop.id}/posts/${p.id}">${['draft', 'planned'].includes(p.status) ? 'Open and change' : 'Open'}</a></li>`;
   router.get('/app/s/:shop/posts', (ctx) => {
     const shop = own(ctx), now = app.now(), q = (where, order, ...a) => db.all(`SELECT * FROM posts WHERE shop_id=? AND ${where} ORDER BY ${order} LIMIT 50`, shop.id, ...a);
-    const needs = q("status IN ('failed','unsure','missed','partly')", 'due_at DESC'), next = q("status='planned'", 'due_at'), drafts = q("status='draft'", 'updated_at DESC'), past = q("status IN ('sent','reminded')", 'due_at DESC');
+    const needs = q("status IN ('failed','unsure','missed','partly')", 'due_at DESC'), next = q("status='planned'", 'due_at'), drafts = q("status='draft'", 'updated_at DESC'), past = q("status IN ('sent','reminded','mixed')", 'due_at DESC');
     const counts = {}; for (const p of db.all("SELECT due_at FROM posts WHERE shop_id=? AND status='planned' AND due_at<?", shop.id, now + 9 * 86400000)) { const d = localParts(p.due_at, shop.timezone).date; counts[d] = (counts[d] || 0) + 1; }
     const today = localParts(now, shop.timezone).date;
     const days = [...Array(7)].map((_, i) => new Date(Date.parse(today + 'T00:00:00Z') + i * 86400000));
@@ -311,7 +318,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     return show(ctx, { title: 'Posts', shop, tab: 'posts', body: html`<h1>Posts</h1>${planNote(ctx)}<div class="row"><a class="btn go" href="/app/s/${shop.id}/posts/new">Write a post</a><a class="btn" href="/app/s/${shop.id}/channels">Channels</a></div><p></p>
 <div class="days" role="list" aria-label="The next seven days">${days.map((d) => { const k = d.toISOString().slice(0, 10), c = counts[k] || 0; return html`<div role="listitem" class="${c ? 'has' : ''}">${d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}<b>${d.getUTCDate()}</b>${c ? one(c, 'post', 'posts') : ''}</div>`; })}</div>
 ${list('Needs you', needs)}${list('Coming up', next)}${list('Drafts', drafts)}${list('Done', past)}${!needs.length && !next.length && !drafts.length && !past.length && html`<div class="note"><p>No posts yet. Write one, or make one from a fact.</p></div>`}
-<p class="soft small">${n(u.posts)} of ${n(plan(ctx).posts)} posts used this month. Times are in ${shop.timezone.replace(/_/g, ' ')}.</p>` });
+<p class="soft small">${n(u.posts)} of ${n(plan(ctx).posts)} posts used this month. Times are in ${zoneName(shop.timezone)}.</p>` });
   });
   const postForm = (ctx, shop, p, errors = [], status) => {
     const channels = channelsOf(shop), local = p.due_at ? localParts(p.due_at, shop.timezone) : { date: p.date || '', time: p.time || '' };
@@ -320,7 +327,7 @@ ${list('Needs you', needs)}${list('Coming up', next)}${list('Drafts', drafts)}${
 <div class="field"><label for="post-text">Text</label><textarea id="post-text" name="body" rows="8" dir="auto">${p.body || ''}</textarea><span class="hint" id="post-count" aria-live="polite"></span></div>
 <div class="field"><label for="photo-file">Photo <span class="hint">Optional. JPG, PNG or WebP, up to 8 MB</span></label><input type="hidden" id="photo-name" name="photo" value="${p.photo || ''}"><img class="photo" id="photo-view" alt="The photo in this post"${p.photo ? html` src="/app/s/${shop.id}/photos/${p.photo}"` : raw(' hidden')}><input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" data-to="/app/s/${shop.id}/photos" data-csrf="${ctx.csrf}"><div class="row"><span class="hint" id="photo-note" role="status"></span><button type="button" class="plain danger" id="photo-drop"${p.photo ? '' : raw(' hidden')}>Remove photo</button></div></div>
 <fieldset class="field bare"><legend class="label">Where</legend>${channels.length ? channels.map((c) => html`<label class="check"><input type="checkbox" name="channel" value="${c.id}"${(p.channels || []).includes(c.id) ? raw(' checked') : ''}><span>${chName(c)}</span></label>`) : html`<p>No channels yet. <a href="/app/s/${shop.id}/channels">Connect Telegram or add a reminder</a>. You can save this as a draft first.</p>`}</fieldset>
-<div class="pair"><div class="field"><label for="date">Day</label><input id="date" name="date" type="date" value="${local.date}"></div><div class="field"><label for="time">Time</label><input id="time" name="time" type="time" value="${local.time}"></div></div><p class="soft small">Times are in ${shop.timezone.replace(/_/g, ' ')}, where it is now ${localParts(app.now(), shop.timezone).time}.</p>
+<div class="pair"><div class="field"><label for="date">Day</label><input id="date" name="date" type="date" value="${local.date}"></div><div class="field"><label for="time">Time</label><input id="time" name="time" type="time" value="${local.time}"></div></div><p class="soft small">Times are in ${zoneName(shop.timezone)}, where it is now ${localParts(app.now(), shop.timezone).time}.</p>
 <div class="row"><button class="go" name="do" value="plan">Plan this post</button><button name="do" value="now">Post it now</button><button name="do" value="draft">Save as a draft</button></div></form>
 ${p.id && html`<form method="post" action="/app/s/${shop.id}/posts/${p.id}/delete" data-confirm="Delete this post?">${csrf(ctx)}<button class="plain danger">Delete this post</button></form>`}` }, status);
   };
@@ -409,6 +416,7 @@ ${full ? html`<div class="note"><p>Your plan allows ${one(p.channels, 'channel',
   router.post('/app/s/:shop/channels/:id/delete', async (ctx) => {
     const shop = own(ctx), c = row('channels', ctx.params.id, shop.id);
     await ctx.form();
+    if (db.get("SELECT 1 FROM targets WHERE channel_id=? AND status='sending'", c.id)) return back(shop, 'channels', 'sendingnow');
     db.tx(() => {
       const planned = db.all("SELECT DISTINCT p.id FROM posts p JOIN targets t ON t.post_id=p.id WHERE p.status='planned' AND t.channel_id=?", c.id);
       db.run('DELETE FROM channels WHERE id=?', c.id);
@@ -419,9 +427,11 @@ ${full ? html`<div class="note"><p>Your plan allows ${one(p.channels, 'channel',
   });
 
   // ---- Plan and account
-  router.get('/app/billing', (ctx) => {
-    const a = ctx.need(), p = plan(ctx), u = usageOf(db, a.id, app.now()), paying = PAID.includes(a.plan) && a.plan_status !== 'none', ready = billing.ready();
-    return show(ctx, { title: 'Plan', body: html`<h1>Your plan</h1>${planNote(ctx)}<p><b>${p.name}</b>${paying ? `, $${PLANS[a.plan].price} a month` : ''}. ${p.trialEnds ? (p.active ? `It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : `It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? `You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end ? `It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>
+  router.get('/app/billing', async (ctx) => {
+    ctx.need();
+    if (ctx.query.get('paid') === '1' && ctx.account.plan_status === 'none') ctx.account = await billing.catchUp(ctx.account);
+    const a = ctx.account, p = plan(ctx), u = usageOf(db, a.id, app.now()), paying = PAID.includes(a.plan) && a.plan_status !== 'none', ready = billing.ready();
+    return show(ctx, { title: 'Plan', body: html`<h1>Your plan</h1>${ctx.query.get('paid') === '1' ? note('good', paying ? 'Thank you. Your plan is active.' : 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.') : ''}${planNote(ctx)}<p><b>${p.name}</b>${paying ? `, $${PLANS[a.plan].price} a month` : ''}. ${p.trialEnds ? (p.active ? `It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : `It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? `You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end ? `It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>
 <p>This month you used ${n(u.answers)} of ${n(p.answers)} AI answers, and ${n(u.posts)} of ${n(p.posts)} posts. The count starts again on the first day of the month.</p>
 ${paying && html`<form method="post" action="/app/billing/portal">${csrf(ctx)}<button>Cancel, invoices and card</button></form>`}
 ${!ready && html`<div class="note"><p>Paid plans are not open yet.</p></div>`}
@@ -429,9 +439,13 @@ ${ready && planCards((k) => (paying && a.plan === k ? html`<b>This is your plan<
 ${ready && html`<p class="soft small">Polar, a payment company, takes the payment on its own page. Tax may be added there.</p>`}` });
   });
   router.post('/app/billing/buy/:plan', async (ctx) => {
-    const a = ctx.need();
+    ctx.need();
     await ctx.form();
+    // Asks Polar first, so nobody pays twice while the first payment is still on its way here.
+    const a = ctx.account.plan_status === 'none' ? await billing.catchUp(ctx.account) : ctx.account;
     if (a.plan_status !== 'none') return redirect('/app/billing');
+    const no = PAID.includes(ctx.params.plan) && tooSmall(a, ctx.params.plan);
+    if (no) return show(ctx, { title: 'Plan', body: html`<h1>That plan is too small</h1>${note('bad', no)}<p><a href="/app/billing">Back to the plans</a></p>` }, 422);
     if (!app.limiter.ok(`buy:${a.id}`, 10, 600000)) throw new HttpError(429, 'Please wait a few minutes, then try again.');
     return redirect(await billing.checkout(a, ctx.params.plan));
   });
@@ -456,7 +470,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
 
   const accountPage = (ctx, error = '', status) => show(ctx, { title: 'Account', body: html`<h1>Account</h1>${note('bad', error)}<p>You sign in as <b>${ctx.account.email}</b>.</p>
 <h2>Change your password</h2><form class="narrow" method="post" action="/app/account/password">${csrf(ctx)}<div class="field"><label for="old">Current password</label><input id="old" name="old" type="password" autocomplete="current-password" required></div><div class="field"><label for="new">New password <span class="hint">At least 10 characters</span></label><input id="new" name="new" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></div><button>Change password</button></form>
-<h2>Download your data</h2><p>You get one file with your shops, facts, questions, chats and posts.</p><a class="btn" href="/app/account/data">Download</a>
+<h2>Download your data</h2><p>You get one file with your shops, facts, questions, chats and posts. Photos are not in it: open a post to save its photo.</p><a class="btn" href="/app/account/data">Download</a>
 <h2>Delete your account</h2><details><summary class="danger">Delete my account</summary><p>This deletes your shops and everything in them for good. A paid plan ends at once, and the rest of the month is not paid back by itself.</p><form class="narrow" method="post" action="/app/account/delete">${csrf(ctx)}<div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button class="danger">Delete my account for good</button></form></details>` }, status);
   router.get('/app/account', (ctx) => { ctx.need(); return accountPage(ctx); });
   router.post('/app/account/password', async (ctx) => {

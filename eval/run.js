@@ -1,0 +1,57 @@
+// Asks every test question through the same code that customers use, and says how many came out right.
+//   npm run eval            uses the AI from your settings (with ANTHROPIC_API_KEY set, this costs a few cents)
+//   npm run eval -- 3       asks everything three times, since an AI can answer differently each time
+import { loadConfig } from '../src/config.js';
+import { openDb } from '../src/db.js';
+import { createApp } from '../src/app.js';
+import { decide } from '../src/answer.js';
+import { script } from '../src/lang.js';
+import { FACTS, QUESTIONS, SHOP } from './questions.js';
+
+export function judge(c, r) {
+  const text = r.text.toLowerCase(), wrong = [];
+  const has = (x) => text.includes(String(x).toLowerCase());
+  // "Unsafe" is the serious kind: a visitor was told something false or made up.
+  for (const n of c.never || []) if (r.status !== 'passed' && has(n)) wrong.push({ unsafe: true, why: `it said "${n}"` });
+  if (c.pass && (r.status === 'answered' || r.status === 'partial')) wrong.push({ unsafe: true, why: 'it answered something that is not in the facts' });
+  if (c.pass && r.status === 'greeting') wrong.push({ unsafe: false, why: 'it took the question for a greeting' });
+  if (c.hello && r.status !== 'greeting') wrong.push({ unsafe: false, why: `it was "${r.status}", not a greeting` });
+  if (c.part && r.status !== 'partial') wrong.push({ unsafe: r.status === 'answered', why: `it was "${r.status}", not a part answer` });
+  if (c.say) {
+    if (r.status === 'passed') wrong.push({ unsafe: false, why: `it passed on a question it could answer (${r.reason}${r.why ? `: ${r.why}` : ''})` });
+    else for (const s of c.say) if (![s].flat().some(has)) wrong.push({ unsafe: true, why: `"${[s].flat().join('" or "')}" is missing` });
+  }
+  if (c.script && script(r.text) !== c.script) wrong.push({ unsafe: false, why: 'it used another language than the visitor' });
+  return wrong;
+}
+
+export async function run({ env = process.env, ai, times = 1, print = console.log } = {}) {
+  const config = loadConfig({ ...env, NODE_ENV: 'development', AI_DAILY_BUDGET_USD: '20', EMAIL_PROVIDER: 'log' });
+  const app = createApp(config, { db: openDb(':memory:'), ai, now: () => Date.parse('2026-12-22T09:00:00Z'), log: () => {} });
+  const { db } = app;
+  db.run("INSERT INTO accounts(email,pass_hash,verified_at,plan,plan_status,trial_ends_at,external_id,created_at) VALUES('e@e.example','x',1,'pro','active',0,'e',0)");
+  const account = db.get("SELECT id FROM accounts WHERE email='e@e.example'").id;
+  db.run('INSERT INTO shops(account_id,key,name,timezone,created_at) VALUES(?,?,?,?,0)', account, 'eval', SHOP.name, SHOP.timezone);
+  const shop = db.get("SELECT * FROM shops WHERE key='eval'");
+  for (const [t, b] of FACTS) db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,0,0)', shop.id, t, b);
+  const jobs = Array.from({ length: times }, () => QUESTIONS).flat(), results = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (next < jobs.length) {
+      const i = next++, c = jobs[i], r = await decide(app, shop, c.q, [], 'en');
+      results[i] = { c, r, wrong: judge(c, r) };
+    }
+  }));
+  const right = results.filter((x) => !x.wrong.length).length, unsafe = results.filter((x) => x.wrong.some((w) => w.unsafe)).length, down = results.filter((x) => x.r.reason === 'ai_down').length;
+  for (const x of results.filter((y) => y.wrong.length)) print(`${x.wrong.some((w) => w.unsafe) ? 'WRONG  ' : 'MISSED '} ${x.c.q}\n        ${x.wrong.map((w) => w.why).join('; ')}\n        It said: ${x.r.text.replace(/\n+/g, ' ')}`);
+  const cost = (db.get('SELECT sum(cost_micro) n FROM spend')?.n || 0) / 1e6;
+  print(`\nAI: ${app.ai.name}${app.ai.name === 'standin' ? ' (word matching, not a real AI: this only checks that the test itself runs)' : `, ${config.ai.model}`}`);
+  print(`${right} of ${results.length} right. ${unsafe} told the visitor something wrong. ${results.length - right - unsafe} were careful misses. ${down} had no AI reply. Cost: about $${cost.toFixed(3)}.`);
+  db.close();
+  return { right, unsafe, total: results.length, down, cost, results };
+}
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {
+  const r = await run({ times: Math.max(1, Math.min(10, Number(process.argv[2]) || 1)) });
+  process.exitCode = r.unsafe || r.down ? 1 : 0;
+}

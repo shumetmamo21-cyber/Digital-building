@@ -50,8 +50,8 @@ test('open, ask, get an answer, vote, close', async (t) => {
   p.click(p.$$('.rate button')[1]);
   await p.until(() => s.db.get("SELECT 1 FROM questions WHERE reason='wrong'"), 'the vote arrives');
   assert.match(p.$('.rate').textContent, /told the shop/);
-  p.$('.box').dispatchEvent(new p.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  assert.ok(p.$('.box').hidden); assert.equal(p.root.activeElement, p.$('.fab'));
+  p.window.document.body.dispatchEvent(new p.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+  assert.ok(p.$('.box').hidden, 'Escape works wherever the focus is'); assert.equal(p.root.activeElement, p.$('.fab'));
 });
 
 test('an unknown question offers email, and the reply shows on the next visit', async (t) => {

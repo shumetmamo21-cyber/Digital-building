@@ -23,6 +23,11 @@ export function auth(app) {
     return t;
   };
   const findToken = (t, kind) => (typeof t === 'string' && t ? db.get('SELECT t.hash, a.* FROM tokens t JOIN accounts a ON a.id=t.account_id WHERE t.hash=? AND t.kind=? AND t.expires_at>?', sha256(t), kind, app.now()) : null);
+  // One free trial for each mailbox: "me+2@gmail.com" and "m.e@gmail.com" are the same one.
+  const trialKey = (email) => {
+    const [name, host] = email.split('@'), plain = name.split('+')[0];
+    return hmac(config.secret, 'trial', /^(?:gmail|googlemail)\.com$/.test(host) ? `${plain.replace(/\./g, '')}@gmail.com` : `${plain}@${host}`);
+  };
   // A made-up hash, so that signing in takes the same time whether or not the address has an account.
   let dummy;
   const self = {
@@ -69,7 +74,10 @@ export function auth(app) {
       const now = app.now();
       return db.tx(() => {
         // The trial starts when the address is confirmed.
-        if (!a.verified_at) db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, now + TRIAL_DAYS * DAY, a.id);
+        if (!a.verified_at) {
+          const isNew = db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(a.email), now).changes;
+          db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, isNew ? now + TRIAL_DAYS * DAY : now, a.id);
+        }
         db.run('DELETE FROM tokens WHERE hash=?', a.hash);
         return self.start(a.id);
       });
@@ -105,6 +113,7 @@ export function auth(app) {
       const hash = await hashPassword(newOne);
       db.tx(() => {
         db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, account.id);
+        db.run('DELETE FROM tokens WHERE account_id=?', account.id);
         db.run('DELETE FROM sessions WHERE account_id=?', account.id);
       });
       return self.start(account.id);

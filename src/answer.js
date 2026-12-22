@@ -1,5 +1,5 @@
 // Answers one visitor question from the shop's facts, or passes it to the shop's owner.
-import { checkAnswer, clean, unsupported } from './guard.js';
+import { checkAnswer, clean } from './guard.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, budgetLeft, giveBack, take } from './usage.js';
 import { localParts, weekday } from './time.js';
@@ -11,10 +11,17 @@ export const REASONS = {
 };
 const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 300);
 
+export const isDemo = (db, shop) => !!db.get('SELECT is_system FROM accounts WHERE id=?', shop.account_id)?.is_system;
 export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null } = {}) {
-  const { db } = app, now = app.now(), n = norm(text);
+  const { db } = app, now = app.now();
+  // Nobody stands behind the made-up demo shop, so visitors' questions are not collected there.
+  if (isDemo(db, shop)) return 0;
   return db.tx(() => {
-    const same = reason === 'wrong' ? null : db.get("SELECT id FROM questions WHERE shop_id=? AND norm=? AND status='open' AND reason!='wrong'", shop.id, n);
+    // "And for two?" means something different in each chat. Only a full first question can be the same one somebody else asked.
+    const words = norm(text), whole = words.split(' ').length >= 3 || words.length >= 10;
+    const first = whole && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n <= 1;
+    const n = first ? words : '';
+    const same = reason === 'wrong' || !whole ? null : db.get("SELECT id FROM questions q WHERE shop_id=? AND norm=? AND status='open' AND reason!='wrong' AND (? OR EXISTS(SELECT 1 FROM askers WHERE question_id=q.id AND chat_id=?))", shop.id, words, first ? 1 : 0, chat.id);
     let id = same?.id;
     if (id) db.run('UPDATE questions SET times=times+1 WHERE id=?', id);
     else id = Number(db.run('INSERT INTO questions(shop_id,chat_id,body,norm,reason,wrong_answer,created_at) VALUES(?,?,?,?,?,?,?)', shop.id, chat.id, text, n, reason, wrongAnswer, now).lastInsertRowid);
@@ -64,12 +71,11 @@ export async function decide(app, shop, question, history, uiLang) {
     // Trust the letters first: a question in Ethiopic letters never gets an English line back.
     const lang = seen === 'ethiopic' ? 'am' : seen === 'arabic' ? 'ar' : LANGS.includes(said) && !['am', 'ar'].includes(said) ? said : guess;
     if (reply.kind === 'greeting' || reply.kind === 'thanks') {
-      const own = clean(reply.answer);
-      const useOwn = said && !LANGS.includes(said) && own && own.length <= 160 && !/\d/.test(own) && !unsupported(own, ['']);
-      return { status: 'greeting', text: useOwn ? own : t(lang, reply.kind), lang, factIds: [], used: [] };
+      // Always our own set line. The AI's words are only shown when they were checked against facts.
+      return { status: 'greeting', text: t(lang, reply.kind), lang, factIds: [], used: [] };
     }
     if (reply.kind !== 'answer') return pass('unknown', lang);
-    const result = checkAnswer(reply, facts, question, { allowQuestionNumbers: config.ai.doubleCheck });
+    const result = checkAnswer(reply, facts, shop.name);
     if (!result.ok) return pass('checked', lang, result.why);
     if (config.ai.doubleCheck) {
       try {
@@ -79,7 +85,9 @@ export async function decide(app, shop, question, history, uiLang) {
       } catch (e) {
         cost += e.cost || 0;
         failed = true;
-        return pass('checked', lang, 'the second check did not run');
+        giveBack(db, account.id, 'answers', now);
+        app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
+        return pass('ai_down', lang, 'the second check did not run');
       }
     }
     const missing = clean(reply.missing).slice(0, 500);
@@ -112,20 +120,24 @@ export async function ask(app, shop, chat, question, uiLang) {
 }
 
 // The owner's reply: shown in every chat that asked, emailed to those who left an address, and saved as a fact if wanted.
+// Emails to visitors are limited, so an account can't be used to send mail to strangers.
+export const REPLY_MAILS = { trial: 10, paid: 300 };
 export function replyToQuestion(app, shop, account, question, text, { topic, learn }) {
-  const { db } = app, now = app.now();
+  const { db, config } = app, now = app.now(), trial = entitlement(account, now).key === 'trial';
+  const mailed = trial ? text.replace(/(?:https?:\/\/|www\.)\S+|(?<![\w@.-])(?:[a-z0-9-]+\.)+[a-z]{2,24}\b(?:\/\S*)?/gi, "[a link: see the shop's chat]") : text;
   return db.tx(() => {
     db.run("UPDATE questions SET status='answered', reply=?, closed_at=? WHERE id=?", text, now, question.id);
-    let sent = 0;
+    let sent = 0, held = 0;
     for (const c of db.all('SELECT c.* FROM askers a JOIN chats c ON c.id=a.chat_id WHERE a.question_id=?', question.id)) {
       db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES(?,'owner',?,'reply',?)", c.id, text, now);
       db.run('UPDATE chats SET last_at=? WHERE id=?', now, c.id);
-      if (c.contact) {
+      if (c.contact && !app.limiter.ok(`reply-mail:${account.id}`, trial ? REPLY_MAILS.trial : REPLY_MAILS.paid, 86400000)) held++;
+      else if (c.contact) {
         sent++;
-        app.mail({ to: c.contact, replyTo: account.email, subject: `${shop.name}: reply to your question`, body: `You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${text}\n\nYou can reply to this email to reach the shop. You get this because you left your address in the shop's chat.` });
+        app.mail({ to: c.contact, replyTo: account.email, subject: `${shop.name}: reply to your question`, body: `You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${mailed}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` });
       }
     }
     if (learn) db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop.id, topic, text, now, now);
-    return { sent };
+    return { sent, held };
   });
 }

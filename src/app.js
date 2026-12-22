@@ -95,7 +95,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     ctx.form = async () => {
       if (!/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'That form could not be read.');
       const f = new URLSearchParams((await readBody(req, 400000)).toString('utf8'));
-      if (ctx.account) ctx.checkCsrf(f.get('_csrf'));
+      // These pages also work for people who are not signed in, so they carry no code. The check above still holds.
+      if (ctx.account && !['/login', '/signup', '/confirm', '/forgot', '/reset'].includes(p)) ctx.checkCsrf(f.get('_csrf'));
       return f;
     };
     return null;

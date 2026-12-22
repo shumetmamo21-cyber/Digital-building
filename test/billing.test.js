@@ -95,6 +95,18 @@ test('payment pages are only ever Polar’s, and deleting an account ends the pl
   p.down = true; assert.equal((await o.post('/app/account/delete', { password: 'correct horse battery' })).status, 502); assert.ok(o.account(), 'kept, so nobody pays for a deleted account');
   p.down = false; await o.post('/app/account/delete', { password: 'correct horse battery' }); assert.equal(p.subs.get('s').status, 'canceled'); assert.equal(o.account(), undefined);
 });
+test('a payment whose message is late is still found, and never goes on after the account is gone', async (t) => {
+  const { s, p, boss, o } = await setup(t); await boss.post('/admin/polar'); const who = o.account().external_id, pay = () => p.subs.set('late', { id: 'late', who, product_id: 'prod_starter', status: 'active' });
+  await o.post('/app/billing/buy/starter'); pay(); assert.match((await o.get('/app/billing?paid=1')).html, /Your plan is active/); assert.equal(o.account().plan, 'starter');
+  s.db.run("UPDATE accounts SET plan='trial', plan_status='none', polar_subscription_id=NULL WHERE external_id=?", who); const made = p.made.length; assert.equal((await o.post('/app/billing/buy/pro')).headers.get('location'), '/app/billing', 'nobody pays twice'); assert.equal(p.made.length, made);
+  s.db.run("UPDATE accounts SET plan='trial', plan_status='none', polar_subscription_id=NULL WHERE external_id=?", who); await s.app.billing.refreshAll(); assert.equal(o.account().plan_status, 'active', 'the daily look finds it too');
+  s.db.run("UPDATE accounts SET plan='trial', plan_status='none', polar_subscription_id=NULL WHERE external_id=?", who); await o.post('/app/account/delete', { password: 'correct horse battery' }); assert.equal(o.account(), undefined); assert.equal(p.subs.get('late').status, 'canceled');
+  await s.event('subscription.active', who); assert.match((await boss.get('/admin')).html, /paid for an account that no longer exists/);
+});
+test('a plan that is too small for the shops is not sold', async (t) => {
+  const { s, p, boss, o } = await setup(t); await boss.post('/admin/polar'); s.db.run("INSERT INTO shops(account_id,key,name,created_at) VALUES(?,'k2','Two',0)", o.account().id);
+  const r = await o.post('/app/billing/buy/starter'); assert.equal(r.status, 422); assert.match(r.html, /Delete some first/); assert.equal(p.made.length, 0); assert.equal((await o.post('/app/billing/buy/growth')).status, 303);
+});
 test('signatures: both kinds of Polar secret', () => {
   const now = Date.now(), body = Buffer.from('{"a":"ሰላም"}');
   assert.ok(verifyWebhook(body, sign(body, now), SECRET, now)); assert.ok(verifyWebhook(body, sign(body, now, { key: Buffer.from('polar_whs_plain') }), 'polar_whs_plain', now), 'older secrets sign with their plain text');

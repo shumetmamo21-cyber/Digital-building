@@ -39,9 +39,9 @@ test('passwords and secrets', async () => {
   const e = encrypt('s1', 'token'); assert.equal(decrypt('s1', e), 'token'); assert.throws(() => decrypt('s2', e)); assert.throws(() => decrypt('s1', e.slice(0, -2) + 'AA')); assert.notEqual(e, encrypt('s1', 'token'));
 });
 test('production refuses unsafe settings', () => {
-  const good = { NODE_ENV: 'production', APP_SECRET: 'x'.repeat(40), BASE_URL: 'https://shop.example', ANTHROPIC_API_KEY: 'k', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.co', ADMIN_EMAILS: 'Me@B.co' };
+  const good = { NODE_ENV: 'production', APP_SECRET: 'x'.repeat(40), BASE_URL: 'https://shop.example', ANTHROPIC_API_KEY: 'k', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.co', ADMIN_EMAILS: 'Me@B.co', TRUST_PROXY_HOPS: '1' };
   assert.deepEqual(loadConfig(good).adminEmails, ['me@b.co']); assert.equal(loadConfig(good).ai.provider, 'anthropic');
-  for (const bad of [{ APP_SECRET: 'short' }, { BASE_URL: 'http://shop.example' }, { BASE_URL: 'https://shop.example/x' }, { ANTHROPIC_API_KEY: '' }, { AI_PROVIDER: 'standin' }, { RESEND_API_KEY: '' }, { ADMIN_EMAILS: '' }, { AI_PROVIDER: 'other' }, { AI_DAILY_BUDGET_USD: 'lots' }, { AI_PROVIDER: 'openai-compatible' }]) assert.throws(() => loadConfig({ ...good, ...bad }), JSON.stringify(bad));
+  for (const bad of [{ TRUST_PROXY_HOPS: '' }, { APP_SECRET: 'short' }, { BASE_URL: 'http://shop.example' }, { BASE_URL: 'https://shop.example/x' }, { ANTHROPIC_API_KEY: '' }, { AI_PROVIDER: 'standin' }, { RESEND_API_KEY: '' }, { ADMIN_EMAILS: '' }, { AI_PROVIDER: 'other' }, { AI_DAILY_BUDGET_USD: 'lots' }, { AI_PROVIDER: 'openai-compatible' }]) assert.throws(() => loadConfig({ ...good, ...bad }), JSON.stringify(bad));
 });
 test('the limiter counts and forgets', () => {
   let t = 0; const l = new Limiter(() => t);

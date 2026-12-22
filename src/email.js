@@ -48,7 +48,7 @@ export function mailer(app) {
     },
     // One sender at a time, so a message is never sent twice.
     flush() {
-      busy = (busy || Promise.resolve()).then(() => (app.closed ? undefined : work()));
+      busy = (busy || Promise.resolve()).catch(() => {}).then(() => (app.closed ? undefined : work()));
       return busy;
     },
   };

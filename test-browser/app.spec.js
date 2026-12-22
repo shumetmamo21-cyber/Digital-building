@@ -9,23 +9,29 @@ const test = base.extend({
   s: async ({}, use) => { const s = await startApp(); await use(s); await s.stop(); },
   page: async ({ page }, use) => {
     const errors = [];
+    page.tool = 0;
     page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    page.on('console', (m) => {       if (m.type() !== 'error' || /Failed to load resource/.test(m.text())) return;
+      // In Safari, taking a picture adds a style tag to the page, and our security policy refuses it. Only that message, and only while a picture is taken, is left out.
+      if (page.tool && /Refused to apply a stylesheet/.test(m.text())) return;
+      errors.push(m.text());
+    });
     await use(page);
     expect(errors, 'no script errors').toEqual([]);
   },
 });
 const PW = 'correct horse battery';
-const shot = async (page, name) => {
+const withTool = async (page, fn) => { page.tool++; try { return await fn(); } finally { await page.waitForTimeout(150); page.tool--; } };
+const shot = (page, name) => withTool(page, async () => {
   fs.mkdirSync('screenshots', { recursive: true });
   await page.screenshot({ path: `screenshots/${test.info().project.name}-${name}.png`, fullPage: true });
-};
+});
 const fits = async (page, name) => {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide, `${name} fits the screen`).toBeLessThanOrEqual(0);
 };
 const accessible = async (page, name) => {
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const r = await withTool(page, () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze());
   expect(r.violations.map((v) => `${name}: ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 };
 const signIn = async (page, s, o) => {
@@ -60,8 +66,8 @@ test('a new owner signs up, writes facts and tries the chat', async ({ page, s }
   await page.getByLabel('Shop name').fill('Sunny Pots');
   await page.getByLabel('Website').fill('sunny.example');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('Subject').fill('Delivery');
-  await page.getByRole('textbox', { name: 'Fact', exact: false }).first().fill('Delivery costs $5 and takes 2 days.');
+  await page.locator('#topic').fill('Delivery');
+  await page.locator('#body').fill('Delivery costs $5 and takes 2 days.');
   await page.getByRole('button', { name: 'Add fact' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
   await page.goto(page.url().replace(/\/facts.*/, '/try'));
@@ -89,6 +95,7 @@ test('a customer uses the chat box on a shop’s website', async ({ page, s }) =
   await expect(box).toContainText('can now email you');
   const inside = await box.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
   expect(inside, 'the box is fully on the screen').toBe(true);
+  await expect(box.getByRole('textbox', { name: 'Type your question' })).toBeFocused();
   await accessible(page, 'chat box');
   await page.keyboard.press('Escape');
   await expect(box).toBeHidden();

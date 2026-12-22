@@ -85,6 +85,7 @@ export function billing(app) {
         products: [products()[plan]], customer_email: account.email, external_customer_id: account.external_id,
         success_url: `${config.baseUrl}/app/billing?paid=1`, return_url: `${config.baseUrl}/app/billing`, metadata: { plan },
       }));
+      db.run('UPDATE accounts SET checkout_at=? WHERE id=?', app.now(), account.id);
       return safeUrl(c.url);
     },
     async change(account, plan) {
@@ -99,8 +100,14 @@ export function billing(app) {
     },
     // Ends the plan at once, used only when someone deletes their account.
     async endNow(account) {
-      if (!account.polar_subscription_id || account.plan_status === 'none') return;
-      await friendly(() => api('DELETE', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, undefined, true));
+      if (!config.polar.token || (!account.checkout_at && !account.polar_subscription_id)) return;
+      // Polar is asked first. A payment made a minute ago may not have reached this app yet, and must not go on after the account is gone.
+      await friendly(async () => {
+        const state = await api('GET', `/v1/customers/external/${encodeURIComponent(account.external_id)}/state`, undefined, true);
+        const ids = new Set((state?.active_subscriptions || []).filter((s) => planOf(s.product_id)).map((s) => s.id));
+        if (account.polar_subscription_id && account.plan_status !== 'none') ids.add(account.polar_subscription_id);
+        for (const id of ids) await api('DELETE', `/v1/subscriptions/${encodeURIComponent(id)}`, undefined, true);
+      });
     },
 
     // Asks Polar what is true now, rather than trusting the order in which its messages arrive.
@@ -145,8 +152,11 @@ export function billing(app) {
           for (const e of db.all("SELECT * FROM events WHERE status='waiting' AND next_at<=? ORDER BY created_at LIMIT 100", app.now())) {
             if (app.closed) return;
             try {
-              await self.refresh(e.external_id);
-              db.run("UPDATE events SET status='done' WHERE id=?", e.id);
+              const found = await self.refresh(e.external_id);
+              // Someone who pays for an account that no longer exists needs the owner's help. The admin page shows it.
+              const lost = !found && ['subscription.created', 'subscription.active'].includes(e.type);
+              db.run('UPDATE events SET status=? WHERE id=?', lost ? 'lost' : 'done', e.id);
+              if (lost) app.log('payment_without_account', { event: e.id, external_id: e.external_id });
             } catch (err) {
               const wait = WAITS[e.attempts];
               app.log('polar_failed', { event: e.id, error: err.message });
@@ -157,10 +167,15 @@ export function billing(app) {
       })().finally(() => { self.busy = null; });
       return self.busy;
     },
-    // A daily look at every paid account, in case a message never arrived.
+    // Used when someone comes back from paying, so a late message from Polar doesn't keep them waiting.
+    async catchUp(account) {
+      if (!config.polar.token || !account.checkout_at || !app.limiter.ok(`catch-up:${account.id}`, 6, 60000)) return account;
+      return (await self.refresh(account.external_id).catch((e) => { app.log('polar_failed', { error: e.message }); return null; })) || account;
+    },
+    // A daily look at every paid account and every recent checkout, in case a message never arrived.
     async refreshAll() {
       if (!config.polar.token) return;
-      for (const a of db.all("SELECT external_id FROM accounts WHERE plan_status!='none'")) {
+      for (const a of db.all("SELECT external_id FROM accounts WHERE plan_status!='none' OR checkout_at>?", app.now() - 30 * 86400000)) {
         await self.refresh(a.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
       }
     },

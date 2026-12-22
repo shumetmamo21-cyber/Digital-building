@@ -133,7 +133,7 @@ button{cursor:pointer}
       const form = el('form', {
         class: 'mail', novalidate: true, onsubmit: async (e) => {
           e.preventDefault(); note.hidden = true;
-          try { await api('contact', { chat: state.chat, email: field.value }); form.replaceChildren(el('span', { role: 'status' }, T.contactThanks)); }
+          try { await api('contact', { chat: state.chat, email: field.value }); form.replaceChildren(el('span', { role: 'status' }, T.contactThanks)); input.focus({ preventScroll: !!inline }); }
           catch (x) { note.textContent = x.status === 422 ? T.contactBad : T.error; note.hidden = false; }
         },
       }, el('label', { for: 'mail' }, T.contactAsk), el('div', { class: 'line' }, field, el('button', { class: 'go', type: 'submit' }, T.contactSend)), note);
@@ -198,7 +198,7 @@ button{cursor:pointer}
     };
     const open = () => { isOpen = true; box.hidden = false; fab.hidden = true; start(); input.focus(); if (waiting) watch(); };
     const shut = () => { isOpen = false; box.hidden = true; fab.hidden = false; clearTimeout(timer); fab.focus(); };
-    if (!inline) box.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+    if (!inline) document.addEventListener('keydown', (e) => { if (isOpen && e.key === 'Escape' && !e.defaultPrevented) shut(); });
     if (inline) start();
     if (tag.hasAttribute('data-open') && !inline) open();
   };

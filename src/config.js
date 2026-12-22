@@ -57,6 +57,7 @@ export function loadConfig(env = process.env) {
     if (!c.email.provider) problems.push('Set RESEND_API_KEY and EMAIL_FROM so people can confirm their email address. (EMAIL_PROVIDER=log only writes mail to the log.)');
     if (c.ai.provider === 'standin' && !c.ai.allowStandin) problems.push('The stand-in AI is for tests. Set ANTHROPIC_API_KEY, or ALLOW_STANDIN_AI=true if you really want it.');
     if (!c.ai.provider) problems.push('Set ANTHROPIC_API_KEY (or AI_PROVIDER=openai-compatible with AI_COMPATIBLE_URL and AI_COMPATIBLE_KEY).');
+    if (!env.TRUST_PROXY_HOPS) problems.push('Set TRUST_PROXY_HOPS to the number of proxies in front of the app: 1 on Railway, Render or behind one Caddy or nginx, and 0 with none. It decides whose address the limits count.');
     if (!c.adminEmails.length) problems.push('Set ADMIN_EMAILS to your own email address, so you can open the admin page.');
   }
   if (!['anthropic', 'openai-compatible', 'standin', ''].includes(c.ai.provider)) problems.push(`AI_PROVIDER "${c.ai.provider}" is not one of anthropic, openai-compatible, standin.`);

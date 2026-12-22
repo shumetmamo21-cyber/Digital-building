@@ -1,5 +1,6 @@
 // Checks an AI answer against the facts it says it used. Plain code, not AI, so it can't be talked round.
-// Every number, time, currency sign, link, email address and handle in the answer must stand in those facts.
+// Every number, time, percentage, currency, link, email address, phone number and handle in the answer must stand in those facts.
+// It would rather stop a right answer than let a made-up detail through: a stopped answer goes to the shop's owner.
 
 const ETH = { '፩': 1, '፪': 2, '፫': 3, '፬': 4, '፭': 5, '፮': 6, '፯': 7, '፰': 8, '፱': 9, '፲': 10, '፳': 20, '፴': 30, '፵': 40, '፶': 50, '፷': 60, '፸': 70, '፹': 80, '፺': 90 };
 function ethiopic(run) {
@@ -19,75 +20,126 @@ export function plainDigits(s) {
       const c = d.codePointAt(0);
       if (c < 128) return d;
       let zero = c;
-      while (zero > c - 9 && /\p{Nd}/u.test(String.fromCodePoint(zero - 1)) && c - (zero - 1) <= 9) zero--;
+      while (c - zero < 9 && /\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
       return String(c - zero);
     })
-    .replace(/[٫]/g, '.').replace(/[٬]/g, ',');
+    .replace(/٫/g, '.').replace(/٬/g, ',').replace(/٪/g, '%');
 }
+
+// Number words, for facts such as "within seven days" and answers such as "fifty birr".
+const list = (s, from = 1) => s.split(' ').map((w, i) => [w, from + i]);
+const WORDS = new Map([
+  ...list('two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty', 2), ['one', 1], ['thirty', 30], ['forty', 40], ['fifty', 50], ['sixty', 60], ['seventy', 70], ['eighty', 80], ['ninety', 90], ['hundred', 100], ['thousand', 1000],
+  ...list('dos tres cuatro cinco seis siete ocho nueve diez', 2), ['quince', 15], ['veinte', 20], ['treinta', 30], ['cincuenta', 50], ['cien', 100],
+  ...list('deux trois quatre cinq six sept huit neuf dix', 2), ['quinze', 15], ['vingt', 20], ['trente', 30], ['cinquante', 50], ['cent', 100],
+  ...list('dois três quatro cinco seis sete oito nove dez', 2), ['duas', 2], ['vinte', 20], ['trinta', 30], ['cinquenta', 50], ['cem', 100],
+  ...list('zwei drei vier fünf sechs sieben acht neun zehn', 2), ['fünfzehn', 15], ['zwanzig', 20], ['dreißig', 30], ['fünfzig', 50], ['hundert', 100],
+  ...list('አንድ ሁለት ሦስት አራት አምስት ስድስት ሰባት ስምንት ዘጠኝ አስር'), ['ሶስት', 3], ['አሥር', 10], ['ሃያ', 20], ['ሠላሳ', 30], ['ሰላሳ', 30], ['ሃምሳ', 50], ['መቶ', 100],
+  ...list('tokko lama sadii afur shan jaha torba saddeet sagal kudhan'), ['digdama', 20], ['soddoma', 30], ['shantama', 50], ['dhibba', 100],
+]);
+const CURRENCIES = [
+  ['usd', /\$|\b(?:usd|dollars?|dólar(?:es)?|doolaara)\b|ዶላር|دولار/iu], ['eur', /€|\b(?:eur|euros?)\b|ዩሮ|يورو/iu], ['gbp', /£|\b(?:gbp|pounds? sterling|livres? sterling)\b/iu],
+  ['etb', /\b(?:etb|birr|qarshi\w*)\b|ብር|بر(?!\p{L})/iu], ['jpy', /¥|\b(?:jpy|yen|cny|rmb|yuan)\b/iu], ['inr', /₹|\b(?:inr|rupees?)\b/iu], ['ngn', /₦|\b(?:ngn|naira)\b/iu], ['kes', /\b(?:kes|ksh|shillings?)\b/iu], ['brl', /\b(?:brl|reais)\b/iu],
+];
+const PERCENT = '(?:%|percent\\b|per cent\\b|por ciento\\b|por cento\\b|pour cent\\b|prozent\\b|በመቶ|dhibbeentaa\\b|في المئة|بالمئة)';
+const UNIT = `(?:${PERCENT}|\\$|€|£|birr|dollars?|dólares|euros?|usd|qarshii|ብር|days?|weeks?|months?|years?|hours?|minutes?|días?|dias?|semanas?|meses|horas?|jours?|semaines?|mois|heures?|tage?n?|wochen?|monate?|stunden?|ቀን|ቀናት|ሳምንት|ወር|ሰዓት)`;
 const clock = (h, m) => `t${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-// Each number gets every meaning it could have: "1.500" may be 1500 or 1.5.
-function readings(tok) {
-  const out = new Set();
-  const add = (s) => { const n = Number(s); if (Number.isFinite(n)) out.add('n' + n); };
-  if (!/[.,'\u00a0\u202f]/.test(tok)) { add(tok); return out; }
-  const thousands = /^\d{1,3}([.,'\u00a0\u202f]\d{3})+([.,]\d{1,2})?$/.exec(tok);
-  if (thousands) {
-    const dec = thousands[2] || '';
-    add(tok.slice(0, tok.length - dec.length).replace(/\D/g, '') + (dec ? '.' + dec.slice(1) : ''));
-  }
-  if (/^\d+[.,]\d+$/.test(tok)) add(tok.replace(',', '.'));
-  if (!out.size) for (const p of tok.split(/\D+/)) if (p) add(p);
-  return out;
-}
-const AMPM = '(?:\\s*([ap])\\.?\\s?m\\b\\.?)?';
-const NUMBER = new RegExp(`(\\d{1,2})[:](\\d{2})(?!\\d)${AMPM}|(\\d+(?:[.,'\\u00a0\\u202f]\\d+)*)${AMPM}`, 'gi');
-// asFact: a fact offers all its meanings; an answer that says "7 AM" only matches a fact that says 7 AM.
+const either = (h, m) => `amb${h % 12}:${String(m).padStart(2, '0')}`;
+const half = (h, letter) => (h % 12) + (letter.toLowerCase() === 'p' ? 12 : 0);
+const digitsOf = (s) => s.replace(/\D/g, '');
+
+// Splits a text into what it states: [{ text, any: Set of meanings }]. A fact offers every meaning its number could have.
+// An answer has to match one of them, so an answer that says "7 AM" only matches a fact that says 7 AM.
 export function numbers(text, asFact = false) {
-  const s = plainDigits(text).replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u00a0');
   const found = [];
-  for (const m of s.matchAll(NUMBER)) {
-    if (m[1] !== undefined) {
-      const h = +m[1], min = +m[2], half = m[3]?.toLowerCase();
-      const c = new Set();
-      if (half) c.add(clock((h % 12) + (half === 'p' ? 12 : 0), min));
-      else { c.add(clock(h, min)); if (h <= 12 && !asFact) c.add(`amb${h % 12}:${m[2]}`); }
-      if (asFact) c.add(`amb${h % 12}:${m[2]}`);
-      if (asFact && min === 0) c.add('n' + h);
-      found.push({ text: m[0].trim(), any: c });
-    } else {
-      const half = m[5]?.toLowerCase(), whole = m[4];
-      if (half && /^\d{1,2}$/.test(whole)) {
-        const c = new Set([clock((+whole % 12) + (half === 'p' ? 12 : 0), 0)]);
-        if (asFact) { c.add('n' + +whole); c.add(`amb${+whole % 12}:00`); }
-        found.push({ text: m[0].trim(), any: c });
-      } else found.push({ text: whole, any: readings(whole) });
+  let s = ` ${plainDigits(text)} `;
+  const add = (t, ...any) => found.push({ text: t.trim(), any: new Set(any) });
+  // Each kind is taken out of the text once read, so its digits are not read again as something else.
+  const cut = (re, fn) => { s = s.replace(re, (...m) => { const keep = fn(...m); return keep === false ? m[0] : ' ¦ '; }); };
+
+  // Phone numbers start with + or 0 and are only ever compared whole.
+  cut(/(?<![\d.,:])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){5,}(?!\d)/g, (m) => { const d = digitsOf(m); if (d.length < 7) return false; add(m, 'tel' + d.replace(/^0+/, '')); });
+  cut(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${PERCENT}`, 'giu'), (m, n) => { const v = Number(n.replace(',', '.')); add(m, 'p' + v, ...(asFact ? ['n' + v] : [])); });
+  // Opening hours such as "9 to 6 PM" and "9 bis 18 Uhr": the first hour gets its meaning from the second.
+  cut(/(?<![\d.,:$€£])(\d{1,2})\s*(?:-|–|to|until|till|bis|à|a|às|as|hasta|and|und|et|y)\s*(\d{1,2})\s*(uhr\b|h\b|hrs?\b|o'clock|([ap])\.?\s?m\b\.?)/gi, (m, a, b, _, ap) => {
+    if (+a > 24 || +b > 24) return false;
+    if (ap) { add(a, either(+a, 0), clock(half(+a, 'a'), 0), clock(half(+a, 'p'), 0), 'n' + +a); add(m, clock(half(+b, ap), 0), ...(asFact ? ['n' + +b, either(+b, 0)] : [])); }
+    else for (const h of [+a, +b]) add(String(h), clock(h, 0), ...(asFact ? ['n' + h, either(h, 0)] : []));
+  });
+  cut(/(?<![\d.,])(\d{1,2})\s*(?::|h|uhr)\s*(\d{2})(?!\d)(?:\s*([ap])\.?\s?m\b\.?)?(?:\s*uhr\b)?/gi, (m, h, min, ap) => {
+    if (+h > 24 || +min > 59) return false;
+    if (ap) add(m, clock(half(+h, ap), min), ...(asFact ? [either(+h, min)] : []));
+    else add(m, clock(+h, min), ...(asFact || +h <= 12 ? [either(+h, min)] : []));
+    if (asFact && +min === 0) found.at(-1).any.add('n' + +h);
+  });
+  cut(/(?<![\d.,])(\d{1,2})\s*(?:([ap])\.?\s?m\b\.?|uhr\b|h\b|o'clock)/gi, (m, h, ap) => {
+    if (+h > 24) return false;
+    add(m, clock(ap ? half(+h, ap) : +h, 0), ...(asFact ? ['n' + +h, either(+h, 0)] : []));
+  });
+  if (asFact) { if (/\b(?:noon|midday)\b/i.test(s)) add('noon', clock(12, 0), 'n12'); if (/\bmidnight\b/i.test(s)) add('midnight', clock(0, 0), 'n12'); }
+
+  // Groups of three split by spaces: one large number ("1 500") or a list of sizes ("100 200 500").
+  cut(/(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?![\d.,]\d|\d)/g, (m) => {
+    const whole = 'n' + Number(digitsOf(m)), parts = m.trim().split(/\s/).map((x) => 'n' + Number(x));
+    if (asFact) add(m, whole, ...parts); else add(m, whole);
+  });
+  cut(/(?<![\d])([$€£¥₹₦]\s?)?(\d+(?:[.,'’]\d+)*)/g, (m, money, tok) => {
+    const any = new Set(), num = (x) => { const v = Number(x); if (Number.isFinite(v)) any.add('n' + v); };
+    const th = /^(\d{1,3}(?:([.,'’])\d{3})(?:\2\d{3})*)([.,]\d{1,2})?$/.exec(tok);
+    if (/^\d+$/.test(tok)) num(tok);
+    else {
+      if (th) num(digitsOf(th[1]) + (th[3] ? '.' + th[3].slice(1) : ''));
+      // "1.500" can also mean one and a half. "1,500" is read only as a thousand and a half.
+      if (/^\d+\.\d+$/.test(tok) || (!th && /^\d+,\d+$/.test(tok))) num(tok.replace(',', '.'));
+      const c = /^(\d{1,2})\.(\d{2})$/.exec(tok);
+      if (c && !money && +c[1] < 24 && +c[2] < 60) { any.add(clock(+c[1], c[2])); any.add(either(+c[1], c[2])); }
+      if (!any.size) for (const p of tok.split(/\D+/)) if (p) num(p);
     }
+    found.push({ text: tok, any });
+  });
+  const low = s.toLowerCase();
+  if (asFact) for (const w of low.match(/[\p{L}\p{M}]+/gu) || []) { if (WORDS.has(w)) add(w, 'n' + WORDS.get(w)); }
+  else {
+    // In an answer, a number word counts when it stands with a unit, so "the large one" is left alone.
+    for (const m of low.matchAll(new RegExp(`([\\p{L}\\p{M}]+)[\\s-]+(${UNIT})(?![\\p{L}\\p{M}])`, 'giu'))) if (WORDS.has(m[1])) add(m[0], (new RegExp(PERCENT, 'iu').test(m[2]) ? 'p' : 'n') + WORDS.get(m[1]));
+    for (const m of low.matchAll(/(?:qarshii|guyyaa|torban|ji['ʼ’]a|saʼaatii)\s+([\p{L}]+)/gu)) if (WORDS.has(m[1])) add(m[0], 'n' + WORDS.get(m[1]));
   }
   return found;
 }
-const LINKS = /(?:https?:\/\/|www\.)[^\s<>"'“”]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.])@\w{3,}|(?<![\w@.-])(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|et|shop|store|app|dev|me|info|biz|uk|de|fr|es|eu|us|ca|in|ke|ng|za|ly|gg|ai|site|online|xyz)\b(?:\/[^\s<>"'“”]*)?/gi;
-const links = (s) => (s.match(LINKS) || []).map((x) => x.toLowerCase().replace(/[.,;:!?)\]።፣]+$/, '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, ''));
+const samePhone = (a, b) => a === b || (Math.min(a.length, b.length) >= 8 && (a.endsWith(b) || b.endsWith(a)));
+
+const LINKS = /(?:https?:\/\/|www\.)[^\s<>"'“”،؛]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.])@\w{3,}|(?<![\w@.-])(?:[a-z0-9-]+\.)+(?:[a-z]{2,24}|[A-Z]{2,24})\b(?:\/[^\s<>"'“”،؛]*)?/giu;
+const isLink = (x) => {
+  if (/^(https?:\/\/|www\.)|@/i.test(x)) return true;
+  const labels = x.split('/')[0].split('.');
+  // "a.m." and "e.g." are not websites, and neither is a missing space after a full stop ("days.We").
+  return labels.some((l) => l.length > 1) && !/^[A-Z][a-z]/.test(labels.at(-1)) && !labels.every((l) => /^\d+$/.test(l));
+};
+const links = (s) => (s.match(LINKS) || []).filter(isLink).map((x) => x.toLowerCase().replace(/[.,;:!?)\]።፣؟،]+$/, '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, ''));
 
 export function clean(text) {
   return String(text || '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 // Returns '' when the text holds only details that stand in the sources, or the reason it does not.
-export function unsupported(text, sources, alsoAllowed = '') {
-  const src = sources.join('\n');
-  const have = new Set(numbers(src, true).flatMap((n) => [...n.any]));
-  for (const n of numbers(alsoAllowed, true)) for (const v of n.any) have.add(v);
-  const body = String(text).replace(/^\s*\d{1,2}[.)]\s+/gm, '');
+export function unsupported(text, sources) {
+  const src = plainDigits(sources.join('\n'));
+  const have = new Set(numbers(src, true).flatMap((n) => [...n.any])), phones = [...have].filter((v) => v.startsWith('tel')).map((v) => v.slice(3));
+  let body = plainDigits(String(text));
+  if ((body.match(/^\s*\d{1,2}[.)]\s+/gm) || []).length > 1) body = body.replace(/^\s*\d{1,2}[.)]\s+/gm, '');
   const linkText = links(src);
   for (const l of links(body)) if (!linkText.some((x) => x === l || x.startsWith(l + '/'))) return `link or address not in the facts: ${l}`;
-  const noLinks = body.replace(LINKS, ' ');
-  for (const n of numbers(noLinks)) if (![...n.any].some((v) => have.has(v))) return `number not in the facts: ${n.text}`;
-  for (const c of new Set(body.match(/\p{Sc}/gu) || [])) if (!src.includes(c)) return `currency not in the facts: ${c}`;
+  for (const n of numbers(body.replace(LINKS, (x) => (isLink(x) ? ' ¦ ' : x)))) {
+    if ([...n.any].some((v) => have.has(v) || (v.startsWith('tel') && phones.some((p) => samePhone(p, v.slice(3)))))) continue;
+    return `number not in the facts: ${n.text}`;
+  }
+  for (const [name, re] of CURRENCIES) if (re.test(body) && !re.test(src)) return `currency not in the facts: ${name}`;
+  for (const c of new Set(body.match(/\p{Sc}/gu) || [])) if (!src.includes(c) && !CURRENCIES.some(([, re]) => re.test(c) && re.test(src))) return `currency not in the facts: ${c}`;
   return '';
 }
 
 // The full check on one answer. `reply` is what the AI returned.
-export function checkAnswer(reply, facts, question, { allowQuestionNumbers }) {
+export function checkAnswer(reply, facts, shopName = '') {
   if (!reply || typeof reply.answer !== 'string' || !Array.isArray(reply.fact_ids)) return { ok: false, why: 'the AI reply had the wrong shape' };
   const text = clean(reply.answer);
   if (!text) return { ok: false, why: 'the answer was empty' };
@@ -96,6 +148,8 @@ export function checkAnswer(reply, facts, question, { allowQuestionNumbers }) {
   if (!used.length) return { ok: false, why: 'no fact was named' };
   if (used.some((f) => !f)) return { ok: false, why: 'it named a fact that does not exist' };
   if (/fact_\d+|visitor_question|shop_facts/i.test(text)) return { ok: false, why: 'it repeated its own instructions' };
-  const bad = unsupported(text, used.map((f) => `${f.topic}\n${f.body}`), allowQuestionNumbers ? question : '');
+  // The shop's name is taken out first, so "Cafe 21" does not count as a number.
+  const plain = shopName ? text.replaceAll(shopName, ' ') : text;
+  const bad = unsupported(plain, used.map((f) => `${f.topic}\n${f.body}`));
   return bad ? { ok: false, why: bad } : { ok: true, text, used };
 }

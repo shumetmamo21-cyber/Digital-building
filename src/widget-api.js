@@ -1,7 +1,7 @@
 // The addresses the chat box calls from a shop's website. They are open to the web, so each one is checked and limited.
 import { HttpError, json, readBody } from './http.js';
 import { randomToken, sha256 } from './crypto.js';
-import { ask, passToOwner } from './answer.js';
+import { ask, isDemo, passToOwner } from './answer.js';
 import { STRINGS, pickLang } from './lang.js';
 import { entitlement } from './plans.js';
 import { validEmail } from './auth.js';
@@ -79,14 +79,17 @@ export function widgetRoutes(app, router) {
     if (!q) throw new HttpError(400, 'Please type a question.');
     if ([...q].length > 500) throw new HttpError(413, 'Please make your question shorter.');
     let chat = chatOf(shop, b.chat), token = b.chat;
+    // A very long chat goes on in a new one, so nobody is locked out.
+    const contact = chat?.contact || null;
+    if (chat && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n >= 100) chat = null;
     if (!chat) {
       token = randomToken(24);
       const now = app.now();
-      const id = db.run('INSERT INTO chats(shop_id,token_hash,created_at,last_at) VALUES(?,?,?,?)', shop.id, sha256(token), now, now).lastInsertRowid;
+      const id = db.run('INSERT INTO chats(shop_id,token_hash,contact,created_at,last_at) VALUES(?,?,?,?,?)', shop.id, sha256(token), contact, now, now).lastInsertRowid;
       chat = db.get('SELECT * FROM chats WHERE id=?', id);
-    } else if (db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n >= 100) throw new HttpError(429, 'This chat is very long. Please start again later.');
+    }
     const r = await ask(app, shop, chat, q, pickLang(b.lang));
-    return json({ chat: token, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', canEmail: (r.status === 'passed' || r.status === 'partial') && !chat.contact });
+    return json({ chat: token, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', canEmail: (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });
   });
 
   // The open chat box looks here for replies from the shop's owner.
@@ -112,6 +115,7 @@ export function widgetRoutes(app, router) {
     const b = await body(ctx), chat = needChat(shop, b.chat);
     const email = String(b.email || '').trim().toLowerCase();
     if (!validEmail(email)) throw new HttpError(422, 'Please check that email address.');
+    if (isDemo(db, shop)) throw new HttpError(403, 'This is a made-up shop, so it keeps no addresses.');
     db.run('UPDATE chats SET contact=? WHERE id=?', email, chat.id);
     return json({ ok: true });
   });

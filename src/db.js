@@ -53,6 +53,11 @@ CREATE TABLE outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, to_addr TEXT NOT NULL,
 CREATE INDEX outbox_next ON outbox(status, next_at);
 CREATE TABLE events(id TEXT PRIMARY KEY, type TEXT NOT NULL, external_id TEXT, status TEXT NOT NULL DEFAULT 'waiting', attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE settings(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+`, `
+ALTER TABLE accounts ADD COLUMN checkout_at INTEGER;
+ALTER TABLE accounts ADD COLUMN warned_plan TEXT;
+-- A one-way code of each address that had its free trial, so that deleting an account doesn't give a new one.
+CREATE TABLE trials(hash TEXT PRIMARY KEY, at INTEGER NOT NULL);
 `];
 
 export function openDb(file) {

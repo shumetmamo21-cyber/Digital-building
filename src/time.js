@@ -10,6 +10,9 @@ export function validZone(tz) {
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; }
 }
 export const zones = () => ['UTC', ...Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC')];
+// Node lists a few zones under names that are no longer used.
+const NEW_NAMES = { 'Asia/Calcutta': 'Asia/Kolkata', 'Asia/Katmandu': 'Asia/Kathmandu', 'Asia/Rangoon': 'Asia/Yangon', 'Asia/Saigon': 'Asia/Ho Chi Minh City', 'Europe/Kiev': 'Europe/Kyiv', 'America/Buenos_Aires': 'America/Argentina/Buenos Aires', 'Africa/Asmera': 'Africa/Asmara', 'Atlantic/Faeroe': 'Atlantic/Faroe' };
+export const zoneName = (z) => (NEW_NAMES[z] || z).replace(/_/g, ' ');
 const parts = (ms, tz) => Object.fromEntries(fmt(tz).formatToParts(ms).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
 export function localParts(ms, tz) {
   const p = parts(ms, tz);

@@ -32,7 +32,8 @@ export function telegram(app) {
     if (data?.ok) return data.result;
     const code = data?.error_code || res.status;
     if (code === 429) throw new TelegramError('Telegram asked us to slow down.', { retryAfter: Number(data.parameters?.retry_after) || 30, temporary: true });
-    if (code >= 500 || !data?.description) throw new TelegramError('Telegram had a fault.', { temporary: true, sure: !!data?.description });
+    // After a fault, Telegram may still have posted it. It is never sent again by itself.
+    if (code >= 500 || !data?.description) throw new TelegramError('Telegram had a fault.', { temporary: true, sure: false });
     throw new TelegramError(plainReason(code, data.description));
   };
   return {
