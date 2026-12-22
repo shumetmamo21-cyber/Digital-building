@@ -38,7 +38,7 @@ export const GUIDES = {
     title: 'Plan your posts', about: 'What posts by itself, what does not, and what each status means.',
     body: () => html`<h2>Posts by itself</h2><p>Telegram channels and groups. Pick a day and time in your shop's time zone, and the post goes out within about a minute of it.</p>
 <h2>Not automatic yet</h2><ul>${Object.values(NETWORKS).map((n) => html`<li><b>${n.name}:</b> ${n.why}</li>`)}</ul><p>For these you can add a reminder. We email you the text when it is time, and you post it by hand. We never mark such a post as posted.</p>
-<h2>What each status means</h2><ul><li><b>Posted:</b> Telegram confirmed it.</li><li><b>Not posted:</b> it was refused. You see why, and can try again.</li><li><b>Check this one:</b> Telegram didn't answer in time, so the post may or may not be there. Look in your channel before you try again.</li><li><b>Missed:</b> our service was down for more than six hours after the planned time, so we held the post back.</li></ul>
+<h2>What each status means</h2><ul><li><b>Posted:</b> Telegram confirmed it.</li><li><b>Not posted:</b> it was refused. You see why, and can try again.</li><li><b>Check this one:</b> Telegram didn't answer in time or had a fault, so the post may or may not be there. Look in your channel before you try again.</li><li><b>Missed:</b> our service was down for more than six hours after the planned time, so we held the post back.</li></ul>
 <h2>Limits</h2><p>Text can be 4,096 characters, or 1,024 with a photo. Photos can be JPG, PNG or WebP, up to 8 MB.</p>`,
   },
   plans: {

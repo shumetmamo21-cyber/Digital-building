@@ -1,6 +1,7 @@
 // Each of these was found in a strict review of the first version. They stay here so none of them comes back.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import { scriptedAi, startApp } from './helpers.js';
 
 const DAY = 86400000, PW = 'correct horse battery';
@@ -70,4 +71,7 @@ test('deleting a chat takes its open question along, unless someone else asked i
 });
 test('email goes on after the database was busy once', async (t) => {
   const s = await setup(t), get = s.db.get; s.db.get = () => { throw new Error('busy'); }; await assert.rejects(s.app.mailer.flush()); s.db.get = get; s.app.mail({ to: 'x@example.com', subject: 's', body: 'b' }); await s.app.mailer.flush(); assert.equal(s.db.get('SELECT status FROM outbox').status, 'sent');
+});
+test('the app stops even when a browser holds an unused connection open', async () => {
+  const s = await startApp(), c = net.connect(s.config.port, '127.0.0.1'); c.on('error', () => {}); await new Promise((r) => c.once('connect', r)); const from = Date.now(); await s.stop(); assert.ok(Date.now() - from < 8000);
 });

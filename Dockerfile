@@ -5,6 +5,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY server.js ./
 COPY src ./src
 COPY public ./public
+COPY eval ./eval
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000
 # Everything that must be kept is in /data. Attach a permanent volume there.
 RUN mkdir -p /data

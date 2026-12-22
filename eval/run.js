@@ -43,12 +43,14 @@ export async function run({ env = process.env, ai, times = 1, print = console.lo
     }
   }));
   const right = results.filter((x) => !x.wrong.length).length, unsafe = results.filter((x) => x.wrong.some((w) => w.unsafe)).length, down = results.filter((x) => x.r.reason === 'ai_down').length;
+  // A problem is a wrong answer or a careful miss, in words the owner can read.
+  const problems = results.filter((y) => y.wrong.length).map((x) => ({ unsafe: x.wrong.some((w) => w.unsafe), q: x.c.q, why: x.wrong.map((w) => w.why).join('; '), said: x.r.text }));
   for (const x of results.filter((y) => y.wrong.length)) print(`${x.wrong.some((w) => w.unsafe) ? 'WRONG  ' : 'MISSED '} ${x.c.q}\n        ${x.wrong.map((w) => w.why).join('; ')}\n        It said: ${x.r.text.replace(/\n+/g, ' ')}`);
   const cost = (db.get('SELECT sum(cost_micro) n FROM spend')?.n || 0) / 1e6;
   print(`\nAI: ${app.ai.name}${app.ai.name === 'standin' ? ' (word matching, not a real AI: this only checks that the test itself runs)' : `, ${config.ai.model}`}`);
   print(`${right} of ${results.length} right. ${unsafe} told the visitor something wrong. ${results.length - right - unsafe} were careful misses. ${down} had no AI reply. Cost: about $${cost.toFixed(3)}.`);
   db.close();
-  return { right, unsafe, total: results.length, down, cost, results };
+  return { model: app.ai.name === 'standin' ? '' : config.ai.model, right, unsafe, total: results.length, down, cost, problems, results };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {

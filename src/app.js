@@ -108,7 +108,10 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.close = async () => {
     if (app.closed) return;
     app.stopJobs?.();
+    // Browsers can hold a connection open without using it. Running requests get five seconds, then everything is closed.
+    const force = setTimeout(() => app.server.closeAllConnections(), 5000);
     await new Promise((r) => { app.server.close(r); app.server.closeIdleConnections(); });
+    clearTimeout(force);
     app.closed = true;
     await app.mailer.flush().catch(() => {});
     db.close();

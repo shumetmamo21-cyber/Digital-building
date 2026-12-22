@@ -152,9 +152,10 @@ test('the admin page is for the admin alone', async (t) => {
   const s = await startApp(); t.after(s.stop);
   const o = await s.owner(), boss = await s.owner('boss@example.com', { shop: 'Boss', website: '' });
   for (const p of ['/admin']) { assert.equal((await o.get(p)).status, 404); assert.equal((await s.browser().get(p)).status, 404); }
-  for (const p of ['/admin/test-ai', '/admin/test-mail', '/admin/polar', '/admin/backup']) assert.equal((await o.post(p, { password: PW })).status, 404);
+  for (const p of ['/admin/test-ai', '/admin/test-mail', '/admin/accuracy', '/admin/polar', '/admin/backup']) assert.equal((await o.post(p, { password: PW })).status, 404);
   const r = await boss.get('/admin'); assert.equal(r.status, 200); assert.match(r.html, /owner@example\.com/); assert.match(r.html, /stand-in is on/);
   assert.equal((await boss.post('/admin/test-ai')).status, 200); await boss.post('/admin/test-mail'); assert.equal((await s.mails()).at(-1).subject, 'Melsi test email');
+  await boss.post('/admin/accuracy'); await s.app.accuracyTest; const acc = (await boss.get('/admin')).html; assert.match(acc, /of \d+ right/); assert.match(acc, /says nothing about accuracy/); assert.ok(!/undefined|NaN/.test(acc)); assert.equal(s.db.get('SELECT count(*) n FROM shops').n, 3, 'the test never touches real shops');
   assert.match((await boss.post('/admin/backup', { password: 'no' })).html, /not right/); const f = await boss.post('/admin/backup', { password: PW }); assert.match(f.html, /^SQLite format 3/);
 });
 test('public pages and safe headers', async (t) => {

@@ -1,0 +1,50 @@
+# Melsi (working name)
+
+An app for small shops, sold by the month.
+
+- **Answers:** a chat box for any website, added with one line. It answers from the shop's own facts, in the visitor's language. What it doesn't know goes to the shop's owner.
+- **Posts:** a planner that posts to Telegram by itself, and emails a reminder for the other networks.
+
+**Start here:** [LAUNCH.md](LAUNCH.md) has your steps and costs. [PROGRESS.md](PROGRESS.md) says what works, what was tested, and what was not.
+
+## Run it on a computer
+
+You need Node 22.13 or newer.
+
+```
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. With no settings, a stand-in replaces the AI and emails are written to the screen.
+
+| Command | What it does |
+|---|---|
+| `npm test` | All automatic tests, about a minute |
+| `npm run test:browser` | The same app in real Chrome and Safari engines, on desktop and phone sizes. Run `npx playwright install` once first. |
+| `npm run eval` | The accuracy test. With a real AI key it costs a few cents. |
+
+GitHub runs the first two, and builds the container, at every change.
+
+## How an answer is made
+
+1. The AI gets the shop's facts and the question, and must name the facts it used.
+2. Plain code checks that each number, time, price, currency, phone number and link in the answer stands in those facts.
+3. The AI checks the answer against the facts a second time.
+4. If any step fails, the visitor is told that the question went to the shop, and the owner gets it.
+
+This makes wrong answers rare, not impossible.
+
+## Where things are
+
+| Folder | What |
+|---|---|
+| `src/answer.js`, `src/guard.js`, `src/ai/` | Answers and their checks |
+| `src/posts.js`, `src/telegram.js` | The post planner |
+| `src/billing.js`, `src/plans.js` | Plans and Polar |
+| `src/pages/` | All pages, guides, terms and privacy |
+| `public/widget.js` | The chat box |
+| `eval/` | The accuracy questions |
+| `test/`, `test-browser/` | Tests |
+
+All data is in one SQLite file in `DATA_DIR`. Settings are listed in `.env.example`. The only package it runs on is Anthropic's.
