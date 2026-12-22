@@ -1,0 +1,134 @@
+// The addresses the chat box calls from a shop's website. They are open to the web, so each one is checked and limited.
+import { HttpError, json, readBody } from './http.js';
+import { randomToken, sha256 } from './crypto.js';
+import { ask, passToOwner } from './answer.js';
+import { STRINGS, pickLang } from './lang.js';
+import { entitlement } from './plans.js';
+import { validEmail } from './auth.js';
+
+const MINUTE = 60000, HOUR = 60 * MINUTE;
+const hostOf = (origin) => { try { const u = new URL(origin); return /^https?:$/.test(u.protocol) ? u.hostname.toLowerCase() : ''; } catch { return ''; } };
+export function originAllowed(app, shop, origin) {
+  if (!origin) return false;
+  if (origin === new URL(app.config.baseUrl).origin) return true;
+  const host = hostOf(origin);
+  if (!host) return false;
+  if (!app.config.production && (host === 'localhost' || host === '127.0.0.1')) return true;
+  return JSON.parse(shop.domains).some((d) => host === d || host === `www.${d}`);
+}
+export const inkFor = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0555 ? '#ffffff' : '#12151c';
+};
+
+export function widgetRoutes(app, router) {
+  const { db, limiter } = app;
+  const open = (ctx) => {
+    const shop = db.get('SELECT * FROM shops WHERE key=?', ctx.params.key);
+    if (!shop) throw new HttpError(404, 'This chat does not exist.');
+    const origin = ctx.req.headers.origin;
+    // A page on our own site sends no Origin header with a GET, so the browser's own "same-origin" mark is accepted there.
+    const ours = !origin && ctx.method === 'GET' && ctx.req.headers['sec-fetch-site'] === 'same-origin';
+    if (!ours && !originAllowed(app, shop, origin)) throw new HttpError(403, 'This website is not on the shop’s list. The shop can add it under Settings.');
+    if (origin) ctx.extraHeaders = { 'access-control-allow-origin': origin, vary: 'Origin' };
+    return shop;
+  };
+  const body = async (ctx) => {
+    try {
+      const b = JSON.parse((await readBody(ctx.req, 8192)).toString('utf8'));
+      if (!b || typeof b !== 'object') throw 0;
+      return b;
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(400, 'That request could not be read.');
+    }
+  };
+  const chatOf = (shop, token) => (typeof token === 'string' && token ? db.get('SELECT * FROM chats WHERE token_hash=? AND shop_id=?', sha256(token), shop.id) : null);
+  const needChat = (shop, token) => { const c = chatOf(shop, token); if (!c) throw new HttpError(404, 'That chat has ended.'); return c; };
+  const limited = (ctx, shop, what, max, ms) => { if (!limiter.ok(`${what}:${shop.id}:${ctx.ip}`, max, ms)) throw new HttpError(429, 'Please wait a minute, then try again.'); };
+
+  router.add('OPTIONS', '/w/v1/:key/:any', (ctx) => {
+    open(ctx);
+    return { status: 204, headers: { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' }, body: '' };
+  });
+
+  router.get('/w/v1/:key/config', (ctx) => {
+    const shop = open(ctx), now = app.now();
+    limited(ctx, shop, 'config', 120, MINUTE);
+    const origin = ctx.req.headers.origin;
+    if (origin && origin !== new URL(app.config.baseUrl).origin && (shop.seen_origin !== origin || now - (shop.seen_at || 0) > 5 * MINUTE)) db.run('UPDATE shops SET seen_at=?, seen_origin=? WHERE id=?', now, origin.slice(0, 200), shop.id);
+    const lang = pickLang(shop.language === 'auto' ? ctx.query.get('lang') : shop.language);
+    const plan = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), now);
+    const s = { ...STRINGS[lang] };
+    return json({
+      name: shop.name, on: !!shop.chat_on, color: shop.color, ink: inkFor(shop.color), side: shop.side, lang, rtl: lang === 'ar',
+      welcome: shop.welcome || s.welcome, suggestions: JSON.parse(shop.suggestions), text: s,
+      badge: plan.hideBadge && !shop.show_badge ? null : { label: app.config.appName, url: app.config.baseUrl },
+    });
+  });
+
+  router.post('/w/v1/:key/ask', async (ctx) => {
+    const shop = open(ctx);
+    if (!shop.chat_on) throw new HttpError(403, 'This chat is closed right now.');
+    limited(ctx, shop, 'ask', 12, MINUTE);
+    limited(ctx, shop, 'ask-hour', 80, HOUR);
+    if (!limiter.ok(`shop:${shop.id}`, 240, MINUTE)) throw new HttpError(429, 'Please wait a minute, then try again.');
+    const b = await body(ctx);
+    const q = typeof b.question === 'string' ? b.question.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
+    if (!q) throw new HttpError(400, 'Please type a question.');
+    if ([...q].length > 500) throw new HttpError(413, 'Please make your question shorter.');
+    let chat = chatOf(shop, b.chat), token = b.chat;
+    if (!chat) {
+      token = randomToken(24);
+      const now = app.now();
+      const id = db.run('INSERT INTO chats(shop_id,token_hash,created_at,last_at) VALUES(?,?,?,?)', shop.id, sha256(token), now, now).lastInsertRowid;
+      chat = db.get('SELECT * FROM chats WHERE id=?', id);
+    } else if (db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n >= 100) throw new HttpError(429, 'This chat is very long. Please start again later.');
+    const r = await ask(app, shop, chat, q, pickLang(b.lang));
+    return json({ chat: token, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', canEmail: (r.status === 'passed' || r.status === 'partial') && !chat.contact });
+  });
+
+  // The open chat box looks here for replies from the shop's owner.
+  router.post('/w/v1/:key/updates', async (ctx) => {
+    const shop = open(ctx);
+    limited(ctx, shop, 'updates', 40, MINUTE);
+    const b = await body(ctx), chat = needChat(shop, b.chat);
+    const after = Number.isInteger(b.after) ? b.after : 0;
+    return json({ messages: db.all("SELECT id, body FROM messages WHERE chat_id=? AND role='owner' AND id>? ORDER BY id LIMIT 20", chat.id, after) });
+  });
+
+  // Gives a returning visitor their own chat back, on the same device only.
+  router.post('/w/v1/:key/history', async (ctx) => {
+    const shop = open(ctx);
+    limited(ctx, shop, 'history', 30, MINUTE);
+    const chat = needChat(shop, (await body(ctx)).chat);
+    return json({ messages: db.all('SELECT id, role, body, status, helpful FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 40', chat.id).reverse(), contact: !!chat.contact });
+  });
+
+  router.post('/w/v1/:key/contact', async (ctx) => {
+    const shop = open(ctx);
+    limited(ctx, shop, 'contact', 10, HOUR);
+    const b = await body(ctx), chat = needChat(shop, b.chat);
+    const email = String(b.email || '').trim().toLowerCase();
+    if (!validEmail(email)) throw new HttpError(422, 'Please check that email address.');
+    db.run('UPDATE chats SET contact=? WHERE id=?', email, chat.id);
+    return json({ ok: true });
+  });
+
+  router.post('/w/v1/:key/rate', async (ctx) => {
+    const shop = open(ctx);
+    limited(ctx, shop, 'rate', 30, HOUR);
+    const b = await body(ctx), chat = needChat(shop, b.chat);
+    const m = Number.isInteger(b.id) ? db.get("SELECT * FROM messages WHERE id=? AND chat_id=? AND role='bot' AND status IN ('answered','partial')", b.id, chat.id) : null;
+    if (!m) throw new HttpError(404, 'That answer is not here.');
+    if (m.helpful === null) {
+      db.run('UPDATE messages SET helpful=? WHERE id=?', b.helpful ? 1 : 0, m.id);
+      if (!b.helpful) {
+        const q = db.get("SELECT body FROM messages WHERE chat_id=? AND role='visitor' AND id<? ORDER BY id DESC LIMIT 1", chat.id, m.id);
+        if (q) passToOwner(app, shop, chat, q.body, 'wrong', { wrongAnswer: m.body });
+      }
+    }
+    return json({ ok: true });
+  });
+}

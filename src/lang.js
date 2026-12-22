@@ -1,0 +1,115 @@
+// The chat box's own words, and a careful guess at which language a visitor writes in.
+// The AI writes answers in any language. These set lines exist in eight, and English covers the rest.
+// Amharic (am) and Afaan Oromo (om) still need a check by a native speaker.
+export const STRINGS = {
+  en: {
+    name: 'English', open: 'Ask a question', close: 'Close chat', placeholder: 'Type your question', send: 'Send', welcome: 'Hello. What would you like to know?',
+    passed: "I don't know that one, so I've passed your question to the shop.", partial: "I've passed the rest of your question to the shop.",
+    contactAsk: 'Want the reply by email?', contactLabel: 'Your email address', contactSend: 'Save', contactThanks: 'Thanks. The shop can now email you the reply.', contactBad: 'Please check that email address.',
+    reply: 'Reply from the shop', greeting: 'Hello. Ask me anything about the shop.', thanks: "You're welcome.",
+    helpful: 'Was this right?', yes: 'Yes', no: 'No', noted: "Thanks. I've told the shop to check it.", notedYes: 'Thanks.',
+    error: "That didn't go through. Please try again.", slow: 'Please wait a minute, then ask again.', long: 'Please make your question shorter.', off: 'This chat is closed right now.',
+    ai: "Automatic answers from the shop's own information. They can be wrong.", thinking: 'Looking it up',
+  },
+  am: {
+    name: 'አማርኛ', open: 'ጥያቄ ይጠይቁ', close: 'ውይይቱን ዝጋ', placeholder: 'ጥያቄዎን ይጻፉ', send: 'ላክ', welcome: 'ሰላም። ምን ማወቅ ይፈልጋሉ?',
+    passed: 'ይህን አላውቅም፤ ስለዚህ ጥያቄዎን ለሱቁ አስተላልፌአለሁ።', partial: 'የቀረውን ጥያቄዎን ለሱቁ አስተላልፌአለሁ።',
+    contactAsk: 'መልሱን በኢሜይል ይፈልጋሉ?', contactLabel: 'የኢሜይል አድራሻዎ', contactSend: 'አስቀምጥ', contactThanks: 'እናመሰግናለን። ሱቁ መልሱን በኢሜይል ሊልክልዎ ይችላል።', contactBad: 'እባክዎ የኢሜይል አድራሻውን ያረጋግጡ።',
+    reply: 'ከሱቁ የተሰጠ መልስ', greeting: 'ሰላም። ስለ ሱቁ ማንኛውንም ነገር ይጠይቁኝ።', thanks: 'ምንም አይደለም።',
+    helpful: 'ይህ ትክክል ነበር?', yes: 'አዎ', no: 'አይ', noted: 'እናመሰግናለን። ሱቁ እንዲያረጋግጠው ነግሬአለሁ።', notedYes: 'እናመሰግናለን።',
+    error: 'አልተላከም። እባክዎ እንደገና ይሞክሩ።', slow: 'እባክዎ አንድ ደቂቃ ይጠብቁና እንደገና ይጠይቁ።', long: 'እባክዎ ጥያቄዎን ያሳጥሩ።', off: 'ይህ ውይይት አሁን ዝግ ነው።',
+    ai: 'ከሱቁ መረጃ የሚሰጡ አውቶማቲክ መልሶች ናቸው። ሊሳሳቱ ይችላሉ።', thinking: 'በመፈለግ ላይ',
+  },
+  om: {
+    name: 'Afaan Oromoo', open: 'Gaaffii gaafadhaa', close: 'Haasaa cufi', placeholder: 'Gaaffii keessan barreessaa', send: 'Ergi', welcome: 'Akkam. Maal beekuu barbaaddu?',
+    passed: "Kana hin beeku, kanaaf gaaffii keessan suuqichaaf dabarseera.", partial: 'Gaaffii keessan isa hafe suuqichaaf dabarseera.',
+    contactAsk: 'Deebii imeeliin barbaadduu?', contactLabel: 'Teessoo imeelii keessan', contactSend: "Olkaa'i", contactThanks: 'Galatoomaa. Suuqichi deebii imeeliin isiniif erguu dandaʼa.', contactBad: 'Maaloo teessoo imeelii mirkaneessaa.',
+    reply: 'Deebii suuqichaa', greeting: 'Akkam. Waaʼee suuqichaa waan barbaaddan na gaafadhaa.', thanks: 'Rakkoo hin qabu.',
+    helpful: 'Kun sirriidhaa?', yes: 'Eeyyee', no: 'Lakki', noted: 'Galatoomaa. Akka mirkaneessuuf suuqichatti himeera.', notedYes: 'Galatoomaa.',
+    error: 'Hin ergamne. Maaloo irra deebiʼaa yaalaa.', slow: 'Maaloo daqiiqaa tokko eegaatii irra deebiʼaa gaafadhaa.', long: 'Maaloo gaaffii keessan gabaabsaa.', off: 'Haasaan kun amma cufaadha.',
+    ai: "Deebiiwwan ofumaan odeeffannoo suuqichaa irraa kennaman. Dogoggora qabaachuu dandaʼu.", thinking: 'Barbaadaa jira',
+  },
+  es: {
+    name: 'Español', open: 'Haz una pregunta', close: 'Cerrar el chat', placeholder: 'Escribe tu pregunta', send: 'Enviar', welcome: 'Hola. ¿Qué te gustaría saber?',
+    passed: 'Eso no lo sé, así que he pasado tu pregunta a la tienda.', partial: 'He pasado el resto de tu pregunta a la tienda.',
+    contactAsk: '¿Quieres la respuesta por correo?', contactLabel: 'Tu correo electrónico', contactSend: 'Guardar', contactThanks: 'Gracias. La tienda ya puede enviarte la respuesta por correo.', contactBad: 'Revisa ese correo electrónico, por favor.',
+    reply: 'Respuesta de la tienda', greeting: 'Hola. Pregúntame lo que quieras sobre la tienda.', thanks: 'De nada.',
+    helpful: '¿Es correcto?', yes: 'Sí', no: 'No', noted: 'Gracias. He avisado a la tienda para que lo revise.', notedYes: 'Gracias.',
+    error: 'No se ha enviado. Inténtalo de nuevo.', slow: 'Espera un minuto y vuelve a preguntar.', long: 'Acorta un poco tu pregunta, por favor.', off: 'Este chat está cerrado ahora.',
+    ai: 'Respuestas automáticas con la información de la tienda. Pueden contener errores.', thinking: 'Buscando',
+  },
+  fr: {
+    name: 'Français', open: 'Poser une question', close: 'Fermer le chat', placeholder: 'Écrivez votre question', send: 'Envoyer', welcome: 'Bonjour. Que souhaitez-vous savoir ?',
+    passed: 'Je ne connais pas la réponse, alors j’ai transmis votre question à la boutique.', partial: 'J’ai transmis le reste de votre question à la boutique.',
+    contactAsk: 'Voulez-vous la réponse par e-mail ?', contactLabel: 'Votre adresse e-mail', contactSend: 'Enregistrer', contactThanks: 'Merci. La boutique peut maintenant vous répondre par e-mail.', contactBad: 'Vérifiez cette adresse e-mail, s’il vous plaît.',
+    reply: 'Réponse de la boutique', greeting: 'Bonjour. Posez-moi vos questions sur la boutique.', thanks: 'Je vous en prie.',
+    helpful: 'Est-ce exact ?', yes: 'Oui', no: 'Non', noted: 'Merci. J’ai demandé à la boutique de vérifier.', notedYes: 'Merci.',
+    error: 'L’envoi a échoué. Veuillez réessayer.', slow: 'Attendez une minute, puis reposez votre question.', long: 'Raccourcissez votre question, s’il vous plaît.', off: 'Ce chat est fermé pour le moment.',
+    ai: 'Réponses automatiques à partir des informations de la boutique. Elles peuvent contenir des erreurs.', thinking: 'Recherche en cours',
+  },
+  pt: {
+    name: 'Português', open: 'Faça uma pergunta', close: 'Fechar o chat', placeholder: 'Escreva a sua pergunta', send: 'Enviar', welcome: 'Olá. O que gostaria de saber?',
+    passed: 'Essa eu não sei, por isso passei a sua pergunta à loja.', partial: 'Passei o resto da sua pergunta à loja.',
+    contactAsk: 'Quer a resposta por e-mail?', contactLabel: 'O seu e-mail', contactSend: 'Guardar', contactThanks: 'Obrigado. A loja já pode enviar a resposta por e-mail.', contactBad: 'Verifique esse e-mail, por favor.',
+    reply: 'Resposta da loja', greeting: 'Olá. Pergunte o que quiser sobre a loja.', thanks: 'De nada.',
+    helpful: 'Está certo?', yes: 'Sim', no: 'Não', noted: 'Obrigado. Pedi à loja para verificar.', notedYes: 'Obrigado.',
+    error: 'Não foi enviado. Tente novamente.', slow: 'Espere um minuto e pergunte de novo.', long: 'Encurte a sua pergunta, por favor.', off: 'Este chat está fechado agora.',
+    ai: 'Respostas automáticas com as informações da loja. Podem conter erros.', thinking: 'A procurar',
+  },
+  de: {
+    name: 'Deutsch', open: 'Frage stellen', close: 'Chat schließen', placeholder: 'Schreiben Sie Ihre Frage', send: 'Senden', welcome: 'Hallo. Was möchten Sie wissen?',
+    passed: 'Das weiß ich nicht, deshalb habe ich Ihre Frage an den Shop weitergegeben.', partial: 'Den Rest Ihrer Frage habe ich an den Shop weitergegeben.',
+    contactAsk: 'Möchten Sie die Antwort per E-Mail?', contactLabel: 'Ihre E-Mail-Adresse', contactSend: 'Speichern', contactThanks: 'Danke. Der Shop kann Ihnen die Antwort jetzt per E-Mail schicken.', contactBad: 'Bitte prüfen Sie die E-Mail-Adresse.',
+    reply: 'Antwort vom Shop', greeting: 'Hallo. Fragen Sie mich alles über den Shop.', thanks: 'Gern geschehen.',
+    helpful: 'War das richtig?', yes: 'Ja', no: 'Nein', noted: 'Danke. Ich habe den Shop gebeten, das zu prüfen.', notedYes: 'Danke.',
+    error: 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.', slow: 'Bitte warten Sie eine Minute und fragen Sie dann noch einmal.', long: 'Bitte kürzen Sie Ihre Frage.', off: 'Dieser Chat ist gerade geschlossen.',
+    ai: 'Automatische Antworten aus den Angaben des Shops. Sie können Fehler enthalten.', thinking: 'Ich sehe nach',
+  },
+  ar: {
+    name: 'العربية', open: 'اطرح سؤالاً', close: 'إغلاق المحادثة', placeholder: 'اكتب سؤالك', send: 'إرسال', welcome: 'مرحباً. ماذا تود أن تعرف؟',
+    passed: 'لا أعرف الإجابة، لذلك أرسلت سؤالك إلى المتجر.', partial: 'أرسلت بقية سؤالك إلى المتجر.',
+    contactAsk: 'هل تريد الرد عبر البريد الإلكتروني؟', contactLabel: 'بريدك الإلكتروني', contactSend: 'حفظ', contactThanks: 'شكراً. يمكن للمتجر الآن إرسال الرد إلى بريدك.', contactBad: 'يرجى التحقق من البريد الإلكتروني.',
+    reply: 'رد من المتجر', greeting: 'مرحباً. اسألني أي شيء عن المتجر.', thanks: 'على الرحب والسعة.',
+    helpful: 'هل هذا صحيح؟', yes: 'نعم', no: 'لا', noted: 'شكراً. طلبت من المتجر التحقق من ذلك.', notedYes: 'شكراً.',
+    error: 'لم يتم الإرسال. يرجى المحاولة مرة أخرى.', slow: 'يرجى الانتظار دقيقة ثم اسأل مرة أخرى.', long: 'يرجى اختصار سؤالك.', off: 'هذه المحادثة مغلقة الآن.',
+    ai: 'إجابات آلية من معلومات المتجر. قد تحتوي على أخطاء.', thinking: 'جارٍ البحث',
+  },
+};
+export const LANGS = Object.keys(STRINGS);
+export const pickLang = (...wants) => {
+  for (const w of wants) {
+    const code = String(w || '').toLowerCase().split(/[-_]/)[0];
+    if (LANGS.includes(code)) return code;
+  }
+  return 'en';
+};
+export const t = (lang, key) => (STRINGS[lang] || STRINGS.en)[key];
+
+const HINTS = {
+  om: 'akkam meeqa meeshaa maaloo galatoomaa geejjiba geejjibni eessa yoom maali maal qabdu qabduu suuqii kaffaltii dandaa dandaʼa kennaa jirtu jirtuu saʼaatii gatii gatiin nan ni fi keessan keessa hojii deebisuu naaf isin',
+  es: 'hola cuánto cuanto cuesta dónde donde qué cómo puedo tienen envío envio gracias horario abren está están una para los las devolver precio hacen usted',
+  fr: 'bonjour combien où quand est-ce livraison vous avez puis-je merci quels quelle sont les des une pour horaires ouvert retour prix livrez avez',
+  pt: 'olá ola quanto custa onde vocês voces têm posso entrega obrigado obrigada horário uma para não são fazem devolver preço abrem',
+  de: 'hallo wie viel wieviel kostet wo wann kann ich haben sie lieferung danke öffnungszeiten eine der die das für und ist gibt liefern preis nicht',
+  en: 'hello hi how much where when what do you can i have the is are delivery thanks open price return ship does which long cost for my',
+};
+const sets = Object.fromEntries(Object.entries(HINTS).map(([k, v]) => [k, new Set(v.split(' '))]));
+// Returns a language code, or '' when it can't tell.
+export function guessLang(text) {
+  const count = (re) => (text.match(re) || []).length;
+  if (count(/\p{Script=Ethiopic}/gu) >= 2) return 'am';
+  if (count(/\p{Script=Arabic}/gu) >= 2) return 'ar';
+  const words = text.toLowerCase().replace(/[’']/g, 'ʼ').match(/[\p{L}\p{M}ʼ-]+/gu) || [];
+  let best = '', top = 0, tie = false;
+  for (const [lang, set] of Object.entries(sets)) {
+    const n = words.filter((w) => set.has(w) || set.has(w.replace(/ʼ/g, ''))).length;
+    if (n > top) { best = lang; top = n; tie = false; } else if (n === top) tie = true;
+  }
+  return top >= 1 && !tie ? best : '';
+}
+export const script = (text) => {
+  const n = (re) => (text.match(re) || []).length;
+  const all = { ethiopic: n(/\p{Script=Ethiopic}/gu), arabic: n(/\p{Script=Arabic}/gu), latin: n(/\p{Script=Latin}/gu), cyrillic: n(/\p{Script=Cyrillic}/gu), han: n(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu) };
+  const [k, v] = Object.entries(all).sort((a, b) => b[1] - a[1])[0];
+  return v ? k : '';
+};

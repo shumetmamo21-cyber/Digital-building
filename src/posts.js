@@ -1,0 +1,170 @@
+// The post planner. Its first rule: never say a post went out unless the network said so.
+import fs from 'node:fs';
+import path from 'node:path';
+import { decrypt, randomToken } from './crypto.js';
+import { TelegramError } from './telegram.js';
+import { take, giveBack } from './usage.js';
+
+export const TEXT_MAX = 4096, CAPTION_MAX = 1024;
+export const LATE = 6 * 3600000;
+// Telegram counts a character outside the basic plane, such as most emoji, as two.
+export const lengthOf = (s) => s.length;
+export const NETWORKS = {
+  facebook: { name: 'Facebook', why: 'Facebook has to review an app before it may post for other people.' },
+  instagram: { name: 'Instagram', why: 'Instagram needs the same review as Facebook, and a business account.' },
+  linkedin: { name: 'LinkedIn', why: 'LinkedIn has to approve an app before it may post to company pages.' },
+  tiktok: { name: 'TikTok', why: 'TikTok has to audit an app before its posts can be public.' },
+  x: { name: 'X', why: 'X charges for each post an app makes.' },
+  whatsapp: { name: 'WhatsApp', why: 'WhatsApp has no official way to post to a status or channel for you.' },
+};
+export const STATUS = {
+  draft: 'Draft', planned: 'Planned', sending: 'Sending', sent: 'Posted', reminded: 'Reminder emailed', partly: 'Partly posted', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed',
+};
+const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+export function photoType(buf) {
+  if (buf.length > 12 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.length > 12 && buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
+  if (buf.length > 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return '';
+}
+
+export function planner(app) {
+  const { db, config } = app;
+  const dir = (shopId) => path.join(config.dataDir, 'photos', String(shopId));
+  const photoPath = (shopId, name) => (/^[\w-]{10,60}\.(jpg|png|webp)$/.test(name || '') ? path.join(dir(shopId), name) : null);
+  const typeOf = (name) => Object.keys(TYPES).find((t) => TYPES[t] === name.split('.').pop());
+  const settle = (postId) => {
+    const all = db.all('SELECT status FROM targets WHERE post_id=?', postId).map((t) => t.status);
+    const has = (s) => all.includes(s);
+    const status = has('waiting') || has('sending') ? 'planned' : has('unsure') ? 'unsure' : all.every((s) => s === 'sent') ? 'sent' : all.every((s) => s === 'reminded') ? 'reminded' : all.every((s) => s === 'sent' || s === 'reminded') ? 'sent' : has('sent') || has('reminded') ? 'partly' : has('missed') ? 'missed' : 'failed';
+    db.run('UPDATE posts SET status=?, updated_at=? WHERE id=?', status, app.now(), postId);
+    return status;
+  };
+  const self = {
+    savePhoto(shopId, buf) {
+      const type = photoType(buf);
+      if (!type) return null;
+      fs.mkdirSync(dir(shopId), { recursive: true });
+      const name = `${randomToken(16)}.${TYPES[type]}`;
+      fs.writeFileSync(path.join(dir(shopId), name), buf, { mode: 0o600 });
+      return name;
+    },
+    readPhoto(shopId, name) {
+      const p = photoPath(shopId, name);
+      if (!p || !fs.existsSync(p)) return null;
+      return { data: fs.readFileSync(p), type: typeOf(name), name };
+    },
+    dropPhoto(shopId, name) {
+      const p = photoPath(shopId, name);
+      if (p && !db.get('SELECT 1 FROM posts WHERE shop_id=? AND photo=?', shopId, name)) fs.rmSync(p, { force: true });
+    },
+    dropShopPhotos: (shopId) => fs.rmSync(dir(Number(shopId)), { recursive: true, force: true }),
+
+    problems({ text, photo, channels, due }) {
+      const out = [];
+      if (!text && !photo) out.push('Write some text or add a photo.');
+      const max = photo ? CAPTION_MAX : TEXT_MAX;
+      if (lengthOf(text) > max) out.push(`The text is ${lengthOf(text) - max} characters too long. ${photo ? 'With a photo, Telegram allows 1,024' : 'Telegram allows 4,096'}.`);
+      if (due !== undefined) {
+        if (due === null) out.push('That day or time does not exist. Please pick another.');
+        else if (due < app.now() - 60000) out.push('That time has passed. Pick a later one.');
+        else if (due > app.now() + 366 * 86400000) out.push('Pick a time within the next year.');
+        if (!channels.length) out.push('Pick at least one place to post.');
+      }
+      return out;
+    },
+    save(shop, id, { text, photo, channels, due }) {
+      const now = app.now();
+      return db.tx(() => {
+        const old = id ? db.get('SELECT * FROM posts WHERE id=? AND shop_id=?', id, shop.id) : null;
+        if (id && !old) return null;
+        if (old && !['draft', 'planned'].includes(old.status)) return null;
+        if (old && db.get("SELECT 1 FROM targets WHERE post_id=? AND (status!='waiting' OR attempts>0)", old.id)) return null;
+        const status = due === undefined ? 'draft' : 'planned';
+        if (old) db.run('UPDATE posts SET body=?, photo=?, status=?, due_at=?, updated_at=? WHERE id=?', text, photo, status, due ?? null, now, old.id);
+        else id = Number(db.run('INSERT INTO posts(shop_id,body,photo,status,due_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)', shop.id, text, photo, status, due ?? null, now, now).lastInsertRowid);
+        db.run('DELETE FROM targets WHERE post_id=?', id);
+        for (const c of channels) db.run('INSERT INTO targets(post_id,channel_id,next_at) SELECT ?, id, ? FROM channels WHERE id=? AND shop_id=?', id, due ?? null, c, shop.id);
+        if (old?.photo && old.photo !== photo) self.dropPhoto(shop.id, old.photo);
+        return id;
+      });
+    },
+    remove(shop, id) {
+      const p = db.get('SELECT * FROM posts WHERE id=? AND shop_id=?', id, shop.id);
+      if (!p || db.get("SELECT 1 FROM targets WHERE post_id=? AND status='sending'", id)) return false;
+      db.run('DELETE FROM posts WHERE id=?', id);
+      if (p.photo) self.dropPhoto(shop.id, p.photo);
+      return true;
+    },
+    // Puts the failed places back in line. The person asked for it, so a "check this one" place is tried again too.
+    retry(shop, id) {
+      const p = db.get('SELECT * FROM posts WHERE id=? AND shop_id=?', id, shop.id);
+      if (!p) return false;
+      const now = app.now();
+      const n = db.run("UPDATE targets SET status='waiting', error=NULL, attempts=0, next_at=? WHERE post_id=? AND status IN ('failed','unsure','missed')", now, id).changes;
+      if (!n) return false;
+      db.run("UPDATE posts SET status='planned', due_at=? WHERE id=?", now, id);
+      return true;
+    },
+
+    // Runs every few seconds. Claims one place at a time, so nothing is posted twice.
+    async run() {
+      for (let i = 0; i < 200; i++) {
+        const now = app.now();
+        const t = db.tx(() => {
+          const x = db.get(`SELECT t.*, p.shop_id, p.body, p.photo, p.due_at, c.kind, c.title, c.chat_id, c.token_enc, s.name shop_name, s.account_id
+            FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id
+            WHERE t.status='waiting' AND p.status='planned' AND t.next_at<=? ORDER BY t.next_at, t.id LIMIT 1`, now);
+          if (x) db.run("UPDATE targets SET status='sending', attempts=attempts+1 WHERE id=?", x.id);
+          return x;
+        });
+        if (!t) return;
+        await self.send(t, now);
+      }
+    },
+    async send(t, now) {
+      const account = db.get('SELECT * FROM accounts WHERE id=?', t.account_id);
+      const end = (status, error = null, remote = null) => {
+        db.tx(() => {
+          db.run('UPDATE targets SET status=?, error=?, remote_id=?, done_at=? WHERE id=?', status, error, remote, app.now(), t.id);
+          settle(t.post_id);
+        });
+        if (['failed', 'unsure', 'missed'].includes(status)) {
+          app.mail({ to: account.email, subject: `${t.shop_name}: a post needs you`, body: `Your post to ${t.title} ${status === 'unsure' ? 'may or may not have gone out' : 'did not go out'}.\n\n${error}\n\nThe post:\n${t.body.slice(0, 300)}\n\nOpen it: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}` });
+        }
+      };
+      if (now - t.due_at > LATE) return end('missed', 'The app was not running at the planned time, so this post was held back. Post it now if it still makes sense.');
+      if (!take(db, account, 'posts', now)) return end('failed', "Your plan has no posts left this month, or it has ended. See Plan and payments.");
+      if (t.kind === 'reminder') {
+        const net = NETWORKS[t.chat_id]?.name || t.title;
+        app.mail({ to: account.email, subject: `Time to post on ${net}: ${t.shop_name}`, body: `This is the post you planned for ${net}. ${config.appName} can't post there for you yet, so please post it by hand.\n\n${t.body}\n\n${t.photo ? `The photo and the text are here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n` : `Copy it from here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n`}` });
+        return end('reminded');
+      }
+      try {
+        const photo = t.photo ? self.readPhoto(t.shop_id, t.photo) : null;
+        if (t.photo && !photo) throw new TelegramError('The photo is missing. Add it again.');
+        const remote = await app.telegram.post(decrypt(config.secret, t.token_enc), t.chat_id, t.body, photo);
+        end('sent', null, remote);
+      } catch (e) {
+        giveBack(db, account.id, 'posts', now);
+        if (!(e instanceof TelegramError)) { app.log('error', { where: 'post', error: String(e.message) }); return end('failed', 'Something went wrong on our side. Please try again.'); }
+        if (!e.sure) return end('unsure', 'Telegram did not answer in time, so the post may or may not be in your channel. Look there first. If it is missing, press Try again.');
+        if (e.temporary && t.attempts < 5) {
+          const wait = e.retryAfter ? (e.retryAfter + 1) * 1000 : 60000 * 2 ** t.attempts;
+          db.run("UPDATE targets SET status='waiting', next_at=?, error=? WHERE id=?", app.now() + wait, e.message, t.id);
+          return;
+        }
+        end('failed', e.message);
+      }
+    },
+    // After a crash, a place left as "sending" may have been posted. It is never sent again by itself.
+    recover() {
+      for (const t of db.all("SELECT id, post_id FROM targets WHERE status='sending'")) {
+        db.run("UPDATE targets SET status='unsure', error=? WHERE id=?", 'The app stopped while sending this. Look in your channel first. If the post is missing, press Try again.', t.id);
+        settle(t.post_id);
+      }
+    },
+    settle,
+  };
+  return self;
+}

@@ -1,0 +1,131 @@
+// Answers one visitor question from the shop's facts, or passes it to the shop's owner.
+import { checkAnswer, clean, unsupported } from './guard.js';
+import { LANGS, guessLang, pickLang, script, t } from './lang.js';
+import { addCost, budgetLeft, giveBack, take } from './usage.js';
+import { localParts, weekday } from './time.js';
+import { entitlement } from './plans.js';
+
+export const REASONS = {
+  unknown: 'Not in your facts', checked: 'An answer was written, but it failed the accuracy check', no_facts: 'You have no facts yet', allowance: "This month's answers are used up",
+  ended: 'Your trial or plan has ended', unverified: 'Your email address is not confirmed', ai_down: 'The AI did not respond', budget: 'The daily AI limit was reached', wrong: 'A visitor said the answer was wrong', partial: 'Only part of the question was in your facts', busy: 'Too many questions at once',
+};
+const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 300);
+
+export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null } = {}) {
+  const { db } = app, now = app.now(), n = norm(text);
+  return db.tx(() => {
+    const same = reason === 'wrong' ? null : db.get("SELECT id FROM questions WHERE shop_id=? AND norm=? AND status='open' AND reason!='wrong'", shop.id, n);
+    let id = same?.id;
+    if (id) db.run('UPDATE questions SET times=times+1 WHERE id=?', id);
+    else id = Number(db.run('INSERT INTO questions(shop_id,chat_id,body,norm,reason,wrong_answer,created_at) VALUES(?,?,?,?,?,?,?)', shop.id, chat.id, text, n, reason, wrongAnswer, now).lastInsertRowid);
+    db.run('INSERT OR IGNORE INTO askers(question_id,chat_id) VALUES(?,?)', id, chat.id);
+    return id;
+  });
+}
+
+let running = 0;
+const MOST_AT_ONCE = 24;
+
+// Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
+export async function decide(app, shop, question, history, uiLang) {
+  const { db, config, ai } = app, now = app.now();
+  const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id);
+  const guess = pickLang(guessLang(question), uiLang);
+  const pass = (reason, lang = guess, why = '') => ({ status: 'passed', reason, text: t(lang, 'passed'), lang, factIds: [], used: [], why });
+  if (!account.verified_at) return pass('unverified');
+  if (!entitlement(account, now).active) return pass('ended');
+  const facts = db.all('SELECT id, topic, body FROM facts WHERE shop_id=? ORDER BY id', shop.id);
+  if (!facts.length) return pass('no_facts');
+  if (!budgetLeft(db, config, now)) return pass('budget');
+  // The public demo has its own daily limit, so it can never use up what customers pay for.
+  if (account.is_system && !app.limiter.ok('demo-day', 300, 86400000)) return pass('budget');
+  if (running >= MOST_AT_ONCE) return pass('busy');
+  if (!take(db, account, 'answers', now)) return pass('allowance');
+
+  running++;
+  let cost = 0, failed = false;
+  try {
+    const local = localParts(now, shop.timezone);
+    const input = { shop, facts, question, history, now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})` };
+    let reply;
+    try {
+      const r = await ai.answer(input);
+      cost += r.cost;
+      reply = r.data;
+    } catch (e) {
+      cost += e.cost || 0;
+      failed = true;
+      giveBack(db, account.id, 'answers', now);
+      app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
+      return pass('ai_down');
+    }
+    const said = String(reply.language || '').toLowerCase().slice(0, 2);
+    const seen = script(question);
+    // Trust the letters first: a question in Ethiopic letters never gets an English line back.
+    const lang = seen === 'ethiopic' ? 'am' : seen === 'arabic' ? 'ar' : LANGS.includes(said) && !['am', 'ar'].includes(said) ? said : guess;
+    if (reply.kind === 'greeting' || reply.kind === 'thanks') {
+      const own = clean(reply.answer);
+      const useOwn = said && !LANGS.includes(said) && own && own.length <= 160 && !/\d/.test(own) && !unsupported(own, ['']);
+      return { status: 'greeting', text: useOwn ? own : t(lang, reply.kind), lang, factIds: [], used: [] };
+    }
+    if (reply.kind !== 'answer') return pass('unknown', lang);
+    const result = checkAnswer(reply, facts, question, { allowQuestionNumbers: config.ai.doubleCheck });
+    if (!result.ok) return pass('checked', lang, result.why);
+    if (config.ai.doubleCheck) {
+      try {
+        const c = await ai.check({ ...input, answer: result.text });
+        cost += c.cost;
+        if (c.data.supported !== true) return pass('checked', lang, String(c.data.reason || 'the second check did not agree').slice(0, 200));
+      } catch (e) {
+        cost += e.cost || 0;
+        failed = true;
+        return pass('checked', lang, 'the second check did not run');
+      }
+    }
+    const missing = clean(reply.missing).slice(0, 500);
+    return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${result.text}\n\n${t(lang, 'partial')}` : result.text, lang, factIds: result.used.map((f) => f.id), used: result.used };
+  } finally {
+    running--;
+    addCost(db, account.id, cost, now, failed);
+  }
+}
+
+// Saves the question and what came of it.
+export async function ask(app, shop, chat, question, uiLang) {
+  const { db } = app;
+  const history = db.all("SELECT role, body FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 6", chat.id).reverse().map((m) => ({ role: m.role, body: m.body.slice(0, 600) }));
+  db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)", chat.id, question, app.now());
+  const r = await decide(app, shop, question, history, uiLang);
+  // The shop can be deleted while the AI is thinking.
+  if (!db.get('SELECT 1 FROM chats WHERE id=?', chat.id)) return { ...r, messageId: 0 };
+  return db.tx(() => {
+    const now = app.now();
+    const messageId = Number(db.run('INSERT INTO messages(chat_id,role,body,status,fact_ids,created_at) VALUES(?,?,?,?,?,?)', chat.id, 'bot', r.text, r.status, JSON.stringify(r.factIds), now).lastInsertRowid);
+    db.run('UPDATE chats SET last_at=?, language=? WHERE id=?', now, r.lang, chat.id);
+    let questionId = 0;
+    if (!chat.is_test) {
+      if (r.status === 'passed') questionId = passToOwner(app, shop, chat, question, r.reason);
+      if (r.status === 'partial') questionId = passToOwner(app, shop, chat, r.missing, 'partial');
+    }
+    return { ...r, messageId, questionId };
+  });
+}
+
+// The owner's reply: shown in every chat that asked, emailed to those who left an address, and saved as a fact if wanted.
+export function replyToQuestion(app, shop, account, question, text, { topic, learn }) {
+  const { db } = app, now = app.now();
+  return db.tx(() => {
+    db.run("UPDATE questions SET status='answered', reply=?, closed_at=? WHERE id=?", text, now, question.id);
+    let sent = 0;
+    for (const c of db.all('SELECT c.* FROM askers a JOIN chats c ON c.id=a.chat_id WHERE a.question_id=?', question.id)) {
+      db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES(?,'owner',?,'reply',?)", c.id, text, now);
+      db.run('UPDATE chats SET last_at=? WHERE id=?', now, c.id);
+      if (c.contact) {
+        sent++;
+        app.mail({ to: c.contact, replyTo: account.email, subject: `${shop.name}: reply to your question`, body: `You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${text}\n\nYou can reply to this email to reach the shop. You get this because you left your address in the shop's chat.` });
+      }
+    }
+    if (learn) db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop.id, topic, text, now, now);
+    return { sent };
+  });
+}

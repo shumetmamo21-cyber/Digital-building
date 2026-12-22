@@ -1,0 +1,117 @@
+// Puts the parts together. Tests make an app with a made-up clock, AI and outside services.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openDb } from './db.js';
+import { HttpError, Router, cookies, page, readBody, redirect, serve } from './http.js';
+import { html } from './html.js';
+import { Limiter } from './limits.js';
+import { createAi } from './ai/index.js';
+import { auth } from './auth.js';
+import { mailer } from './email.js';
+import { telegram } from './telegram.js';
+import { planner } from './posts.js';
+import { billing } from './billing.js';
+import { jobs } from './jobs.js';
+import { widgetRoutes } from './widget-api.js';
+import { siteRoutes } from './pages/site.js';
+import { ownerRoutes } from './pages/owner.js';
+import { adminRoutes } from './pages/admin.js';
+import { sitePage } from './pages/layout.js';
+import { seedDemo } from './demo.js';
+import { randomToken, safeEqual } from './crypto.js';
+
+const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+
+export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.db')), ai, now = Date.now, fetch: fetchFn = fetch, log } = {}) {
+  const app = { config, db, now, fetch: fetchFn, closed: false };
+  app.log = log || ((what, data) => console.log(JSON.stringify({ time: new Date().toISOString(), what, ...data })));
+  app.limiter = new Limiter(now);
+  app.ai = ai || createAi(config.ai, { fetch: fetchFn });
+  app.mailer = mailer(app);
+  app.mail = (m) => app.mailer.queue(m);
+  app.auth = auth(app);
+  app.telegram = telegram(app);
+  app.posts = planner(app);
+  app.billing = billing(app);
+  app.jobs = jobs(app);
+  app.runPosts = () => app.posts.run().catch((e) => app.log('error', { error: String(e) }));
+  app.demoKey = seedDemo(app);
+  app.posts.recover();
+
+  // Small public files are read once and kept in memory.
+  const files = new Map();
+  const add = (dir, at) => {
+    for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (f.isDirectory()) add(path.join(dir, f.name), `${at}${f.name}/`);
+      else files.set(`${at}${f.name}`, { body: fs.readFileSync(path.join(dir, f.name)), type: TYPES[path.extname(f.name)] || 'application/octet-stream' });
+    }
+  };
+  add(PUBLIC, '/');
+  app.assetVersion = crypto.createHash('sha256').update(files.get('/app.css').body).update(files.get('/app.js').body).digest('hex').slice(0, 10);
+
+  const router = new Router();
+  router.get('/healthz', () => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' }, body: 'ok' }; });
+  router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
+  router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/guides', '/guides/start', '/guides/facts', '/guides/website', '/guides/telegram', '/guides/posts', '/guides/plans'].map((p) => `<url><loc>${config.baseUrl}${p}</loc></url>`).join('')}</urlset>` }));
+  router.post('/webhooks/polar', async (ctx) => {
+    app.billing.receive(await readBody(ctx.req, 1e6), ctx.req.headers);
+    return { status: 202, headers: {}, body: '' };
+  });
+  widgetRoutes(app, router);
+  siteRoutes(app, router);
+  ownerRoutes(app, router);
+  adminRoutes(app, router);
+
+  const origin = new URL(config.baseUrl).origin;
+  const open = (p) => p.startsWith('/w/') || p.startsWith('/webhooks/') || p === '/healthz';
+  const before = (ctx) => {
+    const { req, method, path: p } = ctx;
+    if (method === 'GET' && files.has(p)) {
+      const f = files.get(p), etag = `"${(f.tag ||= crypto.createHash('sha256').update(f.body).digest('hex').slice(0, 20))}"`;
+      const age = p.startsWith('/fonts/') || ctx.query.has('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=300';
+      const headers = { 'content-type': f.type, 'cache-control': age, etag, 'cross-origin-resource-policy': 'cross-origin', 'access-control-allow-origin': '*' };
+      return req.headers['if-none-match'] === etag ? { status: 304, headers, body: '' } : { status: 200, headers, body: f.body };
+    }
+    if (open(p)) return null;
+    // One address for everyone, so the sign-in cookie and the checks below always match.
+    if (config.production && method === 'GET' && req.headers.host !== new URL(config.baseUrl).host) return redirect(config.baseUrl + p + ctx.url.search);
+    ctx.sessionToken = cookies(req)[app.auth.cookieName] || '';
+    ctx.account = app.auth.read(ctx.sessionToken);
+    ctx.csrf = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
+    ctx.isAdmin = !!ctx.account && config.adminEmails.includes(ctx.account.email);
+    ctx.need = () => {
+      if (!ctx.account) throw method === 'GET' ? new SignIn() : new HttpError(401, 'Please sign in again.');
+      return ctx.account;
+    };
+    ctx.checkCsrf = (t) => { if (!ctx.account || !safeEqual(t || '', ctx.csrf)) throw new HttpError(403, 'This page is out of date. Go back, reload it, and try again.'); };
+    // A form has to come from our own pages. Other websites can't send one for a signed-in owner.
+    if (method === 'POST') {
+      const from = req.headers.origin, site = req.headers['sec-fetch-site'];
+      if (from ? from !== origin : site !== 'same-origin') throw new HttpError(403, 'This form was not sent from our own page.');
+    }
+    ctx.form = async () => {
+      if (!/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'That form could not be read.');
+      const f = new URLSearchParams((await readBody(req, 400000)).toString('utf8'));
+      if (ctx.account) ctx.checkCsrf(f.get('_csrf'));
+      return f;
+    };
+    return null;
+  };
+  class SignIn extends HttpError { constructor() { super(303, 'Sign in'); } }
+  const errorPage = (status, message, ctx) => (status === 303 ? redirect('/login') : page(sitePage(app, ctx || {}, { title: status === 404 ? 'Not found' : 'Something is wrong', index: false, body: html`<div class="sheet"><h1>${status === 404 ? 'Not found' : status === 429 ? 'Please wait' : status >= 500 ? 'Something went wrong' : "That didn't work"}</h1><p>${message}</p><p><a href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? 'Back to my shop' : 'Go to the front page'}</a></p></div>` }), status));
+
+  app.server = serve({ config, router, before, errorPage, log: app.log });
+  app.close = async () => {
+    if (app.closed) return;
+    app.stopJobs?.();
+    await new Promise((r) => { app.server.close(r); app.server.closeIdleConnections(); });
+    app.closed = true;
+    await app.mailer.flush().catch(() => {});
+    db.close();
+  };
+  app.randomToken = randomToken;
+  return app;
+}

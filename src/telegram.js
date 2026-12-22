@@ -1,0 +1,54 @@
+// Posts to a Telegram channel through the shop's own bot.
+export class TelegramError extends Error {
+  // sure=false means Telegram gave no clear answer, so the post may or may not have gone out.
+  constructor(message, { retryAfter = 0, temporary = false, sure = true } = {}) { super(message); Object.assign(this, { retryAfter, temporary, sure }); }
+}
+const PLAIN = [
+  [/unauthorized|not found/i, 'Telegram does not accept this bot token any more. Connect the channel again with a new token.', (code) => code === 401 || code === 404],
+  [/chat not found/i, 'Telegram cannot find that channel. Check its @name, and that the bot is an administrator there.'],
+  [/bot was kicked|not a member|need administrator|not enough rights|CHAT_WRITE_FORBIDDEN|CHAT_ADMIN_REQUIRED/i, 'The bot is no longer allowed to post in this channel. Make it an administrator with "Post messages" on.'],
+  [/caption is too long/i, 'The text is too long for a post with a photo. Telegram allows 1,024 characters.'],
+  [/message is too long/i, 'The text is too long. Telegram allows 4,096 characters.'],
+  [/PHOTO_INVALID|IMAGE_PROCESS_FAILED|wrong file/i, 'Telegram could not use this photo. Try a different one.'],
+];
+export const plainReason = (code, text) => PLAIN.find(([re, , test]) => (test ? test(code) : re.test(text)))?.[1] || `Telegram refused the post: ${String(text).slice(0, 150)}`;
+
+export function telegram(app) {
+  const call = async (token, method, params, file) => {
+    let body, headers = {};
+    if (file) {
+      body = new FormData();
+      for (const [k, v] of Object.entries(params)) body.set(k, String(v));
+      body.set('photo', new Blob([file.data], { type: file.type }), file.name);
+    } else { body = JSON.stringify(params); headers['content-type'] = 'application/json'; }
+    let res, data;
+    try {
+      res = await app.fetch(`${app.config.telegramApiUrl}/bot${token}/${method}`, { method: 'POST', headers, body, signal: AbortSignal.timeout(30000) });
+      data = await res.json();
+    } catch {
+      // The address holds the bot token, so the original error never goes into a message or a log.
+      throw new TelegramError('Telegram did not answer.', { temporary: true, sure: false });
+    }
+    if (data?.ok) return data.result;
+    const code = data?.error_code || res.status;
+    if (code === 429) throw new TelegramError('Telegram asked us to slow down.', { retryAfter: Number(data.parameters?.retry_after) || 30, temporary: true });
+    if (code >= 500 || !data?.description) throw new TelegramError('Telegram had a fault.', { temporary: true, sure: !!data?.description });
+    throw new TelegramError(plainReason(code, data.description));
+  };
+  return {
+    // Checks the token, the channel and the bot's right to post, without posting anything.
+    async check(token, chat) {
+      const me = await call(token, 'getMe', {});
+      const c = await call(token, 'getChat', { chat_id: chat });
+      if (c.type !== 'channel' && c.type !== 'supergroup' && c.type !== 'group') throw new TelegramError('That is not a channel or a group.');
+      const m = await call(token, 'getChatMember', { chat_id: c.id, user_id: me.id });
+      const may = m.status === 'creator' || (m.status === 'administrator' && (c.type !== 'channel' || m.can_post_messages === true)) || (c.type !== 'channel' && m.status === 'member');
+      if (!may) throw new TelegramError('The bot is not allowed to post there yet. In Telegram, make it an administrator with "Post messages" on.');
+      return { chatId: String(c.id), title: c.title || chat, botName: me.username || '' };
+    },
+    async post(token, chatId, text, photo) {
+      const r = photo ? await call(token, 'sendPhoto', { chat_id: chatId, caption: text }, photo) : await call(token, 'sendMessage', { chat_id: chatId, text });
+      return String(r.message_id);
+    },
+  };
+}

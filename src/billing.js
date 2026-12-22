@@ -1,0 +1,175 @@
+// Monthly plans through Polar. Polar takes the card and the tax; this app only ever learns which plan is active.
+import crypto from 'node:crypto';
+import { decrypt, encrypt } from './crypto.js';
+import { PAID, PLANS } from './plans.js';
+import { HttpError } from './http.js';
+
+const VERSION = '2026-10';
+export const EVENTS = ['customer.state_changed', 'subscription.created', 'subscription.updated', 'subscription.active', 'subscription.canceled', 'subscription.uncanceled', 'subscription.cycled', 'subscription.past_due', 'subscription.revoked', 'subscription.paused', 'subscription.resumed'];
+const WAITS = [1, 2, 5, 15, 60, 180, 360, 720].map((m) => m * 60000);
+
+// Standard Webhooks signing. Secrets made before September 2026 sign with the plain text of the secret, so both are tried.
+export function verifyWebhook(body, headers, secret, now) {
+  const id = headers['webhook-id'], ts = headers['webhook-timestamp'], sig = headers['webhook-signature'];
+  if (!secret || !id || !ts || !sig || !/^\d+$/.test(ts) || Math.abs(now / 1000 - Number(ts)) > 300) return false;
+  const keys = [Buffer.from(secret, 'utf8')];
+  const b64 = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  if (b64.length) keys.push(b64);
+  const want = keys.map((k) => crypto.createHmac('sha256', k).update(`${id}.${ts}.`).update(body).digest());
+  return String(sig).split(' ').some((part) => {
+    const [v, s] = part.split(',', 2);
+    if (v !== 'v1' || !s) return false;
+    const got = Buffer.from(s, 'base64');
+    return want.some((w) => w.length === got.length && crypto.timingSafeEqual(w, got));
+  });
+}
+
+export function billing(app) {
+  const { db, config } = app;
+  const setting = (name) => db.get('SELECT value FROM settings WHERE name=?', name)?.value;
+  const put = (name, value) => db.run('INSERT INTO settings(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value', name, value);
+  // Test and live products are kept apart, so moving from one to the other needs no clean-up.
+  const scope = config.polar.apiUrl.includes('sandbox') ? 'sandbox' : 'live';
+  const products = () => Object.fromEntries(PAID.map((k) => [k, config.polar.products[k] || setting(`polar_${scope}_${k}`) || '']));
+  const secret = () => { if (config.polar.webhookSecret) return config.polar.webhookSecret; const s = setting(`polar_${scope}_webhook`); return s ? decrypt(config.secret, s) : ''; };
+  const planOf = (productId) => PAID.find((k) => products()[k] === productId);
+
+  const api = async (method, path, body, okMissing = false) => {
+    let res;
+    try {
+      res = await app.fetch(`${config.polar.apiUrl}${path}`, {
+        method, headers: { authorization: `Bearer ${config.polar.token}`, 'content-type': 'application/json', 'polar-version': VERSION },
+        ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000),
+      });
+    } catch (e) { throw new Error(`Polar did not answer (${e.name})`); }
+    if (okMissing && res.status === 404) return null;
+    if (!res.ok) throw new Error(`Polar answered ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
+    return res.status === 204 ? {} : res.json();
+  };
+  const friendly = async (fn) => {
+    try { return await fn(); } catch (e) {
+      app.log('polar_failed', { error: e.message });
+      throw new HttpError(502, 'The payment service did not answer as expected. Nothing was charged. Please try again in a few minutes.');
+    }
+  };
+
+  const self = {
+    ready: () => !!config.polar.token && PAID.every((k) => products()[k]) && !!secret(),
+    status: () => ({ token: !!config.polar.token, products: products(), webhook: !!secret(), scope }),
+
+    // Creates the three plans and the webhook in the owner's Polar account. Safe to press twice.
+    async setUp() {
+      if (!config.polar.token) throw new HttpError(422, 'Set POLAR_ACCESS_TOKEN first.');
+      return friendly(async () => {
+        for (const k of PAID) {
+          if (products()[k]) continue;
+          const p = await api('POST', '/v1/products/', {
+            name: `${config.appName} ${PLANS[k].name}`, recurring_interval: 'month',
+            description: `${PLANS[k].answers.toLocaleString('en-US')} AI answers and ${PLANS[k].posts.toLocaleString('en-US')} posts a month, for ${PLANS[k].shops} website${PLANS[k].shops > 1 ? 's' : ''}.`,
+            prices: [{ amount_type: 'fixed', price_amount: PLANS[k].price * 100, price_currency: 'usd' }], metadata: { plan: k },
+          });
+          put(`polar_${scope}_${k}`, p.id);
+        }
+        if (!secret()) {
+          const w = await api('POST', '/v1/webhooks/endpoints', { url: `${config.baseUrl}/webhooks/polar`, name: config.appName, format: 'raw', events: EVENTS, api_version: VERSION });
+          if (!w.secret) throw new Error('Polar returned no webhook secret');
+          put(`polar_${scope}_webhook`, encrypt(config.secret, w.secret));
+        }
+      });
+    },
+
+    async checkout(account, plan) {
+      if (!PAID.includes(plan)) throw new HttpError(404, 'There is no such plan.');
+      if (!self.ready()) throw new HttpError(503, 'Paid plans are not open yet.');
+      const c = await friendly(() => api('POST', '/v1/checkouts/', {
+        products: [products()[plan]], customer_email: account.email, external_customer_id: account.external_id,
+        success_url: `${config.baseUrl}/app/billing?paid=1`, return_url: `${config.baseUrl}/app/billing`, metadata: { plan },
+      }));
+      return safeUrl(c.url);
+    },
+    async change(account, plan) {
+      if (!PAID.includes(plan) || !account.polar_subscription_id) throw new HttpError(404, 'There is no plan to change.');
+      await friendly(() => api('PATCH', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, { product_id: products()[plan], proration_behavior: 'invoice' }));
+      await self.refresh(account.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
+    },
+    async portal(account) {
+      if (!config.polar.token) throw new HttpError(503, 'Paid plans are not open yet.');
+      const s = await friendly(() => api('POST', '/v1/customer-sessions/', { external_customer_id: account.external_id, return_url: `${config.baseUrl}/app/billing` }));
+      return safeUrl(s.customer_portal_url);
+    },
+    // Ends the plan at once, used only when someone deletes their account.
+    async endNow(account) {
+      if (!account.polar_subscription_id || account.plan_status === 'none') return;
+      await friendly(() => api('DELETE', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, undefined, true));
+    },
+
+    // Asks Polar what is true now, rather than trusting the order in which its messages arrive.
+    async refresh(externalId) {
+      const account = db.get('SELECT * FROM accounts WHERE external_id=?', externalId);
+      if (!account) return null;
+      const state = await api('GET', `/v1/customers/external/${encodeURIComponent(externalId)}/state`, undefined, true);
+      const rank = (s) => PAID.indexOf(planOf(s.product_id));
+      const live = (state?.active_subscriptions || []).filter((s) => rank(s) >= 0).sort((a, b) => rank(b) - rank(a));
+      let sub = live[0], status = 'active', pastDue = null;
+      if (!sub && account.polar_subscription_id) {
+        const old = await api('GET', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, undefined, true);
+        if (old?.status === 'past_due' && planOf(old.product_id)) {
+          sub = old; status = 'past_due';
+          pastDue = Date.parse(old.past_due_at || '') || account.past_due_at || app.now();
+        }
+      }
+      if (sub) {
+        db.run('UPDATE accounts SET plan=?, plan_status=?, plan_period_end=?, plan_cancels=?, past_due_at=?, polar_subscription_id=? WHERE id=?',
+          planOf(sub.product_id), status, Date.parse(sub.current_period_end || '') || null, sub.cancel_at_period_end ? 1 : 0, pastDue, sub.id, account.id);
+      } else if (account.plan_status !== 'none') {
+        db.run("UPDATE accounts SET plan_status='none', plan_cancels=0, past_due_at=NULL WHERE id=?", account.id);
+      }
+      return db.get('SELECT * FROM accounts WHERE id=?', account.id);
+    },
+
+    // Saves the message and answers at once. The work happens afterwards, and is tried again if Polar is slow.
+    receive(body, headers) {
+      if (!verifyWebhook(body, headers, secret(), app.now())) throw new HttpError(403, 'Invalid signature');
+      let e;
+      try { e = JSON.parse(body.toString('utf8')); } catch { throw new HttpError(400, 'Invalid payload'); }
+      const external = e?.type === 'customer.state_changed' ? e.data?.external_id : e?.data?.customer?.external_id;
+      const known = EVENTS.includes(e?.type) && typeof external === 'string';
+      const isNew = db.run('INSERT OR IGNORE INTO events(id,type,external_id,status,next_at,created_at) VALUES(?,?,?,?,?,?)', String(headers['webhook-id']).slice(0, 200), String(e?.type).slice(0, 100), known ? external : null, known ? 'waiting' : 'ignored', app.now(), app.now()).changes;
+      if (isNew && known) setImmediate(() => { if (!app.closed) self.work().catch((err) => app.log('error', { error: String(err) })); });
+    },
+    async work() {
+      if (self.busy) { self.again = true; return self.busy; }
+      self.busy = (async () => {
+        do {
+          self.again = false;
+          for (const e of db.all("SELECT * FROM events WHERE status='waiting' AND next_at<=? ORDER BY created_at LIMIT 100", app.now())) {
+            if (app.closed) return;
+            try {
+              await self.refresh(e.external_id);
+              db.run("UPDATE events SET status='done' WHERE id=?", e.id);
+            } catch (err) {
+              const wait = WAITS[e.attempts];
+              app.log('polar_failed', { event: e.id, error: err.message });
+              db.run('UPDATE events SET attempts=attempts+1, status=?, next_at=? WHERE id=?', wait ? 'waiting' : 'failed', app.now() + (wait || 0), e.id);
+            }
+          }
+        } while (self.again);
+      })().finally(() => { self.busy = null; });
+      return self.busy;
+    },
+    // A daily look at every paid account, in case a message never arrived.
+    async refreshAll() {
+      if (!config.polar.token) return;
+      for (const a of db.all("SELECT external_id FROM accounts WHERE plan_status!='none'")) {
+        await self.refresh(a.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
+      }
+    },
+  };
+  // Only ever send people to Polar's own pages.
+  const safeUrl = (u) => {
+    const url = new URL(u), test = !config.production && url.hostname === '127.0.0.1';
+    if (test || (url.protocol === 'https:' && (url.hostname === 'polar.sh' || url.hostname.endsWith('.polar.sh')))) return url.href;
+    throw new HttpError(502, 'The payment service gave an address this app does not trust.');
+  };
+  return self;
+}

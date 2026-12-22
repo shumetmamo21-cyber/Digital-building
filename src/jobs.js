@@ -1,0 +1,115 @@
+// Work that happens by itself: sending due posts and mail, reports, warnings, backups and clean-up.
+import fs from 'node:fs';
+import path from 'node:path';
+import { reportMail } from './report.js';
+import { dayKey, entitlement, monthKey } from './plans.js';
+import { usageOf } from './usage.js';
+import { localParts, weekKey, weekday } from './time.js';
+
+const HOUR = 3600000, DAY = 24 * HOUR;
+
+export function jobs(app) {
+  const { db, config } = app;
+  const self = {
+    // Tells an owner about new questions at most once an hour.
+    questionMail() {
+      const now = app.now();
+      for (const s of db.all(`SELECT s.*, a.email FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_questions=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND s.notified_at<=?
+        AND EXISTS(SELECT 1 FROM questions q WHERE q.shop_id=s.id AND q.status='open' AND q.created_at>s.notified_at)`, now - HOUR)) {
+        const fresh = db.all("SELECT body, reason FROM questions WHERE shop_id=? AND status='open' AND created_at>? ORDER BY id LIMIT 10", s.id, s.notified_at);
+        db.run('UPDATE shops SET notified_at=? WHERE id=?', now, s.id);
+        app.mail({ to: s.email, subject: `${s.name}: ${fresh.length === 1 ? 'a question' : 'questions'} for you`, body: `Your chat passed ${fresh.length === 1 ? 'this' : 'these'} to you:\n${fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n')}\n\nReply once, and the chat can answer it next time:\n${config.baseUrl}/app/s/${s.id}/questions\n\nTurn these emails off: ${config.baseUrl}/app/s/${s.id}/settings` });
+      }
+    },
+    // Monday from 8 in the morning, in each shop's own time zone.
+    weeklyReports() {
+      const now = app.now();
+      for (const s of db.all('SELECT s.* FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_report=1 AND a.is_system=0 AND a.verified_at IS NOT NULL')) {
+        const week = weekKey(now, s.timezone);
+        if (s.reported_week === week || weekday(now, s.timezone) !== 'Monday' || localParts(now, s.timezone).time < '08:00') continue;
+        db.run('UPDATE shops SET reported_week=? WHERE id=?', week, s.id);
+        const a = db.get('SELECT * FROM accounts WHERE id=?', s.account_id);
+        if (now - s.created_at < 2 * DAY || !entitlement(a, now).active) continue;
+        app.mail(reportMail(app, s, a));
+      }
+    },
+    allowanceMail() {
+      const now = app.now(), month = monthKey(now);
+      for (const a of db.all('SELECT a.*, u.answers used FROM accounts a JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0', month)) {
+        const plan = entitlement(a, now);
+        if (!plan.active) continue;
+        const level = a.used >= plan.answers ? 2 : a.used >= plan.answers * 0.8 ? 1 : 0;
+        if (!level || (a.warned_month === month && a.warned_level >= level)) continue;
+        db.run('UPDATE accounts SET warned_month=?, warned_level=? WHERE id=?', month, level, a.id);
+        app.mail({ to: a.email, subject: level === 2 ? "This month's answers are used up" : "80% of this month's answers are used", body: `Your plan has ${plan.answers.toLocaleString('en-US')} AI answers a month, and ${a.used.toLocaleString('en-US')} are used.\n\n${level === 2 ? 'Your chat still takes questions, and passes each one to you.' : 'After that, your chat still takes questions, and passes each one to you.'}\n\nSee your plan: ${config.baseUrl}/app/billing` });
+      }
+    },
+    trialMail() {
+      const now = app.now();
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at BETWEEN ? AND ?", now, now + 3 * DAY)) {
+        if (db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
+        db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
+        app.mail({ to: a.email, subject: 'Your free trial ends soon', body: `Your trial ends on ${new Date(a.trial_ends_at).toUTCString().slice(0, 16)}. Nothing is charged unless you pick a plan.\n\nAfter that, your chat still takes questions, but it passes each one to you instead of answering.\n\nPick a plan: ${config.baseUrl}/app/billing` });
+      }
+    },
+    backup() {
+      const dir = path.join(config.dataDir, 'backups'), file = path.join(dir, `app-${dayKey(app.now())}.db`);
+      if (fs.existsSync(file)) return file;
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = `${file}.part`;
+      fs.rmSync(tmp, { force: true });
+      db.raw.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+      fs.renameSync(tmp, file);
+      db.run("INSERT INTO settings(name,value) VALUES('last_backup',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", String(app.now()));
+      const old = fs.readdirSync(dir).filter((f) => /^app-\d{4}-\d\d-\d\d\.db$/.test(f)).sort().slice(0, -7);
+      for (const f of old) fs.rmSync(path.join(dir, f), { force: true });
+      return file;
+    },
+    cleanUp() {
+      const now = app.now();
+      db.run('DELETE FROM sessions WHERE expires_at<?', now);
+      db.run('DELETE FROM tokens WHERE expires_at<?', now);
+      db.run('DELETE FROM chats WHERE last_at<?', now - config.chatRetentionDays * DAY);
+      db.run("DELETE FROM questions WHERE status!='open' AND closed_at<?", now - config.chatRetentionDays * DAY);
+      db.run("DELETE FROM outbox WHERE status!='waiting' AND created_at<?", now - 30 * DAY);
+      db.run("DELETE FROM events WHERE status!='waiting' AND created_at<?", now - 60 * DAY);
+      db.run('DELETE FROM accounts WHERE verified_at IS NULL AND is_system=0 AND created_at<?', now - 14 * DAY);
+      for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded') AND updated_at<?", now - 30 * DAY)) {
+        db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
+        app.posts.dropPhoto(p.shop_id, p.photo);
+      }
+      // Photos that were uploaded but never saved with a post.
+      const root = path.join(config.dataDir, 'photos');
+      if (fs.existsSync(root)) for (const shop of fs.readdirSync(root)) for (const f of fs.readdirSync(path.join(root, shop))) {
+        if (now - fs.statSync(path.join(root, shop, f)).mtimeMs > DAY) app.posts.dropPhoto(Number(shop), f);
+      }
+      app.limiter.sweep();
+    },
+    safely: async (name, fn) => { try { await fn(); } catch (e) { app.log('error', { job: name, error: e.stack || String(e) }); } },
+    start() {
+      let sending = false;
+      const fast = setInterval(async () => {
+        if (sending) return;
+        sending = true;
+        await self.safely('posts', () => app.posts.run());
+        await self.safely('mail', () => app.mailer.flush());
+        sending = false;
+      }, 5000);
+      const slow = setInterval(async () => {
+        await self.safely('polar', () => app.billing.work());
+        for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail']) await self.safely(n, self[n]);
+      }, 60000);
+      let day = '';
+      const daily = setInterval(async () => {
+        const d = dayKey(app.now());
+        if (d === day) return;
+        day = d;
+        await self.safely('backup', self.backup);
+        await self.safely('cleanUp', self.cleanUp);
+        await self.safely('plans', () => app.billing.refreshAll());
+      }, 30000);
+      return () => [fast, slow, daily].forEach(clearInterval);
+    },
+  };
+  return self;
+}

@@ -1,0 +1,22 @@
+{
+  "name": "shop-answers-and-posts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Website chat that answers from a shop's own facts, with a social post planner.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"test/*.test.js\"",
+    "test:browser": "playwright test",
+    "eval": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env eval/run.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "jsdom": "^27.0.0"
+  }
+}

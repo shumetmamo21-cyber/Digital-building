@@ -1,0 +1,51 @@
+// Turns a shop's local date and time into an exact moment, and back, in any time zone.
+const cache = new Map();
+const fmt = (tz) => {
+  let f = cache.get(tz);
+  if (!f) cache.set(tz, (f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })));
+  return f;
+};
+export function validZone(tz) {
+  if (typeof tz !== 'string' || !tz || tz.length > 60) return false;
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; }
+}
+export const zones = () => ['UTC', ...Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC')];
+const parts = (ms, tz) => Object.fromEntries(fmt(tz).formatToParts(ms).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+export function localParts(ms, tz) {
+  const p = parts(ms, tz);
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+const offset = (ms, tz) => {
+  const p = parts(ms, tz);
+  return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
+};
+// Returns null for a date or time that does not exist, such as 31 February or the hour skipped when clocks go forward.
+export function localToUtc(date, time, tz) {
+  const d = /^(\d{4})-(\d\d)-(\d\d)$/.exec(date || ''), t = /^(\d\d):(\d\d)$/.exec(time || '');
+  if (!d || !t || +t[1] > 23 || +t[2] > 59) return null;
+  const wall = Date.UTC(+d[1], d[2] - 1, +d[3], +t[1], +t[2]);
+  for (const guess of [wall - offset(wall, tz), wall - offset(wall - offset(wall, tz), tz)]) {
+    const p = localParts(guess, tz);
+    if (p.date === date && p.time === time) return guess;
+  }
+  return null;
+}
+export const showTime = (ms, tz) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+export const showDay = (ms, tz) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
+export function ago(ms, now) {
+  const m = Math.max(0, Math.round((now - ms) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+// ISO week label in the shop's own time zone, such as 2026-W52.
+export function weekKey(ms, tz) {
+  const [y, m, d] = localParts(ms, tz).date.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const start = Date.UTC(t.getUTCFullYear(), 0, 1);
+  return `${t.getUTCFullYear()}-W${String(Math.ceil(((t - start) / 86400000 + 1) / 7)).padStart(2, '0')}`;
+}
+export const weekday = (ms, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' }).format(ms);

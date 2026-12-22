@@ -1,0 +1,115 @@
+// Accounts: sign up, confirm the email address, sign in, reset a password.
+import { HttpError } from './http.js';
+import { checkPassword, hashPassword, hmac, randomToken, sha256 } from './crypto.js';
+import { TRIAL_DAYS } from './plans.js';
+
+const DAY = 86400000, SESSION = 30 * DAY;
+export const validEmail = (s) => typeof s === 'string' && s.length <= 200 && /^[^\s@<>"',;:()[\]\\]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i.test(s);
+export function passwordProblem(p, email = '') {
+  if (typeof p !== 'string' || [...p].length < 10) return 'Use at least 10 characters for the password.';
+  if (p.length > 200) return 'That password is too long.';
+  if (new Set(p.toLowerCase()).size < 5) return 'Use a password that is harder to guess.';
+  if (email && p.toLowerCase() === email.toLowerCase()) return 'The password must not be your email address.';
+  return '';
+}
+
+export function auth(app) {
+  const { db, config } = app;
+  const cookieName = config.production ? '__Host-session' : 'session';
+  const makeToken = (accountId, kind, ms) => {
+    const t = randomToken();
+    db.run('DELETE FROM tokens WHERE account_id=? AND kind=?', accountId, kind);
+    db.run('INSERT INTO tokens(hash,account_id,kind,expires_at) VALUES(?,?,?,?)', sha256(t), accountId, kind, app.now() + ms);
+    return t;
+  };
+  const findToken = (t, kind) => (typeof t === 'string' && t ? db.get('SELECT t.hash, a.* FROM tokens t JOIN accounts a ON a.id=t.account_id WHERE t.hash=? AND t.kind=? AND t.expires_at>?', sha256(t), kind, app.now()) : null);
+  // A made-up hash, so that signing in takes the same time whether or not the address has an account.
+  let dummy;
+  const self = {
+    cookieName,
+    cookie: (token, maxAge = SESSION / 1000) => `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${config.production ? '; Secure' : ''}`,
+    csrf: (token) => hmac(config.secret, 'csrf', token),
+    start(accountId) {
+      const token = randomToken();
+      db.run('INSERT INTO sessions(hash,account_id,created_at,expires_at) VALUES(?,?,?,?)', sha256(token), accountId, app.now(), app.now() + SESSION);
+      return token;
+    },
+    read: (token) => (token ? db.get('SELECT a.* FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.hash=? AND s.expires_at>?', sha256(token), app.now()) : null),
+    end: (token) => db.run('DELETE FROM sessions WHERE hash=?', sha256(token || '')),
+
+    // Always ends the same way for the visitor, so nobody can use it to find out who has an account.
+    async signUp(email, password) {
+      const old = db.get('SELECT * FROM accounts WHERE email=?', email);
+      const hash = await hashPassword(password);
+      if (old?.verified_at) {
+        app.mail({ to: email, subject: `You already have a ${config.appName} account`, body: `Someone, probably you, tried to sign up with this address. You already have an account.\n\nSign in: ${config.baseUrl}/login\nForgot the password: ${config.baseUrl}/forgot\n\nIf this wasn't you, you can ignore this email.` });
+        return;
+      }
+      const now = app.now();
+      let id = old?.id;
+      if (id) db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, id);
+      else {
+        try {
+          id = Number(db.run('INSERT INTO accounts(email,pass_hash,trial_ends_at,external_id,created_at) VALUES(?,?,?,?,?)', email, hash, now + TRIAL_DAYS * DAY, 'acct_' + randomToken(12), now).lastInsertRowid);
+        } catch (e) {
+          if (/UNIQUE/.test(String(e))) return;
+          throw e;
+        }
+      }
+      self.sendConfirm({ id, email });
+    },
+    sendConfirm({ id, email }) {
+      const t = makeToken(id, 'confirm', 2 * DAY);
+      app.mail({ to: email, subject: `Confirm your email for ${config.appName}`, body: `Welcome to ${config.appName}.\n\nOpen this link and enter the password you chose:\n${config.baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. If you didn't sign up, you can ignore this email.` });
+    },
+    async confirm(token, password) {
+      const a = findToken(token, 'confirm');
+      if (!a) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.');
+      if (!(await checkPassword(password, a.pass_hash))) return null;
+      const now = app.now();
+      return db.tx(() => {
+        // The trial starts when the address is confirmed.
+        if (!a.verified_at) db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, now + TRIAL_DAYS * DAY, a.id);
+        db.run('DELETE FROM tokens WHERE hash=?', a.hash);
+        return self.start(a.id);
+      });
+    },
+    async signIn(email, password) {
+      const a = db.get('SELECT * FROM accounts WHERE email=? AND is_system=0', email);
+      dummy ||= await hashPassword(randomToken());
+      const ok = await checkPassword(String(password || '').slice(0, 1000), a ? a.pass_hash : dummy);
+      if (!a || !ok) return { ok: false };
+      if (!a.verified_at) { self.sendConfirm(a); return { ok: false, unconfirmed: true }; }
+      return { ok: true, token: self.start(a.id) };
+    },
+    forgot(email) {
+      const a = db.get('SELECT * FROM accounts WHERE email=? AND verified_at IS NOT NULL AND is_system=0', email);
+      if (!a) return;
+      const t = makeToken(a.id, 'reset', DAY / 24);
+      app.mail({ to: email, subject: `Reset your ${config.appName} password`, body: `Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` });
+    },
+    canReset: (token) => !!findToken(token, 'reset'),
+    async reset(token, password) {
+      const hash = await hashPassword(password);
+      const a = findToken(token, 'reset');
+      if (!a) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one.');
+      return db.tx(() => {
+        db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, a.id);
+        db.run('DELETE FROM tokens WHERE account_id=?', a.id);
+        db.run('DELETE FROM sessions WHERE account_id=?', a.id);
+        return self.start(a.id);
+      });
+    },
+    async changePassword(account, oldOne, newOne) {
+      if (!(await checkPassword(String(oldOne || ''), account.pass_hash))) return false;
+      const hash = await hashPassword(newOne);
+      db.tx(() => {
+        db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, account.id);
+        db.run('DELETE FROM sessions WHERE account_id=?', account.id);
+      });
+      return self.start(account.id);
+    },
+    checkPassword: (account, p) => checkPassword(String(p || ''), account.pass_hash),
+  };
+  return self;
+}

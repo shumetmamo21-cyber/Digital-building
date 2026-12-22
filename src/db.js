@@ -1,0 +1,100 @@
+// One SQLite file holds everything. Each entry in MIGRATIONS runs once, in order.
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const MIGRATIONS = [`
+CREATE TABLE accounts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, pass_hash TEXT NOT NULL, verified_at INTEGER,
+  is_system INTEGER NOT NULL DEFAULT 0, plan TEXT NOT NULL DEFAULT 'trial', plan_status TEXT NOT NULL DEFAULT 'none',
+  plan_period_end INTEGER, plan_cancels INTEGER NOT NULL DEFAULT 0, past_due_at INTEGER, trial_ends_at INTEGER NOT NULL,
+  external_id TEXT NOT NULL UNIQUE, polar_subscription_id TEXT, warned_month TEXT, warned_level INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL);
+CREATE TABLE sessions(hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX sessions_account ON sessions(account_id);
+CREATE TABLE tokens(hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, kind TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE shops(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, key TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL, domains TEXT NOT NULL DEFAULT '[]', welcome TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '#0a5cff',
+  side TEXT NOT NULL DEFAULT 'right', language TEXT NOT NULL DEFAULT 'auto', timezone TEXT NOT NULL DEFAULT 'UTC',
+  suggestions TEXT NOT NULL DEFAULT '[]', chat_on INTEGER NOT NULL DEFAULT 1, show_badge INTEGER NOT NULL DEFAULT 1,
+  mail_questions INTEGER NOT NULL DEFAULT 1, mail_report INTEGER NOT NULL DEFAULT 1,
+  seen_at INTEGER, seen_origin TEXT, notified_at INTEGER NOT NULL DEFAULT 0, reported_week TEXT, created_at INTEGER NOT NULL);
+CREATE INDEX shops_account ON shops(account_id);
+CREATE TABLE facts(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE INDEX facts_shop ON facts(shop_id);
+CREATE TABLE chats(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE, language TEXT, contact TEXT, is_test INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, last_at INTEGER NOT NULL);
+CREATE INDEX chats_shop ON chats(shop_id, last_at);
+CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  role TEXT NOT NULL, body TEXT NOT NULL, status TEXT, fact_ids TEXT, helpful INTEGER, created_at INTEGER NOT NULL);
+CREATE INDEX messages_chat ON messages(chat_id, id);
+CREATE INDEX messages_time ON messages(created_at);
+CREATE TABLE questions(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL, body TEXT NOT NULL, norm TEXT NOT NULL, reason TEXT NOT NULL, times INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'open', reply TEXT, wrong_answer TEXT, created_at INTEGER NOT NULL, closed_at INTEGER);
+CREATE INDEX questions_shop ON questions(shop_id, status, id);
+CREATE TABLE askers(question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE, chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, PRIMARY KEY(question_id, chat_id));
+CREATE TABLE usage(account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, month TEXT NOT NULL, answers INTEGER NOT NULL DEFAULT 0, posts INTEGER NOT NULL DEFAULT 0, cost_micro INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(account_id, month));
+CREATE TABLE spend(day TEXT PRIMARY KEY, cost_micro INTEGER NOT NULL DEFAULT 0, calls INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE channels(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, title TEXT NOT NULL, chat_id TEXT, token_enc TEXT, bot_name TEXT, created_at INTEGER NOT NULL);
+CREATE INDEX channels_shop ON channels(shop_id);
+CREATE TABLE posts(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  body TEXT NOT NULL, photo TEXT, status TEXT NOT NULL DEFAULT 'draft', due_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE INDEX posts_shop ON posts(shop_id, due_at);
+CREATE INDEX posts_due ON posts(status, due_at);
+CREATE TABLE targets(id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'waiting', error TEXT, remote_id TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER, done_at INTEGER, UNIQUE(post_id, channel_id));
+CREATE TABLE outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT, reply_to TEXT, status TEXT NOT NULL DEFAULT 'waiting',
+  attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, error TEXT, idem TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
+CREATE INDEX outbox_next ON outbox(status, next_at);
+CREATE TABLE events(id TEXT PRIMARY KEY, type TEXT NOT NULL, external_id TEXT, status TEXT NOT NULL DEFAULT 'waiting', attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE settings(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+`];
+
+export function openDb(file) {
+  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+  const raw = new DatabaseSync(file);
+  raw.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL;');
+  const cache = new Map();
+  const prep = (sql) => {
+    let s = cache.get(sql);
+    if (!s) cache.set(sql, (s = raw.prepare(sql)));
+    return s;
+  };
+  let depth = 0;
+  const db = {
+    raw,
+    get: (sql, ...a) => prep(sql).get(...a),
+    all: (sql, ...a) => prep(sql).all(...a),
+    run: (sql, ...a) => prep(sql).run(...a),
+    // Runs fn in one transaction, so either all of it is saved or none of it.
+    tx(fn) {
+      if (depth) return fn();
+      raw.exec('BEGIN IMMEDIATE');
+      depth++;
+      try {
+        const r = fn();
+        raw.exec('COMMIT');
+        return r;
+      } catch (e) {
+        raw.exec('ROLLBACK');
+        throw e;
+      } finally {
+        depth--;
+      }
+    },
+    close: () => raw.close(),
+  };
+  const { user_version: at } = raw.prepare('PRAGMA user_version').get();
+  for (let i = at; i < MIGRATIONS.length; i++) {
+    db.tx(() => {
+      raw.exec(MIGRATIONS[i]);
+      raw.exec(`PRAGMA user_version=${i + 1}`);
+    });
+  }
+  return db;
+}

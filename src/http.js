@@ -1,0 +1,114 @@
+// A small web server layer: routes, cookies, form and JSON bodies, safe headers.
+import http from 'node:http';
+import { esc } from './html.js';
+
+export class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+export const redirect = (to, headers = {}) => ({ status: 303, headers: { location: to, ...headers }, body: '' });
+export const page = (body, status = 200, headers = {}) => ({ status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: String(body) });
+export const json = (data, status = 200, headers = {}) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: JSON.stringify(data) });
+
+// Polar's own addresses are allowed so that a plan form can lead to the payment page.
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; form-action 'self' https://polar.sh https://*.polar.sh; frame-ancestors 'none'; base-uri 'none'";
+
+export function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    const tooBig = () => { reject(new HttpError(413, 'That is too large.')); req.resume(); };
+    if (Number(req.headers['content-length']) > limit) return tooBig();
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { req.removeAllListeners('data'); return tooBig(); }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+    req.on('aborted', () => reject(new HttpError(400, 'The request was cut off.')));
+  });
+}
+
+export function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+// The last addresses in X-Forwarded-For are the ones our own proxies wrote; earlier ones can be made up by the visitor.
+export function clientIp(req, hops) {
+  if (hops > 0) {
+    const seen = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (seen.length >= hops) return seen[seen.length - hops];
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+export class Router {
+  routes = [];
+  add(method, pattern, handler) {
+    const names = [];
+    const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
+    this.routes.push({ method, re, names, handler });
+    return this;
+  }
+  get(p, h) { return this.add('GET', p, h); }
+  post(p, h) { return this.add('POST', p, h); }
+  match(method, path) {
+    let other = false;
+    for (const r of this.routes) {
+      const m = r.re.exec(path);
+      if (!m) continue;
+      if (r.method !== method) { other = true; continue; }
+      try {
+        return { handler: r.handler, params: Object.fromEntries(r.names.map((n, i) => [n, decodeURIComponent(m[i + 1])])) };
+      } catch { throw new HttpError(400, 'That address is not valid.'); }
+    }
+    throw new HttpError(other ? 405 : 404, other ? 'That is not possible here.' : 'There is no page at this address.');
+  }
+}
+
+export function serve({ config, router, before, errorPage, log }) {
+  const server = http.createServer(async (req, res) => {
+    let out;
+    const method = req.method === 'HEAD' ? 'GET' : req.method;
+    let url, ctx;
+    try {
+      try { url = new URL(req.url, 'http://x'); } catch { throw new HttpError(400, 'That address is not valid.'); }
+      ctx = { req, method, url, path: url.pathname, query: url.searchParams, ip: clientIp(req, config.trustProxyHops) };
+      out = await before(ctx);
+      if (!out) {
+        const { handler, params } = router.match(method, url.pathname);
+        ctx.params = params;
+        out = await handler(ctx);
+      }
+      if (!out) throw new Error('A page gave no answer');
+      out.headers = { ...ctx.extraHeaders, ...out.headers };
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      // The log keeps the path and the error, never what a visitor wrote.
+      if (status === 500) log('error', { path: url?.pathname, error: e.stack || String(e) });
+      const message = status === 500 ? 'Something went wrong on our side. Please try again.' : e.message;
+      out = url?.pathname.startsWith('/w/') || /json/.test(req.headers.accept || '') ? json({ error: message }, status) : errorPage(status, message, ctx);
+      Object.assign(out.headers, ctx?.extraHeaders);
+    }
+    const headers = {
+      'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': CSP,
+      'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', ...out.headers,
+    };
+    if (config.production) headers['strict-transport-security'] = 'max-age=31536000';
+    const body = Buffer.isBuffer(out.body) ? out.body : Buffer.from(out.body || '');
+    headers['content-length'] = body.length;
+    if (!req.complete) { headers.connection = 'close'; }
+    res.writeHead(out.status, headers);
+    res.end(req.method === 'HEAD' ? undefined : body);
+  });
+  server.requestTimeout = 60000;
+  server.headersTimeout = 15000;
+  server.keepAliveTimeout = 65000;
+  return server;
+}
+export const plainError = (status, message) => page(`<!doctype html><title>${status}</title><p>${esc(message)}</p>`, status);

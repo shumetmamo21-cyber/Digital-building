@@ -1,0 +1,56 @@
+// Email goes into a waiting list first and is then sent, so a short outage at the email service loses nothing.
+import { esc } from './html.js';
+import { randomToken } from './crypto.js';
+
+const WAITS = [1, 5, 20, 60, 240].map((m) => m * 60000);
+
+export function mailer(app) {
+  const { db, config } = app;
+  const cfg = config.email;
+  async function deliver(m) {
+    if (cfg.provider === 'log') {
+      app.log('email', { to: m.to_addr, subject: m.subject, body: m.body });
+      return;
+    }
+    const res = await app.fetch(`${cfg.apiUrl}/emails`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${cfg.resendKey}`, 'content-type': 'application/json', 'idempotency-key': m.idem },
+      body: JSON.stringify({ from: cfg.from, to: [m.to_addr], subject: m.subject, text: m.body, html: asHtml(m.body), ...(m.reply_to ? { reply_to: m.reply_to } : {}) }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (res.ok) return;
+    const detail = (await res.text().catch(() => '')).slice(0, 200);
+    // A refused address or a wrong key won't get better by itself, but 401 and 403 may once the owner fixes the setting.
+    throw Object.assign(new Error(`Email service answered ${res.status} ${detail}`), { final: res.status === 422 || res.status === 400 });
+  }
+  let busy = null;
+  const work = async () => {
+    for (;;) {
+      const m = db.get("SELECT * FROM outbox WHERE status='waiting' AND next_at<=? ORDER BY id LIMIT 1", app.now());
+      if (!m) return;
+      try {
+        await deliver(m);
+        // The text is wiped once sent, since it can hold a sign-in link or a visitor's question.
+        db.run("UPDATE outbox SET status='sent', body=NULL, error=NULL WHERE id=?", m.id);
+      } catch (e) {
+        const n = m.attempts + 1, wait = WAITS[m.attempts];
+        const dead = e.final || wait === undefined;
+        db.run('UPDATE outbox SET attempts=?, error=?, status=?, next_at=?, body=CASE WHEN ? THEN NULL ELSE body END WHERE id=?', n, String(e.message).slice(0, 300), dead ? 'failed' : 'waiting', app.now() + (wait || 0), dead ? 1 : 0, m.id);
+        app.log('email_failed', { id: m.id, attempt: n, error: String(e.message).slice(0, 300) });
+      }
+    }
+  };
+  return {
+    queue({ to, subject, body, replyTo = null }) {
+      const now = app.now();
+      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at) VALUES(?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, randomToken(16), now);
+      setImmediate(() => { if (!app.closed) this.flush().catch((e) => app.log('error', { error: String(e) })); });
+    },
+    // One sender at a time, so a message is never sent twice.
+    flush() {
+      busy = (busy || Promise.resolve()).then(() => (app.closed ? undefined : work()));
+      return busy;
+    },
+  };
+}
+export const asHtml = (text) => `<div style="font:16px/1.5 system-ui,sans-serif;color:#12151c;max-width:560px">${esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')}</div>`;
