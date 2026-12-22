@@ -52,7 +52,7 @@ export class Router {
   add(method, pattern, handler) {
     const names = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    this.routes.push({ method, re, names, handler });
+    this.routes.push({ method, re, names, handler, source: pattern });
     return this;
   }
   get(p, h) { return this.add('GET', p, h); }

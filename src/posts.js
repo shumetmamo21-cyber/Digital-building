@@ -149,7 +149,8 @@ export function planner(app) {
         giveBack(db, account.id, 'posts', now);
         if (!(e instanceof TelegramError)) { app.log('error', { where: 'post', error: String(e.message) }); return end('failed', 'Something went wrong on our side. Please try again.'); }
         if (!e.sure) return end('unsure', 'Telegram did not answer in time, so the post may or may not be in your channel. Look there first. If it is missing, press Try again.');
-        if (e.temporary && t.attempts < 5) {
+        // This was try number attempts + 1. After the fifth, it gives up.
+        if (e.temporary && t.attempts < 4) {
           const wait = e.retryAfter ? (e.retryAfter + 1) * 1000 : 60000 * 2 ** t.attempts;
           db.run("UPDATE targets SET status='waiting', next_at=?, error=? WHERE id=?", app.now() + wait, e.message, t.id);
           return;

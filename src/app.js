@@ -20,7 +20,7 @@ import { ownerRoutes } from './pages/owner.js';
 import { adminRoutes } from './pages/admin.js';
 import { sitePage } from './pages/layout.js';
 import { seedDemo } from './demo.js';
-import { randomToken, safeEqual } from './crypto.js';
+import { safeEqual } from './crypto.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -52,7 +52,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   add(PUBLIC, '/');
   app.assetVersion = crypto.createHash('sha256').update(files.get('/app.css').body).update(files.get('/app.js').body).digest('hex').slice(0, 10);
 
-  const router = new Router();
+  const router = (app.router = new Router());
   router.get('/healthz', () => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' }, body: 'ok' }; });
   router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
   router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/guides', '/guides/start', '/guides/facts', '/guides/website', '/guides/telegram', '/guides/posts', '/guides/plans'].map((p) => `<url><loc>${config.baseUrl}${p}</loc></url>`).join('')}</urlset>` }));
@@ -112,6 +112,5 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     await app.mailer.flush().catch(() => {});
     db.close();
   };
-  app.randomToken = randomToken;
   return app;
 }
