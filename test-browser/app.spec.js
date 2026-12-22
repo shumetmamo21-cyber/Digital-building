@@ -1,0 +1,177 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test as base } from '@playwright/test';
+import { startApp } from '../test/helpers.js';
+
+// Each test gets its own copy of the app, and fails if a page shows a script error.
+const test = base.extend({
+  s: async ({}, use) => { const s = await startApp(); await use(s); await s.stop(); },
+  page: async ({ page }, use) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    await use(page);
+    expect(errors, 'no script errors').toEqual([]);
+  },
+});
+const PW = 'correct horse battery';
+const shot = async (page, name) => {
+  fs.mkdirSync('screenshots', { recursive: true });
+  await page.screenshot({ path: `screenshots/${test.info().project.name}-${name}.png`, fullPage: true });
+};
+const fits = async (page, name) => {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(wide, `${name} fits the screen`).toBeLessThanOrEqual(0);
+};
+const accessible = async (page, name) => {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(r.violations.map((v) => `${name}: ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+};
+const signIn = async (page, s, o) => {
+  await page.goto(s.base + '/login');
+  await page.getByLabel('Email address').fill(o.email);
+  await page.getByLabel('Password').fill(PW);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL(/\/app\//);
+};
+// A shop's own website, on another address than the app.
+async function shopSite(s, shop, { csp = '', attrs = '' } = {}) {
+  const server = http.createServer((q, r) => {
+    r.writeHead(200, { 'content-type': 'text/html', ...(csp ? { 'content-security-policy': csp } : {}) });
+    r.end(`<!doctype html><html lang="en"><head><title>Shop</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><h1>My shop</h1><p>${'Pots and baskets. '.repeat(300)}</p><script src="${s.base}/widget.js" data-shop="${shop.key}" ${attrs} async></script></body></html>`);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { url: `http://localhost:${server.address().port}/`, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) };
+}
+
+test('a new owner signs up, writes facts and tries the chat', async ({ page, s }) => {
+  await page.goto(s.base + '/');
+  await page.getByRole('link', { name: 'Start free' }).first().click();
+  await page.getByLabel('Your email address').fill('new@example.com');
+  await page.getByLabel('Choose a password').fill(PW);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Create my account' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  const link = (await s.mails()).at(-1).text.match(/http\S+confirm\S+/)[0];
+  await page.goto(link);
+  await page.getByLabel('The password you chose').fill(PW);
+  await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+  await page.getByLabel('Shop name').fill('Sunny Pots');
+  await page.getByLabel('Website').fill('sunny.example');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Subject').fill('Delivery');
+  await page.getByRole('textbox', { name: 'Fact', exact: false }).first().fill('Delivery costs $5 and takes 2 days.');
+  await page.getByRole('button', { name: 'Add fact' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+  await page.goto(page.url().replace(/\/facts.*/, '/try'));
+  await page.getByLabel('Question').fill('How much is delivery?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.locator('.talk')).toContainText('$5');
+  await expect(page.getByRole('heading', { name: 'It used' })).toBeVisible();
+});
+
+test('a customer uses the chat box on a shop’s website', async ({ page, s }) => {
+  const o = await s.owner(), site = await shopSite(s, o.shop());
+  await page.goto(site.url);
+  await page.getByRole('button', { name: 'Ask a question' }).click();
+  const box = page.getByRole('dialog', { name: 'Weyra Home' });
+  await expect(box.getByRole('textbox')).toBeFocused();
+  await box.getByRole('textbox').fill('How much is delivery?');
+  await page.keyboard.press('Enter');
+  await expect(box).toContainText('150 birr');
+  await expect(box.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
+  await shot(page, 'chat-box');
+  await box.getByRole('textbox').fill('Do you wrap gifts?');
+  await box.getByRole('button', { name: 'Send' }).click();
+  await box.getByLabel('Want the reply by email?').fill('me@example.com');
+  await box.getByRole('button', { name: 'Save' }).click();
+  await expect(box).toContainText('can now email you');
+  const inside = await box.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
+  expect(inside, 'the box is fully on the screen').toBe(true);
+  await accessible(page, 'chat box');
+  await page.keyboard.press('Escape');
+  await expect(box).toBeHidden();
+  await fits(page, 'shop website');
+  await page.reload();
+  await page.getByRole('button', { name: 'Ask a question' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Do you wrap gifts?');
+  await site.close();
+});
+
+test('the chat box works on a website with a strict security policy', async ({ page, s }) => {
+  const o = await s.owner(), site = await shopSite(s, o.shop(), { csp: `default-src 'none'; script-src ${s.base}; connect-src ${s.base}` });
+  await page.goto(site.url);
+  const button = page.getByRole('button', { name: 'Ask a question' });
+  await expect(button).toBeVisible();
+  expect(await button.evaluate((e) => getComputedStyle(e).position), 'its styles are applied').toBe('fixed');
+  await button.click();
+  await page.getByRole('dialog').getByRole('textbox').fill('Can I return an item?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('within 7 days');
+  await site.close();
+});
+
+test('the demo on the front page answers in Amharic', async ({ page, s }) => {
+  s.db.run("INSERT INTO facts(shop_id,topic,body,created_at,updated_at) SELECT id,'ጀበና','ትንሽ ጀበና 450 ብር ነው።',0,0 FROM shops WHERE key=?", s.app.demoKey);
+  await page.goto(s.base + '/');
+  const box = page.getByRole('region', { name: 'Weyra Home' });
+  await box.getByRole('button', { name: 'ጀበና ስንት ነው?' }).click();
+  await expect(box).toContainText('450 ብር');
+  await shot(page, 'home');
+});
+
+test('every public page fits the screen and is accessible', async ({ page, s }) => {
+  for (const p of ['/', '/pricing', '/guides', '/guides/website', '/guides/telegram', '/guides/posts', '/privacy', '/terms', '/login', '/signup', '/forgot', '/nope']) {
+    await page.goto(s.base + p);
+    await fits(page, p);
+    await accessible(page, p);
+    if (p === '/pricing' || p === '/signup') await shot(page, p.slice(1));
+  }
+});
+
+test('every owner page fits the screen and is accessible', async ({ page, s }) => {
+  const o = await s.owner('boss@example.com'), shop = o.shop();
+  for (const q of ['How much is delivery?', 'Do you wrap gifts?', 'Averyveryveryveryveryveryveryveryveryveryveryveryverylongwordwithoutspaces?']) await s.widget(shop, 'ask', { question: q });
+  await o.post(o.at('/channels/reminder'), { network: 'facebook' });
+  const ch = String(s.db.get('SELECT id FROM channels').id);
+  await o.post(o.at('/posts/new'), { body: 'New pots are in.', channel: ch, do: 'plan', date: '2026-12-22', time: '10:00' });
+  await o.post(o.at('/posts/new'), { body: 'Done one', channel: ch, do: 'now' });
+  await s.app.posts.run();
+  await signIn(page, s, o);
+  const [p1, p2] = s.db.all('SELECT id FROM posts ORDER BY id').map((p) => p.id), chat = s.db.get('SELECT id FROM chats').id;
+  for (const p of ['', '/facts', '/try', '/questions', '/chats', `/chats/${chat}`, '/report', '/install', '/settings', '/posts', '/posts/new', `/posts/${p1}`, `/posts/${p2}`, '/channels'].map(o.at).concat('/app/billing', '/app/account', '/admin')) {
+    await page.goto(s.base + p);
+    await fits(page, p);
+    await accessible(page, p);
+    await shot(page, p.replace(/^\/(app\/)?(s\/\d+)?\/?/, '').replace(/\W+/g, '-') || 'overview');
+  }
+});
+
+test('an owner plans a post with a photo, and replies to a question', async ({ page, s }) => {
+  const o = await s.owner();
+  await o.post(o.at('/channels/reminder'), { network: 'facebook' });
+  await s.widget(o.shop(), 'ask', { question: 'Do you wrap gifts?' });
+  await signIn(page, s, o);
+  await page.goto(s.base + o.at('/posts/new'));
+  await page.getByLabel('Text').fill('Fresh baskets this week.');
+  await expect(page.locator('#post-count')).toContainText('4,072 characters left');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.getByLabel('Photo', { exact: false }).setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png });
+  await expect(page.getByText('Photo added.')).toBeVisible();
+  await expect(page.locator('#post-count')).toContainText('1,000 characters left');
+  await page.getByLabel('Day').fill('2026-12-23');
+  await page.getByLabel('Time', { exact: true }).fill('09:30');
+  await page.getByRole('button', { name: 'Plan this post' }).click();
+  await expect(page.getByText('Your post is planned.')).toBeVisible();
+  await expect(page.getByText('Wed, 23 Dec 2026')).toBeVisible();
+  expect(s.db.get('SELECT photo FROM posts').photo).toMatch(/\.png$/);
+  await page.goto(s.base + o.at('/questions'));
+  await page.getByLabel('Your reply').fill('Yes, for 30 birr.');
+  await page.getByRole('button', { name: 'Send reply' }).click();
+  await expect(page.getByText('saved as a fact')).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await page.goto(s.base + o.at('/facts'));
+  await page.getByRole('listitem').filter({ hasText: 'for 30 birr' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Deleted.')).toBeVisible();
+});

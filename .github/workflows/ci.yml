@@ -1,0 +1,51 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: |
+            screenshots
+            playwright-report
+          retention-days: 14
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t app .
+      - name: The container starts and answers
+        run: |
+          docker run -d --name app -p 3000:3000 -e NODE_ENV=production -e BASE_URL=https://shop.example -e APP_SECRET=ci-only-secret-ci-only-secret-ci-only -e AI_PROVIDER=standin -e ALLOW_STANDIN_AI=true -e EMAIL_PROVIDER=log -e ADMIN_EMAILS=a@example.com app
+          for i in $(seq 1 20); do curl -fs localhost:3000/healthz && break; sleep 1; done
+          curl -fs -H 'host: shop.example' localhost:3000/ | grep -q 'Start free'
+          docker logs app

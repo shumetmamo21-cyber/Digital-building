@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Website chat that answers from a shop's own facts, with a social post planner.",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch server.js",
@@ -16,6 +18,7 @@
     "@anthropic-ai/sdk": "1.25.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.1",
     "jsdom": "^27.0.0"
   }

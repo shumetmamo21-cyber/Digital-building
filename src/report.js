@@ -1,7 +1,8 @@
 import { usageOf } from './usage.js';
 const WEEK = 7 * 86400000;
 
-export function numbersFor(db, shopId, from, to) {
+export function numbersFor(db, shopId, from, until) {
+  const to = until + 1;
   const c = (sql) => db.get(sql, shopId, from, to).n;
   const base = "FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.created_at>=? AND m.created_at<?";
   return {
@@ -22,7 +23,7 @@ export function report(db, shop, now) {
   }
   const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, times]) => ({ times, fact: db.get('SELECT * FROM facts WHERE id=? AND shop_id=?', id, shop.id) })).filter((x) => x.fact);
   return {
-    now: numbersFor(db, shop.id, from, now), before: numbersFor(db, shop.id, from - WEEK, from), top,
+    now: numbersFor(db, shop.id, from, now), before: numbersFor(db, shop.id, from - WEEK, from - 1), top,
     open: db.all("SELECT * FROM questions WHERE shop_id=? AND status='open' ORDER BY times DESC, id DESC LIMIT 5", shop.id),
     openCount: db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", shop.id).n,
   };
