@@ -356,7 +356,7 @@ test('a customer orders in the chat box, the owner confirms it, and the customer
   await page.getByLabel('Your list').fill('Clay pot (small) - 450 birr\nClay pot (large) - 700 birr\nCoffee beans - 800 birr per kg'); await page.getByRole('button', { name: 'Read the list' }).click();
   await expect(page.getByRole('heading', { name: /^Check these/ })).toBeVisible(); await page.getByRole('button', { name: 'Save these products' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee beans' })).toBeVisible(); await page.getByRole('button', { name: 'Clay pot, large: mark as sold out' }).click(); await expect(page.getByRole('button', { name: 'Clay pot, large: mark as in stock again' })).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Order products' }).check(); await page.getByRole('checkbox', { name: 'Order products' }).locator('xpath=ancestor::form').getByRole('button').click();
+  await page.getByRole('checkbox', { name: 'Order products' }).check(); await page.getByRole('checkbox', { name: 'Order products' }).locator('xpath=ancestor::form').getByRole('button').click(); await expect(page.getByText('Saved.')).toBeVisible();
   await fits(page, 'products'); await accessible(page, 'products'); await shot(page, 'products');
   // The customer picks two pots and a kilo of coffee.
   await page.goto(site.url); await page.getByRole('button', { name: 'Ask a question' }).click(); const box = page.getByRole('dialog', { name: 'Weyra Home' });
