@@ -2,7 +2,7 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Stage 2 of the plan of 23 December 2026, on the branch `stage-2`. That plan stands word for word at the end of this file. It replaces the old Phases 3 and 4 and holds Part B. **Exact next step:** see "Where the work stands" below.
+**Now:** Stage 3 of the plan of 23 December 2026, on the branch `stage-3`. That plan stands word for word at the end of this file. It replaces the old Phases 3 and 4 and holds Part B. **Exact next step:** see "Where the work stands" below.
 
 ## Phase 1: safe to open
 
@@ -59,7 +59,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
   - [x] 1.4 Which facts an answer came from, and in "Try it" why a question was passed on
   - [x] 1.5 At least 300 questions over at least 6 shops, 60 of them kept apart
   - [ ] 1.6 The real AI: three times 0 wrong, at least 90% answered (needs the AI key)
-- [ ] **Stage 2: Premium design** (2.1 parts, 2.2 feeling, 2.3 logo, 2.4 all screens, 2.5 front page, 2.6 home, 2.7 movement and dark look, 2.8 speed, 2.9 for everyone, 2.10 three rounds of pictures)
+- [x] **Stage 2: Premium design** (2.1 parts, 2.2 feeling, 2.3 logo, 2.4 all screens, 2.5 front page, 2.6 home, 2.7 movement and dark look, 2.8 speed, 2.9 for everyone, 2.10 three rounds of pictures)
 - [ ] **Stage 3: Languages** (3.1 better lines, 3.2 Amharic and Afaan Oromo everywhere, 3.3 translated back, 3.4 "Is this wording wrong?")
 - [ ] **Stage 4: From answers to sales** (4.1 products, 4.2 orders, 4.3 requests for a day and time, 4.4 little data, 4.5 report)
 - [ ] **Stage 5: A new shop is ready in 10 minutes** (5.1 one path, 5.2 several pages, 5.3 ready questions, 5.4 emails on days 1, 3 and 10, 5.5 help)
@@ -70,7 +70,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 ## Where the work stands
 
-**Stage 1 is done, apart from 1.6**, which needs the AI key. **Exact next step:** Stage 2 on a branch `stage-2` made from main: write the design system in `public/app.css` and a private page `/admin/design`, then move each screen to it.
+**Stages 1 and 2 are done.** Only 1.6 waits, for the AI key. **Exact next step:** Stage 3 on a branch `stage-3` made from main. First the planner's better lines in `src/lang.js`. Then a way to translate the pages where the text stands: `src/html.js` looks up the words of each template in a table for the language of the visitor, a switch keeps the choice, and a test finds each text that has no translation yet.
 
 ### Stage 2, what "finished" means
 
@@ -81,6 +81,19 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - Measured on a slow phone connection: the front page's main content within 2.5 seconds, nothing jumps, and the chat box does not hold up the shop's website.
 - Checks for keyboard, screen reader, large text, contrast, touch size and right-to-left.
 - Pictures of every screen at 360, 390, 768 and 1440 pixels were looked at in three rounds, with short, long and Amharic text. What was found stands in PROGRESS.md.
+
+**Stage 2, done:** all of the above. **Not done:** nobody but the builder has looked at it on a real phone, and the speed was measured on GitHub's computer with a slowed-down connection, not on Railway. **Left out on purpose:** a dark look for the public pages, because the plan asks for it only for the owner's pages and the chat.
+
+### Stage 3, what "finished" means
+
+- The planner's lines and test questions are in, and every kind of apostrophe is accepted.
+- The front page, prices, sign-up, sign-in, all owner pages, guides and emails can be read in Amharic and Afaan Oromo. A switch stands on every page, and the choice stays, also for emails.
+- One polite form and one fixed word for each idea, in a list in the repo.
+- Each text was translated back by a reader that did not see the English, and what had changed was fixed.
+- Terms and privacy: the English text is the binding one, and the translation says so.
+- "Is this wording wrong?" stands on translated pages, and what people send reaches the app's owner.
+- A test fails when a text on these pages has no translation. All tests, browser checks and the strict review are done, and it is on main.
+- It stays clear everywhere in the documents that no human has checked the two languages.
 
 ### Stage 1, what "finished" means
 

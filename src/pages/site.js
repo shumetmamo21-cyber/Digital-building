@@ -16,7 +16,7 @@ ${line(`${n(p.answers)} AI answers a month`)}${line(`${p.shops === 1 ? '1 shop, 
 export { planCards };
 
 // Real pictures of the app, made by the browser tests with a made-up shop, then cut by scripts/shots.py.
-const SIZES = { phone: [390, 760], pic: [820, 640] };
+const SIZES = { phone: [390, 760], pic: [820, 900] };
 const shot = (kind, name, alt) => html`<figure class="${kind}"><img src="/shot-${name}.webp" alt="${alt}" width="${SIZES[kind][0]}" height="${SIZES[kind][1]}" loading="lazy" decoding="async"></figure>`;
 
 export function siteRoutes(app, router) {

@@ -85,7 +85,7 @@ input[type=file]{border-style:dashed;background:none}
 .field{margin-bottom:20px}
 .check{display:flex;gap:12px;align-items:flex-start;font-weight:500;margin-bottom:var(--s1);padding:6px 0;cursor:pointer}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
-form.narrow,.narrow{max-width:460px}form.mid,.mid{max-width:640px}
+form.narrow,.narrow{max-width:460px}form.mid,.mid{max-width:640px}.items form.mid{max-width:none}
 fieldset{min-inline-size:0}.bare{border:0;padding:0;margin-inline:0}
 
 /* 5. Messages: good, bad, please look, and plain */
@@ -171,7 +171,7 @@ progress::-webkit-progress-bar{background:var(--sunk);border-radius:99px}progres
 .top .btn{min-height:44px;padding:8px 18px;white-space:nowrap}
 .hero{padding:26px 0 0;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:34px 60px;align-items:center}
-.hero h1{font-size:clamp(2.35rem,1.4rem + 4.4vw,4.1rem);line-height:1.03;letter-spacing:-.036em;margin-bottom:18px}
+.hero h1{font-size:min(clamp(2.35rem,1.4rem + 4.4vw,4.1rem),13vw);line-height:1.03;letter-spacing:-.036em;margin-bottom:18px}
 .hero h1 em{font-style:normal;color:var(--link)}
 .hero .lead{font-size:clamp(1.1rem,1rem + .4vw,1.28rem);max-width:40ch}
 .hero .row{margin:26px 0 12px}

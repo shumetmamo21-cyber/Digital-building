@@ -68,6 +68,19 @@ Last updated: 23 December 2026
 - **The accuracy test** grew from 99 to 372 questions over seven made-up shops. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
 - **Not done:** the test with the real AI. It needs the AI key.
 
+## Stage 2: the design
+
+- **One set of parts.** Colors, type, spacing, corners, icons, buttons, fields, cards, lists, tables, messages, empty places, numbers and small charts stand in `public/app.css` and `src/pages/parts.js`. The page `/admin/design` shows them all, in light and dark. A test fails when a page brings a style or a color of its own.
+- **A look of its own:** warm paper, dark ink, one deep green for what you press, gold and madder red, and a woven edge drawn for this app after Ethiopian borders. The logo is a speech bubble in the shape of a woven diamond. All of it was drawn for this app.
+- **The chat box** is new: quiet, with the shop's color only on what the customer says and presses. Black or white letters are picked so that every color can be read, at least 4.5 to 1, checked for 5,832 colors. It can be light, dark, or follow the visitor's phone. Its letters load only when somebody opens it.
+- **Home** says what needs the owner now, what the chat did, and one good next step. It says "Nothing needs you" only when the chat is really on and answering.
+- **Speed,** measured in Chrome with a processor four times slower and a 1.6 Mbit connection with 150 ms delay: the main content of the front page stands after about 0.7 seconds, and nothing moves. A shop's own website loads two small files before anybody opens the chat, together under 10 KB. This ran on GitHub's computer. Railway adds the distance to its server.
+- **Pages travel packed,** which makes them about a third of their size. The code that protects forms now looks different on each page, so that packing gives nothing away.
+- **For everyone:** checks in real browsers for contrast in both looks, names for screen readers, a ring around what the keyboard is on, 44 pixels for everything you press, letters twice as large, and Arabic from right to left.
+- **Three rounds of pictures,** 196 each time, at 360, 390, 768 and 1440 pixels. Found and fixed: a chat box on the front page that did not fill its place, headings that stood too close, icons that sat too high, a menu on Admin that broke the name in two on a phone, plan and account pages without the shop's menu, long names, dates under the chart, buttons that were too small, a picture for the front page that showed too little.
+- **The strict review** found 16 more, all fixed except one that is as wanted. The worst: "Nothing needs you" also showed while the chat was off or the trial was over, a day was counted twice when the clocks change, and somebody who zoomed in could not read older messages.
+- **Not tested:** a real phone, a real screen reader, and the emails in real mail programs. The emails are tested once Resend is connected.
+
 ## Test results
 
 - Automatic tests: 237 of 237 pass.
