@@ -187,11 +187,8 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     if (app.setup.locked('polarToken')) return fail(ctx, 'Payments are set in your server\'s settings.');
     if (token.length < 10) return fail(ctx, 'Please paste the token from Polar.');
     if (f.get('sandbox') === 'yes' && db.get("SELECT 1 FROM accounts WHERE plan_status!='none' AND coalesce(polar_scope,'live')='live'")) return fail(ctx, 'You have customers who pay with real money, so practice payments can\'t be connected here. Nothing was changed.');
-    const old = { token: config.polar.token, url: config.polar.apiUrl };
-    config.polar.token = token;
-    if (!config.fromEnv.has('POLAR_API_URL')) config.polar.apiUrl = f.get('sandbox') === 'yes' ? 'https://sandbox-api.polar.sh' : 'https://api.polar.sh';
-    try { await billing.setUp(); } catch (e) {
-      Object.assign(config.polar, { token: old.token, apiUrl: old.url });
+    const url = config.fromEnv.has('POLAR_API_URL') ? config.polar.apiUrl : f.get('sandbox') === 'yes' ? 'https://sandbox-api.polar.sh' : 'https://api.polar.sh';
+    try { await billing.connect(token, url); } catch (e) {
       if (e instanceof HttpError) return fail(ctx, `${e.message} Nothing was changed.`);
       app.log('polar_failed', { error: e.message });
       return fail(ctx, `${/ 401/.test(e.message) ? 'Polar does not accept this token. Check that you copied all of it, and whether it is for practice (sandbox) or for real.' : / 403/.test(e.message) ? 'This token is not allowed to do everything we need. Make a new one, and switch on all the permissions listed here.' : `Polar did not accept the setup. ${e.message.slice(0, 200)}`} Nothing was saved.`);

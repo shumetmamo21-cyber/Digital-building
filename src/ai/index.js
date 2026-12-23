@@ -28,6 +28,9 @@ const AFTER = 22000;
 const bytes = (s) => Buffer.byteLength(s);
 export class TooLong extends AiError { constructor() { super('The facts are too long for the AI to read in one go'); this.tooLong = true; } }
 
+// What a question can bring about by itself: a reply that never ends, or one the AI refuses. `odd` says that the AI itself is fine.
+const early = (why, cost) => Object.assign(new AiError(`The AI stopped early: ${why}`), { cost, byQuestion: ['refusal', 'content_filter', 'max_tokens', 'length'].includes(why), odd: ['refusal', 'content_filter'].includes(why) });
+
 function anthropic(cfg, options) {
   const client = new Anthropic({ apiKey: cfg.anthropicKey, timeout: cfg.timeoutMs, maxRetries: 1, ...options });
   const counted = new Map();
@@ -51,7 +54,7 @@ function anthropic(cfg, options) {
       output_config: { effort: cfg.effort || 'medium', format: { type: 'json_schema', schema } },
     }, long ? { timeout: Math.max(cfg.timeoutMs, 90000), maxRetries: 0 } : {});
     const cost = costOf(r.usage, cfg);
-    if (r.stop_reason !== 'end_turn') throw Object.assign(new AiError(`The AI stopped early: ${r.stop_reason}`), { cost });
+    if (r.stop_reason !== 'end_turn') throw early(r.stop_reason, cost);
     const text = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
     return { text, cost, tokens: tokensOf(r.usage) };
   };
@@ -76,10 +79,11 @@ function compatible(cfg, fetchFn) {
     });
     if (!res.ok) throw new AiError(`The AI service answered ${res.status}`);
     const r = await res.json();
-    const cost = costOf({ input_tokens: r.usage?.prompt_tokens, output_tokens: r.usage?.completion_tokens }, cfg);
-    const choice = r.choices?.[0];
-    if (choice?.finish_reason !== 'stop') throw Object.assign(new AiError(`The AI stopped early: ${choice?.finish_reason}`), { cost });
-    return { text: choice.message?.content || '', cost, tokens: tokensOf({ input_tokens: r.usage?.prompt_tokens, output_tokens: r.usage?.completion_tokens }) };
+    const choice = r.choices?.[0], said = choice?.message?.content || '';
+    // Some services don't say what they used. Then it is counted high, at one token for each byte, so that no limit is ever passed unseen.
+    const used = { input_tokens: r.usage?.prompt_tokens || bytes(system) + bytes(user), output_tokens: r.usage?.completion_tokens || bytes(said) }, cost = costOf(used, cfg);
+    if (choice?.finish_reason !== 'stop') throw early(choice?.finish_reason, cost);
+    return { text: said, cost, tokens: tokensOf(used) };
   };
 }
 
@@ -100,10 +104,11 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
       // The AI may write a choice with a capital letter.
       if (typeof data?.kind === 'string') data.kind = data.kind.toLowerCase();
       const bad = wrongShape(schema, data);
-      if (bad) throw new Error(bad);
+      // The other shape of the two is allowed for the AI, but never right here. Only a question that asks for it brings it about.
+      if (bad) throw Object.assign(new Error(bad), shared && both && [SCHEMAS.answer, SCHEMAS.check].some((s) => s !== schema && !wrongShape(s, data)) ? { byQuestion: true, odd: true } : {});
       return { data, cost, tokens };
     } catch (e) {
-      throw Object.assign(new AiError(`The AI reply could not be read: ${e.message}`), { cost });
+      throw Object.assign(new AiError(`The AI reply could not be read: ${e.message}`), { cost, byQuestion: e.byQuestion, odd: e.odd });
     }
   };
   return {

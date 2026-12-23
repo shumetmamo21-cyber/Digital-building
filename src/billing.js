@@ -41,7 +41,7 @@ export function billing(app) {
   };
   remember();
   // Where the plans of today were bought was not kept before. The connection that exists says it.
-  db.run("UPDATE accounts SET polar_scope=? WHERE polar_scope IS NULL AND plan_status!='none'", setting('polar_sandbox_webhook') && !setting('polar_live_webhook') ? 'sandbox' : 'live');
+  db.run("UPDATE accounts SET polar_scope=? WHERE polar_scope IS NULL AND plan_status!='none'", setting('polar_sandbox_webhook') || setting('polar_live_webhook') ? (setting('polar_live_webhook') ? 'live' : 'sandbox') : scope());
   // In practice mode every plan is made, so that testers can try them all. With real money, only those that are on sale.
   const wanted = () => (scope() === 'sandbox' ? PAID : app.sale.list());
   const planOf = (productId) => PAID.find((k) => products()[k] === productId) || sold()[productId];
@@ -65,54 +65,72 @@ export function billing(app) {
     }
   };
 
+  // Work on the plans in Polar is done one after the other, so that two quick presses can't leave them the wrong way round.
+  let before = Promise.resolve(), connecting = null;
+  const inTurn = (fn) => { const r = before.then(fn); before = r.catch(() => {}); return r; };
+  // While a new connection is being tried, nobody else asks Polar anything: the new one may belong to another account.
+  const settled = async () => { while (connecting) await connecting; };
+
+  const make = async (adding) => {
+    if (!config.polar.token) throw new HttpError(422, 'Connect Polar first.');
+    // Each plan that should exist is looked up with this token. That also proves the token works, and that it is the same Polar account.
+    const gone = [];
+    for (const k of PAID) if (products()[k] && !(await api('GET', `/v1/products/${encodeURIComponent(products()[k])}`, undefined, true))) {
+      if (config.polar.products[k]) throw new Error(`This Polar account has no product ${products()[k]}, which your server's settings name for ${PLANS[k].name}.`);
+      gone.push(k);
+    }
+    // Another Polar account. The plans of people who pay through the old one would end here, while it still charges them.
+    if (gone.length && db.get("SELECT 1 FROM accounts WHERE plan_status!='none' AND coalesce(polar_scope,?)=?", scope(), scope())) throw new HttpError(422, 'This token belongs to another Polar account, and you have customers who pay through the one you use now. Keep using that one, or end their plans in Polar first.');
+    const product = async (k) => (await api('POST', '/v1/products/', {
+      name: `${config.appName} ${PLANS[k].name}`, recurring_interval: 'month',
+      description: `${PLANS[k].answers.toLocaleString('en-US')} AI answers and ${PLANS[k].posts.toLocaleString('en-US')} posts a month, for ${PLANS[k].shops} shop${PLANS[k].shops > 1 ? 's' : ''}.`,
+      prices: [{ amount_type: 'fixed', price_amount: PLANS[k].price * 100, price_currency: 'usd' }], metadata: { plan: k },
+    })).id;
+    const listen = async () => {
+      const w = await api('POST', '/v1/webhooks/endpoints', { url: `${config.baseUrl}/webhooks/polar`, name: config.appName, format: 'raw', events: EVENTS, api_version: VERSION });
+      if (!w.secret) throw new Error('Polar returned no webhook secret');
+      return () => { put(`polar_${scope()}_webhook`, encrypt(config.secret, w.secret)); if (w.id) put(`polar_${scope()}_webhook_id`, w.id); };
+    };
+    if (gone.length) {
+      // The old connection stays as it is until everything in the new account is made.
+      const ids = {};
+      for (const k of gone) ids[k] = await product(k);
+      const save = await listen();
+      db.tx(() => { for (const k of gone) { put(`polar_${scope()}_${k}`, ids[k]); put(`polar_${scope()}_${k}_off`, '0'); } save(); });
+    }
+    // The first time, each part is kept as soon as it is made, so pressing again after a problem makes nothing twice.
+    for (const k of new Set([...wanted(), ...(adding ? [adding] : [])])) if (!products()[k]) { put(`polar_${scope()}_${k}`, await product(k)); put(`polar_${scope()}_${k}_off`, '0'); }
+    if (!secret()) (await listen())();
+    remember();
+    await putAway(adding);
+  };
+  const putAway = async (adding) => {
+    if (scope() !== 'live' || !config.polar.token) return;
+    for (const k of PAID) {
+      const id = products()[k], off = !app.sale.on(k) && k !== adding, now = setting(`polar_live_${k}_off`) === '1';
+      if (!id || off === now) continue;
+      await api('PATCH', `/v1/products/${encodeURIComponent(id)}`, { is_archived: off });
+      put(`polar_live_${k}_off`, off ? '1' : '0');
+    }
+  };
+
   const self = {
     ready: () => !!config.polar.token && wanted().every((k) => products()[k]) && !!secret(),
     status: () => ({ token: !!config.polar.token, products: products(), webhook: !!secret(), scope: scope() }),
 
-    // Creates the three plans and the webhook in the owner's Polar account. Safe to press twice.
-    async setUp() {
-      if (!config.polar.token) throw new HttpError(422, 'Connect Polar first.');
-      // Each plan that should exist is looked up with this token. That also proves the token works, and that it is the same Polar account.
-      const gone = [];
-      for (const k of PAID) if (products()[k] && !(await api('GET', `/v1/products/${encodeURIComponent(products()[k])}`, undefined, true))) {
-        if (config.polar.products[k]) throw new Error(`This Polar account has no product ${products()[k]}, which your server's settings name for ${PLANS[k].name}.`);
-        gone.push(k);
-      }
-      // Another Polar account. The plans of people who pay through the old one would end here, while it still charges them.
-      if (gone.length && db.get("SELECT 1 FROM accounts WHERE plan_status!='none' AND coalesce(polar_scope,?)=?", scope(), scope())) throw new HttpError(422, 'This token belongs to another Polar account, and you have customers who pay through the one you use now. Keep using that one, or end their plans in Polar first.');
-      const make = async (k) => (await api('POST', '/v1/products/', {
-        name: `${config.appName} ${PLANS[k].name}`, recurring_interval: 'month',
-        description: `${PLANS[k].answers.toLocaleString('en-US')} AI answers and ${PLANS[k].posts.toLocaleString('en-US')} posts a month, for ${PLANS[k].shops} shop${PLANS[k].shops > 1 ? 's' : ''}.`,
-        prices: [{ amount_type: 'fixed', price_amount: PLANS[k].price * 100, price_currency: 'usd' }], metadata: { plan: k },
-      })).id;
-      const listen = async () => {
-        const w = await api('POST', '/v1/webhooks/endpoints', { url: `${config.baseUrl}/webhooks/polar`, name: config.appName, format: 'raw', events: EVENTS, api_version: VERSION });
-        if (!w.secret) throw new Error('Polar returned no webhook secret');
-        return () => { put(`polar_${scope()}_webhook`, encrypt(config.secret, w.secret)); if (w.id) put(`polar_${scope()}_webhook_id`, w.id); };
-      };
-      if (gone.length) {
-        // The old connection stays as it is until everything in the new account is made.
-        const ids = {};
-        for (const k of gone) ids[k] = await make(k);
-        const save = await listen();
-        db.tx(() => { for (const k of gone) put(`polar_${scope()}_${k}`, ids[k]); save(); });
-      }
-      // The first time, each part is kept as soon as it is made, so pressing again after a problem makes nothing twice.
-      for (const k of wanted()) if (!products()[k]) put(`polar_${scope()}_${k}`, await make(k));
-      if (!secret()) (await listen())();
-      remember();
-      await self.shelve();
+    // Tries another token, or another kind of payments. If anything is wrong with it, the one from before stays.
+    async connect(token, apiUrl) {
+      await settled();
+      const old = { token: config.polar.token, apiUrl: config.polar.apiUrl };
+      let free;
+      connecting = new Promise((r) => { free = r; });
+      // Work that began with the old connection ends with it first.
+      try { await inTurn(() => { Object.assign(config.polar, { token, apiUrl }); return make(); }); } catch (e) { Object.assign(config.polar, old); throw e; } finally { connecting = null; free(); }
     },
+    // Creates the plans and the webhook in the owner's Polar account. Safe to press twice. `adding` is a plan that goes on sale right after this.
+    async setUp(adding) { await settled(); return inTurn(() => make(adding)); },
     // A plan that is off is put away in Polar too, so nobody can switch to it on Polar's own pages. People who have it keep it, and it keeps renewing.
-    async shelve() {
-      if (scope() !== 'live' || !config.polar.token) return;
-      for (const k of PAID) {
-        const id = products()[k], off = !app.sale.on(k), now = setting(`polar_live_${k}_off`) === '1';
-        if (!id || off === now) continue;
-        await api('PATCH', `/v1/products/${encodeURIComponent(id)}`, { is_archived: off });
-        put(`polar_live_${k}_off`, off ? '1' : '0');
-      }
-    },
+    async shelve() { await settled(); return inTurn(() => putAway()); },
     // After practice, nothing that was bought with practice money counts any more. Real plans are never touched by practice mode.
     align() {
       if (scope() !== 'live') return;
@@ -129,7 +147,8 @@ export function billing(app) {
     async checkout(account, plan) {
       if (!app.sale.offered(account).includes(plan)) throw new HttpError(404, 'This plan is not on sale.');
       if (account.tester === 1 && scope() !== 'sandbox') throw new HttpError(403, 'This is a test account, so it can only buy with practice payments. Real payments are connected now.');
-      if (!self.ready()) throw new HttpError(503, 'Paid plans are not open yet.');
+      await settled();
+      if (!config.polar.token || !products()[plan] || !secret()) throw new HttpError(503, 'Paid plans are not open yet.');
       const c = await friendly(() => api('POST', '/v1/checkouts/', {
         products: [products()[plan]], customer_email: account.email, external_customer_id: account.external_id,
         success_url: `${config.baseUrl}/app/billing?paid=1`, return_url: `${config.baseUrl}/app/billing`, metadata: { plan },
@@ -138,17 +157,20 @@ export function billing(app) {
       return safeUrl(c.url);
     },
     async change(account, plan) {
+      await settled();
       if (!app.sale.offered(account).includes(plan) || !account.polar_subscription_id) throw new HttpError(404, 'There is no plan to change.');
       await friendly(() => api('PATCH', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, { product_id: products()[plan], proration_behavior: 'invoice' }));
       await self.refresh(account.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
     },
     async portal(account) {
+      await settled();
       if (!config.polar.token) throw new HttpError(503, 'Paid plans are not open yet.');
       const s = await friendly(() => api('POST', '/v1/customer-sessions/', { external_customer_id: account.external_id, return_url: `${config.baseUrl}/app/billing` }));
       return safeUrl(s.customer_portal_url);
     },
     // Ends the plan at once, used only when someone deletes their account.
     async endNow(account) {
+      await settled();
       if (!config.polar.token || (!account.checkout_at && !account.polar_subscription_id)) return;
       // Polar is asked first. A payment made a minute ago may not have reached this app yet, and must not go on after the account is gone.
       await friendly(async () => {
@@ -161,10 +183,11 @@ export function billing(app) {
 
     // Asks Polar what is true now, rather than trusting the order in which its messages arrive.
     async refresh(externalId) {
+      await settled();
       const account = db.get('SELECT * FROM accounts WHERE external_id=?', externalId);
       if (!account) return null;
       // Practice mode says nothing about a plan that was bought with real money.
-      const where = scope();
+      const where = scope(), token = config.polar.token;
       if (where === 'sandbox' && account.polar_scope === 'live' && account.plan_status !== 'none') return account;
       const state = await api('GET', `/v1/customers/external/${encodeURIComponent(externalId)}/state`, undefined, true);
       const rank = (s) => PAID.indexOf(planOf(s.product_id));
@@ -180,8 +203,8 @@ export function billing(app) {
           pastDue = Date.parse(old.past_due_at || '') || account.past_due_at || app.now();
         }
       }
-      // The owner changed the connection while Polar was answering. What the old one said counts for nothing now.
-      if (scope() !== where) return db.get('SELECT * FROM accounts WHERE external_id=?', externalId);
+      // The owner changed the connection while Polar was answering. What it said counts for nothing now, so the new one is asked.
+      if (connecting || scope() !== where || config.polar.token !== token) return self.refresh(externalId);
       if (sub) {
         db.run('UPDATE accounts SET polar_scope=?, plan=?, plan_status=?, plan_period_end=?, plan_cancels=?, past_due_at=?, polar_subscription_id=? WHERE id=?',
           where, planOf(sub.product_id), status, Date.parse(sub.current_period_end || '') || null, sub.cancel_at_period_end ? 1 : 0, pastDue, sub.id, account.id);

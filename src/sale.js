@@ -54,7 +54,9 @@ export function sale(app) {
       const fresh = all.filter((a) => a.cost_told !== month);
       if (!fresh.length) return;
       for (const a of fresh) db.run('UPDATE accounts SET cost_told=? WHERE id=?', month, a.id);
-      app.alerts.raise('costly', all.slice(0, 5).map((a) => `${a.email} (${PLANS[a.plan].name}): $${(a.cost / 1e6).toFixed(2)} of the $${PLANS[a.plan].price} it pays`).join('; ') + (all.length > 5 ? `; and ${all.length - 5} more` : ''));
+      // The new ones come first, since the others were told before.
+      const names = [...fresh, ...all.filter((a) => a.cost_told === month)];
+      app.alerts.raise('costly', names.slice(0, 5).map((a) => `${a.email} (${PLANS[a.plan].name}): $${(a.cost / 1e6).toFixed(2)} of the $${PLANS[a.plan].price} it pays`).join('; ') + (all.length > 5 ? `; and ${all.length - 5} more` : ''));
     },
   };
   return self;

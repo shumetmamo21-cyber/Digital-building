@@ -1,7 +1,7 @@
 // Answers one visitor question from the shop's facts, or passes it to the shop's owner.
 import { checkAnswer, clean } from './guard.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
-import { addCost, giveBack, stopToday, take } from './usage.js';
+import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
 import { localParts, weekday } from './time.js';
 import { entitlement } from './plans.js';
 
@@ -34,28 +34,41 @@ export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null 
   return id;
 }
 
-// How many questions the AI works on at the same time, in all and for one shop. scripts/load.js shows what that means for visitors.
-export const AT_ONCE = { all: 100, shop: 60, line: 200, wait: 15000 };
-const line = [], shops = new Map();
-let running = 0;
-const free = (id) => running < AT_ONCE.all && (shops.get(id) || 0) < AT_ONCE.shop;
-const enter = (id) => { running++; shops.set(id, (shops.get(id) || 0) + 1); };
-// True once it is this question's turn, or false when the wait was too long.
-function turn(id) {
-  if (free(id)) { enter(id); return true; }
-  if (line.length >= AT_ONCE.line) return false;
-  return new Promise((resolve) => {
-    const me = { id, go: () => { clearTimeout(timer); enter(id); resolve(true); } };
-    const timer = setTimeout(() => { line.splice(line.indexOf(me), 1); resolve(false); }, AT_ONCE.wait);
-    line.push(me);
-  });
-}
-function leave(id) {
-  running--;
-  if (shops.get(id) > 1) shops.set(id, shops.get(id) - 1); else shops.delete(id);
-  // The first in the line whose shop has room.
-  const next = line.findIndex((x) => free(x.id));
-  if (next >= 0) line.splice(next, 1)[0].go();
+// How many questions the AI works on at the same time, in all and for one shop, and how many may wait in a line for their turn.
+// scripts/load.js shows what that means for visitors.
+export const AT_ONCE = { all: 100, shop: 60, line: 300, shopLine: 100, wait: 15000 };
+export function places() {
+  const line = [], shops = new Map(), last = new Map(), held = { all: 0, free: 0 };
+  let running = 0, closed = false;
+  const of = (id) => shops.get(id) || 0, room = (id) => running < AT_ONCE.all && of(id) < AT_ONCE.shop;
+  const enter = (id) => { running++; shops.set(id, of(id) + 1); };
+  return {
+    // What the questions that run now will cost, more or less. It is only known when they end, but it counts for the day's limit at once.
+    held,
+    hold(id, micro, free) { held.all += micro; if (free) held.free += micro; return (real) => { held.all -= micro; if (free) held.free -= micro; if (real > 0) { if (last.size > 5000) last.clear(); last.set(id, real); } }; },
+    // The shop's last answer says best what the next one costs. Before that, its facts do, counted high.
+    guess: (id, facts, ai) => last.get(id) ?? Math.ceil(facts.reduce((n, f) => n + f.topic.length + f.body.length, 2000) * ai.priceIn * 1.5 + 1000 * ai.priceOut),
+    // True once it is this question's turn, or false when it waited too long.
+    turn(id) {
+      if (closed) return false;
+      if (room(id)) { enter(id); return true; }
+      if (line.length >= AT_ONCE.line || line.filter((x) => x.id === id).length >= AT_ONCE.shopLine) return false;
+      return new Promise((resolve) => {
+        const me = { id, go: (yes) => { clearTimeout(timer); line.splice(line.indexOf(me), 1); if (yes) enter(id); resolve(yes); } };
+        const timer = setTimeout(() => me.go(false), AT_ONCE.wait);
+        line.push(me);
+      });
+    },
+    // A free place goes to the shop with the fewest questions running, so a busy shop never keeps the others out.
+    leave(id) {
+      running--;
+      if (of(id) > 1) shops.set(id, of(id) - 1); else shops.delete(id);
+      const next = line.filter((x) => room(x.id)).reduce((a, x) => (!a || of(x.id) < of(a.id) ? x : a), null);
+      next?.go(true);
+    },
+    // The app stops. Whoever waits is passed on to the shop now, while that can still be saved.
+    close() { closed = true; for (const x of [...line]) x.go(false); },
+  };
 }
 // The chat box waits 70 seconds. The AI's two steps together get less, so the visitor always sees what really happened.
 const TOTAL_MS = 55000;
@@ -77,16 +90,29 @@ export async function decide(app, shop, question, history, uiLang) {
   if (!entitlement(account, now).active) return pass('ended');
   const facts = db.all('SELECT id, topic, body FROM facts WHERE shop_id=? ORDER BY id', shop.id);
   if (!facts.length) return pass('no_facts');
-  const stop = stopToday(db, config, account, now);
+  const p = app.places, stop = stopToday(db, config, account, now, p.held);
   if (stop) return pass(stop);
   const until = Date.now() + (config.ai.totalMs || TOTAL_MS);
-  if (!(await turn(shop.id))) return pass('busy');
-  // Others may have used up the day's money, or the month's answers, while this one waited.
-  const no = app.closed ? 'busy' : stopToday(db, config, account, now) || (take(db, account, 'answers', now) ? '' : 'allowance');
-  if (no) { leave(shop.id); return pass(no); }
+  if (!(await p.turn(shop.id))) return pass('busy');
   const late = (c) => { if (c && !app.closed) addCost(db, account.id, c, now, true); };
-  let cost = 0, failed = false;
+  let cost = 0, failed = false, asked = false, done = () => {};
+  // An AI fault takes nothing from the shop's answers. A reply that the question itself spoiled does, or it could be repeated for free without end.
+  const fault = (e, lang, step, why) => {
+    cost += e.cost || 0;
+    if (!e.byQuestion) giveBack(db, account.id, 'answers', now);
+    if (e.tooLong) return pass('too_long', lang);
+    failed = true;
+    app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
+    if (e.odd) return pass('checked', lang, 'the AI did not give a normal answer');
+    app.alerts?.ai(e, step);
+    return pass('ai_down', lang, why);
+  };
   try {
+    // While this one waited, the account may have been deleted, or others may have used up the day's money or the month's answers.
+    const no = app.closing || !db.get('SELECT 1 FROM accounts WHERE id=? AND paused_at IS NULL', account.id) ? 'busy' : stopToday(db, config, account, now, p.held) || (take(db, account, 'answers', now) ? '' : 'allowance');
+    if (no) return pass(no);
+    asked = true;
+    done = p.hold(shop.id, p.guess(shop.id, facts, config.ai), isUnpaid(account));
     const local = localParts(now, shop.timezone);
     const input = { shop, facts, question, history, now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
     let reply;
@@ -94,15 +120,7 @@ export async function decide(app, shop, question, history, uiLang) {
       const r = await within(until - Date.now(), ai.answer(input), late);
       cost += r.cost;
       reply = r.data;
-    } catch (e) {
-      cost += e.cost || 0;
-      giveBack(db, account.id, 'answers', now);
-      if (e.tooLong) return pass('too_long');
-      failed = true;
-      app.alerts?.ai(e);
-      app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
-      return pass('ai_down');
-    }
+    } catch (e) { return fault(e); }
     app.alerts?.ai();
     const said = String(reply.language || '').toLowerCase().slice(0, 2);
     const seen = script(question);
@@ -121,21 +139,14 @@ export async function decide(app, shop, question, history, uiLang) {
         cost += c.cost;
         app.alerts?.ai(null, 'check');
         if (c.data.supported !== true) return pass('checked', lang, String(c.data.reason || 'the second check did not agree').slice(0, 200));
-      } catch (e) {
-        cost += e.cost || 0;
-        giveBack(db, account.id, 'answers', now);
-        if (e.tooLong) return pass('too_long', lang);
-        failed = true;
-        app.alerts?.ai(e, 'check');
-        app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
-        return pass('ai_down', lang, 'the second check did not run');
-      }
+      } catch (e) { return fault(e, lang, 'check', 'the second check did not run'); }
     }
     const missing = clean(reply.missing).slice(0, 500);
     return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${result.text}\n\n${t(lang, 'partial')}` : result.text, lang, factIds: result.used.map((f) => f.id), used: result.used };
   } finally {
-    leave(shop.id);
-    addCost(db, account.id, cost, now, failed);
+    done(failed ? 0 : cost);
+    p.leave(shop.id);
+    if (asked) addCost(db, account.id, cost, now, failed);
   }
 }
 

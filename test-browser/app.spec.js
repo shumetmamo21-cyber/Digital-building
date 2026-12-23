@@ -297,7 +297,7 @@ test('plans for sale, private links for testers and a sign-up with one of them',
   await signIn(page, s, boss).catch(() => {});
   s.db.run("DELETE FROM settings WHERE name IN ('on_sale','cost_test')");
   await look('/admin/plans', 'plans-new');
-  costTest(s, 0.35); await look('/admin/plans', 'plans-tested');
+  s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s, 0.35); await look('/admin/plans', 'plans-tested');
   const starter = page.locator('li', { hasText: 'Starter,' }); await starter.getByRole('button').click(); await expect(page.locator('li', { hasText: 'Starter,' }).getByText('On sale')).toBeVisible();
   await page.goto(`${s.base}/pricing`); await fits(page, 'one plan'); await accessible(page, 'one plan'); await shot(page, 'pricing-one-plan');
 

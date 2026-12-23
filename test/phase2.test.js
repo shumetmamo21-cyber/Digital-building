@@ -6,6 +6,8 @@ import { costOf, createAi } from '../src/ai/index.js';
 import { hourIsCheaper, rhythm } from '../src/ai/cache.js';
 import { SIZES, monthOf } from '../src/ai/price.js';
 import { PLANS, monthKey } from '../src/plans.js';
+import { AT_ONCE } from '../src/answer.js';
+import { removeAccount } from '../src/remove.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, PW = 'correct horse battery';
 const withBoss = async (t, o) => { const s = await startApp({ plans: 'new', ...o }); t.after(s.stop); const boss = await s.owner('boss@example.com', { shop: null }); return { s, boss, close: () => { s.config.signupsOpen = false; s.config.production = true; } }; };
@@ -131,4 +133,59 @@ test('practice plans also end when the connection is changed in the server’s s
 test('the pages say the limit for one day, and name outside copies only when they are on', async (t) => {
   const { s } = await withBoss(t), h = async (p) => (await s.browser().get(p)).html; assert.match(await h('/terms'), /30 AI answers in the trial, and a fifth of the month's answers on a paid plan \(200 on Starter\)\. It counts for your whole account/); assert.match(await h('/pricing'), /for your whole account, also when you have several shops/); assert.doesNotMatch(await h('/pricing'), /one shop can use/);
   assert.doesNotMatch(await h('/privacy'), /outside storage/); s.app.setup.save({ outside: { folder: 'x' } }); assert.match(await h('/privacy'), /An outside storage company<\/b> may keep copies.*locked/); s.app.setup.save({ outside: null }); assert.doesNotMatch(await h('/privacy'), /outside storage/);
+});
+
+// ---- What the strict check of Part A found
+const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await pause(10); assert.ok(f()); };
+const limits = (t, x) => { const was = { ...AT_ONCE }; t.after(() => Object.assign(AT_ONCE, was)); Object.assign(AT_ONCE, x); };
+// An AI that answers only when the test says so.
+const slowAi = (s, cost = 0) => { const open = []; s.app.ai.answer = (i) => new Promise((r) => { open.push(Object.assign(() => r({ data: { kind: 'greeting', fact_ids: [], answer: '', missing: '', language: 'en' }, cost }), { shop: i.shop.name })); }); return open; };
+const hello = (s, o) => s.widget(o.shop(), 'ask', { question: 'Hello there' });
+
+test('an account that is deleted while its questions wait takes no place along', async (t) => {
+  limits(t, { all: 2, shop: 2, wait: 5000 }); const { s } = await withBoss(t, { plans: ['starter'] }), a = await s.owner(), b = await s.owner('b@example.com', { shop: 'B' }), open = slowAi(s);
+  const asked = [1, 2, 3, 4].map(() => hello(s, a)); await until(() => open.length === 2); await pause(100); await removeAccount(s.app, a.account()); for (const f of [...open]) f(); await Promise.all(asked); assert.equal(open.length, 2, 'nobody asks the AI for an account that is gone');
+  const more = [hello(s, b), hello(s, b)]; await until(() => open.length === 4); open[2](); open[3](); for (const x of await Promise.all(more)) assert.equal(x.data.status, 'greeting');
+});
+test('a free place goes to the shop with the fewest, and the app passes everyone on when it stops', async (t) => {
+  limits(t, { all: 2, shop: 2, wait: 20000 }); const s = await startApp(), a = await s.owner(), b = await s.owner('b@example.com', { shop: 'B' }), open = slowAi(s), asked = [1, 2, 3, 4].map(() => hello(s, a));
+  await until(() => open.length === 2); await pause(100); asked.push(hello(s, b)); await pause(100); open[0](); await until(() => open.length === 3); assert.equal(open[2].shop, 'B', 'B came last, but had none');
+  const file = s.config.dataDir, stop = s.app.close(); await until(() => s.db.get("SELECT count(*) n FROM questions WHERE reason='busy'").n >= 1); assert.equal(open.length, 3); for (const f of open) f(); await stop; const r = (await Promise.all(asked)).map((x) => x.data?.status); assert.equal(r.filter((x) => x === 'passed').length, 2, r.join()); assert.ok(file); await s.stop();
+});
+test('what runs right now counts for the day’s money, so many at once can’t pass the limit by far', async (t) => {
+  const { s } = await withBoss(t, { plans: ['starter'] }), o = await s.owner(); s.db.run("UPDATE accounts SET plan='pro', plan_status='active' WHERE id=?", o.account().id); s.config.ai.dailyBudgetUsd = 0.1; const open = slowAi(s, 15000);
+  const first = hello(s, o); await until(() => open.length === 1); open[0](); await first; const n = 12, all = Array.from({ length: n }, () => hello(s, o)); await pause(300); const now = open.length - 1; assert.ok(now >= 3 && now <= 6, `${now} started`); for (const f of open) f(); await Promise.all(all); assert.ok(s.db.get('SELECT cost_micro n FROM spend').n <= 115000); assert.ok(s.app.places.held.all === 0 && s.app.places.held.free === 0);
+});
+test('a question that makes the AI reply wrongly counts, and is no fault of the AI', async (t) => {
+  const { s } = await withBoss(t, { plans: ['starter'] }), o = await s.owner(), used = () => s.db.get('SELECT answers n FROM days WHERE account_id=?', o.account().id)?.n || 0, bad = (result, stop = 'end_turn') => new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: stop, content: [{ type: 'text', text: JSON.stringify({ result }) }], usage: { input_tokens: 100, output_tokens: 20 } }), { headers: { 'content-type': 'application/json' } }); let reply;
+  s.app.ai = createAi({ ...s.config.ai, provider: 'anthropic', anthropicKey: 'k' }, { fetch: async () => reply() });
+  for (const f of [() => bad({ reason: 'x', supported: true }), () => bad({}, 'refusal')]) for (let i = 0; i < 6; i++) { reply = f; const r = await hello(s, o); assert.equal(r.data.status, 'passed'); s.clock.t += MINUTE; }
+  assert.equal(used(), 12); s.app.alerts.check(); assert.deepEqual(s.app.alerts.open().map((a) => a.kind), []); assert.equal(s.db.get('SELECT reason FROM questions ORDER BY id DESC').reason, 'checked');
+  reply = () => bad({ kind: 'answer' }); await hello(s, o); assert.equal(used(), 12, 'a broken reply is the AI’s own fault, so it is given back');
+});
+test('a service that does not say what it used is counted high, never as free', async () => {
+  const cfg = { provider: 'openai-compatible', compatibleUrl: 'https://ai.example', compatibleKey: 'k', model: 'm', priceIn: 1, priceOut: 1, timeoutMs: 1000 }, ai = createAi(cfg, { fetch: async () => new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '{"post":"Hi"}' } }] })) });
+  const r = await ai.post({ shop: { name: 'A' }, fact: { id: 1, topic: 'a', body: 'b'.repeat(5000) }, language: 'English' }); assert.ok(r.cost > 5000);
+});
+test('a wrong Polar token that is being tried changes nobody’s plan', async (t) => {
+  const { s, boss } = await withBoss(t, { plans: ['starter'] }), p = twoPolars(s), o = await s.owner(), who = o.account().external_id; await connect(boss); p.live.subs.push({ id: 'r1', who, product_id: 'l_starter', status: 'active' }); await s.app.billing.refresh(who); assert.equal(o.account().plan_status, 'active');
+  // The other account knows neither the plans nor the customer, and is slow.
+  const real = s.app.fetch; let free; const wait = new Promise((r) => { free = r; }); s.app.fetch = async (u, x) => { if (!String(x?.headers?.authorization).includes('other')) return real(u, x); await wait; return new Response('{}', { status: 404 }); };
+  const asking = boss.post('/admin/payments', { polarToken: 'polar_oat_other_account' }); await until(() => s.config.polar.token.includes('other')); const look = s.app.billing.refresh(who); await pause(50); free(); assert.equal((await asking).status, 422); await look; assert.equal(o.account().plan_status, 'active'); assert.match(s.config.polar.token, /long_enough/);
+  // The other way round: the answer of the old one comes while the new one is tried.
+  let go; p.live.wait = new Promise((r) => { go = r; }); const old = s.app.billing.refresh(who); p.live.wait = null; s.app.fetch = async (u, x) => (String(x?.headers?.authorization).includes('other') ? new Response('{}', { status: 404 }) : real(u, x)); const again = boss.post('/admin/payments', { polarToken: 'polar_oat_other_account' }); go(); await again; await old; assert.equal(o.account().plan_status, 'active');
+});
+test('while one plan is put on sale the others can be bought, and the last press counts', async (t) => {
+  const { s, boss } = await withBoss(t, { plans: ['starter'] }), p = twoPolars(s), o = await s.owner(); s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s); await connect(boss); const real = s.app.fetch; let free, wait = new Promise((r) => { free = r; }); s.app.fetch = async (u, x) => { if (/\/v1\/products\/?/.test(String(u)) && x.method !== 'GET') await wait; return real(u, x); };
+  const on = boss.post('/admin/plans/growth', { on: 'yes' }); await pause(100); assert.equal(s.app.sale.on('growth'), false, 'not shown before it exists'); assert.equal((await o.post('/app/billing/buy/starter')).status, 303); const off = boss.post('/admin/plans/growth', { on: 'no' }); await pause(50); free(); await on; await off; assert.equal(s.app.sale.on('growth'), false); assert.equal(p.live.products.l_growth.is_archived, true);
+  await Promise.all([boss.post('/admin/plans/growth', { on: 'no' }), boss.post('/admin/plans/growth', { on: 'yes' })]); assert.equal(!!p.live.products.l_growth.is_archived, !s.app.sale.on('growth'), 'both sides agree');
+});
+test('after a move to another Polar account, a plan that is off is put away there too', async (t) => {
+  const { s, boss } = await withBoss(t, { plans: ['starter', 'growth'] }), p = twoPolars(s); s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s); await connect(boss); await boss.post('/admin/plans/growth', { on: 'no' }); assert.equal(p.live.products.l_growth.is_archived, true);
+  p.live.products = {}; await connect(boss); assert.deepEqual(Object.keys(p.live.products).sort(), ['l_growth', 'l_starter']); assert.equal(p.live.products.l_growth.is_archived, true); assert.ok(!p.live.products.l_starter.is_archived);
+});
+test('the cost alert names the new customer first', async (t) => {
+  const { s } = await withBoss(t), add = (i) => { const id = s.db.run("INSERT INTO accounts(email,pass_hash,verified_at,plan,plan_status,trial_ends_at,external_id,created_at,polar_scope) VALUES(?,'x',1,'starter','active',0,?,?,'live')", `c${i}@example.com`, `c${i}`, s.clock.t).lastInsertRowid; s.db.run('INSERT INTO usage(account_id,month,cost_micro) VALUES(?,?,9000000)', id, monthKey(s.clock.t)); };
+  for (let i = 1; i <= 5; i++) add(i); s.app.sale.check(); add(6); s.app.sale.check(); assert.match(s.db.get("SELECT detail FROM alerts WHERE kind='costly'").detail, /^c6@example\.com/);
 });

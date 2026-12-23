@@ -25,6 +25,7 @@ import { setup } from './setup.js';
 import { afterRestore, forgetKey } from './restore.js';
 import { bots } from './bot.js';
 import { alerts } from './alerts.js';
+import { places } from './answer.js';
 import { rhythm } from './ai/cache.js';
 import { sale } from './sale.js';
 import { testers } from './testers.js';
@@ -57,6 +58,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.billing = billing(app);
   app.bots = bots(app);
   app.rhythm = rhythm();
+  app.places = places();
   app.alerts = alerts(app);
   app.letters = letters(app);
   app.twoStep = twoStep(app);
@@ -158,6 +160,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (app.closed) return;
     app.stopJobs?.();
     app.closing = true;
+    app.places.close();
     // Browsers can hold a connection open without using it. Running requests get five seconds, then everything is closed.
     const force = setTimeout(() => app.server.closeAllConnections(), 5000);
     await new Promise((r) => { app.server.close(r); app.server.closeIdleConnections(); });

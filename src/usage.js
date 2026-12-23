@@ -18,10 +18,12 @@ export function giveBack(db, accountId, what, now) {
   db.run(`UPDATE usage SET ${col}=max(0,${col}-1) WHERE account_id=? AND month=?`, accountId, monthKey(now));
   if (what === 'answers') db.run('UPDATE days SET answers=max(0,answers-1) WHERE account_id=? AND day=?', accountId, dayKey(now));
 }
+// Trials and the demo pay nothing, so together they get only a part of the day's money.
+export const isUnpaid = (a) => !a || !!a.is_system || (!a.free && a.plan_status === 'none');
 export function addCost(db, accountId, micro, now, failed = false) {
   // The account can be deleted while the AI is still writing.
-  const a = db.get('SELECT is_system, free, plan_status FROM accounts WHERE id=?', accountId), unpaid = !a || !!a.is_system || (!a.free && a.plan_status === 'none');
-  db.run('INSERT INTO spend(day,cost_micro,calls,failures,free_micro) VALUES(?,?,1,?,?) ON CONFLICT(day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro, calls=calls+1, failures=failures+excluded.failures, free_micro=free_micro+excluded.free_micro', dayKey(now), micro, failed ? 1 : 0, unpaid ? micro : 0);
+  const a = db.get('SELECT is_system, free, plan_status FROM accounts WHERE id=?', accountId);
+  db.run('INSERT INTO spend(day,cost_micro,calls,failures,free_micro) VALUES(?,?,1,?,?) ON CONFLICT(day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro, calls=calls+1, failures=failures+excluded.failures, free_micro=free_micro+excluded.free_micro', dayKey(now), micro, failed ? 1 : 0, isUnpaid(a) ? micro : 0);
   if (!a) return;
   db.run('INSERT INTO usage(account_id,month,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,month) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, monthKey(now), micro);
   db.run('INSERT INTO days(account_id,day,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, dayKey(now), micro);
@@ -34,11 +36,12 @@ export const spentToday = (db, now) => db.get('SELECT cost_micro FROM spend WHER
 // - The last 30% of the money is kept for accounts that had less than their sure part today.
 // - All trials and the demo together get 40% at most, so they never use up what customers pay for.
 // Returns '' when the AI may be asked, or the reason why not.
-export function stopToday(db, config, account, now) {
-  const limit = config.ai.dailyBudgetUsd * 1e6, spent = spentToday(db, now), plan = entitlement(account, now), used = todayOf(db, account.id, now).answers;
+// `held` is what the questions that run right now are expected to cost.
+export function stopToday(db, config, account, now, held = { all: 0, free: 0 }) {
+  const limit = config.ai.dailyBudgetUsd * 1e6, spent = spentToday(db, now) + held.all, plan = entitlement(account, now), used = todayOf(db, account.id, now).answers;
   if (spent >= limit) return 'budget';
   if (used >= plan.day) return 'day';
   if (used >= plan.sure && spent >= limit * 0.7) return 'kept';
-  if (['trial', 'system'].includes(plan.key) && (db.get('SELECT free_micro n FROM spend WHERE day=?', dayKey(now))?.n || 0) >= limit * 0.4) return 'kept';
+  if (['trial', 'system'].includes(plan.key) && (db.get('SELECT free_micro n FROM spend WHERE day=?', dayKey(now))?.n || 0) + held.free >= limit * 0.4) return 'kept';
   return '';
 }

@@ -19,6 +19,7 @@ export function adminPlans(app, router, { admin }) {
   const show = (ctx, title, body, status) => page(ownerPage(app, ctx, { title, body: html`<p><a href="/admin">Back to Admin</a></p><h1>${title}</h1>${body}` }), status);
 
   // ---- Plans for sale
+  const pressed = {};
   const NAMES = { small: 'Few facts', middle: 'Some facts', ...Object.fromEntries(PAID.map((k) => [k, `The most on ${PLANS[k].name}`])) };
   const plansPage = (ctx, error = '', status) => {
     admin(ctx);
@@ -47,13 +48,19 @@ ${t?.sizes && html`<p>Run on ${showTime(t.at, 'UTC')} UTC. The test cost ${usd(t
     if (!PAID.includes(k)) throw new HttpError(404, 'There is no such plan.');
     const bad = on && sale.problem(k);
     if (bad) return plansPage(ctx, bad, 422);
-    sale.set(k, on);
-    // In Polar the plan is made, brought back or put away. If that fails, nothing is sold that shouldn't be: this app asks Polar for each sale.
-    if (config.polar.token) try { if (on && !billing.ready()) await billing.setUp(); else await billing.shelve(); } catch (e) {
+    // In Polar the plan is made or brought back first, and is on sale here after that. So the other plans can be bought all the time.
+    // A plan that goes off is off here at once. If Polar fails then, nothing is sold that shouldn't be: this app is asked for each sale.
+    const mine = (pressed[k] = {});
+    if (!on) sale.set(k, false);
+    if (config.polar.token) try {
+      await (on ? billing.setUp(k) : billing.shelve());
+      // Somebody may have pressed again in the meantime. The last press counts.
+      if (on && pressed[k] === mine) { sale.set(k, true); await billing.shelve(); }
+    } catch (e) {
       app.log('polar_failed', { error: e.message });
-      if (on) sale.set(k, false);
       return plansPage(ctx, on ? 'Polar did not answer as expected, so the plan is still off. Please try again in a few minutes.' : 'The plan is off here. Polar did not answer, so the app tries again there tomorrow.', 502);
     }
+    else if (on) sale.set(k, true);
     return redirect('/admin/plans?ok=saved');
   });
 
