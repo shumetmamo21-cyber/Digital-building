@@ -8,11 +8,13 @@ export const UI = { en: 'English', am: 'አማርኛ', om: 'Afaan Oromoo' };
 export const isUi = (l) => Object.hasOwn(UI, l || '');
 const BOOKS = { am, om };
 const now = new AsyncLocalStorage();
-// Without a known language, what is written stays in the language of now: English in the background, the reader's own on a page.
-export const withLang = (l, fn) => now.run({ lang: isUi(l) ? l : lang() }, fn);
+// For whoever reads it, not for whoever happens to be asking now. Somebody without a language yet gets English.
+export const withLang = (l, fn) => now.run({ lang: isUi(l) ? l : 'en' }, fn);
 // For the web server: one box for each request, filled once it is known who asks.
 export const inBox = (fn) => now.run({ lang: 'en' }, fn);
-export const setLang = (lang) => { const s = now.getStore(); if (s) s.lang = isUi(lang) ? lang : 'en'; };
+// chosen: this person picked it themselves, with the menu or a link.
+export const setLang = (lang, chosen = false) => { const s = now.getStore(); if (s) { s.lang = isUi(lang) ? lang : 'en'; s.chosen = chosen; } };
+export const wasChosen = () => !!now.getStore()?.chosen;
 // A test can put every page into one language, whoever asks.
 export const forTests = { lang: '' };
 export const lang = () => forTests.lang || now.getStore()?.lang || 'en';
@@ -21,15 +23,8 @@ export function pickUi({ asked, account, cookie, browser }) {
   for (const l of [asked, account, cookie]) if (isUi(l)) return l;
   return String(browser || '').toLowerCase().split(',').map((x) => x.trim().split(/[-;]/)[0]).find(isUi) || 'en';
 }
-// Tests use the language "xx": each text that would be translated comes back in ⟦brackets⟧, so what is left out can be seen.
-export const missing = new Set();
-const look = (l, key) => {
-  if (l === 'xx') return `⟦${key}⟧`;
-  const s = BOOKS[l]?.[key];
-  if (s === undefined) missing.add(`${l}: ${key}`);
-  return s;
-};
-export const pretend = (fn) => now.run({ lang: 'xx' }, fn);
+// Tests use the language "xx": each text that has a translation comes back in ⟦brackets⟧, so what is left out can be seen.
+const look = (l, key) => (l === 'xx' ? (Object.hasOwn(am, key) ? `⟦${key}⟧` : undefined) : Object.hasOwn(BOOKS[l] || {}, key) ? BOOKS[l][key] : undefined);
 
 const MARK = /\u0001(\d+)\u0001/g, LETTER = /\p{L}{2}/u;
 const INLINE = /^<\/?(?:a|b|i|em|span|code|small|strong|abbr)\b/i, ATTR = /(\s(?:placeholder|aria-label|title|alt|data-wait|data-confirm)=")([^"]*)(")/g;
@@ -107,3 +102,6 @@ export function N(n, one, more, ...values) {
 export const later = (words) => words;
 // The name of a language for the browser, and for dates.
 export const pageLang = () => (lang() === 'xx' ? 'en' : lang());
+
+// "a, b, c", with the comma of the language.
+export const listed = (all) => all.join(lang() === 'am' ? '፣ ' : ', ');

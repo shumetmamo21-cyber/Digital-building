@@ -1,5 +1,6 @@
 // Backups that a person can really use: one file holds the data and the key it is locked with,
 // and a new, empty app takes that file on its Setup page.
+import { later } from './i18n.js';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,7 +76,7 @@ export function afterRestore(app) {
   if (base && !app.setup.locked('baseUrl')) app.setup.save({ baseUrl: base });
   db.tx(() => {
     const late = db.all("SELECT t.id, t.post_id FROM targets t JOIN posts p ON p.id=t.post_id WHERE p.status='planned' AND (t.status IN ('sending','mailing') OR (t.status='waiting' AND t.next_at<=?))", now);
-    for (const t of late) db.run("UPDATE targets SET status='unsure', error='A backup was put back, and this may have gone out after it was made. Look there first. If it is missing, press Try again.', done_at=? WHERE id=?", now, t.id);
+    for (const t of late) db.run("UPDATE targets SET status='unsure', error=?, done_at=? WHERE id=?", later('A backup was put back, and this may have gone out after it was made. Look there first. If it is missing, press Try again.'), now, t.id);
     for (const id of new Set(late.map((t) => t.post_id))) app.posts.settle(id);
     // News that was on its way stops, because some people may already have it.
     db.run('UPDATE letters SET stopped_at=? WHERE confirmed_at IS NOT NULL AND stopped_at IS NULL AND (EXISTS(SELECT 1 FROM letter_to WHERE letter_id=letters.id AND queued_at IS NULL) OR EXISTS(SELECT 1 FROM outbox WHERE letter_id=letters.id AND status=\'waiting\'))', now);

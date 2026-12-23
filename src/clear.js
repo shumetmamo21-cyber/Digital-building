@@ -1,5 +1,6 @@
 // Facts in a clear form. The owner's own words stay as they are. What the AI reads, and what answers are checked against, has every time
 // written as "8:30 AM" and every date as "January 7, 2027". What a time or a date means is kept with the fact, in minutes and in days.
+import { T, listed, pageLang } from './i18n.js';
 import { bothClocks, even, mayBe, ethiopian, oneClock, readTimes, readings, spokenHours, rewrite, settle, showMinutes, usesEthiopianClock } from './clock.js';
 import { fullNumbers } from './money.js';
 import { MONTHS, bothCalendars, joinDays, localYears, monthsIn, worldYears, dateReadings, dateText, dayOf, ethiopianDate, oneCalendar, readDate, readDates, rewriteDates, settleDates, showDate, toEthiopian } from './calendar.js';
@@ -54,17 +55,19 @@ export function choices(f, shop = {}, again = false) {
     const changed = times.map((t, i) => (c.minutes[i] === null || (again && !t.said) ? i : -1)).filter((i) => i >= 0);
     const used = changed.length && m[changed[0]] >= 0 ? (times[changed[0]].any.eth.includes(m[changed[0]]) && !times[changed[0]].any.std.includes(m[changed[0]]) ? 'et' : 'std') : '';
     const cal = c.dayWaits ? (d.some((x, i) => c.days[i] === null && x[0] && inEthiopian(dates[i], x[0])) ? 'et' : 'world') : '';
-    out.push({ minutes: m, days: d, clock: used, calendar: cal, says: changed.length && !c.dayWaits && changed.every((i) => m[i] === -1) ? 'This is not a time of day' : says(m, d, times, dates, both) });
+    out.push({ minutes: m, days: d, clock: used, calendar: cal, says: changed.length && !c.dayWaits && changed.every((i) => m[i] === -1) ? T('This is not a time of day') : says(m, d, times, dates, both) });
   }
   return out.slice(0, 8);
 }
 const inEthiopian = (t, day) => { const e = toEthiopian(readDate(day)); return e.d === t.days[0]; };
 // "8:30 AM (ከጠዋቱ 2:30) to 7:00 PM (ከምሽቱ 1:00)", for the owner's eyes.
 export function says(minutes, days, times, dates, both = true) {
-  const parts = [];
-  times.forEach((t, i) => { if (minutes[i] !== null) parts.push({ at: t.at, text: minutes[i] === -1 ? `${t.raw} is not a time of day` : `${showMinutes(minutes[i])}${both ? ` (${ethiopian(minutes[i], 'am')})` : ''}`, to: !!t.from && minutes[i] !== -1 }); });
-  dates.forEach((t, i) => { if (days[i]) parts.push({ at: t.at, text: days[i].map((d) => `${showDate(readDate(d))}${both ? ` (${ethiopianDate(readDate(d), 'am')})` : ''}`).reduce((all, x, k, l) => (k ? all : joinDays(l, t)), '') }); });
-  return parts.sort((a, b) => a.at - b.at).map((p, i) => `${i ? (p.to ? ' to ' : ', ') : ''}${p.text}`).join('');
+  const parts = [], mine = pageLang() === 'om' ? 'om' : 'am';
+  times.forEach((t, i) => { if (minutes[i] !== null) parts.push({ at: t.at, text: minutes[i] === -1 ? T`${t.raw} is not a time of day` : `${showMinutes(minutes[i])}${both ? ` (${ethiopian(minutes[i], mine)})` : ''}`, to: !!t.from && minutes[i] !== -1 }); });
+  dates.forEach((t, i) => { if (days[i]) parts.push({ at: t.at, text: days[i].map((d) => `${showDate(readDate(d))}${both ? ` (${ethiopianDate(readDate(d), mine)})` : ''}`).reduce((all, x, k, l) => (k ? all : joinDays(l, t)), '') }); });
+  const said = [];
+  for (const p of parts.sort((a, b) => a.at - b.at)) if (p.to && said.length) said.push(T`${said.pop()} to ${p.text}`); else said.push(p.text);
+  return listed(said);
 }
 export const factSays = (f, shop) => { const c = clearFact(f, shop); const { both, times, dates } = c.asks, read = both || dates.some((d) => d.name !== 'world') || times.some((t, i) => !t.ap && c.minutes[i] !== null); return read ? says(c.minutes, c.days, times, dates, both) : ''; };
 

@@ -8,7 +8,7 @@ import { texts } from '../src/i18n.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 // Admin and setup are for the app's owner alone and stay in English.
-export const FILES = ['pages/site.js', 'pages/owner.js', 'pages/extras.js', 'pages/guides.js', 'pages/legal.js', 'pages/layout.js', 'pages/parts.js', 'app.js', 'answer.js', 'auth.js', 'billing.js', 'bot.js', 'jobs.js', 'plans.js', 'posts.js', 'notices.js', 'report.js', 'telegram.js', 'time.js', 'why.js', 'http.js', 'remove.js', 'webpage.js', 'usage.js', 'testers.js'].filter((f) => fs.existsSync(path.join(ROOT, f)));
+export const FILES = ['pages/site.js', 'pages/owner.js', 'pages/extras.js', 'pages/guides.js', 'pages/legal.js', 'pages/layout.js', 'pages/parts.js', 'app.js', 'answer.js', 'auth.js', 'billing.js', 'bot.js', 'jobs.js', 'plans.js', 'posts.js', 'clear.js', 'restore.js', 'notices.js', 'report.js', 'telegram.js', 'time.js', 'why.js', 'http.js', 'remove.js', 'webpage.js', 'usage.js', 'testers.js'].filter((f) => fs.existsSync(path.join(ROOT, f)));
 // Calls whose plain strings are read by a person.
 const CALLS = new Set(['T', 'N', 'later', 'head', 'empty', 'stat', 'task', 'menu', 'meter', 'note', 'HttpError', 'step', 'link', 'dock', 'to', 'sheet', 'box', 'list', 'line', 'title', 'about', 'button', 'label']);
 
@@ -26,10 +26,10 @@ export function read(src) {
       if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
       if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i) + 2; continue; }
       if (c === '/' && /^$|[([{,;=:!&|?+\-*%<>~^]|\b(?:return|typeof|case)$/.test(last)) { let set = false; i++; while (src[i] !== '/' || set) { if (src[i] === '\\') i++; else if (src[i] === '[') set = true; else if (src[i] === ']') set = false; i++; } i++; while (/[a-z]/.test(src[i])) i++; last = 'x'; word = ''; continue; }
-      if (c === "'" || c === '"') { const s = quoted(c), key = /^\s*:/.test(src.slice(i, i + 3)) && /[{,]$/.test(last); if (inCall() && !key) found.push({ s }); last = 'x'; word = ''; continue; }
+      if (c === "'" || c === '"') { const s = quoted(c), key = /^\s*:/.test(src.slice(i, i + 3)) && /[{,]$/.test(last); if (inCall() && !key) found.push({ s, sure: stack.at(-1)?.call === 'N' }); last = 'x'; word = ''; continue; }
       if (c === '`') { template(word); last = 'x'; word = ''; continue; }
       if (/[\w$]/.test(c)) { let w = ''; while (/[\w$]/.test(src[i])) w += src[i++]; word = w; last = w; continue; }
-      if (c === '(') { stack.push({ call: CALLS.has(word) }); } else if (c === '{') stack.push({ brace: true }); else if (c === '[') stack.push({}); else if (c === ')' || c === ']' || c === '}') stack.pop();
+      if (c === '(') { stack.push({ call: CALLS.has(word) && word }); } else if (c === '{') stack.push({ brace: true }); else if (c === '[') stack.push({}); else if (c === ')' || c === ']' || c === '}') stack.pop();
       if (!/\s/.test(c)) { last = c; if (c !== '`') word = ''; }
       i++;
     }
@@ -52,7 +52,7 @@ export function all() {
   const out = new Map(), loose = [];
   for (const f of FILES) for (const x of read(fs.readFileSync(path.join(ROOT, f), 'utf8'))) {
     const put = (k) => { if (!out.has(k) && !ENGLISH.has(k)) out.set(k, f); };
-    if (x.parts) texts(x.parts, (k) => { put(k); }); else if (x.s !== undefined) { if (human(x.s)) put(x.s); } else if (human(x.loose)) loose.push(`${f}: ${x.loose}`);
+    if (x.parts) texts(x.parts, (k) => { put(k); }); else if (x.s !== undefined) { if (x.sure || human(x.s)) put(x.s); } else if (human(x.loose)) loose.push(`${f}: ${x.loose}`);
   }
   return { keys: out, loose };
 }

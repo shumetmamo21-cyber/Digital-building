@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scriptedAi, startApp } from './helpers.js';
 import { STRINGS } from '../src/lang.js';
+import OM from '../src/words/om.js';
 
 const TOKEN = `12345678:${'a'.repeat(35)}`, OTHER = `87654321:${'b'.repeat(35)}`;
 async function setup(t, o = {}) {
@@ -68,4 +69,8 @@ test('a blocked bot, a busy Telegram and a new web address', async (t) => {
 test('the same bot can post to a channel without its token again', async (t) => {
   const x = await setup(t), { s, g, o } = x; await connect(x); const prev = s.world.telegram; s.world.telegram = (c) => (c.path.endsWith('getChat') ? { body: { ok: true, result: { id: -100123, type: 'channel', title: 'C' } } } : c.path.endsWith('getChatMember') ? { body: { ok: true, result: { status: 'administrator', can_post_messages: true } } } : prev(c));
   assert.match((await o.get(o.at('/channels'))).html, /already connected @weyra_bot/); await o.post(o.at('/channels/telegram'), { token: '', chat: '@myshop' }); assert.equal(s.db.get("SELECT bot_name FROM channels WHERE kind='telegram'").bot_name, 'weyra_bot');
+});
+test('the owner reads the bot in their own language, and customers in theirs', async (t) => {
+  const x = await setup(t), { s, g, o } = x; await connect(x); await o.post('/language', { lang: 'om', back: '/app' }); const [ok] = await linkOwner(x); assert.ok(ok.text.startsWith(OM['You are connected to {1}.'].replace('{1}', 'Weyra Home')), ok.text);
+  const [c] = await g.write(5, 'Do you wrap gifts?'); await s.app.bots.idle(); assert.equal(g.sent.find((m) => m.chat_id === '5').text, STRINGS.en.passed); assert.ok(c); const note = g.sent.find((m) => m.chat_id === '999' && /Do you wrap gifts/.test(m.text)); assert.ok(note.text.startsWith(OM['New question:']), note.text);
 });

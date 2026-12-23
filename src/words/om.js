@@ -180,7 +180,7 @@ export default {
   "Open the poster": "Poostarii banaa",
   "See what customers asked about most, and tell everybody.": "Waan maamiltoonni irra caalaa gaafatan ilaalaatii hundatti himaa.",
   "See the report": "Gabaasa ilaalaa",
-  "Home": "Fuula jalqabaa",
+  "Home": "Jalqaba",
   "Welcome": "Baga nagaan dhuftan",
   "Write at least three facts": "Yoo xiqqaate odeeffannoo sadii barreessaa",
   "Answer 7 quick questions": "Gaaffilee gaggabaaboo 7 deebisaa",
@@ -1095,4 +1095,13 @@ export default {
   "That page keeps sending visitors on. Paste its text instead.": "Fuulli sun daawwattoota irra deddeebi'ee bakka biraatti erga. Bakka isaa barreeffama isaa galchaa.",
   // testers
   "This link was already used, or it has ended. Ask for a new one.": "Liinkiin kun duraan itti fayyadamameera, yookaan yeroon isaa darbeera. Kan haaraa gaafadhaa.",
+  // Times, plans and what a backup says
+  "question": "gaaffii",
+  "questions": "gaaffilee",
+  "[a link: see the shop's chat]": "[liinkii: haasaa suuqichaa keessatti ilaalaa]",
+  "Free plan": "Paakeejii bilisaa",
+  "This is not a time of day": "Kun sa'aatii guyyaa miti",
+  "{1} is not a time of day": "{1} sa'aatii guyyaa miti",
+  "{1} to {2}": "{1} hanga {2}",
+  "A backup was put back, and this may have gone out after it was made. Look there first. If it is missing, press Try again.": "Garagalchi olkaa'ame deebi'eera; maxxansi kun erga garagalchichi hojjetamee booda ba'ee ta'uu danda'a. Dura achitti ilaalaa. Yoo hin jirre, \"Ammas yaalaa\" tuqaa.",
 };

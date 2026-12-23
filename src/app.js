@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { HttpError, Router, cookies, page, readBody, redirect, serve } from './http.js';
 import { html } from './html.js';
-import { T, pickUi, setLang } from './i18n.js';
+import { T, isUi, pickUi, setLang } from './i18n.js';
 import { Limiter } from './limits.js';
 import { createAi } from './ai/index.js';
 import { auth } from './auth.js';
@@ -16,7 +16,7 @@ import { planner } from './posts.js';
 import { billing } from './billing.js';
 import { jobs } from './jobs.js';
 import { widgetRoutes } from './widget-api.js';
-import { siteRoutes } from './pages/site.js';
+import { langCookie, siteRoutes } from './pages/site.js';
 import { ownerRoutes } from './pages/owner.js';
 import { adminRoutes } from './pages/admin.js';
 import { sitePage } from './pages/layout.js';
@@ -133,8 +133,13 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     const mark = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
     ctx.csrf = mark && masked(mark);
     // Admin and setup are for the app's owner, and stay in English.
-    ctx.lang = pickUi({ asked: method === 'GET' && ctx.query.get('lang'), account: ctx.account?.lang, cookie: cookies(req).lang, browser: req.headers['accept-language'] });
-    setLang(/^\/(?:admin|setup)(?:\/|$)/.test(p) ? 'en' : ctx.lang);
+    const asked = method === 'GET' && ctx.query.get('lang'), cookie = cookies(req).lang, english = /^\/(?:admin|setup)(?:\/|$)/.test(p);
+    ctx.lang = pickUi({ asked, account: ctx.account?.lang, cookie, browser: req.headers['accept-language'] });
+    setLang(english ? 'en' : ctx.lang, isUi(cookie));
+    // Somebody who comes through a link in a language keeps it on the next pages, and for signing up.
+    if (isUi(asked) && !ctx.account) ctx.extraHeaders = { 'set-cookie': langCookie(config, asked) };
+    // Accounts from before there were languages get the one they see now, for their emails too.
+    if (ctx.account && !ctx.account.lang && !english) { ctx.account.lang = pickUi({ cookie, browser: req.headers['accept-language'] }); db.run('UPDATE accounts SET lang=? WHERE id=? AND lang IS NULL', ctx.account.lang, ctx.account.id); }
     ctx.isAdmin = !!ctx.account && config.adminEmails.includes(ctx.account.email);
     ctx.need = () => {
       if (!ctx.account) throw method === 'GET' ? new SignIn() : new HttpError(401, 'Please sign in again.');

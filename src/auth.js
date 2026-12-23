@@ -2,7 +2,7 @@
 import { HttpError } from './http.js';
 import { checkPassword, hashPassword, hmac, randomToken, sha256 } from './crypto.js';
 import { TRIAL_DAYS } from './plans.js';
-import { T, pageLang, withLang } from './i18n.js';
+import { T, lang, pageLang, wasChosen, withLang } from './i18n.js';
 
 const DAY = 86400000, SESSION = 30 * DAY;
 export const validEmail = (s) => typeof s === 'string' && s.length <= 200 && /^[^\s@<>"',;:()[\]\\]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i.test(s);
@@ -38,8 +38,8 @@ export function auth(app) {
     start(accountId) {
       const token = randomToken();
       db.run('INSERT INTO sessions(hash,account_id,created_at,expires_at) VALUES(?,?,?,?)', sha256(token), accountId, app.now(), app.now() + SESSION);
-      // The language somebody signs in with is theirs, for their pages and emails, until they pick another one.
-      db.run('UPDATE accounts SET lang=? WHERE id=? AND lang IS NULL', pageLang(), accountId);
+      // The language somebody signs in with is theirs, for their pages and emails. One they picked themselves counts more than an older one.
+      db.run('UPDATE accounts SET lang=? WHERE id=? AND (lang IS NULL OR ?)', pageLang(), accountId, wasChosen() ? 1 : 0);
       return token;
     },
     read: (token) => (token ? db.get('SELECT a.* FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.hash=? AND s.expires_at>?', sha256(token), app.now()) : null),
@@ -51,7 +51,7 @@ export function auth(app) {
       const old = db.get('SELECT * FROM accounts WHERE email=?', email);
       const hash = await hashPassword(password);
       if (old?.verified_at) {
-        app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone, probably you, tried to sign up with this address. You already have an account.\n\nSign in: ${config.baseUrl}/login\nForgot the password: ${config.baseUrl}/forgot\n\nIf this wasn't you, you can ignore this email.` });
+        withLang(old.lang || lang(), () => app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone, probably you, tried to sign up with this address. You already have an account.\n\nSign in: ${config.baseUrl}/login\nForgot the password: ${config.baseUrl}/forgot\n\nIf this wasn't you, you can ignore this email.` }));
         return;
       }
       const now = app.now();
@@ -122,7 +122,7 @@ export function auth(app) {
       const a = db.get('SELECT * FROM accounts WHERE email=? AND verified_at IS NOT NULL AND is_system=0', email);
       if (!a) return;
       const t = makeToken(a.id, 'reset', DAY / 24);
-      app.mail({ to: email, subject: T`Reset your ${config.appName} password`, body: T`Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` });
+      withLang(a.lang || lang(), () => app.mail({ to: email, subject: T`Reset your ${config.appName} password`, body: T`Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` }));
     },
     canReset: (token) => !!findToken(token, 'reset'),
     async reset(token, password) {

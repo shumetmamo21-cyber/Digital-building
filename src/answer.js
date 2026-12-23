@@ -195,7 +195,7 @@ export async function ask(app, shop, chat, question, uiLang) {
 export const REPLY_MAILS = { trial: 10, paid: 300 };
 export function replyToQuestion(app, shop, account, question, text, { topic, learn }) {
   const { db, config } = app, now = app.now(), trial = entitlement(account, now).key === 'trial';
-  const mailed = trial ? text.replace(/(?:https?:\/\/|www\.)\S+|(?<![\w@.-])(?:[a-z0-9-]+\.)+[a-z]{2,24}\b(?:\/\S*)?/gi, "[a link: see the shop's chat]") : text;
+  const mailed = () => trial ? text.replace(/(?:https?:\/\/|www\.)\S+|(?<![\w@.-])(?:[a-z0-9-]+\.)+[a-z]{2,24}\b(?:\/\S*)?/gi, T`[a link: see the shop's chat]`) : text;
   return db.tx(() => {
     db.run("UPDATE questions SET status='answered', reply=?, closed_at=? WHERE id=?", text, now, question.id);
     let sent = 0, held = 0;
@@ -206,7 +206,7 @@ export function replyToQuestion(app, shop, account, question, text, { topic, lea
       else if (c.contact && !app.limiter.ok(`reply-mail:${account.id}`, trial ? REPLY_MAILS.trial : REPLY_MAILS.paid, 86400000)) held++;
       else if (c.contact) {
         sent++;
-        withLang(isUi(c.language) ? c.language : 'en', () => app.mail({ to: c.contact, replyTo: account.email, subject: T`${shop.name}: reply to your question`, body: T`You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${mailed}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` }));
+        withLang(isUi(c.language) ? c.language : 'en', () => app.mail({ to: c.contact, replyTo: account.email, subject: T`${shop.name}: reply to your question`, body: T`You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${mailed()}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` }));
       }
     }
     if (learn) addFact(db, shop, topic, text, now);

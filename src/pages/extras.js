@@ -5,7 +5,7 @@ import { clearFact } from '../clear.js';
 import { addFact, clearAll } from '../facts.js';
 import { checkPost, clean, reader } from '../guard.js';
 import { STRINGS, pickLang } from '../lang.js';
-import { N, T, later, pageLang } from '../i18n.js';
+import { N, T, later, listed, pageLang } from '../i18n.js';
 import { localParts, localToUtc } from '../time.js';
 import { TelegramError, whatWentWrong } from '../telegram.js';
 import { addCost, giveBack, stopToday, take } from '../usage.js';
@@ -84,7 +84,7 @@ ${QUICK.map((words) => words.map(T)).map(([topic, q, sample], i) => html`<div cl
   const findPage = (ctx, shop, { error = '', typed = '', url = '' } = {}, status) => {
     const domains = JSON.parse(shop.domains);
     return show(ctx, { title: T('Find facts'), shop, tab: 'facts', body: html`${head('Find facts in what you have', "The AI makes a list of facts from your text. You check the list before anything is saved. Each time uses one of this month's answers.")}${planNote(ctx)}${note('bad', error)}<div class="two"><div class="panel"><h2>From a text</h2><form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your text…">${csrf(ctx)}<div class="field"><label for="source">Paste it here <span class="hint">A price list, a product description, or messages you send often</span></label><textarea id="source" name="source" rows="9" required maxlength="30000">${typed}</textarea></div><button class="go">Find the facts</button></form></div>
-<div class="panel"><h2>From your website</h2>${domains.length ? html`<form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your page…">${csrf(ctx)}<div class="field"><label for="url">Address of one page <span class="hint">Such as your delivery or contact page, on ${domains.join(' or ')}</span></label><input id="url" name="url" required maxlength="300" inputmode="url" value="${url || domains[0]}"></div><button class="go">Read this page</button></form>` : html`<p>Add your website in <a href="/app/s/${shop.id}/settings">Settings</a> first.</p>`}</div></div>` }, status);
+<div class="panel"><h2>From your website</h2>${domains.length ? html`<form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your page…">${csrf(ctx)}<div class="field"><label for="url">Address of one page <span class="hint">Such as your delivery or contact page, on ${listed(domains)}</span></label><input id="url" name="url" required maxlength="300" inputmode="url" value="${url || domains[0]}"></div><button class="go">Read this page</button></form>` : html`<p>Add your website in <a href="/app/s/${shop.id}/settings">Settings</a> first.</p>`}</div></div>` }, status);
   };
   router.get('/app/s/:shop/facts/find', (ctx) => findPage(ctx, own(ctx)));
   router.post('/app/s/:shop/facts/find', async (ctx) => {

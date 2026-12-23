@@ -1095,4 +1095,13 @@ export default {
   "That page keeps sending visitors on. Paste its text instead.": "ይህ ገጽ ጎብኚዎችን ደጋግሞ ወደ ሌላ አድራሻ ይልካል። በምትኩ ጽሑፉን ቀድተው ያስገቡ።",
   // testers
   "This link was already used, or it has ended. Ask for a new one.": "ይህ ሊንክ ጥቅም ላይ ውሏል ወይም ጊዜው አብቅቷል። አዲስ ይጠይቁ።",
+  // Times, plans and what a backup says
+  "question": "ጥያቄ",
+  "questions": "ጥያቄዎች",
+  "[a link: see the shop's chat]": "[ሊንክ፦ በሱቁ ውይይት ውስጥ ይመልከቱት]",
+  "Free plan": "ነጻ ጥቅል",
+  "This is not a time of day": "ይህ የሰዓት አገላለጽ አይደለም",
+  "{1} is not a time of day": "{1} የሰዓት አገላለጽ አይደለም",
+  "{1} to {2}": "{1} እስከ {2}",
+  "A backup was put back, and this may have gone out after it was made. Look there first. If it is missing, press Try again.": "መጠባበቂያ ቅጂ ተመልሷል፤ ይህ ልጥፍ ቅጂው ከተሠራ በኋላ ወጥቶ ሊሆን ይችላል። መጀመሪያ በቦታው መኖሩን ይመልከቱ። ከሌለ “እንደገና ይሞክሩ” የሚለውን ይጫኑ።",
 };

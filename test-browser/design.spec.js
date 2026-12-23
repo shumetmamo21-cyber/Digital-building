@@ -18,6 +18,10 @@ const good = async (page, name) => {
     for (const e of document.querySelectorAll('button,.btn,.dock a,.tabs a,.menu a,summary,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio])')) { const r = e.getBoundingClientRect(); if (r.width && r.height && (r.height < 43.5 || r.width < 40)) out.push(`too small: ${e.outerHTML.slice(0, 80)} ${Math.round(r.width)}x${Math.round(r.height)}`); }
     // No text is cut off inside its box.
     for (const e of document.querySelectorAll('button,.btn,h1,h2,h3,.tag,.stat,.dock span')) if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).overflow !== 'hidden') out.push(`cut: ${e.textContent.slice(0, 60)}`);
+    // Words next to each other in the bottom bar don't touch, and the top bar of a public page is one line.
+    const dock = [...document.querySelectorAll('.dock a>span:not(.n)')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    dock.forEach((r, i) => { if (r.left < 0 || r.right > innerWidth || (i && r.left < dock[i - 1].right + 2)) out.push(`the bottom bar is too full at ${i + 1}`); });
+    const top = document.querySelector('.top .wrap'); if (top && top.getBoundingClientRect().height > 80) out.push('the top bar takes two lines');
     return out;
   });
   expect.soft(bad, name).toEqual([]);

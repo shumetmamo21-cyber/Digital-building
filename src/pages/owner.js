@@ -20,7 +20,7 @@ import { bars, empty, head, icon, meter, stat, task } from './parts.js';
 import { planCards } from './site.js';
 import { passwordProblem } from '../auth.js';
 import { extraRoutes } from './extras.js';
-import { N, T, UI, later, pageLang } from '../i18n.js';
+import { N, T, UI, later, listed, pageLang } from '../i18n.js';
 
 // Space for photos in each shop, in bytes.
 const PHOTO_ROOM = { trial: 50e6, paid: 200e6 };
@@ -157,7 +157,7 @@ ${look.old.map(({ fact: f, why }) => html`<li><h3>${why === 'date' ? T('The date
     return show(ctx, { title: T('Facts'), shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Answer 7 quick questions</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${lookBox(ctx, shop, look)}<div class="two"><div>
 ${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f) => html`<li id="f${f.id}"><h3>${f.topic}</h3><p class="body">${f.body}</p>${reads(shop, f)}<div class="row"><a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}">Change</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/post">${csrf(ctx)}<button class="plain">Make a post</button></form><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete" data-confirm="Delete this fact? The chat stops using it at once.">${csrf(ctx)}<button class="plain danger">Delete</button></form></div></li>`)}</ul>` : html`${empty('facts', 'No facts yet', "So the chat can't answer anything. The seven quick questions are the easiest way to begin.", html`<a class="btn go" href="/app/s/${shop.id}/facts/start">Answer them now</a>`)}`}
 <p class="soft small">${N(all.length, '{1} fact.', '{1} facts.')} ${T`${n(used)} of ${n(plan(ctx).factChars)} characters used.`}</p></div>
-<div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers often ask about: ${ideas.join(', ')}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, T('Add fact'))}</div>
+<div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers often ask about: ${listed(ideas)}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, T('Add fact'))}</div>
 <details${bulk ? raw(' open') : ''}><summary>Add many at once</summary><form method="post" action="/app/s/${shop.id}/facts/bulk">${csrf(ctx)}<div class="field"><label for="bulk">One fact on each line <span class="hint">Write the subject, a colon, then the fact</span></label><textarea id="bulk" name="bulk" rows="8" required maxlength="60000" placeholder="Delivery: We deliver in the city in 1 to 2 days for $5.&#10;Returns: You can return unused items within 7 days.">${bulk}</textarea></div><button>Add all</button></form></details></div></div>` }, status);
   };
   router.get('/app/s/:shop/facts', (ctx) => factsPage(ctx, own(ctx)));
@@ -307,7 +307,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     const facts = new Map(db.all('SELECT id, topic, body FROM facts WHERE shop_id=?', shop.id).map((f) => [f.id, f]));
     return show(ctx, { title: T('Chat'), shop, tab: 'chats', body: html`<h1>Chat</h1><p class="soft">${showTime(c.created_at, shop.timezone)} (${zoneName(shop.timezone)})${c.contact ? `. ${T`Wants replies at ${c.contact}`}` : ''}</p><div class="talk">${db.all('SELECT * FROM messages WHERE chat_id=? ORDER BY id', c.id).map((m) => {
       const ids = JSON.parse(m.fact_ids || '[]'), used = ids.map((i) => facts.get(i)).filter(Boolean), [reason, ...why] = (m.why || '').split('|'), told = reason ? plainWhy(reason, why.join('|')) || `${T(REASONS[reason] || reason)}.` : '';
-      return html`<div class="${m.role} ${m.status || ''}" dir="auto">${m.body}${used.length > 0 && html`<details class="from"><summary>${T('From')} ${used.map((f) => f.topic).join(', ')}</summary>${used.map((f) => html`<p class="body" dir="auto">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a>`)}</details>`}${ids.length > used.length && html`<small>It used a fact that was deleted since.</small>`}${told && html`<small>${told}</small>`}${m.helpful === 0 && html`<small><b>The visitor said this was wrong</b></small>`}${m.helpful === 1 && html`<small>The visitor said this was right</small>`}</div>`;
+      return html`<div class="${m.role} ${m.status || ''}" dir="auto">${m.body}${used.length > 0 && html`<details class="from"><summary>${T('From')} ${used.map((f) => f.topic).join(' · ')}</summary>${used.map((f) => html`<p class="body" dir="auto">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a>`)}</details>`}${ids.length > used.length && html`<small>It used a fact that was deleted since.</small>`}${told && html`<small>${told}</small>`}${m.helpful === 0 && html`<small><b>The visitor said this was wrong</b></small>`}${m.helpful === 1 && html`<small>The visitor said this was right</small>`}</div>`;
     })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete" data-confirm="Delete this chat for good?">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form>` });
   });
   router.post('/app/s/:shop/chats/:id/delete', async (ctx) => {
@@ -334,7 +334,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.get('/app/s/:shop/install', (ctx) => {
     const shop = own(ctx), domains = JSON.parse(shop.domains), line = `<script src="${config.baseUrl}/widget.js" data-shop="${shop.key}" async></script>`;
     return show(ctx, { title: T('Share the chat'), shop, tab: 'install', body: html`<h1>Share the chat</h1>${shop.seen_at ? note('good', T`It works. The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, app.now())}.`) : ''}
-<div class="card"><h2>${icon('web')} On your website</h2><h3>1. Check your website's address</h3><p>${domains.length ? html`The chat works on <b>${domains.join(', ')}</b>. <a href="/app/s/${shop.id}/settings">Change this</a>` : html`You haven't added a website yet. <a href="/app/s/${shop.id}/settings">Add it in Settings</a> first, or use the link below.`}</p>
+<div class="card"><h2>${icon('web')} On your website</h2><h3>1. Check your website's address</h3><p>${domains.length ? html`The chat works on <b>${listed(domains)}</b>. <a href="/app/s/${shop.id}/settings">Change this</a>` : html`You haven't added a website yet. <a href="/app/s/${shop.id}/settings">Add it in Settings</a> first, or use the link below.`}</p>
 <h3>2. Paste this line</h3><p>Put it just above <code>&lt;/body&gt;</code>, or in your site builder's box for custom code.</p><pre id="line">${line}</pre><button type="button" class="go" data-copy="#line">Copy the line</button>
 <p class="after">Need help with WordPress or Shopify? <a href="/guides/website">Read the guide</a></p></div>
 <div class="card"><h2>${icon('share')} No website, or a real shop?</h2><p>Share this link in your Telegram, Instagram or Facebook profile. It opens a page with only your chat.</p><pre id="link">${config.baseUrl}/c/${shop.key}</pre><div class="row"><button type="button" data-copy="#link">Copy the link</button><a class="btn" href="/c/${shop.key}" target="_blank">Open it</a><a class="btn" href="/app/s/${shop.id}/poster">Print a poster</a></div><p>The poster has a code that customers scan with their phone. Put it on your counter, your door or your parcels.</p></div>
@@ -581,7 +581,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
       channels: all('SELECT id, kind, title, chat_id, bot_name, created_at FROM channels WHERE shop_id=?', s.id),
       posts: all('SELECT * FROM posts WHERE shop_id=?', s.id).map((p) => ({ ...p, places: all('SELECT channel_id, status, error, remote_id, done_at FROM targets WHERE post_id=?', p.id) })),
     }));
-    return json({ made_at: new Date(app.now()).toISOString(), account: { email: a.email, plan: a.plan, plan_status: a.plan_status, created_at: a.created_at, trial_ends_at: a.trial_ends_at }, usage: all('SELECT month, answers, posts FROM usage WHERE account_id=?', a.id), shops }, 200, { 'content-disposition': 'attachment; filename="my-data.json"' });
+    return json({ made_at: new Date(app.now()).toISOString(), account: { email: a.email, language: a.lang, plan: a.plan, plan_status: a.plan_status, created_at: a.created_at, trial_ends_at: a.trial_ends_at }, usage: all('SELECT month, answers, posts FROM usage WHERE account_id=?', a.id), shops }, 200, { 'content-disposition': 'attachment; filename="my-data.json"' });
   });
   router.post('/app/account/delete', async (ctx) => {
     const a = ctx.need(), f = await ctx.form();

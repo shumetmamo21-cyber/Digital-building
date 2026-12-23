@@ -20,6 +20,7 @@ export { planCards };
 const SIZES = { phone: [390, 760], pic: [820, 900] };
 const shot = (kind, name, alt) => html`<figure class="${kind}"><img src="/shot-${name}.webp" alt="${alt}" width="${SIZES[kind][0]}" height="${SIZES[kind][1]}" loading="lazy" decoding="async"></figure>`;
 
+export const langCookie = (config, l) => `lang=${l}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${config.baseUrl.startsWith('https') ? '; Secure' : ''}`;
 export function siteRoutes(app, router) {
   const { config, auth, limiter } = app;
   const send = (ctx, o, status) => page(sitePage(app, ctx, o), status);
@@ -58,7 +59,7 @@ export function siteRoutes(app, router) {
   router.get('/guides/:name', (ctx) => {
     const g = Object.hasOwn(GUIDES, ctx.params.name) && GUIDES[ctx.params.name];
     if (!g) throw new HttpError(404, 'There is no guide at this address.');
-    return send(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All guides</a></p><h1>${T(g.title)}</h1>${g.body(app)}</div>` });
+    return send(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All guides</a></p><h1>${T(g.title)}</h1>${g.body(app)}${!ctx.account && html`<p class="row"><a class="btn go" href="/signup">Start free</a></p>`}</div>` });
   });
   router.get('/privacy', (ctx) => send(ctx, { title: T('Privacy'), index: false, body: privacy(app) }));
   router.get('/terms', (ctx) => send(ctx, { title: T('Terms'), index: false, body: terms(app) }));
@@ -76,7 +77,7 @@ export function siteRoutes(app, router) {
     const f = await ctx.form(), l = f.get('lang'), to = local(ctx, String(f.get('back') || '').slice(0, 400));
     if (!isUi(l)) return redirect(to);
     if (ctx.account) app.db.run('UPDATE accounts SET lang=? WHERE id=?', l, ctx.account.id);
-    return redirect(to, { 'set-cookie': `lang=${l}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${config.baseUrl.startsWith('https') ? '; Secure' : ''}` });
+    return redirect(to, { 'set-cookie': langCookie(config, l) });
   });
   // Readers can send better words for a translation. They go to the app's owner, on Admin.
   const wordingPage = (ctx, at, v = {}, error = '', status) => send(ctx, sheet('A better wording', html`${note('bad', error)}<p>Thank you for helping. Your words go to the person who runs ${config.appName}, and nothing says who sent them.</p><form method="post" action="/wording"><input type="hidden" name="at" value="${at}"><div class="field"><label for="wrong">The words that are not right</label><textarea id="wrong" name="wrong" rows="2" required maxlength="500">${v.wrong || ''}</textarea></div><div class="field"><label for="better">Better words</label><textarea id="better" name="better" rows="2" required maxlength="500">${v.better || ''}</textarea></div><div class="row"><button class="go">Send</button><a class="btn plain" href="${local(ctx, at)}">Back</a></div></form>`), status);
@@ -86,7 +87,8 @@ export function siteRoutes(app, router) {
     const f = await ctx.form(), say = (k, max) => String(f.get(k) || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max), at = say('at', 200), v = { wrong: say('wrong', 500), better: say('better', 500) };
     if (!v.wrong || !v.better) return wordingPage(ctx, at, v, T('Please fill in both fields.'), 422);
     // The page is kept without its numbers, so that it doesn't tell whose shop it was.
-    if (app.db.get('SELECT count(*) n FROM wordings').n < 2000) app.db.run('INSERT INTO wordings(lang,page,wrong,better,at) VALUES(?,?,?,?,?)', lang(), at.replace(/\/\d+/g, '/…').replace(/[?#].*/, ''), v.wrong, v.better, app.now());
+    app.db.run('INSERT INTO wordings(lang,page,wrong,better,at) VALUES(?,?,?,?,?)', lang(), at.replace(/\/\d+/g, '/…').replace(/[?#].*/, ''), v.wrong, v.better, app.now());
+    app.db.run('DELETE FROM wordings WHERE id<=(SELECT max(id) FROM wordings)-2000');
     return send(ctx, sheet('Thank you', html`<p>Your words are on their way.</p><p><a class="btn" href="${local(ctx, at)}">Back</a></p>`));
   });
 
