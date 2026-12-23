@@ -152,7 +152,7 @@ test('every owner page fits the screen and is accessible', async ({ page, s }) =
   await s.app.posts.run();
   await signIn(page, s, o);
   const [p1, p2] = s.db.all('SELECT id FROM posts ORDER BY id').map((p) => p.id), chat = s.db.get('SELECT id FROM chats').id;
-  for (const p of ['', '/facts', '/try', '/questions', '/chats', `/chats/${chat}`, '/report', '/install', '/settings', '/posts', '/posts/new', `/posts/${p1}`, `/posts/${p2}`, '/channels', '/facts/start', '/facts/find', '/telegram', '/more', '/poster'].map(o.at).concat('/app/billing', '/app/account', '/admin')) {
+  for (const p of ['', '/facts', '/try', '/questions', '/chats', `/chats/${chat}`, '/report', '/install', '/settings', '/posts', '/posts/new', `/posts/${p1}`, `/posts/${p2}`, '/channels', '/facts/start', '/facts/find', '/telegram', '/more', '/poster', '/products', '/products/new', '/products/many', '/requests'].map(o.at).concat('/app/billing', '/app/account', '/admin')) {
     await page.goto(s.base + p);
     await fits(page, p);
     await accessible(page, p);
@@ -346,4 +346,28 @@ test('an owner settles a time, a clash and an old date with one press each', asy
   await page.locator('details.from summary').first().click();
   await expect(page.locator('details.from').first()).toContainText('A small pot costs 500 birr.');
   await fits(page, 'chat-with-facts'); await accessible(page, 'chat-with-facts'); await shot(page, 'chat-with-facts');
+});
+
+test('a customer orders in the chat box, the owner confirms it, and the customer sees it', async ({ page, s }) => {
+  const o = await s.owner(), site = await shopSite(s, o.shop(), { csp: `default-src 'none'; script-src ${s.base}; connect-src ${s.base}; img-src ${s.base}` });
+  await signIn(page, s, o);
+  // The owner pastes a price list, checks it, and lets customers order.
+  await page.goto(s.base + o.at('/products')); await page.getByRole('link', { name: 'Add a whole list' }).first().click();
+  await page.getByLabel('Your list').fill('Clay pot (small) - 450 birr\nClay pot (large) - 700 birr\nCoffee beans - 800 birr per kg'); await page.getByRole('button', { name: 'Read the list' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your list' })).toBeVisible(); await page.getByRole('button', { name: 'Save these products' }).click();
+  await expect(page.getByRole('heading', { name: 'Coffee beans' })).toBeVisible(); await page.getByRole('button', { name: 'Clay pot, large: mark as sold out' }).click(); await expect(page.getByRole('button', { name: 'Clay pot, large: mark as in stock again' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Order products' }).check(); await page.getByRole('checkbox', { name: 'Order products' }).locator('xpath=ancestor::form').getByRole('button').click();
+  await fits(page, 'products'); await accessible(page, 'products'); await shot(page, 'products');
+  // The customer picks two pots and a kilo of coffee.
+  await page.goto(site.url); await page.getByRole('button', { name: 'Ask a question' }).click(); const box = page.getByRole('dialog', { name: 'Weyra Home' });
+  await box.getByRole('button', { name: 'See products and order' }).click(); await expect(box.getByRole('listitem')).toHaveCount(2); await expect(box).toContainText('Sold out');
+  const plus = box.locator('.step button:last-child'); await plus.first().click(); await plus.first().click(); await plus.nth(1).click(); await expect(box.locator('.sum b')).toHaveText('1,700 birr'); await accessible(page, 'pick'); await shot(page, 'order-pick');
+  await box.locator('.sum .go').click(); await box.locator('#f-name').fill('Sara'); await box.locator('#f-phone').fill('0911234567'); await box.locator('#f-place').fill('Bole, near the church'); await accessible(page, 'details'); await box.locator('.pan form .go').click();
+  await expect(box.locator('.m.order')).toContainText('It is not confirmed yet'); await shot(page, 'order-sent');
+  // The owner confirms it. The customer sees it on the next visit.
+  await page.goto(s.base + o.at('/requests')); await expect(page.getByRole('heading', { name: 'Request 101' })).toBeVisible(); await expect(page.locator('main')).toContainText('1,700 birr'); await fits(page, 'requests'); await accessible(page, 'requests'); await shot(page, 'requests');
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click(); await expect(page.getByText('Confirmed. The customer was told.')).toBeVisible();
+  await page.goto(site.url); await page.getByRole('button', { name: 'Ask a question' }).click(); await expect(page.getByRole('dialog').locator('.m.order')).toHaveCount(2);
+  await page.getByRole('dialog').locator('.acts button').last().click(); await expect(page.getByRole('dialog').locator('.tag.confirmed')).toBeVisible();
+  await site.close();
 });

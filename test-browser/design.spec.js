@@ -94,6 +94,53 @@ test('the language is picked in the bar at the top, with the mouse, a finger or 
   const o = await s.owner('kebede@example.com'); await page.context().clearCookies(); await enter(page, s, o); await page.goto(s.base + o.at('/posts/new')); await page.locator('.bar .tongues summary').focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('lang', 'om'); await expect(page).toHaveURL(/\/posts\/new$/); await page.locator('#post-text').fill('Akkam'); await expect(page.locator('#post-count')).toContainText('4,091'); await expect(page.locator('#post-count')).not.toContainText('characters'); expect(errors).toEqual([]);
 });
+// Products and requests, as a shop that sells has them. The shop and its customers are made up.
+const GOODS = {
+  en: [['Clay pot', 'Made by hand in Addis Ababa. It holds coffee for six people.', ['small', 'large, with a stand and two cups'], ['450', '1200'], ''], ['Coffee beans, roasted this week', '', [''], ['800.50'], 'kg'], ['Gift wrap', '', [''], [''], '']],
+  am: [['ጀበና', 'በእጅ የተሠራ፣ ለስድስት ሰው የሚበቃ።', ['ትንሽ', 'ትልቅ፣ ከማስቀመጫ እና ከሁለት ስኒ ጋር'], ['450', '1200'], ''], ['የተቆላ ቡና', '', [''], ['800.50'], 'ኪሎ'], ['የስጦታ መጠቅለያ', '', [''], [''], '']],
+  om: [['Jabanaa', 'Harkaan kan hojjetame, nama jahaaf kan gahu.', ['xiqqaa', 'guddaa, teessoo fi shinii lama wajjin'], ['450', '1200'], ''], ['Buna akaawame', '', [''], ['800.50'], 'kiiloo'], ['Marsaa kennaa', '', [''], [''], '']],
+};
+async function sells(s, o, lang = 'en') {
+  for (const [name, about, kname, kprice, unit] of GOODS[lang]) await o.post(o.at('/products/new'), { name, about, unit, kid: kname.map(() => ''), kname, kprice, kstock: kname.map((x, i) => String(i)), do: 'save' });
+  await o.post(o.at('/products/settings'), { asks: ['order', 'visit'], currency: 'ETB' });
+  const kinds = s.db.all('SELECT k.id, k.price FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.shop_id=? AND k.stock=1 AND k.price IS NOT NULL ORDER BY k.id', o.shop().id), hex = (n) => String(n).padStart(24, 'a');
+  s.db.run("UPDATE kinds SET stock=0 WHERE id IN (SELECT max(k.id) FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.shop_id=? GROUP BY p.id HAVING count(*)>1)", o.shop().id);
+  const send = async (n, v) => { const r = await s.widget(o.shop(), 'order', { lang, idem: hex(n), name: 'Sara', phone: '0911 23 45 67', ...v }); expect(r.status, JSON.stringify(r.data)).toBe(200); };
+  const [a, b] = [kinds[0], kinds.at(-1)];
+  await send(1, { kind: 'order', place: 'Bole, the blue gate behind the church, second floor', note: 'Please call before you come.', total: a.price * 2 + b.price, lines: [{ kind: a.id, count: 2 }, { kind: b.id, count: 1 }] });
+  await send(2, { kind: 'visit', day: '2026-12-23', time: '15:00', people: 2, lines: [] }); await send(3, { kind: 'order', place: 'Piassa', total: a.price, lines: [{ kind: a.id, count: 1 }] });
+  await o.post(o.at(`/requests/${s.db.get('SELECT max(id) n FROM orders').n}`), { from: 'new', to: 'confirmed' });
+}
+for (const lang of ['en', 'am', 'om']) test(`products and requests at four sizes, in ${lang}`, async ({ page, s }) => {
+  test.setTimeout(120000);
+  const o = await s.owner('selling@example.com', { zone: 'Africa/Addis_Ababa', shop: { en: 'Weyra Home', am: 'ወይራ የቤት ዕቃዎች', om: 'Meeshaalee Manaa Ejersaa' }[lang] }); await busy(s, o); if (lang !== 'en') await o.post('/language', { lang, back: '/app' }); await sells(s, o, lang); await enter(page, s, o);
+  const pot = s.db.get('SELECT min(id) id FROM products WHERE shop_id=?', o.shop().id).id, name = (p) => `${lang}-sell${p.replace(/\d+/g, 'one').replace(/\W+/g, '-') || '-home'}`;
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const p of ['', '/products', '/products/new', `/products/${pot}`, '/products/many', '/requests', '/requests?show=confirmed', '/requests?show=finished', '/facts', '/report', '/more']) { await page.goto(s.base + o.at(p)); await expect(page.locator('html')).toHaveAttribute('lang', lang); await good(page, `${lang} ${p} at ${width}`); if (width === 390) await axe(page, `${lang} ${p}`); await save(page, `${name(p)}-${width}`); }
+    // The list that was read, before anything is saved.
+    await page.goto(s.base + o.at('/products/many')); await page.locator('#list').fill('Basket (small) - 300 birr\nBasket (large) - 550 birr\nDress 400-600 birr'); await page.locator('#list').locator('xpath=ancestor::form').locator('button').last().click(); await expect(page.locator('ul.checks li')).toHaveCount(3); await good(page, `${lang} the list at ${width}`); if (width === 390) await axe(page, `${lang} the list`); await save(page, `${lang}-sell-list-${width}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ colorScheme: 'dark' });
+  for (const p of ['/products', `/products/${pot}`, '/requests']) { await page.goto(s.base + o.at(p)); await axe(page, `${lang} ${p} in dark`); await save(page, `${name(p)}-dark`); }
+});
+test('ordering in the chat box: four sizes, dark, Amharic, and from right to left', async ({ page, s }) => {
+  test.setTimeout(120000);
+  const o = await s.owner('selling@example.com', { zone: 'Africa/Addis_Ababa' }), shop = o.shop(), w = await site(s, shop); await sells(s, o);
+  const run = async (name, [width, height], lang, color, look) => {
+    s.db.run('UPDATE shops SET color=?, look=?, language=? WHERE id=?', color, look, lang, shop.id); await page.setViewportSize({ width, height }); await page.goto(w.url); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.locator('[data-shop-chat] .fab').click();
+    const box = page.locator('[data-shop-chat] .box'), look1 = async (what) => {
+      await axe(page, `ordering ${name}, ${what}`); await save(page, `order-${name}-${what}`, false);
+      expect.soft(await box.evaluate((b) => { const out = []; for (const e of b.querySelectorAll('button,input,select,textarea')) { const r = e.getBoundingClientRect(); if (r.width && (r.height < 43.5 || r.width < 43.5)) out.push(`too small: ${e.outerHTML.slice(0, 80)}`); } for (const e of [b, ...b.querySelectorAll('.pan,.sum')]) if (e.scrollWidth > e.clientWidth + 1) out.push(`too wide: ${e.className}`); return out; }), `${name} ${what}`).toEqual([]);
+    };
+    await look1('start'); await box.locator('.acts button').first().click(); await expect(box.locator('.goods li')).toHaveCount(3); const plus = box.locator('.step button:last-child'); await plus.first().click(); await plus.first().click(); await plus.nth(1).click(); await look1('list');
+    await box.locator('.sum .go').click(); await expect(box.locator('#f-name')).toBeVisible(); await look1('form');
+    await box.locator('#f-name').fill('Sara'); await box.locator('#f-phone').fill('0911234567'); await box.locator('#f-place').fill('Bole'); await box.locator('.pan form .go').click(); await expect(box.locator('.m.order')).toBeVisible(); await look1('sent');
+    await box.locator('.acts button').last().click(); await expect(box.locator('.pan .tag')).toBeVisible(); await look1('mine'); await box.locator('.bk').click(); await box.locator('.acts button').nth(1).click(); await expect(box.locator('#f-day')).toBeVisible(); await look1('visit');
+  };
+  await run('en-360', SIZES[0], 'en', '#0b5f49', 'light'); await run('en-768', SIZES[2], 'en', '#ffd400', 'light'); await run('en-1440', SIZES[3], 'en', '#a83a26', 'light'); await run('dark-390', SIZES[1], 'en', '#e0457b', 'dark'); await run('am-360', SIZES[0], 'am', '#7b3fa0', 'light'); await run('om-390', SIZES[1], 'om', '#0b5f49', 'light'); await run('ar-390', SIZES[1], 'ar', '#1c5fa8', 'light');
+  await w.close();
+});
 test('admin and the page with every part, in light and dark', async ({ page, s }) => {
   const b = await s.owner('boss@example.com', { shop: null }); await enter(page, s, b);
   for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/admin', '/admin/design', '/admin/plans', '/admin/testers']) { await page.goto(s.base + p); await good(page, `${p} at ${width}`); await save(page, `admin${p.slice(6).replace('/', '-')}-${width}`); } }
