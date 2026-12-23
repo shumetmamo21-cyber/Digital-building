@@ -1,10 +1,10 @@
 import { html } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
 import { PLANS, TRIAL_DAYS } from '../plans.js';
-import { note, sitePage, soloPage } from './layout.js';
+import { csrf, note, sitePage, soloPage } from './layout.js';
 import { icon, menu } from './parts.js';
 import { passwordProblem, validEmail } from '../auth.js';
-import { GUIDES } from './guides.js';
+import { GUIDES, searchGuides, withPlaces } from './guides.js';
 import { privacy, terms } from './legal.js';
 import { N, T, UI, isUi, lang } from '../i18n.js';
 
@@ -32,7 +32,7 @@ export function siteRoutes(app, router) {
 <div class="row"><a class="btn go big" href="/signup">Start free</a></div><p class="fine">${TRIAL_DAYS} days free. No card needed.</p></div>
 <div class="stage"><div class="shop"><span class="tile">${icon('bag')}</span><div><b>Try it: ask this shop something</b><span>Weyra Home is a made-up shop. The chat is the real one.</span></div></div><div class="chat" id="demo-chat"><noscript><p>The live demo needs JavaScript.</p></noscript></div></div></div></div>
 <section class="band tint"><div class="wrap"><h2>Ready in one sitting</h2><ol class="steps">
-<li><b>Answer seven quick questions</b>Prices, delivery, returns, opening hours. Or paste a price list, and the AI makes a list of facts for you to check.</li>
+<li><b>Tell it what you know</b>It reads your website or your price list and makes a list for you to check. Or answer ready questions for your kind of shop.</li>
 <li><b>Share your chat</b>Put one line in your website. No website? Use your own Telegram bot, a link, or a poster with a code to scan.</li>
 <li><b>Reply once</b>When it doesn't know, you answer. Your reply becomes a fact, so you don't answer that question again.</li></ol></div></section>
 <section class="band"><div class="wrap"><p class="kicker">Careful answers</p><h2>It would rather ask you than guess</h2><p class="lead">A wrong price costs you more than a slow reply. So each answer is checked before a customer sees it.</p><ul class="mosaic">
@@ -59,12 +59,29 @@ export function siteRoutes(app, router) {
 <div class="split top-in"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, there is also a limit for one day: a fifth of the month's answers, or ${PLANS.trial.day} answers during the trial. It is for your whole account, also when you have several shops.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
   }));
 
-  router.get('/guides', (ctx) => send(ctx, { title: T('Guides'), body: html`<div class="wrap prose"><h1>Guides</h1><p class="lead">Short, and written for people who run a shop.</p>${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}</div>` }));
+  // ---- Help: every guide, a search through them, and one place to write to
+  const reach = () => config.supportEmail && html`<div class="card" id="write"><h2>${icon('mail')} Still stuck? Write to us</h2><p>Say what you wanted to do, and what you saw instead. A picture of the screen helps.</p><p><a class="btn go" href="mailto:${config.supportEmail}?subject=${encodeURIComponent(T`Help with ${config.appName}`)}">Write an email</a></p><p class="soft small">${config.supportEmail}</p></div>`;
+  router.get('/guides', (ctx) => {
+    const q = String(ctx.query.get('q') || '').trim().slice(0, 100), hits = q ? searchGuides(app, q) : null;
+    return send(ctx, { title: T('Help'), index: !q, body: html`<div class="wrap prose"><h1>${q ? T`Help with "${q}"` : T('Help')}</h1>${!q && html`<p class="lead">Short guides, written for people who run a shop.</p>`}
+<form class="find" role="search" method="get" action="/guides"><label class="sr" for="q">Search the guides</label><input id="q" name="q" type="search" maxlength="100" value="${q}" placeholder="Search, such as price, poster or cancel"><button class="go">${icon('search')}Search</button></form>
+${hits?.length > 0 && html`<p class="soft small" role="status">${N(hits.length, '{1} place fits', '{1} places fit')}</p><ul class="items">${hits.map((h) => html`<li><a class="whole" href="/guides/${h.guide}${h.at && `#${h.at}`}"><span><b>${h.title}</b><br><span class="soft small">${h.name}</span><br><span>${h.start}${h.hit && html`<mark>${h.hit}</mark>`}${h.end}</span></span></a></li>`)}</ul>`}
+${hits?.length === 0 && html`<div class="note"><p><b>No guide says anything about that.</b> Try another word, or look through the list.</p></div>`}
+${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}${reach()}</div>` });
+  });
+  router.get('/help', () => redirect('/guides'));
   router.get('/guides/:name', (ctx) => {
     const g = Object.hasOwn(GUIDES, ctx.params.name) && GUIDES[ctx.params.name];
     if (!g) throw new HttpError(404, 'There is no guide at this address.');
-    return send(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All guides</a></p><h1>${T(g.title)}</h1>${g.body(app)}${!ctx.account && html`<p class="row"><a class="btn go" href="/signup">Start free</a></p>`}</div>` });
+    return send(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All of Help</a></p><h1>${T(g.title)}</h1>${withPlaces(g.body(app))}${ctx.account ? reach() : html`<p class="row"><a class="btn go" href="/signup">Start free</a></p>`}</div>` });
   });
+  // ---- Turning the helpful emails off, from the link in each of them
+  const offPage = (ctx, a, done) => send(ctx, sheet('Helpful emails', done
+    ? html`<p>They are off. You still get the emails that your shop needs, such as a customer's question.</p><p><a class="btn" href="/">To the front page</a></p>`
+    : html`<p>Turn off the helpful emails of the free trial? You still get the emails that your shop needs, such as a customer's question.</p><form method="post" action="/emails/off?a=${a.id}&k=${ctx.query.get('k')}">${ctx.account && csrf(ctx)}<button class="go">Turn them off</button></form>`));
+  const whose = (ctx) => { slow(ctx, 'tips', 60); const a = app.tips.whose(ctx.query.get('a'), ctx.query.get('k')); if (!a) throw new HttpError(404, 'This link does not work. You can turn these emails off on your Account page.'); return a; };
+  router.get('/emails/off', (ctx) => offPage(ctx, whose(ctx), false));
+  router.post('/emails/off', async (ctx) => { const a = whose(ctx); if (ctx.account) await ctx.form(); app.db.run('UPDATE accounts SET tips_off=1 WHERE id=?', a.id); return offPage(ctx, a, true); });
   router.get('/privacy', (ctx) => send(ctx, { title: T('Privacy'), index: false, body: privacy(app) }));
   router.get('/terms', (ctx) => send(ctx, { title: T('Terms'), index: false, body: terms(app) }));
 

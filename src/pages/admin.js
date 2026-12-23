@@ -5,7 +5,7 @@ import { fullBackup, takeBackup } from '../restore.js';
 import { createAi } from '../ai/index.js';
 import { validEmail, passwordProblem } from '../auth.js';
 import { sitePage } from './layout.js';
-import { cleanDomain } from './owner.js';
+import { cleanDomain } from '../webpage.js';
 import { PAID, PLANS, dayKey, monthKey } from '../plans.js';
 import { REASONS } from '../answer.js';
 import { ALL, COUNT } from '../../eval/all.js';

@@ -18,7 +18,7 @@ export function mailer(app) {
     const res = await app.fetch(`${use.apiUrl}/emails`, {
       method: 'POST',
       headers: { authorization: `Bearer ${use.resendKey}`, 'content-type': 'application/json', 'idempotency-key': m.idem },
-      body: JSON.stringify({ from: use.from, to: [m.to_addr], subject: m.subject, text: m.body, html: asHtml(m.body, config.appName), ...(m.reply_to ? { reply_to: m.reply_to } : {}) }),
+      body: JSON.stringify({ from: use.from, to: [m.to_addr], subject: m.subject, text: m.body, html: asHtml(m.body, config.appName), ...(m.reply_to ? { reply_to: m.reply_to } : {}), ...(m.off_url ? { headers: { 'List-Unsubscribe': `<${m.off_url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }),
       signal: AbortSignal.timeout(15000),
     });
     if (res.ok) return;
@@ -58,9 +58,9 @@ export function mailer(app) {
     }
   };
   return {
-    queue({ to, subject, body, replyTo = null, targetId = null, letterId = null, alert = null, idem = randomToken(16) }) {
+    queue({ to, subject, body, replyTo = null, targetId = null, letterId = null, alert = null, offUrl = null, idem = randomToken(16) }) {
       const now = app.now();
-      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id,letter_id,alert) VALUES(?,?,?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, idem, now, targetId, letterId, alert);
+      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id,letter_id,alert,off_url) VALUES(?,?,?,?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, idem, now, targetId, letterId, alert, offUrl);
       setImmediate(() => { if (!app.closed) this.flush().catch((e) => app.log('error', { error: String(e) })); });
     },
     // Tries new settings with one real email, before they are saved. Returns the problem in plain words, or ''.

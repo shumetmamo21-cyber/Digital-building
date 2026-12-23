@@ -1,4 +1,4 @@
-// Pages that save the owner work: quick questions, facts from a text or website, ideas for posts, the Telegram bot and the poster.
+// Pages that save the owner work: ready questions, facts from a text or website, ideas for posts, the Telegram bot and the poster.
 import { html, raw } from '../html.js';
 import { HttpError, page } from '../http.js';
 import { clearFact } from '../clear.js';
@@ -9,21 +9,14 @@ import { N, T, later, listed, pageLang } from '../i18n.js';
 import { localParts, localToUtc } from '../time.js';
 import { TelegramError, whatWentWrong } from '../telegram.js';
 import { addCost, giveBack, stopToday, take } from '../usage.js';
-import { PageError, readPage } from '../webpage.js';
+import { PageError, cleanDomain, readPage, readSite } from '../webpage.js';
+import { coverage, readyFor } from '../ready.js';
+import { goTo, way } from './path.js';
 import { report } from '../report.js';
 import { csrf, note, posterPage, signOut } from './layout.js';
 import { head, icon, menu } from './parts.js';
 import { qrOf } from './admin-tools.js';
 
-const QUICK = later([
-  ['Opening hours', 'When are you open?', 'Monday to Saturday, 8:30 AM to 7 PM. Closed on Sunday.'],
-  ['Delivery', 'Do you deliver? Where, how fast, and for how much?', 'In the city in 1 to 2 days for $3. Other cities in 3 to 5 days for $6.'],
-  ['Returns', 'Can people return or swap something?', 'Yes, unused items within 7 days, with the receipt.'],
-  ['Ways to pay', 'How can people pay?', 'Cash, card or bank transfer. Cash on delivery only in the city.'],
-  ['Where we are', 'Where is your shop?', 'Bole Road, ground floor of the Selam Building, next to the bank.'],
-  ['How to reach us', 'What is your phone number or email for customers?', '+251 900 000 000, every day until 7 PM.'],
-  ['Main products and prices', 'What do you sell most, and what does it cost?', 'A small coffee pot is $8 and a large one is $12.'],
-]);
 
 export function extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf }) {
   const { db, config, posts } = app;
@@ -65,36 +58,48 @@ export function extraRoutes(app, router, { own, row, show, back, text, plan, pla
     }
   };
 
-  // ---- Seven quick questions
+  // ---- Ready questions for this kind of shop, and what is still missing
   const quickPage = (ctx, shop, typed = {}, error = '', status) => {
-    const have = new Set(db.all('SELECT topic FROM facts WHERE shop_id=?', shop.id).map((f) => f.topic.toLowerCase()));
-    return show(ctx, { title: T('Quick questions'), shop, tab: 'facts', body: html`${head('Seven quick questions', 'Answer the ones you like, in your own language, and leave the rest empty. Each answer becomes a fact. You can change them at any time.')}${note('bad', error)}<form class="mid card" method="post" action="/app/s/${shop.id}/facts/start">${csrf(ctx)}
-${QUICK.map((words) => words.map(T)).map(([topic, q, sample], i) => html`<div class="field"><label for="q${i}">${q}${have.has(topic.toLowerCase()) && html` <span class="hint">You already have a fact called "${topic}". What you write here is added next to it.</span>`}</label><textarea id="q${i}" name="q${i}" rows="2" maxlength="1500" placeholder="${sample}">${typed[i] || ''}</textarea></div>`)}
-<div class="row"><button class="go">Save my answers</button><a class="btn plain" href="/app/s/${shop.id}/facts">Skip</a></div></form>` }, status);
+    const { have, missing } = coverage(db, shop), at = `/app/s/${shop.id}`, open = db.all("SELECT id, body FROM questions WHERE shop_id=? AND status='open' ORDER BY times DESC, id DESC LIMIT 5", shop.id), many = db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", shop.id).n;
+    const field = (q) => html`<div class="field"><label for="q${q.i}">${q.ask}</label><textarea id="q${q.i}" name="q${q.i}" rows="2" maxlength="1500" placeholder="${q.sample}">${typed[q.i] || ''}</textarea></div>`;
+    // What somebody typed never disappears, also when a fact about it came in the meantime.
+    const fields = [...missing, ...have.filter((q) => typed[q.i])], rest = have.filter((q) => !typed[q.i]);
+    return show(ctx, { title: T('Ready questions'), shop, tab: shop.step ? '' : 'facts', body: html`${shop.step && way('facts', shop)}${head('Ready questions', 'Customers of a shop like yours ask these most. Answer the ones that fit, in your own language, and leave the rest empty. Each answer becomes a fact.')}${note('bad', error)}
+${open.length > 0 && html`<div class="card"><h2>${N(many, 'A customer asked this, and nobody has answered yet', 'Customers asked these, and nobody has answered yet')}</h2><ul>${open.map((q) => html`<li dir="auto">${q.body}</li>`)}</ul><a class="btn go" href="${at}/questions">${N(many, 'Answer it', 'Answer them')}</a></div>`}
+${fields.length ? html`<form class="mid card" method="post" action="${at}/facts/start">${csrf(ctx)}<h2>${N(fields.length, 'This one is still missing', 'These {1} are still missing')}</h2>${fields.map(field)}<div class="row"><button class="go">Save my answers</button><a class="btn plain" href="${at}/${shop.step ? 'start?at=facts' : 'facts'}">${shop.step ? T('Back') : T('Skip')}</a></div></form>` : html`<div class="calm"><span class="tile">${icon('check')}</span><p><b>Nothing is missing here.</b> Your facts say something about each of these questions.</p></div>`}
+${rest.length > 0 && html`<h2>${N(rest.length, 'You have this one', 'You have these {1}')}</h2><p class="soft small">Found by the words in your facts. Please check that they say enough.</p><ul class="items">${rest.map((q) => html`<li><b>${q.ask}</b>${q.fact.kind_id ? html`<p class="body">The prices of your products say it.</p><a href="${at}/products">Open products</a>` : html`<p class="body" dir="auto">${q.fact.topic}: ${q.fact.body}</p><a href="${at}/facts/${q.fact.id}">Change this fact</a>`}</li>`)}</ul>`}
+${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Settings</a> what kind of shop it is, and more questions that fit come here.</p>`}` }, status);
   };
   router.get('/app/s/:shop/facts/start', (ctx) => quickPage(ctx, own(ctx)));
   router.post('/app/s/:shop/facts/start', async (ctx) => {
-    const shop = own(ctx), f = await ctx.form(), typed = QUICK.map((_, i) => text(f, `q${i}`, 1500)), rows = QUICK.map(([t], i) => [T(t), typed[i]]).filter(([, b]) => b);
+    const shop = own(ctx), f = await ctx.form(), ready = readyFor(shop), typed = ready.map((q) => text(f, `q${q.i}`, 1500)), rows = ready.map((q) => [q.topic, typed[q.i]]).filter(([, b]) => b);
     if (!rows.length) return quickPage(ctx, shop, typed, T('Please answer at least one question, or press Skip.'), 422);
     const error = await addAll(ctx, shop, rows);
-    return error ? quickPage(ctx, shop, typed, T`${error} Nothing was saved yet.`, 422) : back(shop, 'facts', 'quick');
+    if (error) return quickPage(ctx, shop, typed, T`${error} Nothing was saved yet.`, 422);
+    if (shop.step) { goTo(db, shop, 'try'); return back(shop, 'start?at=try', 'saved'); }
+    return back(shop, 'facts', 'quick');
   });
 
   // ---- Facts from a text or a page of the shop's website
   const findPage = (ctx, shop, { error = '', typed = '', url = '' } = {}, status) => {
     const domains = JSON.parse(shop.domains);
-    return show(ctx, { title: T('Find facts'), shop, tab: 'facts', body: html`${head('Find facts in what you have', "The AI makes a list of facts from your text. You check the list before anything is saved. Each time uses one of this month's answers.")}${planNote(ctx)}${note('bad', error)}<div class="two"><div class="panel"><h2>From a text</h2><form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your text…">${csrf(ctx)}<div class="field"><label for="source">Paste it here <span class="hint">A price list, a product description, or messages you send often</span></label><textarea id="source" name="source" rows="9" required maxlength="30000">${typed}</textarea></div><button class="go">Find the facts</button></form></div>
-<div class="panel"><h2>From your website</h2>${domains.length ? html`<form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your page…">${csrf(ctx)}<div class="field"><label for="url">Address of one page <span class="hint">Such as your delivery or contact page, on ${listed(domains)}</span></label><input id="url" name="url" required maxlength="300" inputmode="url" value="${url || domains[0]}"></div><button class="go">Read this page</button></form>` : html`<p>Add your website in <a href="/app/s/${shop.id}/settings">Settings</a> first.</p>`}</div></div>` }, status);
+    return show(ctx, { title: T('Find facts'), shop, tab: shop.step ? '' : 'facts', body: html`${shop.step && way('facts', shop)}${head('Find facts in what you have', "The AI makes a list of facts from your text. You check the list before anything is saved. Each time uses one of this month's answers.")}${planNote(ctx)}${note('bad', error)}<div class="two"><div class="panel"><h2>From a text</h2><form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your text…">${csrf(ctx)}<div class="field"><label for="source">Paste it here <span class="hint">A price list, a product description, or messages you send often</span></label><textarea id="source" name="source" rows="9" required maxlength="30000">${typed}</textarea></div><button class="go">Find the facts</button></form></div>
+<div class="panel"><h2>From your website</h2>${domains.length ? html`<form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your page…">${csrf(ctx)}<div class="field"><label for="url">Address of a page <span class="hint">On ${listed(domains)}</span></label><input id="url" name="url" required maxlength="300" inputmode="url" value="${url || domains[0]}"></div><label class="check"><input type="checkbox" name="many" value="yes" checked><span>Also read up to five more pages that look useful, such as prices, delivery and contact</span></label><button class="go">Read it</button></form>` : html`<p>Add your website in <a href="/app/s/${shop.id}/settings">Settings</a> first.</p>`}</div></div>` }, status);
   };
   router.get('/app/s/:shop/facts/find', (ctx) => findPage(ctx, own(ctx)));
   router.post('/app/s/:shop/facts/find', async (ctx) => {
-    const shop = own(ctx), f = await ctx.form(), url = text(f, 'url', 300);
-    let source = text(f, 'source', 30000);
+    let shop = own(ctx);
+    const f = await ctx.form(), url = text(f, 'url', 300);
+    let source = text(f, 'source', 30000), pages = [];
+    // On the guided path, the address that is typed here is the shop's website when it has none yet.
+    if (url && shop.step && shop.domains === '[]') { const d = cleanDomain(url.replace(/^(?:https?:\/\/)?([^/?#]+).*$/i, '$1')); if (d) shop = { ...shop, domains: JSON.stringify([d]) }; }
     if (url) {
       if (!app.limiter.ok(`page:${ctx.account.id}`, 20, 3600000)) throw new HttpError(429, 'That is a lot of pages in one hour. Please wait a while.');
-      try { source = await (app.readPage || readPage)(url, JSON.parse(shop.domains)); } catch (e) { if (!(e instanceof PageError)) throw e; return findPage(ctx, shop, { error: e.message, url }, 422); }
+      try { if (f.get('many') === 'yes') { pages = await (app.readSite || readSite)(url, JSON.parse(shop.domains)); source = pages.map((p) => p.text).join('\n\n').slice(0, 30000); } else source = await (app.readPage || readPage)(url, JSON.parse(shop.domains)); } catch (e) { if (!(e instanceof PageError)) throw e; return findPage(ctx, shop, { error: e.message, url }, 422); }
     }
     if (source.length < 15) return findPage(ctx, shop, { error: T('Please paste a longer text.'), typed: source }, 422);
+    // It could be read, so it is the shop's own from now on.
+    if (url) db.run("UPDATE shops SET domains=? WHERE id=? AND domains='[]'", shop.domains, shop.id);
     allowed(ctx.account);
     const r = await job(ctx, () => app.ai.facts({ shop, text: source }));
     if (r.problem) return findPage(ctx, shop, { error: r.problem, typed: url ? '' : source, url }, 422);
@@ -102,14 +107,35 @@ ${QUICK.map((words) => words.map(T)).map(([topic, q, sample], i) => html`<div cl
     const all = (Array.isArray(r.data.facts) ? r.data.facts : []).slice(0, 40).map((x) => ({ topic: clean(x?.topic).replace(/\s+/g, ' ').slice(0, 120), body: clean(x?.fact).slice(0, 1500) })).filter((x) => x.topic && x.body);
     const wrong = reader([source]), good = all.filter((x) => !wrong(`${x.topic}\n${x.body}`)), dropped = all.length - good.length;
     if (!good.length) return findPage(ctx, shop, { error: T('No facts were found in it. Try a text with prices, times or rules in it.'), typed: url ? '' : source, url }, 422);
-    return show(ctx, { title: T('Check the facts'), shop, tab: 'facts', body: html`<h1>${N(good.length, 'Check this fact', 'Check these {1} facts')}</h1><p>Untick or change what isn't right. Nothing is saved until you press the button.</p>${dropped > 0 && note('warn', N(dropped, '{1} fact was left out, because a number or link in it did not match your text.', '{1} facts were left out, because a number or link in them did not match your text.'))}<form class="mid" method="post" action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<ul class="items">${good.map((x, i) => html`<li><label class="check"><input type="checkbox" name="use" value="${i}" checked><span>Use this</span></label><div class="field"><label for="t${i}">Subject</label><input id="t${i}" name="t${i}" maxlength="120" value="${x.topic}"></div><div class="field"><label for="b${i}">Fact</label><textarea id="b${i}" name="b${i}" rows="3" maxlength="1500">${x.body}</textarea></div></li>`)}</ul><button class="go">Save the ticked facts</button></form>` });
+    // The list is kept until the owner has checked it, so that nothing is lost when the phone goes away in between.
+    const mine = new Set(db.all('SELECT topic, body FROM facts WHERE shop_id=?', shop.id).map((x) => `${x.topic}\n${x.body}`)), left = good.filter((x) => !mine.has(`${x.topic}\n${x.body}`)).map((x) => ({ ...x, from: pages.length > 1 ? cameFrom(x, pages) : '' }));
+    if (!left.length) return findPage(ctx, shop, { error: T('Everything in it stands in your facts already.'), typed: url ? '' : source, url }, 422);
+    db.run('INSERT INTO finds(shop_id,data,at) VALUES(?,?,?) ON CONFLICT(shop_id) DO UPDATE SET data=excluded.data, at=excluded.at', shop.id, JSON.stringify({ facts: left, dropped, pages: pages.map((p) => p.path) }), app.now());
+    return back(shop, 'facts/check');
   });
+  // The page of the website that says it: the one that shares the most words and numbers with the fact. A word that stands on every page says little.
+  const cameFrom = (x, pages) => {
+    const words = [...new Set(`${x.topic} ${x.body}`.toLowerCase().match(/[\p{L}\p{M}\p{N}]{2,}/gu) || [])], lows = pages.map((p) => p.text.toLowerCase()), sum = pages.map(() => 0);
+    for (const w of words) { const on = lows.map((l) => l.includes(w)), n = on.filter(Boolean).length; on.forEach((yes, i) => { if (yes) sum[i] += 1 / n; }); }
+    return pages.map((p, i) => [sum[i], p.path]).reduce((a, b) => (b[0] > a[0] ? b : a))[1];
+  };
+  const checkFacts = (ctx, shop, typed = null, error = '', status) => {
+    const row = db.get('SELECT * FROM finds WHERE shop_id=?', shop.id);
+    // Saved in another tab, or too old: what was typed is still shown again when it can't be saved.
+    if (!row && !typed) return back(shop, shop.step ? 'start?at=facts' : 'facts/find');
+    const { facts, dropped, pages } = row ? JSON.parse(row.data) : { facts: Array.from({ length: 40 }, (_, i) => i).filter((i) => typed.has(`b${i}`)).map(() => ({ topic: '', body: '' })), dropped: 0, pages: [] }, topics = new Set(db.all('SELECT topic FROM facts WHERE shop_id=?', shop.id).map((f) => f.topic.toLowerCase())), val = (i, k, was) => typed?.get(`${k}${i}`) ?? was, on = new Set(typed ? typed.getAll('use') : facts.map((_, i) => String(i)));
+    return show(ctx, { title: T('Check the facts'), shop, tab: shop.step ? '' : 'facts', body: html`${shop.step && way('facts', shop)}<h1>${N(facts.length, 'Check this fact', 'Check these {1} facts')}</h1><p>Untick or change what isn't right. Nothing is saved until you press the button.</p>${note('bad', error)}${pages.length > 1 && html`<p class="soft small">${T`These pages of your website were read: ${listed(pages)}`}</p>`}${dropped > 0 && note('warn', N(dropped, '{1} fact was left out, because a number or link in it did not match your text.', '{1} facts were left out, because a number or link in them did not match your text.'))}<form class="mid" method="post" action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<ul class="items">${facts.map((x, i) => html`<li><label class="check"><input type="checkbox" name="use" value="${i}"${on.has(String(i)) ? raw(' checked') : ''}><span>Use this</span></label><div class="field"><label for="t${i}">Subject${topics.has(x.topic.toLowerCase()) && html` <span class="hint">You already have a fact with this subject</span>`}</label><input id="t${i}" name="t${i}" maxlength="120" value="${val(i, 't', x.topic)}"></div><div class="field"><label for="b${i}">Fact${x.from && html` <span class="hint">${T`From the page ${x.from}`}</span>`}</label><textarea id="b${i}" name="b${i}" rows="3" maxlength="1500">${val(i, 'b', x.body)}</textarea></div></li>`)}</ul><div class="row"><button class="go">Save the ticked facts</button></div></form><form method="post" action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<button class="plain" name="drop" value="yes">Throw this list away</button></form>` }, status);
+  };
+  router.get('/app/s/:shop/facts/check', (ctx) => checkFacts(ctx, own(ctx)));
   router.post('/app/s/:shop/facts/found', async (ctx) => {
-    const shop = own(ctx), f = await ctx.form(), rows = f.getAll('use').filter((i) => /^\d{1,2}$/.test(i)).map((i) => [text(f, `t${i}`, 120), text(f, `b${i}`, 1500)]).filter(([t, b]) => t && b);
-    if (!rows.length) return back(shop, 'facts');
+    const shop = own(ctx), f = await ctx.form(), after = (ok) => { db.run('DELETE FROM finds WHERE shop_id=?', shop.id); return shop.step ? back(shop, `start?at=${ok ? 'try' : 'facts'}`, ok) : back(shop, 'facts', ok); };
+    if (f.get('drop')) return after('');
+    const rows = f.getAll('use').filter((i) => /^\d{1,2}$/.test(i)).map((i) => [text(f, `t${i}`, 120), text(f, `b${i}`, 1500)]).filter(([t, b]) => t && b);
+    if (!rows.length) return checkFacts(ctx, shop, f, T('Tick at least one fact, or throw the list away.'), 422);
     const error = await addAll(ctx, shop, rows);
-    if (error) throw new HttpError(422, T`${error} Nothing was saved. Go back, untick a few, and try again.`);
-    return back(shop, 'facts', 'saved');
+    if (error) return checkFacts(ctx, shop, f, T`${error} Nothing was saved. Untick a few, and try again.`, 422);
+    goTo(db, shop, 'try');
+    return after('saved');
   });
 
   // ---- Posts written by the AI
@@ -177,7 +203,7 @@ ${QUICK.map((words) => words.map(T)).map(([topic, q, sample], i) => html`<div cl
   router.get('/app/s/:shop/more', (ctx) => {
     const shop = own(ctx), s = `/app/s/${shop.id}`, many = db.get('SELECT count(*) n FROM shops WHERE account_id=?', shop.account_id).n > 1;
     return show(ctx, { title: T('More'), shop, tab: 'more', body: html`<h1>More</h1>${menu([[`${s}/products`, 'Products', 'What you sell, with exact prices', 'bag'], [`${s}/requests`, 'Requests', 'Orders and visits that customers ask for', 'inbox'], ...(shop.asks ? [[`${s}/posts`, 'Posts', 'Plan what your shop says', 'posts']] : []), [`${s}/try`, 'Try it', 'Ask what a customer would ask', 'try'], [`${s}/install`, 'Share the chat', 'Website, link and poster', 'share'], [`${s}/telegram`, 'Telegram', 'Let your bot answer customers', 'telegram'], [`${s}/chats`, 'Chats', 'Read what customers asked', 'chats'], [`${s}/report`, 'Report', 'Your last seven days', 'report'], [`${s}/settings`, 'Settings', 'Name, colors, languages and emails', 'settings']])}
-<h2>Your account</h2>${menu([...(many ? [['/app', 'All my shops', '', 'bag']] : []), ['/app/new', 'Add a shop', '', 'plus'], ['/app/billing', 'Plan and payments', plan(ctx).name, 'plan'], ['/app/account', 'Account', ctx.account.email, 'account'], ...(ctx.isAdmin ? [['/admin', 'Admin', 'Your whole app', 'admin']] : []), ['/guides', 'Help', 'Short guides', 'help']])}${signOut(ctx)}` });
+<h2>Your account</h2>${menu([...(many ? [['/app', 'All my shops', '', 'bag']] : []), ['/app/new', 'Add a shop', '', 'plus'], ['/app/billing', 'Plan and payments', plan(ctx).name, 'plan'], ['/app/account', 'Account', ctx.account.email, 'account'], ...(ctx.isAdmin ? [['/admin', 'Admin', 'Your whole app', 'admin']] : []), ['/guides', 'Help', 'Guides, a search, and how to reach us', 'help']])}${signOut(ctx)}` });
   });
 
   // ---- A poster to print

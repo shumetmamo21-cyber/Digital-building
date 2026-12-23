@@ -53,7 +53,7 @@ async function shopSite(s, shop, { csp = '', attrs = '' } = {}) {
   return { url: `http://localhost:${server.address().port}/`, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) };
 }
 
-test('a new owner signs up, writes facts and tries the chat', async ({ page, s }) => {
+test('a new owner signs up, and has a chat to share a few presses later', async ({ page, s, browser }) => {
   await page.goto(s.base + '/');
   await page.getByRole('link', { name: 'Start free' }).first().click();
   await page.getByLabel('Your email address').fill('new@example.com');
@@ -66,21 +66,29 @@ test('a new owner signs up, writes facts and tries the chat', async ({ page, s }
   await page.getByLabel('The password you chose').fill(PW);
   await page.getByRole('button', { name: 'Confirm and sign in' }).click();
   await page.getByLabel('Shop name').fill('Sunny Pots');
+  // From here on, each press on something that leads on is counted.
+  let presses = 0; const press = async (what) => { presses++; await what.click(); }, button = (name) => page.getByRole('button', { name, exact: true });
+  await page.getByLabel('What kind of shop is it?').selectOption('crafts');
   await page.getByLabel('Website').fill('sunny.example');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('When are you open?').fill('Monday to Friday, 9 AM to 5 PM.');
-  await page.getByRole('button', { name: 'Save my answers' }).click();
-  await expect(page.getByText('Your chat can answer these now')).toBeVisible();
-  await page.locator('#topic').fill('Delivery');
-  await page.locator('#body').fill('Delivery costs $5 and takes 2 days.');
-  await page.getByRole('button', { name: 'Add fact' }).click();
-  // The page before says "Saved." as well, so this waits for the fact itself.
-  await expect(page.locator('.items').getByText('Delivery costs $5 and takes 2 days.')).toBeVisible();
-  await page.goto(page.url().replace(/\/facts.*/, '/try'));
-  await page.getByLabel('Question').fill('How much is delivery?');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect(page.locator('.talk')).toContainText('$5');
-  await expect(page.getByRole('heading', { name: 'It used' })).toBeVisible();
+  await press(button('Continue'));
+  await expect(page.getByRole('heading', { name: 'What should the chat know?' })).toBeVisible(); await expect(page.getByText('Step 2 of 4')).toBeVisible();
+  s.app.readSite = async () => [{ path: '/', text: 'Opening hours: We are open Monday to Friday, 9 AM to 5 PM.\nOur pots: Every pot is made by hand from clay.' }, { path: '/delivery', text: 'Delivery: Delivery costs $5 and takes 2 days.' }];
+  await press(button('Read my website'));
+  await expect(page.getByRole('heading', { name: 'Check these 3 facts' })).toBeVisible(); await expect(page.getByText('From the page /delivery')).toBeVisible();
+  // The phone goes away in the middle, and the owner goes on at a computer.
+  const later = await browser.newContext({ storageState: await page.context().storageState() }), other = await later.newPage();
+  await other.goto(page.url().replace(/\/facts.*/, '')); await other.getByRole('link', { name: 'Go on where you stopped' }).click(); await other.getByRole('link', { name: 'Go on checking it' }).click(); await expect(other.getByRole('heading', { name: 'Check these 3 facts' })).toBeVisible(); await later.close();
+  await page.locator('#b1').fill('Every pot is made by hand from red clay.'); await press(button('Save the ticked facts'));
+  await expect(page.getByRole('heading', { name: 'Ask it something' })).toBeVisible();
+  await page.getByLabel('Question').fill('How much is delivery?'); await press(button('Ask'));
+  await expect(page.locator('.talk')).toContainText('$5'); await expect(page.getByRole('heading', { name: 'It used' })).toBeVisible();
+  await press(button('Go on'));
+  await expect(page.getByRole('heading', { name: 'Show it to your customers' })).toBeVisible(); await expect(page.locator('#link')).toContainText('/c/'); const link2 = await page.locator('#link').textContent();
+  await press(button('Finish'));
+  await expect(page.getByText('Your chat is ready.')).toBeVisible(); expect(presses, 'presses from the name to a chat to share').toBeLessThanOrEqual(7);
+  // What was shared works for a customer who is not signed in.
+  const guest = await browser.newContext(), chat = await guest.newPage(); await chat.goto(link2.trim()); await expect(chat.locator('#solo-chat')).toBeVisible(); await guest.close();
+  expect(s.db.get('SELECT body FROM facts WHERE topic=?', 'Our pots').body).toBe('Every pot is made by hand from red clay.');
 });
 
 test('a customer uses the chat box on a shop’s website', async ({ page, s }) => {
@@ -135,7 +143,7 @@ test('the demo on the front page answers in Amharic', async ({ page, s }) => {
 });
 
 test('every public page fits the screen and is accessible', async ({ page, s }) => {
-  for (const p of ['/', '/pricing', '/guides', '/guides/website', '/guides/telegram', '/guides/posts', '/privacy', '/terms', '/login', '/signup', '/forgot', '/nope']) {
+  for (const p of ['/', '/pricing', '/guides', '/guides?q=price', '/guides?q=zebra', '/guides/website', '/guides/telegram', '/guides/posts', '/privacy', '/terms', '/login', '/signup', '/forgot', '/nope']) {
     await page.goto(s.base + p);
     await fits(page, p);
     await accessible(page, p);
@@ -153,7 +161,7 @@ test('every owner page fits the screen and is accessible', async ({ page, s }) =
   await s.app.posts.run();
   await signIn(page, s, o);
   const [p1, p2] = s.db.all('SELECT id FROM posts ORDER BY id').map((p) => p.id), chat = s.db.get('SELECT id FROM chats').id;
-  for (const p of ['', '/facts', '/try', '/questions', '/chats', `/chats/${chat}`, '/report', '/install', '/settings', '/posts', '/posts/new', `/posts/${p1}`, `/posts/${p2}`, '/channels', '/facts/start', '/facts/find', '/telegram', '/more', '/poster', '/products', '/products/new', '/products/many', '/requests'].map(o.at).concat('/app/billing', '/app/account', '/admin')) {
+  for (const p of ['', '/facts', '/try', '/questions', '/chats', `/chats/${chat}`, '/report', '/install', '/settings', '/posts', '/posts/new', `/posts/${p1}`, `/posts/${p2}`, '/channels', '/facts/start', '/facts/find', '/start', '/start?at=try', '/start?at=share', '/telegram', '/more', '/poster', '/products', '/products/new', '/products/many', '/requests'].map(o.at).concat('/app/billing', '/app/account', '/admin')) {
     await page.goto(s.base + p);
     await fits(page, p);
     await accessible(page, p);
