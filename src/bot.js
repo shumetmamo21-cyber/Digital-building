@@ -1,0 +1,174 @@
+// A shop's own Telegram bot. Customers write to it and get the same checked answers as in the chat box.
+// The owner gets new questions in Telegram too, and answers by replying to the message.
+import { decrypt, encrypt, randomToken, safeEqual, sha256 } from './crypto.js';
+import { HttpError } from './http.js';
+import { REASONS, ask, replyToQuestion } from './answer.js';
+import { LANGS, STRINGS, pickLang } from './lang.js';
+import { TelegramError } from './telegram.js';
+import { entitlement } from './plans.js';
+
+const MINUTE = 60000, HOUR = 60 * MINUTE;
+
+export function bots(app) {
+  const { db, config } = app;
+  const tokenOf = (b) => decrypt(config.secret, b.token_enc);
+  const chains = new Map(), working = new Set();
+  // Messages of one person are answered in the order they came. Different people don't wait for each other.
+  const inOrder = (key, fn) => {
+    const p = (chains.get(key) || Promise.resolve()).then(fn).catch((e) => { if (!app.closed) app.log('bot_failed', { error: String(e.message || e).slice(0, 200) }); });
+    chains.set(key, p); working.add(p);
+    p.finally(() => { working.delete(p); if (chains.get(key) === p) chains.delete(key); });
+    return p;
+  };
+  // Sends one message. A person who blocked the bot is not an error, and one busy moment is waited out.
+  const say = async (b, chat, text, extra = {}) => {
+    for (let i = 0; ; i++) {
+      try { return await app.telegram.call(tokenOf(b), 'sendMessage', { chat_id: chat, text: text.slice(0, 4000), link_preview_options: { is_disabled: true }, ...extra }); } catch (e) {
+        if (e instanceof TelegramError && e.sure && e.temporary && i < 2) { await new Promise((r) => setTimeout(r, Math.min(10, e.retryAfter || 2) * 1000)); continue; }
+        app.log('bot_send_failed', { shop: b.shop_id, error: String(e.message).slice(0, 150) });
+        return null;
+      }
+    }
+  };
+  const get = (shopId) => db.get('SELECT * FROM bots WHERE shop_id=?', shopId);
+  const urlOf = (shop) => `${config.baseUrl}/tg/${shop.key}`;
+
+  const self = {
+    get,
+    link: (b, owner = false) => `https://t.me/${b.username}${owner ? `?start=owner_${b.link_code}` : ''}`,
+    idle: () => Promise.all([...working]),
+
+    async connect(shop, token) {
+      const me = await app.telegram.me(token), other = db.get('SELECT shop_id FROM bots WHERE bot_id=?', String(me.id));
+      if (!me.username) throw new TelegramError('Telegram did not say what this bot is called. Please try again.');
+      if (other && other.shop_id !== shop.id) throw new TelegramError('This bot already answers for another shop. Make a new bot for this one.');
+      const secret = randomToken(24), old = get(shop.id), url = urlOf(shop);
+      await app.telegram.listen(token, url, secret);
+      if (old && old.bot_id !== String(me.id)) await app.telegram.stopListening(tokenOf(old)).catch(() => {});
+      const keep = old?.bot_id === String(me.id);
+      db.tx(() => {
+        if (!keep) db.run('DELETE FROM bots WHERE shop_id=?', shop.id);
+        db.run(`INSERT INTO bots(shop_id,bot_id,username,token_enc,secret_hash,hook_url,link_code,created_at) VALUES(?,?,?,?,?,?,?,?)
+          ON CONFLICT(shop_id) DO UPDATE SET username=excluded.username, token_enc=excluded.token_enc, secret_hash=excluded.secret_hash, hook_url=excluded.hook_url, problem=NULL`,
+        shop.id, String(me.id), me.username, encrypt(config.secret, token), sha256(secret), url, randomToken(12), app.now());
+      });
+      return get(shop.id);
+    },
+    async disconnect(shop) {
+      const b = get(shop.id);
+      if (!b) return;
+      db.run('DELETE FROM bots WHERE shop_id=?', shop.id);
+      await app.telegram.stopListening(tokenOf(b)).catch(() => {});
+    },
+    forgetOwner: (shopId) => db.run('UPDATE bots SET owner_chat=NULL, owner_name=NULL, link_code=? WHERE shop_id=?', randomToken(12), shopId),
+
+    // Telegram gets its answer at once. The work happens afterwards, because an answer can take longer than Telegram waits.
+    receive(key, secret, body) {
+      const shop = db.get('SELECT * FROM shops WHERE key=?', key), b = shop && get(shop.id);
+      if (!b || !safeEqual(sha256(String(secret || '')), b.secret_hash)) throw new HttpError(403, 'Not allowed');
+      let u;
+      try { u = JSON.parse(body.toString('utf8')); } catch { throw new HttpError(400, 'Invalid message'); }
+      if (!Number.isInteger(u?.update_id) || app.closing) return;
+      if (!db.run('INSERT OR IGNORE INTO bot_seen(shop_id,update_id,at) VALUES(?,?,?)', shop.id, u.update_id, app.now()).changes) return;
+      const m = u.message, q = u.callback_query, who = m?.chat?.id ?? q?.message?.chat?.id;
+      if (who === undefined || (m && m.chat.type !== 'private')) return;
+      inOrder(`${shop.id}:${who}`, () => (q ? self.pressed(shop.id, q) : self.message(shop.id, m)));
+    },
+
+    async message(shopId, m) {
+      const shop = db.get('SELECT * FROM shops WHERE id=?', shopId), b = get(shopId);
+      if (!shop || !b) return;
+      const chat = String(m.chat.id), isOwner = b.owner_chat === chat, lang = pickLang(shop.language === 'auto' ? m.from?.language_code : shop.language), T = STRINGS[lang];
+      const text = typeof m.text === 'string' ? m.text.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
+      if (!app.limiter.ok(`tg-any:${shopId}:${chat}`, 30, MINUTE)) return;
+      const link = /^\/start owner_([\w-]{8,40})$/.exec(text);
+      if (link) {
+        if (!safeEqual(link[1], b.link_code)) { await say(b, chat, 'This link was already used or is out of date. Open the Telegram page of your shop and use the newest one.'); return; }
+        // The code works once, so a link that leaks later is worth nothing.
+        db.run('UPDATE bots SET owner_chat=?, owner_name=?, link_code=? WHERE shop_id=?', chat, String(m.from?.first_name || '').slice(0, 60), randomToken(12), shopId);
+        await say(b, chat, `You are connected to ${shop.name}.\n\nWhen a customer asks something the chat can't answer, you get it here. Reply to that message, and your answer goes to the customer.\n\nYou can also ask me anything a customer would ask, to try it out.`);
+        return;
+      }
+      if (isOwner && m.reply_to_message) { await self.ownerReply(shop, b, m, text); return; }
+      if (!shop.chat_on) { await say(b, chat, T.off); return; }
+      if (/^\/(start|help)\b/.test(text)) {
+        const tips = JSON.parse(shop.suggestions);
+        await say(b, chat, `${shop.name}\n\n${shop.welcome || T.welcome}\n\n${T.ai}`, tips.length ? { reply_markup: { keyboard: tips.map((x) => [{ text: x }]), resize_keyboard: true, one_time_keyboard: true } } : {});
+        return;
+      }
+      if (!text || text.startsWith('/')) { await say(b, chat, T.placeholder); return; }
+      if ([...text].length > 500) { await say(b, chat, T.long); return; }
+      if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, T.slow); return; }
+      app.telegram.call(tokenOf(b), 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
+      // The owner's own tries are kept apart from customers' questions.
+      const key = sha256(`tg:${shopId}:${chat}:${isOwner ? 'try' : ''}`), now = app.now();
+      let row = db.get('SELECT * FROM chats WHERE token_hash=?', key);
+      if (!row) {
+        db.run('INSERT INTO chats(shop_id,token_hash,tg_chat,is_test,created_at,last_at) VALUES(?,?,?,?,?,?)', shopId, key, chat, isOwner ? 1 : 0, now, now);
+        row = db.get('SELECT * FROM chats WHERE token_hash=?', key);
+        if (!isOwner && !shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shopId);
+      }
+      const r = await ask(app, shop, row, text, lang);
+      await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(Only you see this: ${REASONS[r.reason]}${r.why ? `, ${r.why}` : ''}. A customer's question would now come to you.)` : ''));
+    },
+
+    async ownerReply(shop, b, m, text) {
+      const chat = String(m.chat.id), n = db.get('SELECT q.* FROM bot_notes n JOIN questions q ON q.id=n.question_id WHERE n.shop_id=? AND n.message_id=? AND q.shop_id=?', shop.id, m.reply_to_message.message_id, shop.id);
+      if (!n) { await say(b, chat, 'I can only pass on a reply to one of my question messages.'); return; }
+      if (!text) { await say(b, chat, 'Please reply with text. I can\'t pass on pictures or voice messages yet.'); return; }
+      if (n.status !== 'open') { await say(b, chat, 'That question was already answered or removed.'); return; }
+      const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), full = (typeof m.text === 'string' ? m.text : text).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 1500);
+      const { held } = replyToQuestion(app, shop, account, n, full, { topic: '', learn: false });
+      await say(b, chat, `Sent.${held ? ' Some emails did not go out, because today\'s limit is reached.' : ''}${n.reason === 'wrong' ? ' If the chat gave a wrong answer, please fix the fact too.' : ' Should I remember this answer for next time?'}`, n.reason === 'wrong' ? {} : { reply_markup: { inline_keyboard: [[{ text: 'Yes, save it as a fact', callback_data: `learn:${n.id}` }, { text: 'No', callback_data: 'no' }]] } });
+    },
+
+    async pressed(shopId, q) {
+      const shop = db.get('SELECT * FROM shops WHERE id=?', shopId), b = get(shopId);
+      if (!shop || !b) return;
+      const chat = String(q.message.chat.id), done = (text) => app.telegram.call(tokenOf(b), 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text }).catch(() => {});
+      app.telegram.call(tokenOf(b), 'answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
+      if (b.owner_chat !== chat) return;
+      const id = /^learn:(\d{1,15})$/.exec(q.data || '')?.[1];
+      if (!id) { await done('Sent.'); return; }
+      const x = db.get("SELECT * FROM questions WHERE id=? AND shop_id=? AND status='answered'", Number(id), shopId);
+      if (!x) { await done('Sent. That question is no longer here, so nothing was saved.'); return; }
+      await done(self.learn(shop, x) || 'Sent, and saved as a fact. I can answer this next time.');
+    },
+    // Saves an answered question as a fact. Returns the problem, or ''.
+    learn(shop, x) {
+      const p = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()), topic = x.body.slice(0, 120), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=?', shop.id);
+      if (db.get('SELECT 1 FROM facts WHERE shop_id=? AND topic=? AND body=?', shop.id, topic, x.reply)) return '';
+      if (s.n + 1 > p.facts || s.c + topic.length + x.reply.length > p.factChars) return 'Sent. Your facts are full, so it was not saved. Shorten or delete a few first.';
+      db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop.id, topic, x.reply, app.now(), app.now());
+      return '';
+    },
+
+    // A new question goes to the owner's Telegram as well.
+    notify(shopId, questionId) {
+      const b = get(shopId);
+      if (!b?.owner_chat || app.closing || !app.limiter.ok(`tg-note:${shopId}`, 40, HOUR)) return;
+      inOrder(`${shopId}:${b.owner_chat}`, async () => {
+        const q = db.get("SELECT * FROM questions WHERE id=? AND status='open'", questionId);
+        if (!q) return;
+        const sent = await say(b, b.owner_chat, `New question:\n\n${q.body}\n\n${REASONS[q.reason] || q.reason}.${q.wrong_answer ? ` The chat said: "${q.wrong_answer.slice(0, 600)}"` : ''}\n\nReply to this message to answer.`, { reply_markup: { force_reply: true, input_field_placeholder: 'Your answer' } });
+        if (sent && db.get('SELECT 1 FROM questions WHERE id=?', questionId) && get(shopId)) db.run('INSERT OR REPLACE INTO bot_notes(shop_id,message_id,question_id) VALUES(?,?,?)', shopId, sent.message_id, questionId);
+      });
+    },
+    toCustomer(shopId, chat, text, lang) {
+      const b = get(shopId);
+      if (b) inOrder(`${shopId}:${chat}`, () => say(b, chat, `${STRINGS[LANGS.includes(lang) ? lang : "en"].reply}:\n${text}`));
+    },
+    // After the app moves to a new web address, each bot is pointed at it again.
+    async check() {
+      if (!config.baseUrl.startsWith('https://')) return;
+      for (const x of db.all('SELECT b.*, s.key FROM bots b JOIN shops s ON s.id=b.shop_id WHERE b.hook_url NOT LIKE ? AND b.problem IS NULL LIMIT 50', `${config.baseUrl.replace(/[%_]/g, '')}/%`)) {
+        const secret = randomToken(24), url = `${config.baseUrl}/tg/${x.key}`;
+        try {
+          await app.telegram.listen(tokenOf(x), url, secret);
+          db.run('UPDATE bots SET hook_url=?, secret_hash=? WHERE shop_id=?', url, sha256(secret), x.shop_id);
+        } catch (e) { if (e instanceof TelegramError && !e.temporary) db.run('UPDATE bots SET problem=? WHERE shop_id=?', e.message, x.shop_id); }
+      }
+    },
+  };
+  return self;
+}

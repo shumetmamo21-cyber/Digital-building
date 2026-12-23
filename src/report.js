@@ -18,7 +18,7 @@ export function numbersFor(db, shopId, from, until) {
 export function report(db, shop, now) {
   const from = now - WEEK;
   const counts = new Map();
-  for (const m of db.all("SELECT m.fact_ids FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.status IN ('answered','partial') AND m.created_at>=? AND m.created_at<?", shop.id, from, now)) {
+  for (const m of db.all("SELECT m.fact_ids FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.status IN ('answered','partial') AND m.created_at>=? AND m.created_at<=?", shop.id, from, now)) {
     for (const id of JSON.parse(m.fact_ids || '[]')) counts.set(id, (counts.get(id) || 0) + 1);
   }
   const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, times]) => ({ times, fact: db.get('SELECT * FROM facts WHERE id=? AND shop_id=?', id, shop.id) })).filter((x) => x.fact);

@@ -15,7 +15,10 @@
     // A download doesn't open a new page, so its button has to come back.
     if ('download' in f.dataset) setTimeout(() => $$('button', f).forEach((b) => { b.disabled = false; }), 4000);
   }, 0); });
-  addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; }));
+  // Work that takes a while says so, where the button was.
+  for (const f of $$('form[data-wait]')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) { const b = $('button', f); b.dataset.old = b.textContent; b.textContent = f.dataset.wait; } });
+  for (const b of $$('[data-print]')) b.addEventListener('click', () => print());
+  addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; if (b.dataset.old) b.textContent = b.dataset.old; }));
 
   const text = $('#post-text'), count = $('#post-count'), photo = $('#photo-name');
   if (text && count) {

@@ -70,6 +70,20 @@ ALTER TABLE outbox ADD COLUMN target_id INTEGER;
 `, `
 -- 1 for the app's owner, and for accounts the owner gives a free plan.
 ALTER TABLE accounts ADD COLUMN free INTEGER NOT NULL DEFAULT 0;
+`, `
+-- A shop's own Telegram bot, which answers customers and brings questions to the owner.
+CREATE TABLE bots(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, bot_id TEXT NOT NULL UNIQUE, username TEXT NOT NULL, token_enc TEXT NOT NULL,
+  secret_hash TEXT NOT NULL, hook_url TEXT NOT NULL, link_code TEXT NOT NULL, owner_chat TEXT, owner_name TEXT, problem TEXT, created_at INTEGER NOT NULL);
+-- Which question a message in the owner's Telegram is about, so a reply to it goes to the right customer.
+CREATE TABLE bot_notes(shop_id INTEGER NOT NULL REFERENCES bots(shop_id) ON DELETE CASCADE, message_id INTEGER NOT NULL, question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE, PRIMARY KEY(shop_id, message_id));
+CREATE TABLE bot_seen(shop_id INTEGER NOT NULL REFERENCES bots(shop_id) ON DELETE CASCADE, update_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(shop_id, update_id));
+ALTER TABLE chats ADD COLUMN tg_chat TEXT;
+`, `
+-- "week" for a post that goes out every week. next_id is the copy that was planned after it.
+ALTER TABLE posts ADD COLUMN repeats TEXT;
+ALTER TABLE posts ADD COLUMN next_id INTEGER;
+-- The fact that an idea for a post came from.
+ALTER TABLE posts ADD COLUMN fact_id INTEGER;
 `];
 
 export function openDb(file) {

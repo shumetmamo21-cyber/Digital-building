@@ -113,6 +113,8 @@ export function scriptedAi(reply, check = { supported: true, reason: 'ok' }) {
     name: 'scripted', seen,
     async answer(i) { seen.push(i); const r = typeof reply === 'function' ? await reply(i) : reply; return { data: { kind: 'answer', fact_ids: [], answer: '', missing: '', language: 'en', ...r }, cost: 500 }; },
     async check(i) { const r = typeof check === 'function' ? await check(i) : check; return { data: r, cost: 200 }; },
+    async facts(i) { seen.push(i); const r = typeof reply === 'function' ? await reply(i) : reply; return { data: { facts: r.facts }, cost: 300 }; },
+    async write(i) { seen.push(i); const r = typeof reply === 'function' ? await reply(i) : reply; return { data: { post: r.post }, cost: 100 }; },
     async post(i) { return { data: { post: typeof reply === 'function' ? (await reply(i)).post : reply.post }, cost: 100 }; },
   };
 }

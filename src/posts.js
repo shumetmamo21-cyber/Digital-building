@@ -4,6 +4,8 @@ import path from 'node:path';
 import { decrypt, randomToken } from './crypto.js';
 import { TelegramError } from './telegram.js';
 import { take, giveBack } from './usage.js';
+import { localParts, localToUtc } from './time.js';
+import { entitlement } from './plans.js';
 
 export const TEXT_MAX = 4096, CAPTION_MAX = 1024;
 export const LATE = 6 * 3600000;
@@ -33,12 +35,26 @@ export function planner(app) {
   const dir = (shopId) => path.join(config.dataDir, 'photos', String(shopId));
   const photoPath = (shopId, name) => (/^[\w-]{10,60}\.(jpg|png|webp)$/.test(name || '') ? path.join(dir(shopId), name) : null);
   const typeOf = (name) => Object.keys(TYPES).find((t) => TYPES[t] === name.split('.').pop());
+  // Plans the next round of a weekly post, at the same time on the shop's own clock.
+  const again = (postId) => {
+    const p = db.get("SELECT p.*, s.timezone, s.account_id FROM posts p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.repeats='week' AND p.next_id IS NULL", postId);
+    if (!p || !entitlement(db.get('SELECT * FROM accounts WHERE id=?', p.account_id), app.now()).active) return;
+    const at = localParts(p.due_at, p.timezone), day = (n) => new Date(Date.parse(at.date + 'T00:00:00Z') + n * 7 * 86400000).toISOString().slice(0, 10);
+    let due, n = 0;
+    do { n++; due = localToUtc(day(n), at.time, p.timezone) ?? p.due_at + n * 7 * 86400000; } while (due <= app.now() && n < 60);
+    const places = db.all('SELECT t.channel_id id FROM targets t JOIN channels c ON c.id=t.channel_id WHERE t.post_id=? AND c.removed_at IS NULL', postId);
+    if (!places.length || due <= app.now()) return;
+    const id = Number(db.run("INSERT INTO posts(shop_id,body,photo,status,due_at,repeats,created_at,updated_at) VALUES(?,?,?,'planned',?,'week',?,?)", p.shop_id, p.body, p.photo, due, app.now(), app.now()).lastInsertRowid);
+    for (const c of places) db.run('INSERT INTO targets(post_id,channel_id,next_at) VALUES(?,?,?)', id, c.id, due);
+    db.run('UPDATE posts SET next_id=? WHERE id=?', id, postId);
+  };
   const settle = (postId) => {
     const all = db.all('SELECT status FROM targets WHERE post_id=?', postId).map((t) => t.status);
     if (!all.length) return null;
     const has = (s) => all.includes(s);
     const status = has('waiting') || has('sending') || has('mailing') ? 'planned' : has('unsure') ? 'unsure' : all.every((s) => s === 'sent') ? 'sent' : all.every((s) => s === 'reminded') ? 'reminded' : all.every((s) => s === 'sent' || s === 'reminded') ? 'mixed' : has('sent') || has('reminded') ? 'partly' : has('missed') ? 'missed' : 'failed';
     db.run('UPDATE posts SET status=?, updated_at=? WHERE id=?', status, app.now(), postId);
+    if (status !== 'planned') again(postId);
     return status;
   };
   const tell = (to, t, status, error) => app.mail({ to, subject: `${t.shop_name}: a post needs you`, body: `Your post to ${t.title} ${status === 'unsure' ? 'may or may not have gone out' : 'did not go out'}.\n\n${error}\n\nThe post:\n${t.body.slice(0, 300)}\n\nOpen it: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}` });
@@ -52,7 +68,7 @@ export function planner(app) {
       const type = photoType(buf);
       if (!type) return null;
       // The oldest photos that were already posted make room first.
-      for (const p of db.all("SELECT id, photo FROM posts WHERE shop_id=? AND photo IS NOT NULL AND status IN ('sent','reminded','mixed') ORDER BY updated_at", shopId)) {
+      for (const p of db.all("SELECT id, photo FROM posts WHERE shop_id=? AND photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND photo NOT IN (SELECT photo FROM posts WHERE photo IS NOT NULL AND status IN ('draft','planned')) ORDER BY updated_at", shopId)) {
         if (self.photoBytes(shopId) + buf.length <= room) break;
         db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
         self.dropPhoto(shopId, p.photo);
@@ -87,7 +103,7 @@ export function planner(app) {
       }
       return out;
     },
-    save(shop, id, { text, photo, channels, due }) {
+    save(shop, id, { text, photo, channels, due, repeats = null, idea = null, factId = null }) {
       const now = app.now();
       return db.tx(() => {
         const old = id ? db.get('SELECT * FROM posts WHERE id=? AND shop_id=?', id, shop.id) : null;
@@ -95,8 +111,8 @@ export function planner(app) {
         if (old && !['draft', 'planned'].includes(old.status)) return null;
         if (old && db.get("SELECT 1 FROM targets WHERE post_id=? AND (status!='waiting' OR attempts>0)", old.id)) return null;
         const status = due === undefined ? 'draft' : 'planned';
-        if (old) db.run('UPDATE posts SET body=?, photo=?, status=?, due_at=?, updated_at=? WHERE id=?', text, photo, status, due ?? null, now, old.id);
-        else id = Number(db.run('INSERT INTO posts(shop_id,body,photo,status,due_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)', shop.id, text, photo, status, due ?? null, now, now).lastInsertRowid);
+        if (old) db.run('UPDATE posts SET body=?, photo=?, status=?, due_at=?, repeats=?, updated_at=? WHERE id=?', text, photo, status, due ?? idea, repeats, now, old.id);
+        else id = Number(db.run('INSERT INTO posts(shop_id,body,photo,status,due_at,repeats,fact_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', shop.id, text, photo, status, due ?? idea, repeats, factId, now, now).lastInsertRowid);
         db.run('DELETE FROM targets WHERE post_id=?', id);
         for (const c of channels) db.run('INSERT INTO targets(post_id,channel_id,next_at) SELECT ?, id, ? FROM channels WHERE id=? AND shop_id=? AND removed_at IS NULL', id, due ?? null, c, shop.id);
         if (old?.photo && old.photo !== photo) self.dropPhoto(shop.id, old.photo);

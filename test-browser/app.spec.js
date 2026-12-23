@@ -66,6 +66,9 @@ test('a new owner signs up, writes facts and tries the chat', async ({ page, s }
   await page.getByLabel('Shop name').fill('Sunny Pots');
   await page.getByLabel('Website').fill('sunny.example');
   await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('When are you open?').fill('Monday to Friday, 9 AM to 5 PM.');
+  await page.getByRole('button', { name: 'Save my answers' }).click();
+  await expect(page.getByText('Your chat can answer these now')).toBeVisible();
   await page.locator('#topic').fill('Delivery');
   await page.locator('#body').fill('Delivery costs $5 and takes 2 days.');
   await page.getByRole('button', { name: 'Add fact' }).click();
@@ -147,12 +150,43 @@ test('every owner page fits the screen and is accessible', async ({ page, s }) =
   await s.app.posts.run();
   await signIn(page, s, o);
   const [p1, p2] = s.db.all('SELECT id FROM posts ORDER BY id').map((p) => p.id), chat = s.db.get('SELECT id FROM chats').id;
-  for (const p of ['', '/facts', '/try', '/questions', '/chats', `/chats/${chat}`, '/report', '/install', '/settings', '/posts', '/posts/new', `/posts/${p1}`, `/posts/${p2}`, '/channels'].map(o.at).concat('/app/billing', '/app/account', '/admin')) {
+  for (const p of ['', '/facts', '/try', '/questions', '/chats', `/chats/${chat}`, '/report', '/install', '/settings', '/posts', '/posts/new', `/posts/${p1}`, `/posts/${p2}`, '/channels', '/facts/start', '/facts/find', '/telegram', '/more', '/poster'].map(o.at).concat('/app/billing', '/app/account', '/admin')) {
     await page.goto(s.base + p);
     await fits(page, p);
     await accessible(page, p);
     await shot(page, p.replace(/^\/(app\/)?(s\/\d+)?\/?/, '').replace(/\W+/g, '-') || 'overview');
   }
+});
+
+test('the app’s owner sets everything up in the browser, on a new server', async ({ page }) => {
+  const s = await startApp({ env: { ADMIN_EMAILS: '', AI_PROVIDER: '', EMAIL_PROVIDER: '', RESEND_API_KEY: '', EMAIL_FROM: '', SETUP_CODE: 'my-own-code' }, before: (c) => { c.setupWanted = true; c.signupsOpen = false; c.ai.provider = 'none'; c.email.provider = 'none'; } });
+  await page.goto(s.base + '/');
+  await expect(page.getByRole('heading', { name: 'Your new app is running' })).toBeVisible();
+  await accessible(page, 'setup'); await fits(page, 'setup'); await shot(page, 'setup');
+  await page.getByLabel('Setup code').fill('my-own-code');
+  await page.getByLabel('Your email address').fill('me@example.com');
+  await page.getByLabel('Choose a password').fill(PW);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('heading', { name: 'Set up your app' })).toBeVisible();
+  await page.getByLabel('Your own name, or your company').fill('Me');
+  await page.getByLabel('Your country').fill('Ethiopia');
+  await page.getByLabel('Email address for customers').fill('help@me.example');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Customers write to help@me.example')).toBeVisible();
+  await accessible(page, 'setup steps'); await fits(page, 'setup steps'); await shot(page, 'setup-steps');
+  await s.stop();
+});
+
+test('on a phone, the menu at the bottom reaches every part', async ({ page, s }) => {
+  const o = await s.owner();
+  await s.widget(o.shop(), 'ask', { question: 'Do you wrap gifts?' });
+  await signIn(page, s, o);
+  const phone = page.viewportSize().width < 1000, menu = page.getByRole('navigation', { name: phone ? 'Main parts' : 'Shop' });
+  for (const [name, title] of [['Questions', 'Questions for you'], ['Facts', 'Facts'], ['Posts', 'Posts'], ...(phone ? [['More', 'More']] : [['Settings', 'Settings']])]) {
+    await menu.getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible();
+  }
+  if (phone) { await page.getByRole('link', { name: 'Settings' }).click(); await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible(); }
 });
 
 test('an owner plans a post with a photo, and replies to a question', async ({ page, s }) => {

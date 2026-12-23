@@ -39,6 +39,11 @@ export function telegram(app) {
     throw new TelegramError(plainReason(code, data.description));
   };
   return {
+    call,
+    // Points a bot at this app, so that messages to the bot arrive here.
+    async listen(token, url, secret) { await call(token, 'setWebhook', { url, secret_token: secret, allowed_updates: ['message', 'callback_query'], max_connections: 20, drop_pending_updates: true }); },
+    stopListening: (token) => call(token, 'deleteWebhook', {}),
+    me: (token) => call(token, 'getMe', {}),
     // Checks the token, the channel and the bot's right to post, without posting anything.
     async check(token, chat) {
       const me = await call(token, 'getMe', {});

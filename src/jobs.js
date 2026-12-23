@@ -69,6 +69,7 @@ export function jobs(app) {
       const now = app.now();
       db.run('DELETE FROM sessions WHERE expires_at<?', now);
       db.run('DELETE FROM tokens WHERE expires_at<?', now);
+      db.run('DELETE FROM bot_seen WHERE at<?', now - 2 * DAY);
       db.run('DELETE FROM chats WHERE last_at<?', now - config.chatRetentionDays * DAY);
       db.run("DELETE FROM questions WHERE status!='open' AND closed_at<?", now - config.chatRetentionDays * DAY);
       // An open question goes with the last chat that asked it.
@@ -99,6 +100,7 @@ export function jobs(app) {
       }, 5000);
       const slow = setInterval(async () => {
         await self.safely('polar', () => app.billing.work());
+        await self.safely('bots', () => app.bots.check());
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail']) await self.safely(n, self[n]);
       }, 60000);
       let day = '';

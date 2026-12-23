@@ -21,11 +21,12 @@ import { adminRoutes } from './pages/admin.js';
 import { sitePage } from './pages/layout.js';
 import { seedDemo } from './demo.js';
 import { setup } from './setup.js';
+import { bots } from './bot.js';
 import { ownSecret } from './config.js';
 import { safeEqual } from './crypto.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.db')), ai, now = Date.now, fetch: fetchFn = fetch, log } = {}) {
   config.secret ||= ownSecret(config.dataDir);
@@ -42,6 +43,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.telegram = telegram(app);
   app.posts = planner(app);
   app.billing = billing(app);
+  app.bots = bots(app);
   app.jobs = jobs(app);
   app.runPosts = () => app.posts.run().catch((e) => app.log('error', { error: String(e) }));
   app.demoKey = seedDemo(app);
@@ -63,10 +65,16 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   const router = (app.router = new Router());
   router.get('/healthz', () => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-app-mark': app.mark }, body: 'ok' }; });
   router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
+  // Lets people keep the app on their phone's home screen.
+  router.get('/app.webmanifest', () => ({ status: 200, headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=3600' }, body: JSON.stringify({ name: config.appName, short_name: config.appName.slice(0, 12), start_url: '/app', scope: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#0a5cff', icons: [192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) }) }));
   router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/guides', '/guides/start', '/guides/facts', '/guides/website', '/guides/telegram', '/guides/posts', '/guides/plans'].map((p) => `<url><loc>${config.baseUrl}${p}</loc></url>`).join('')}</urlset>` }));
   router.post('/webhooks/polar', async (ctx) => {
     app.billing.receive(await readBody(ctx.req, 1e6), ctx.req.headers);
     return { status: 202, headers: {}, body: '' };
+  });
+  router.post('/tg/:key', async (ctx) => {
+    app.bots.receive(ctx.params.key, ctx.req.headers['x-telegram-bot-api-secret-token'], await readBody(ctx.req, 1e6));
+    return { status: 200, headers: {}, body: '' };
   });
   widgetRoutes(app, router);
   siteRoutes(app, router);
@@ -75,7 +83,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
 
   const appMark = crypto.createHash('sha256').update('mark' + config.secret).digest('hex').slice(0, 24);
   app.mark = appMark;
-  const open = (p) => p.startsWith('/w/') || p.startsWith('/webhooks/') || p === '/healthz';
+  const open = (p) => p.startsWith('/w/') || p.startsWith('/webhooks/') || p.startsWith('/tg/') || p === '/healthz';
   const before = (ctx) => {
     const { req, method, path: p } = ctx;
     if (method === 'GET' && files.has(p)) {
@@ -132,7 +140,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     clearTimeout(force);
     // A post that is being sent right now gets a few seconds, so its result is saved.
     let wait;
-    await Promise.race([Promise.resolve(app.posts.running).catch(() => {}), new Promise((r) => { wait = setTimeout(r, 8000); })]);
+    await Promise.race([Promise.all([Promise.resolve(app.posts.running).catch(() => {}), app.bots.idle()]), new Promise((r) => { wait = setTimeout(r, 8000); })]);
     clearTimeout(wait);
     app.closed = true;
     await app.mailer.flush().catch(() => {});

@@ -16,17 +16,21 @@ export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null 
   const { db } = app, now = app.now();
   // Nobody stands behind the made-up demo shop, so visitors' questions are not collected there.
   if (isDemo(db, shop)) return 0;
-  return db.tx(() => {
+  let isNew = false;
+  const id = db.tx(() => {
     // "And for two?" means something different in each chat. Only a full first question can be the same one somebody else asked.
     const words = norm(text), whole = words.split(' ').length >= 3 || words.length >= 10;
     const first = whole && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n <= 1;
     const same = reason === 'wrong' || !whole ? null : db.get("SELECT id FROM questions q WHERE shop_id=? AND norm=? AND status='open' AND reason!='wrong' AND ((? AND alone=1) OR EXISTS(SELECT 1 FROM askers WHERE question_id=q.id AND chat_id=?))", shop.id, words, first ? 1 : 0, chat.id);
     let id = same?.id;
+    isNew = !id;
     if (id) db.run('UPDATE questions SET times=times+1 WHERE id=?', id);
     else id = Number(db.run('INSERT INTO questions(shop_id,chat_id,body,norm,alone,reason,wrong_answer,created_at) VALUES(?,?,?,?,?,?,?,?)', shop.id, chat.id, text, words, first ? 1 : 0, reason, wrongAnswer, now).lastInsertRowid);
     db.run('INSERT OR IGNORE INTO askers(question_id,chat_id) VALUES(?,?)', id, chat.id);
     return id;
   });
+  if (isNew) app.bots?.notify(shop.id, id);
+  return id;
 }
 
 let running = 0;
@@ -138,7 +142,8 @@ export function replyToQuestion(app, shop, account, question, text, { topic, lea
     for (const c of db.all('SELECT c.* FROM askers a JOIN chats c ON c.id=a.chat_id WHERE a.question_id=?', question.id)) {
       db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES(?,'owner',?,'reply',?)", c.id, text, now);
       db.run('UPDATE chats SET last_at=? WHERE id=?', now, c.id);
-      if (c.contact && !app.limiter.ok(`reply-mail:${account.id}`, trial ? REPLY_MAILS.trial : REPLY_MAILS.paid, 86400000)) held++;
+      if (c.tg_chat) { app.bots.toCustomer(shop.id, c.tg_chat, text, c.language); sent++; }
+      else if (c.contact && !app.limiter.ok(`reply-mail:${account.id}`, trial ? REPLY_MAILS.trial : REPLY_MAILS.paid, 86400000)) held++;
       else if (c.contact) {
         sent++;
         app.mail({ to: c.contact, replyTo: account.email, subject: `${shop.name}: reply to your question`, body: `You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${mailed}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` });

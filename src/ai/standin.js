@@ -32,5 +32,8 @@ export function standin() {
     },
     check: () => done({ supported: true, reason: 'stand-in' }),
     post: ({ fact }) => done({ post: fact.body }),
+    // One fact from each line, with its first words as the topic.
+    facts: ({ text }) => done({ facts: text.split('\n').map((l) => l.trim()).filter((l) => l.length > 15).slice(0, 40).map((l) => { const m = /^([^:]{2,60}):\s+(.+)$/.exec(l); return m ? { topic: m[1], fact: m[2] } : { topic: l.split(' ').slice(0, 3).join(' '), fact: l }; }) }),
+    write: ({ idea }) => done({ post: idea }),
   };
 }

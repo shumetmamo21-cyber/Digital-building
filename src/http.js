@@ -10,7 +10,7 @@ export const page = (body, status = 200, headers = {}) => ({ status, headers: { 
 export const json = (data, status = 200, headers = {}) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: JSON.stringify(data) });
 
 // Polar's own addresses are allowed so that a plan form can lead to the payment page.
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; form-action 'self' https://polar.sh https://*.polar.sh; frame-ancestors 'none'; base-uri 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; manifest-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; form-action 'self' https://polar.sh https://*.polar.sh; frame-ancestors 'none'; base-uri 'none'";
 
 export function readBody(req, limit) {
   return new Promise((resolve, reject) => {
@@ -61,7 +61,8 @@ export class Router {
   post(p, h) { return this.add('POST', p, h); }
   match(method, path) {
     let other = false;
-    for (const r of this.routes) {
+    // The most exact address wins, so /facts/start is never read as the fact called "start".
+    for (const r of (this.sorted ??= [...this.routes].sort((a, b) => a.names.length - b.names.length))) {
       const m = r.re.exec(path);
       if (!m) continue;
       if (r.method !== method) { other = true; continue; }

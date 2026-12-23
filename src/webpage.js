@@ -1,0 +1,74 @@
+// Reads one page of a shop's own website, so its facts can be taken from it.
+// The address comes from a customer, so this never reaches anything but public websites that are on the shop's own list.
+import dns from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+
+const MAX_BYTES = 2e6, MAX_TEXT = 30000;
+// Home networks, this machine, cloud control addresses and everything else that is not the open internet.
+const blocked = new net.BlockList();
+for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]]) blocked.addSubnet(a, n, 'ipv4');
+const open6 = new net.BlockList();
+open6.addSubnet('2000::', 3, 'ipv6');
+for (const [a, n] of [['2001::', 32], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]]) blocked.addSubnet(a, n, 'ipv6');
+export function isPublic(ip) {
+  if (net.isIPv4(ip)) return !blocked.check(ip, 'ipv4');
+  return net.isIPv6(ip) && open6.check(ip, 'ipv6') && !blocked.check(ip, 'ipv6');
+}
+// The address is checked at the moment of connecting, so a name that changes in between can't slip through.
+const lookup = (host, opts, done) => dns.lookup(host, { ...opts, all: true }, (e, all) => {
+  if (e) return done(e);
+  if (!all.length || !all.every((x) => isPublic(x.address))) return done(Object.assign(new Error('not a public website'), { code: 'EPRIVATE' }));
+  return opts.all ? done(null, all) : done(null, all[0].address, all[0].family);
+});
+
+export class PageError extends Error {}
+const get = (url) => new Promise((resolve, reject) => {
+  const lib = url.protocol === 'https:' ? https : http;
+  const req = lib.get(url, { lookup, agent: false, headers: { 'user-agent': 'Mozilla/5.0 (compatible; ShopFactsReader/1.0)', accept: 'text/html,text/plain', 'accept-encoding': 'identity' } }, (res) => {
+    if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.destroy(); return resolve({ to: res.headers.location }); }
+    if (res.statusCode !== 200) { res.destroy(); return reject(new PageError(`Your website answered with an error (${res.statusCode}).`)); }
+    const type = String(res.headers['content-type'] || '');
+    if (!/^text\/(html|plain)/i.test(type)) { res.destroy(); return reject(new PageError('That address is not a normal web page.')); }
+    const parts = []; let size = 0;
+    res.on('data', (c) => { size += c.length; if (size > MAX_BYTES) { res.destroy(); reject(new PageError('That page is too large to read. Paste its text instead.')); } else parts.push(c); });
+    res.on('end', () => resolve({ body: Buffer.concat(parts), type }));
+    res.on('error', reject);
+  });
+  const timer = setTimeout(() => req.destroy(new PageError('Your website took too long to answer.')), 12000);
+  req.on('close', () => clearTimeout(timer));
+  req.on('error', reject);
+});
+
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', copy: '©', euro: '€', pound: '£', yen: '¥', ndash: '-', mdash: '-', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', middot: '·', times: '×', eacute: 'é', egrave: 'è', agrave: 'à', ccedil: 'ç', ntilde: 'ñ', ouml: 'ö', uuml: 'ü', auml: 'ä', szlig: 'ß' };
+export function htmlToText(source) {
+  return source
+    .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template|iframe|select|button)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<\/?(?:p|div|br|li|ul|ol|h[1-6]|tr|table|section|article|header|footer|main|nav|dt|dd|dl|figure|form|hr|blockquote|address|title)\b[^>]*>/gi, '\n').replace(/<\/t[dh]\s*>/gi, ' | ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&#(x[0-9a-f]{1,6}|\d{1,7});/gi, (_, n) => { const c = n[0].toLowerCase() === 'x' ? parseInt(n.slice(1), 16) : Number(n); return c > 31 && c < 0x110000 && !(c >= 0xd800 && c < 0xe000) ? String.fromCodePoint(c) : ' '; })
+    .replace(/&([a-z]{2,8});/gi, (m, n) => NAMED[n.toLowerCase()] ?? m)
+    .replace(/[^\S\n]+/g, ' ').split('\n').map((l) => l.trim()).filter(Boolean).filter((l, i, all) => l !== all[i - 1]).join('\n').slice(0, MAX_TEXT);
+}
+export async function readPage(address, hosts, fetchOne = get) {
+  let url;
+  try { url = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`); } catch { throw new PageError('Please check the address of the page.'); }
+  for (let i = 0; i < 5; i++) {
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (!/^https?:$/.test(url.protocol) || url.port || url.username || url.password || !hosts.includes(host)) throw new PageError(i ? 'That page sends visitors to another website. Paste its text instead.' : 'That page is not on your own website. Add the website in Settings first, or paste the text instead.');
+    let r;
+    try { r = await fetchOne(url); } catch (e) {
+      if (e instanceof PageError) throw e;
+      throw new PageError(e.code === 'EPRIVATE' ? 'That address is not a public website.' : 'Your website could not be reached. Check the address, or paste the text instead.');
+    }
+    if (r.to) { try { url = new URL(r.to, url); } catch { throw new PageError('That page sends visitors to an address that does not work.'); } continue; }
+    const named = /charset=["']?([\w-]+)/i.exec(r.type)?.[1] || /<meta[^>]+charset=["']?([\w-]+)/i.exec(r.body.subarray(0, 2048).toString('latin1'))?.[1] || 'utf-8';
+    let decoder;
+    try { decoder = new TextDecoder(named); } catch { decoder = new TextDecoder(); }
+    const text = /^text\/plain/i.test(r.type) ? decoder.decode(r.body).slice(0, MAX_TEXT) : htmlToText(decoder.decode(r.body));
+    if (text.length < 80) throw new PageError('There is almost no text on that page. Some websites only show their text to a browser. Copy the text and paste it instead.');
+    return text;
+  }
+  throw new PageError('That page keeps sending visitors on. Paste its text instead.');
+}
