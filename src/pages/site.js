@@ -5,6 +5,8 @@ import { csrf, note, sitePage, soloPage } from './layout.js';
 import { icon, menu } from './parts.js';
 import { passwordProblem, validEmail } from '../auth.js';
 import { GUIDES, searchGuides, withPlaces } from './guides.js';
+import { KINDS, kindPage } from './kinds.js';
+import { TRADES } from '../ready.js';
 import { privacy, terms } from './legal.js';
 import { N, T, UI, isUi, lang } from '../i18n.js';
 
@@ -24,11 +26,12 @@ export const langCookie = (config, l) => `lang=${l}; Path=/; Max-Age=31536000; H
 export function siteRoutes(app, router) {
   const { config, auth, limiter } = app;
   const send = (ctx, o, status) => page(sitePage(app, ctx, o), status);
+  const open = (ctx, o) => { app.numbers.visit(ctx); return send(ctx, o); };
   // An invitation from another shop stays in the links of the page, so it needs no cookie.
   const fromOf = (v) => { const c = String(v || '').slice(0, 40); return app.invites.whose(c) ? c : ''; };
   const join = (ctx) => app.invites.keep(ctx, '/signup');
 
-  router.get('/', (ctx) => send(ctx, {
+  router.get('/', (ctx) => open(ctx, {
     description: T('A chat box for your website that answers customers from your own facts, on your website and in Telegram, passes on what it does not know, and helps you plan your posts.'),
     body: html`<div class="hero"><div class="wrap"><div class="copy"><h1>Your shop answers customers, <em>even while you sleep</em></h1>
 <p class="lead">Write down what customers keep asking. The chat answers from your facts, in their language. What it doesn't know comes to you.</p>
@@ -38,25 +41,34 @@ export function siteRoutes(app, router) {
 <li><b>Tell it what you know</b>It reads your website or your price list and makes a list for you to check. Or answer ready questions for your kind of shop.</li>
 <li><b>Share your chat</b>Put one line in your website. No website? Use your own Telegram bot, a link, or a poster with a code to scan.</li>
 <li><b>Reply once</b>When it doesn't know, you answer. Your reply becomes a fact, so you don't answer that question again.</li></ol></div></section>
-<section class="band"><div class="wrap"><p class="kicker">Careful answers</p><h2>It would rather ask you than guess</h2><p class="lead">A wrong price costs you more than a slow reply. So each answer is checked before a customer sees it.</p><ul class="mosaic">
+<section class="band"><div class="wrap"><h2>For your kind of shop</h2><p class="lead">See what people may ask in a shop like yours, with examples of clear answers.</p><ul class="trades">${Object.entries(KINDS).map(([k, v]) => html`<li><a href="/for/${k}">${T(TRADES[v.trade])}</a></li>`)}</ul></div></section>
+<section class="band tint"><div class="wrap"><p class="kicker">Careful answers</p><h2>It would rather ask you than guess</h2><p class="lead">A wrong price costs you more than a slow reply. So each answer is checked before a customer sees it.</p><ul class="mosaic">
 <li><span class="tile">${icon('facts')}</span><b>Only your facts</b><p>The AI may use what you wrote down, and nothing it knows from elsewhere.</p></li>
 <li><span class="tile">${icon('search')}</span><b>Numbers are checked by plain code</b><p>Every price, time, phone number and link has to stand in the facts it used. If one doesn't, the question goes to you.</p></li>
 <li><span class="tile">${icon('check')}</span><b>A second look</b><p>The AI then checks the answer against your facts again.</p></li>
 <li><span class="tile">${icon('clock')}</span><b>It reads Ethiopian time</b><p>And the Ethiopian calendar, beside the usual ones. When a time could mean two things, it asks you first.</p></li>
 <li><span class="tile">${icon('questions')}</span><b>Customers can say it's wrong</b><p>You see the answer and fix the fact.</p></li>
 <li><span class="tile">${icon('warn')}</span><b>It can still make mistakes</b><p>No AI is always right. The chat tells customers so.</p></li></ul></div></section>
-<section class="band tint"><div class="wrap split"><div><p class="kicker">Questions for you</p><h2>What it doesn't know comes to you</h2><ul class="lines"><li><b>Answer with one reply</b>In the app, or in your own Telegram. The customer gets your words.</li><li><b>One press saves it</b>Your reply becomes a fact, and the chat knows it next time.</li><li><b>Your customers are on Telegram?</b>Connect a bot of your own in a few minutes. It gives the same checked answers.</li></ul></div><div>${shot('phone', 'questions', T('The page with questions for the owner on a phone: a customer asked something, with a box to reply'))}<p class="soft small example">An example shop, with example questions.</p></div></div></section>
-<section class="band"><div class="wrap"><p class="kicker">Orders</p><h2>Customers can order right in the chat</h2><p class="lead">Add your products once. The chat then knows every price, and customers can ask for what they want.</p><ul class="mosaic">
+<section class="band"><div class="wrap split"><div><p class="kicker">Questions for you</p><h2>What it doesn't know comes to you</h2><ul class="lines"><li><b>Answer with one reply</b>In the app, or in your own Telegram. The customer gets your words.</li><li><b>One press saves it</b>Your reply becomes a fact, and the chat knows it next time.</li><li><b>Your customers are on Telegram?</b>Connect a bot of your own in a few minutes. It gives the same checked answers.</li></ul></div><div>${shot('phone', 'questions', T('The page with questions for the owner on a phone: a customer asked something, with a box to reply'))}<p class="soft small example">An example shop, with example questions.</p></div></div></section>
+<section class="band tint"><div class="wrap"><p class="kicker">Orders</p><h2>Customers can order right in the chat</h2><p class="lead">Add your products once. The chat then knows every price, and customers can ask for what they want.</p><ul class="mosaic">
 <li><span class="tile">${icon('bag')}</span><b>Exact prices</b><p>Paste your price list or pick a table file. A new price or "sold out" counts with the next question.</p></li>
 <li><span class="tile">${icon('inbox')}</span><b>You confirm each request</b><p>It comes to your phone with a name, a number and a place. Plain code adds up the total, not the AI. No payment is taken here.</p></li>
 <li><span class="tile">${icon('clock')}</span><b>Salons and guesthouses too</b><p>Customers ask for a day and time, or for nights to stay. You say yes or no.</p></li></ul></div></section>
-<section class="band tint"><div class="wrap split"><div><p class="kicker">Posts</p><h2>Turn a common question into a post</h2><ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div><div>${shot('pic', 'posts', T('The page with planned posts: a week with its days, and posts with their time and where they go'))}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
-<section class="band"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="${join(ctx)}">Start free</a>`, { years: app.sale.years() })}</div></section>
+<section class="band"><div class="wrap split"><div><p class="kicker">Posts</p><h2>Turn a common question into a post</h2><ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div><div>${shot('pic', 'posts', T('The page with planned posts: a week with its days, and posts with their time and where they go'))}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
+<section class="band tint"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="${join(ctx)}">Start free</a>`, { years: app.sale.years() })}</div></section>
 <section class="band last"><div class="wrap"><h2>Your next customer may ask tonight</h2><p>Give it your website or a price list, or answer a few questions.</p><a class="btn big" href="${join(ctx)}">Start free</a></div></section>
 <script src="/widget.js" data-shop="${app.demoKey}" data-inline="demo-chat" async></script>`,
   }));
 
-  router.get('/pricing', (ctx) => send(ctx, {
+  // ---- For each kind of shop
+  const kinds = () => Object.entries(KINDS).map(([k, v]) => [`/for/${k}`, TRADES[v.trade], v.about, 'bag']);
+  router.get('/for', (ctx) => open(ctx, { title: 'For your kind of shop', description: T('What the chat does for shops that sell handmade things, clothes, food or phones, and for salons, guesthouses and pharmacies.'), body: html`<div class="wrap prose"><h1>For your kind of shop</h1><p class="lead">What people ask is different in each shop. Pick the one that is closest to yours.</p>${menu(kinds())}<p>Yours is not here? The chat works for any shop that can write down its answers. <a href="/guides/start">See how to begin</a>.</p></div>` }));
+  router.get('/for/:kind', (ctx) => {
+    const k = ctx.params.kind;
+    if (!Object.hasOwn(KINDS, k)) throw new HttpError(404, 'There is no page at this address.');
+    return open(ctx, { title: KINDS[k].title, description: T(KINDS[k].about), body: kindPage(k, { start: ctx.account ? '/app' : join(ctx), inside: !!ctx.account }) });
+  });
+  router.get('/pricing', (ctx) => open(ctx, {
     title: T('Prices'), description: T`Plans from $${Math.min(...(app.sale.list().length ? app.sale.list() : ['starter']).map((k) => PLANS[k].price))} a month, with a free trial.`,
     body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p><h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : join(ctx)}">${ctx.account ? T('See my plan') : T('Start free')}</a>`, { years: app.sale.years() })}
 <div class="split top-in"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, there is also a limit for one day: a fifth of the month's answers, or ${PLANS.trial.day} answers during the trial. It is for your whole account, also when you have several shops.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
@@ -66,7 +78,7 @@ export function siteRoutes(app, router) {
   const reach = () => config.supportEmail && html`<div class="card" id="write"><h2>${icon('mail')} Still stuck? Write to us</h2><p>Say what you wanted to do, and what you saw instead. A picture of the screen helps.</p><p><a class="btn go" href="mailto:${config.supportEmail}?subject=${encodeURIComponent(T`Help with ${config.appName}`)}">Write an email</a></p><p class="soft small">${config.supportEmail}</p></div>`;
   router.get('/guides', (ctx) => {
     const q = String(ctx.query.get('q') || '').trim().slice(0, 100), hits = q ? searchGuides(app, q) : null;
-    return send(ctx, { title: T('Help'), index: !q, body: html`<div class="wrap prose"><h1>${q ? T`Help with "${q}"` : T('Help')}</h1>${!q && html`<p class="lead">Short guides, written for people who run a shop.</p>`}
+    return open(ctx, { title: T('Help'), index: !q, body: html`<div class="wrap prose"><h1>${q ? T`Help with "${q}"` : T('Help')}</h1>${!q && html`<p class="lead">Short guides, written for people who run a shop.</p>`}
 <form class="find" role="search" method="get" action="/guides"><label class="sr" for="q">Search the guides</label><input id="q" name="q" type="search" maxlength="100" value="${q}" placeholder="Search, such as price, poster or cancel"><button class="go">${icon('search')}Search</button></form>
 ${hits?.length > 0 && html`<p class="soft small" role="status">${N(hits.length, '{1} place fits', '{1} places fit')}</p><ul class="items">${hits.map((h) => html`<li><a class="whole" href="/guides/${h.guide}${h.at && `#${h.at}`}"><span><b>${h.title}</b><br><span class="soft small">${h.name}</span><br><span>${h.start}${h.hit && html`<mark>${h.hit}</mark>`}${h.end}</span></span></a></li>`)}</ul>`}
 ${hits?.length === 0 && html`<div class="note"><p><b>No guide says anything about that.</b> Try another word, or look through the list.</p></div>${reach()}`}
@@ -76,7 +88,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   router.get('/guides/:name', (ctx) => {
     const g = Object.hasOwn(GUIDES, ctx.params.name) && GUIDES[ctx.params.name];
     if (!g) throw new HttpError(404, 'There is no guide at this address.');
-    return send(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All of Help</a></p><h1>${T(g.title)}</h1>${withPlaces(g.body(app))}${ctx.account ? reach() : html`<p class="row"><a class="btn go" href="/signup">Start free</a></p>`}</div>` });
+    return open(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All of Help</a></p><h1>${T(g.title)}</h1>${withPlaces(g.body(app))}${ctx.account ? reach() : html`<p class="row"><a class="btn go" href="/signup">Start free</a></p>`}</div>` });
   });
   // ---- Turning the helpful emails off, from the link in each of them
   const offPage = (ctx, a, done) => send(ctx, sheet('Helpful emails', done
@@ -126,7 +138,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
 <div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div>
 <label class="check"><input type="checkbox" name="agree" value="yes" required><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
 <button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? T('This private link was already used, or it has ended. Ask for a new one.') : T('New accounts are not open right now. Please come back soon.')}</p>`), status);
-  router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100), from: fromOf(ctx.query.get('from')) })));
+  router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : app.numbers.visit(ctx) || signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100), from: fromOf(ctx.query.get('from')) })));
   router.post('/signup', async (ctx) => {
     slow(ctx, 'signup', 10);
     const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '', token = String(f.get('invite') || '').slice(0, 100), open = app.setup.canSignUp(), invite = open ? null : app.testers.find(token);

@@ -132,6 +132,8 @@ export function jobs(app) {
         await self.safely('hands', () => app.hands.work());
         await self.safely('invites', () => app.invites.work());
         await self.safely('sale', () => app.sale.check());
+        // Often enough, so that the last sums of a day are nearly those of its end.
+        if (app.now() - (self.counted || 0) >= 600000) { self.counted = app.now(); await self.safely('numbers', () => app.numbers.work()); }
         await self.safely('alerts', () => app.alerts.check());
         // Not waited for: a copy of many photos takes a while.
         self.safely('outside', () => app.outside.work());
@@ -143,6 +145,7 @@ export function jobs(app) {
         if (d === day) return;
         day = d;
         await self.safely('cleanUp', self.cleanUp);
+        await self.safely('numbers', () => app.numbers.work());
         await self.safely('plans', () => app.billing.refreshAll());
       }, 30000);
       return () => [fast, slow, daily, replies].forEach(clearInterval);

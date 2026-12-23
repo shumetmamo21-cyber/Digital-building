@@ -16,7 +16,7 @@ async function come(s, code, email, shop = 'Second shop') {
   if (shop) await b.post('/app/new', { name: shop, timezone: 'UTC' });
   b.row = () => s.db.get('SELECT * FROM accounts WHERE email=?', email); return b;
 }
-const talk = (s, account, n = 6) => { const shop = s.db.get('SELECT id FROM shops WHERE account_id=?', account.id).id; for (let i = 0; i < n; i++) { const c = s.db.run("INSERT INTO chats(shop_id,token_hash,created_at,last_at) VALUES(?,?,?,?)", shop, `t${account.id}-${i}`, s.clock.t, s.clock.t).lastInsertRowid; s.db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'user','Hello?',?)", c, s.clock.t); } };
+const talk = (s, account, n = 6) => { const shop = s.db.get('SELECT id FROM shops WHERE account_id=?', account.id).id; for (let i = 0; i < n; i++) { const c = s.db.run("INSERT INTO chats(shop_id,token_hash,created_at,last_at) VALUES(?,?,?,?)", shop, `t${account.id}-${i}`, s.clock.t, s.clock.t).lastInsertRowid; s.db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor','Hello?',?)", c, s.clock.t); } };
 const give = (s, boss, id, v = {}) => boss.post(`/admin/account/${id}/hand`, { plan: 'starter', months: '3', amount: '9000', currency: 'ETB', note: '', once: `o-${Math.random().toString(36).slice(2)}aaaa`, ...v });
 const state = (s) => s.db.all('SELECT status, why FROM brought ORDER BY id').map((r) => [r.status, r.why].filter(Boolean).join(':'));
 

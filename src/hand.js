@@ -62,6 +62,7 @@ export function hands(app) {
     end(a, row, mistake) {
       const now = app.now();
       db.tx(() => { db.run(mistake ? 'UPDATE hand_plans SET removed_at=? WHERE id=? AND removed_at IS NULL' : 'UPDATE hand_plans SET ended_at=? WHERE id=? AND ended_at IS NULL AND removed_at IS NULL', now, row.id); self.settle(a.id); });
+      if (mistake) app.payers.undo(a.id);
     },
     // Once a minute: the next plan begins, and people hear in time that theirs ends. Somebody who pays by card as well needs no reminder.
     work() {

@@ -21,7 +21,7 @@ export const tongues = (ctx) => html`<details class="tongues"><summary aria-labe
 const better = (ctx) => lang() !== 'en' && html`<p class="better"><a href="/wording?at=${encodeURIComponent(ctx.path)}">Is this wording wrong?</a></p>`;
 
 export const foot = (app) => html`<footer class="foot"><div class="hem"></div><div class="wrap">${brand(app, '/')}
-<a href="/pricing">Prices</a><a href="/guides">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>${app.config.supportEmail && html`<a href="mailto:${app.config.supportEmail}">Email us</a>`}</div></footer>`;
+<a href="/pricing">Prices</a><a href="/for">Kinds of shops</a><a href="/guides">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>${app.config.supportEmail && html`<a href="mailto:${app.config.supportEmail}">Email us</a>`}</div></footer>`;
 
 export function sitePage(app, ctx, { title, body, description, index = true, script = false, bare = false }) {
   const inside = !!ctx.account, at = app.config.baseUrl + ctx.path, name = title ? `${T(title)} | ${app.config.appName}` : T`${app.config.appName}: answers and posts for small shops`;
@@ -66,7 +66,7 @@ export function ownerPage(app, ctx, { title, body, shop, tab }) {
   const adm = to, many = shop && app.db.get('SELECT count(*) n FROM shops WHERE account_id=?', shop.account_id).n > 1;
   const whole = html`${many ? to('/app', 'All my shops', 'bag') : ''}${to('/app/new', 'Add a shop', 'plus')}${to('/app/billing', 'Plan', 'plan')}${to('/app/account', 'Account', 'account')}`, end = html`${to('/guides', 'Help', 'help')}${signOut(ctx, true)}`, admin = ctx.isAdmin && ctx.path.startsWith('/admin');
   const side = shop ? html`${link('', 'Home', 'home')}${link('questions', 'Questions', 'questions', open)}${link('facts', 'Facts', 'facts')}${link('products', 'Products', 'bag')}${link('requests', 'Requests', 'inbox', takes)}${link('try', 'Try it', 'try')}${link('chats', 'Chats', 'chats')}${link('report', 'Report', 'report')}<hr>${link('posts', 'Posts', 'posts')}${link('install', 'Share the chat', 'share')}${link('telegram', 'Telegram', 'telegram')}${link('settings', 'Settings', 'settings')}<hr>${whole}${ctx.isAdmin && adm('/admin', 'Admin', 'admin')}${end}`
-    : admin && html`${adm('/admin', 'Overview', 'home')}${adm('/admin/plans', 'Plans for sale', 'plan')}${adm('/admin/accounts', 'Accounts', 'account')}${adm('/admin/testers', 'Testers', 'try')}${adm('/admin/news', 'Email everyone', 'mail')}<hr>${adm('/admin/two-step', 'Two-step sign-in', 'lock')}${adm('/admin/alerts', 'Alerts', 'warn')}${adm('/admin/outside', 'Backups', 'box')}${adm('/admin/design', 'Design', 'spark')}<hr>${to('/app', 'My shop', 'bag')}${end}`;
+    : admin && html`${adm('/admin', 'Overview', 'home')}${adm('/admin/numbers', 'Numbers', 'report')}${adm('/admin/plans', 'Plans for sale', 'plan')}${adm('/admin/accounts', 'Accounts', 'account')}${adm('/admin/testers', 'Testers', 'try')}${adm('/admin/news', 'Email everyone', 'mail')}<hr>${adm('/admin/two-step', 'Two-step sign-in', 'lock')}${adm('/admin/alerts', 'Alerts', 'warn')}${adm('/admin/outside', 'Backups', 'box')}${adm('/admin/design', 'Design', 'spark')}<hr>${to('/app', 'My shop', 'bag')}${end}`;
   const content = html`${paused(app, ctx)}${flash(ctx)}${body}${better(ctx)}`, name = shop ? shop.name : 'Admin';
   return doc(app, {
     title: `${T(title)} | ${app.config.appName}`, index: false, own: ctx, words: forScript(),

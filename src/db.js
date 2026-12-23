@@ -201,10 +201,21 @@ CREATE UNIQUE INDEX accounts_invite ON accounts(invite_code) WHERE invite_code I
 CREATE TABLE brought(id INTEGER PRIMARY KEY AUTOINCREMENT, invited_id INTEGER UNIQUE REFERENCES accounts(id) ON DELETE SET NULL, by_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   status TEXT NOT NULL DEFAULT 'waiting', why TEXT NOT NULL DEFAULT '', until INTEGER, next_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, decided_at INTEGER);
 CREATE INDEX brought_by ON brought(by_id);
+-- Sums for each day, for the page Numbers on Admin. They hold nothing about a person.
+CREATE TABLE counts(day TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, what)) WITHOUT ROWID;
+ALTER TABLE accounts ADD COLUMN pays_now INTEGER NOT NULL DEFAULT 0;
+INSERT INTO counts SELECT date(verified_at/1000,'unixepoch'),'signup',count(*) FROM accounts WHERE verified_at IS NOT NULL AND is_system=0 AND tester!=1 GROUP BY 1;
+INSERT INTO counts SELECT date(paid_at/1000,'unixepoch'),'paid',count(*) FROM accounts WHERE paid_at IS NOT NULL AND is_system=0 AND tester!=1 GROUP BY 1;
+INSERT INTO counts SELECT date(coalesce(verified_at,created_at)/1000,'unixepoch'),'converted',count(*) FROM accounts WHERE paid_at IS NOT NULL AND is_system=0 AND tester!=1 GROUP BY 1;
+INSERT INTO counts SELECT date(s.live_at/1000,'unixepoch'),'live',count(*) FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.live_at IS NOT NULL AND a.is_system=0 AND a.tester!=1 GROUP BY 1;
+INSERT INTO counts SELECT date(m.created_at/1000,'unixepoch'), CASE m.status WHEN 'passed' THEN 'passed' ELSE 'answered' END, count(*) FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id JOIN accounts a ON a.id=s.account_id WHERE m.role='bot' AND m.status IN ('answered','partial','passed') AND c.is_test=0 AND a.is_system=0 GROUP BY 1,2;
+INSERT INTO counts SELECT date(m.created_at/1000,'unixepoch'),'wrong',count(*) FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id JOIN accounts a ON a.id=s.account_id WHERE m.helpful=0 AND c.is_test=0 AND a.is_system=0 GROUP BY 1;
+UPDATE accounts SET pays_now=1 WHERE paid_at IS NOT NULL AND plan_status!='none';
 `];
 
 export const VERSION = MIGRATIONS.length;
-export function openDb(file) {
+// `upTo` stops at an older version. Only the tests use it, to look at how older data moves on.
+export function openDb(file, upTo = VERSION) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);
   raw.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL;');
@@ -239,7 +250,7 @@ export function openDb(file) {
     close: () => raw.close(),
   };
   const { user_version: at } = raw.prepare('PRAGMA user_version').get();
-  for (let i = at; i < MIGRATIONS.length; i++) {
+  for (let i = at; i < upTo; i++) {
     db.tx(() => {
       raw.exec(MIGRATIONS[i]);
       raw.exec(`PRAGMA user_version=${i + 1}`);

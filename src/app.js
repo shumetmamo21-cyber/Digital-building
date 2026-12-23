@@ -21,6 +21,7 @@ import { ownerRoutes } from './pages/owner.js';
 import { adminRoutes } from './pages/admin.js';
 import { sitePage } from './pages/layout.js';
 import { GUIDES } from './pages/guides.js';
+import { KINDS } from './pages/kinds.js';
 import { seedDemo } from './demo.js';
 import { setup } from './setup.js';
 import { afterRestore, forgetKey } from './restore.js';
@@ -35,6 +36,7 @@ import { testers } from './testers.js';
 import { letters } from './letters.js';
 import { tips } from './tips.js';
 import { hands } from './hand.js';
+import { numbers } from './numbers.js';
 import { invites } from './invites.js';
 import { twoStep } from './totp.js';
 import { outside } from './outside.js';
@@ -63,6 +65,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.posts = planner(app);
   app.payers = payers(app);
   app.hands = hands(app);
+  app.numbers = numbers(app);
   app.invites = invites(app);
   app.billing = billing(app);
   app.orders = orders(app);
@@ -99,7 +102,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
   // Lets people keep the app on their phone's home screen.
   router.get('/app.webmanifest', () => ({ status: 200, headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=3600' }, body: JSON.stringify({ name: config.appName, short_name: config.appName.slice(0, 12), start_url: '/app', scope: '/', display: 'standalone', background_color: '#f7f4ee', theme_color: '#f7f4ee', icons: [...[192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })), { src: '/icon-mask-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }) }));
-  router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/guides', ...Object.keys(GUIDES).map((k) => `/guides/${k}`)].flatMap((p) => ['', '?lang=am', '?lang=om'].map((l) => `<url><loc>${config.baseUrl}${p}${l}</loc></url>`)).join('')}</urlset>` }));
+  router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/for', ...Object.keys(KINDS).map((k) => `/for/${k}`), '/guides', ...Object.keys(GUIDES).map((k) => `/guides/${k}`)].flatMap((p) => ['', '?lang=am', '?lang=om'].map((l) => `<url><loc>${config.baseUrl}${p}${l}</loc></url>`)).join('')}</urlset>` }));
   router.post('/webhooks/polar', async (ctx) => {
     app.billing.receive(await readBody(ctx.req, 1e6), ctx.req.headers);
     return { status: 202, headers: {}, body: '' };

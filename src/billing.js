@@ -30,7 +30,7 @@ export function billing(app) {
   const put = (name, value) => db.run('INSERT INTO settings(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value', name, value);
   // Test and live products are kept apart, so moving from one to the other needs no clean-up.
   const scope = () => (config.polar.apiUrl.includes('sandbox') ? 'sandbox' : 'live');
-  const products = () => Object.fromEntries(ITEMS.map((k) => [k, config.polar.products[k] || setting(`polar_${scope()}_${k}`) || '']));
+  const products = () => Object.fromEntries(ITEMS.map((k) => [k, config.polar.products[k] || setting(`polar_${scope()}_${k}`) || '']).filter(([k, id]) => id || PAID.includes(k)));
   const secret = () => { if (config.polar.webhookSecret) return config.polar.webhookSecret; const s = setting(`polar_${scope()}_webhook`); return s ? decrypt(config.secret, s) : ''; };
   // Every product that was ever sold stays known, so a new price never cuts off the people who pay the old one.
   const sold = () => { try { return JSON.parse(setting(`polar_${scope()}_sold`) || '{}'); } catch { return {}; } };

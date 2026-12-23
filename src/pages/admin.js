@@ -6,7 +6,7 @@ import { createAi } from '../ai/index.js';
 import { validEmail, passwordProblem } from '../auth.js';
 import { sitePage } from './layout.js';
 import { cleanDomain } from '../webpage.js';
-import { PAID, PLANS, dayKey, monthKey, monthlyOf } from '../plans.js';
+import { PAID, PLANS, dayKey, monthKey } from '../plans.js';
 import { REASONS } from '../answer.js';
 import { ALL, COUNT } from '../../eval/all.js';
 import { showTime } from '../time.js';
@@ -16,6 +16,7 @@ import { adminTools } from './admin-tools.js';
 import { designPage } from './design.js';
 import { menu } from './parts.js';
 import { adminPlans } from './admin-plans.js';
+import { adminNumbers, incomeText } from './admin-numbers.js';
 import { MOST, percent } from '../sale.js';
 import { measure, measured } from '../ai/measure.js';
 import { LINE, hasLine } from '../ai/index.js';
@@ -31,6 +32,7 @@ export function adminRoutes(app, router) {
   let testing = false;
   const lastTest = app.setup.accuracy, tools = adminTools(app, router, { admin });
   adminPlans(app, router, { admin });
+  adminNumbers(app, router, { admin });
   designPage(app, router, { admin });
   const report = (r) => [`Accuracy test, ${showTime(r.at, 'UTC')} UTC, ${r.model || 'stand-in'}, $${r.cost.toFixed(3)}`, ...(r.rounds || []).map((x, i) => `Time ${i + 1}: ${x.right} of ${x.total} right, ${x.unsafe} wrong, ${x.down} without a reply`), ...r.problems.map((p) => `\n${p.unsafe ? 'WRONG' : 'MISSED'}${p.shop ? ` (${p.shop}${p.apart ? ', kept apart' : ''})` : ''}: ${(p.before || []).concat(p.q).join(' / ')}\nIt said: ${p.said}\nWhy: ${p.why}`)].join('\n');
   const testBox = (ctx) => {
@@ -43,7 +45,7 @@ ${r.problems.length > 0 && html`<details><summary>See the ${r.problems.length} t
   const view = (ctx, extra = '', status = 200) => {
     admin(ctx);
     const now = app.now(), month = monthKey(now), c = (sql, ...a) => db.get(sql, ...a).n, paying = db.all("SELECT plan, plan_every every, count(*) n FROM accounts WHERE plan_status!='none' AND coalesce(polar_scope,'live')='live' GROUP BY plan, plan_every");
-    const income = Math.round(paying.reduce((s, p) => s + monthlyOf(p.plan, p.every) * p.n, 0)), today = db.get('SELECT * FROM spend WHERE day=?', dayKey(now));
+    const money = app.numbers.income(), today = db.get('SELECT * FROM spend WHERE day=?', dayKey(now));
     const spent = db.get('SELECT sum(cost_micro) n FROM spend WHERE day LIKE ?', month + '%').n, polar = billing.status(), backup = db.get("SELECT value FROM settings WHERE name='last_backup'")?.value;
     const failedMail = c("SELECT count(*) n FROM outbox WHERE status='failed' AND created_at>?", now - 7 * 86400000), lastMailError = db.get("SELECT error FROM outbox WHERE error IS NOT NULL ORDER BY id DESC LIMIT 1")?.error;
     const have = app.setup.get(), field = (id, label, value, more = '', hint = '') => html`<div class="field"><label for="${id}">${label}${hint && html` <span class="hint">${hint}</span>`}</label><input id="${id}" name="${id}" value="${value || ''}"${raw(more)}></div>`;
@@ -73,8 +75,9 @@ ${app.setup.canSignUp() && config.production && missing.length > 0 && html`<div 
 <h2>Customers</h2>${menu([['/admin/accounts', 'Accounts', 'Find one, look at it, or pause it', 'account'], ['/admin/news', 'Email all account holders', 'For important news, such as a new price', 'mail'], ['/admin/testers', 'Testers', app.testers.count() ? `${app.testers.count()} test ${app.testers.count() === 1 ? 'account' : 'accounts'}` : 'Let somebody try the app before it opens', 'try'], ['/admin/words', 'Better words', c('SELECT count(*) n FROM wordings') ? `${n(c('SELECT count(*) n FROM wordings'))} sent by readers of the translations` : 'What readers of the translations send you', 'chats']])}
 <p>${backup ? html`<b>Backup:</b> last made ${showTime(Number(backup), 'UTC')} UTC. The last seven are kept on the server. Download one each week too, and keep it somewhere else. If the server is ever lost, you give that file to a new copy of this app on its setup page. Photos in posts are not part of it.` : html`<b>Backup:</b> the first one is made within a minute of starting.`}</p>
 <details><summary>Download a backup</summary><form class="narrow" method="post" action="/admin/backup" data-download>${csrf(ctx)}<p>The file holds every customer's data and the keys of this app. Keep it private.</p><div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button>Download</button></form></details>
-<h2 class="after">Business</h2><div class="nums"><div><b>$${n(income)}</b>a month from plans, before fees</div><div><b>${n(paying.reduce((s, p) => s + p.n, 0))}</b>paying customers</div><div><b>${n(c("SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at>?", now))}</b>on a trial</div><div><b>${n(c('SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at>?', now - 7 * 86400000))}</b>new this week</div></div>
+<h2 class="after">Business</h2><div class="nums"><div><b>${incomeText(money.list)}</b>a month from plans, before fees</div><div><b>${n(money.customers)}</b>paying customers</div><div><b>${n(c("SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at>?", now))}</b>on a trial</div><div><b>${n(c('SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at>?', now - 7 * 86400000))}</b>new this week</div></div>
 <p>${PAID.map((k) => `${PLANS[k].name}: ${paying.filter((p) => p.plan === k).reduce((s, p) => s + p.n, 0)}`).join(', ')}.</p>
+<p><a href="/admin/numbers">See all numbers, month by month</a></p>
 <h2>AI cost</h2><div class="nums"><div><b>${usd(today?.cost_micro)}</b>today, of a $${config.ai.dailyBudgetUsd} daily limit</div><div><b>${usd(spent)}</b>this month</div><div><b>${n(today?.calls)}</b>questions today</div><div><b>${n(today?.failures)}</b>AI failures today</div></div><p class="soft small">Worked out from the prices in your settings. Your AI account shows the real bill.</p>${tools.busy()}
 <h2>What stops answers</h2><p class="soft small">Open questions by reason, for all shops.</p><ul>${db.all("SELECT reason, count(*) n FROM questions WHERE status='open' GROUP BY reason ORDER BY n DESC").map((r) => html`<li>${REASONS[r.reason] || r.reason}: ${n(r.n)}</li>`)}</ul>
 <h2>Newest customers</h2><div class="scroll" role="region" aria-label="Customers" tabindex="0"><table><thead><tr><th>Email</th><th>Plan</th><th>Shops</th><th>Answers this month</th><th>AI cost</th><th>Joined</th><th><span class="sr">Free plan</span></th></tr></thead><tbody>${db.all('SELECT a.*, (SELECT count(*) FROM shops WHERE account_id=a.id) shops, u.answers used, u.cost_micro cost FROM accounts a LEFT JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.verified_at IS NOT NULL ORDER BY a.id DESC LIMIT 100', month).map((a) => html`<tr><td><a href="/admin/account/${a.id}">${a.email}</a></td><td>${a.paused_at ? 'Paused' : a.free ? 'Free' : a.plan_status === 'none' ? (a.trial_ends_at > now ? 'Trial' : 'Ended') : `${PLANS[a.plan].name}${a.plan_status === 'past_due' ? ', payment failed' : a.plan_cancels ? ', cancelling' : ''}`}</td><td>${a.shops}</td><td>${n(a.used)}</td><td>${usd(a.cost)}</td><td>${new Date(a.created_at).toISOString().slice(0, 10)}</td><td>${config.adminEmails.includes(a.email) ? '' : html`<form method="post" action="/admin/free/${a.id}">${csrf(ctx)}<button class="plain" name="give" value="${a.free ? 'no' : 'yes'}">${a.free ? 'End free plan' : 'Give free plan'}</button></form>`}</td></tr>`)}</tbody></table></div>

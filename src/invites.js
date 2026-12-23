@@ -37,7 +37,7 @@ export function invites(app) {
   });
   const signs = (by, a) => {
     const x = traces(by.id), y = traces(a.id), both = (k) => x[k].some((v) => y[k].includes(v)), plan = paysNow(a), cost = plan && share(plan, own(by));
-    const asked = db.get("SELECT count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id WHERE s.account_id=? AND c.is_test=0 AND m.role='user'", a.id).n;
+    const asked = db.get("SELECT count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id WHERE s.account_id=? AND c.is_test=0 AND m.role='visitor'", a.id).n;
     return [both('sites') && 'site', both('telegram') && 'telegram', both('names') && 'name', asked < REAL_QUESTIONS && 'quiet', (cost === null || cost > MOST + 1e-9) && 'cost'].filter(Boolean);
   };
   let busy = false;

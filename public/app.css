@@ -105,6 +105,8 @@ fieldset{min-inline-size:0}.bare{border:0;padding:0;margin-inline:0}
 .items>li>:last-child{margin-bottom:0}.items h3{margin-bottom:4px;line-height:1.35}.items>li>.row:last-child{margin:2px 0 -8px}
 .items a.whole{display:flex;gap:14px;align-items:center;color:inherit;text-decoration:none;margin:-18px -20px;padding:18px 20px;border-radius:inherit}.items a.whole:hover{background:var(--sunk)}.items a.whole>span{flex:1}.items a.whole .i{color:var(--soft)}
 .body{white-space:pre-line;overflow-wrap:anywhere;margin-bottom:8px}
+.asks{margin:0 0 var(--s4)}.asks>div{border-top:1px solid var(--line);padding:14px 0}.asks>div:first-child{border-top:0;padding-top:4px}.asks dt{font-weight:700}.asks dd{margin:4px 0 0;color:var(--soft)}
+.trades{list-style:none;display:flex;flex-wrap:wrap;gap:10px;padding:0;margin:var(--s3) 0 0;max-width:none}.trades li{margin:0}.trades a{display:inline-flex;align-items:center;min-height:46px;padding:8px 18px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font-weight:600;text-decoration:none}.trades a:hover{border-color:var(--link);color:var(--link)}
 .lines{list-style:none;padding:0;margin:0;max-width:none}
 .lines>li{border-top:1px solid var(--line);padding:16px 0;margin:0}.lines>li:first-child{border-top:0;padding-top:0}.lines b{display:block}
 .two{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4) var(--s5)}

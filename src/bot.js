@@ -69,7 +69,7 @@ export function bots(app) {
     const key = sha256(`tg:${shop.id}:${chat}:${isOwner ? 'try' : ''}`), now = app.now(), find = () => db.get('SELECT * FROM chats WHERE token_hash=?', key), old = find();
     if (old) return old;
     db.run('INSERT INTO chats(shop_id,token_hash,tg_chat,is_test,created_at,last_at) VALUES(?,?,?,?,?,?)', shop.id, key, chat, isOwner ? 1 : 0, now, now);
-    if (!isOwner && !shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shop.id);
+    if (!isOwner && !shop.live_at) app.numbers.live(shop);
     return find();
   };
 

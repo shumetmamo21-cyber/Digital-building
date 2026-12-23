@@ -90,6 +90,7 @@ export function auth(app) {
           const isNew = db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(a.email), now).changes;
           db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, isNew ? now + TRIAL_DAYS * DAY : now, a.id);
           if (!isNew) app.invites.notNew(a.id);
+          if (a.tester !== 1) app.numbers.add('signup');
         }
         db.run('DELETE FROM tokens WHERE hash=?', a.hash);
         return self.start(a.id);

@@ -195,6 +195,7 @@ export async function ask(app, shop, chat, question, uiLang) {
     db.run('UPDATE chats SET last_at=?, language=? WHERE id=?', now, r.lang, chat.id);
     let questionId = 0;
     if (!chat.is_test) {
+      if (!isDemo(db, shop)) app.numbers.add(r.status === 'passed' ? 'passed' : 'answered');
       if (r.status === 'passed') questionId = passToOwner(app, shop, chat, question, r.reason);
       if (r.status === 'partial') questionId = passToOwner(app, shop, chat, r.missing, 'partial');
     }

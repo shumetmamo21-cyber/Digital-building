@@ -3,7 +3,7 @@ import { HttpError, json, readBody } from './http.js';
 import { randomToken, sha256 } from './crypto.js';
 import { ask, isDemo, isPaused, passToOwner } from './answer.js';
 import { STRINGS, pickLang } from './lang.js';
-import { entitlement } from './plans.js';
+import { dayKey, entitlement } from './plans.js';
 import { validEmail } from './auth.js';
 import { ow } from './order-words.js';
 
@@ -71,7 +71,7 @@ export function widgetRoutes(app, router) {
         db.run("INSERT OR IGNORE INTO askers(question_id,chat_id) SELECT a.question_id, ? FROM askers a JOIN questions q ON q.id=a.question_id WHERE a.chat_id=? AND q.status='open'", id, before);
         db.run('UPDATE orders SET chat_id=? WHERE chat_id=?', id, before);
       }
-      if (!shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shop.id);
+      if (!shop.live_at) app.numbers.live(shop);
     }
     return { chat, token };
   };
@@ -197,6 +197,7 @@ export function widgetRoutes(app, router) {
     if (m.helpful === null) {
       db.run('UPDATE messages SET helpful=? WHERE id=?', b.helpful ? 1 : 0, m.id);
       if (!b.helpful) {
+        if (!chat.is_test && !isDemo(db, shop)) app.numbers.add('wrong', 1, dayKey(m.created_at));
         const q = db.get("SELECT body FROM messages WHERE chat_id=? AND role='visitor' AND id<? ORDER BY id DESC LIMIT 1", chat.id, m.id);
         if (q) passToOwner(app, shop, chat, q.body, 'wrong', { wrongAnswer: m.body });
       }
