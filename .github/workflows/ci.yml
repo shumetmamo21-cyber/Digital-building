@@ -49,3 +49,29 @@ jobs:
           for i in $(seq 1 20); do curl -fs localhost:3000/healthz && break; sleep 1; done
           curl -fs -H 'host: shop.example' localhost:3000/ | grep -q 'Start free'
           docker logs app
+  # Saves the pictures of every screen on a branch of their own, so they can be looked at on GitHub without a computer.
+  pictures:
+    needs: browser
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+      - uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: got
+      - working-directory: code
+        run: |
+          git checkout --orphan pictures
+          git rm -rfq .
+          cp ../got/screenshots/*.png .
+          git config user.name "Tests"
+          git config user.email "tests@users.noreply.github.com"
+          git add -- *.png
+          git commit -qm "Pictures of every screen"
+          git push -fq origin pictures
