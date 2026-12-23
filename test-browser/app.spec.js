@@ -74,7 +74,8 @@ test('a new owner signs up, writes facts and tries the chat', async ({ page, s }
   await page.locator('#topic').fill('Delivery');
   await page.locator('#body').fill('Delivery costs $5 and takes 2 days.');
   await page.getByRole('button', { name: 'Add fact' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+  // The page before says "Saved." as well, so this waits for the fact itself.
+  await expect(page.locator('.items').getByText('Delivery costs $5 and takes 2 days.')).toBeVisible();
   await page.goto(page.url().replace(/\/facts.*/, '/try'));
   await page.getByLabel('Question').fill('How much is delivery?');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
