@@ -13,7 +13,7 @@ const PLAIN = later([
   [/message is too long/i, 'The text is too long. Telegram allows 4,096 characters.'],
   [/PHOTO_INVALID|IMAGE_PROCESS_FAILED|wrong file/i, 'Telegram could not use this photo. Try a different one.'],
 ]);
-export const plainReason = (code, text) => PLAIN.find(([re, , test]) => (test ? test(code) : re.test(text)))?.[1] || `${REFUSED}${String(text).slice(0, 150)}`;
+const plainReason = (code, text) => PLAIN.find(([re, , test]) => (test ? test(code) : re.test(text)))?.[1] || `${REFUSED}${String(text).slice(0, 150)}`;
 // A problem in the language of whoever reads it. What Telegram itself said stays as it is.
 export const whatWentWrong = (s) => (s?.startsWith(REFUSED) ? T`Telegram did not accept this: ${s.slice(REFUSED.length)}` : T(s));
 

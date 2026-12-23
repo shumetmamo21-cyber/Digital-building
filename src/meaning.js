@@ -60,7 +60,7 @@ export function spans(text) {
 }
 const SAME = [['w', 7, 'd'], ['y', 12, 'mo'], ['d', 24, 'h'], ['h', 60, 'min']];
 // Each length in the other units that say exactly the same.
-export const sameSpans = (list) => list.flatMap((x) => { const [, n, u] = /^([\d.]+)(\D+)$/.exec(x); return [x, ...SAME.flatMap(([big, k, small]) => (u === big ? [`${n * k}${small}`] : u === small && n % k === 0 ? [`${n / k}${big}`] : []))]; });
+const sameSpans = (list) => list.flatMap((x) => { const [, n, u] = /^([\d.]+)(\D+)$/.exec(x); return [x, ...SAME.flatMap(([big, k, small]) => (u === big ? [`${n * k}${small}`] : u === small && n % k === 0 ? [`${n / k}${big}`] : []))]; });
 // "2 weeks" for a fact that says 14 days is right, so it is taken out before the numbers are compared.
 export function dropSame(text, facts) {
   const have = sameSpans(spans(facts)); if (!have.length) return text;

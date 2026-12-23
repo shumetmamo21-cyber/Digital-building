@@ -39,7 +39,7 @@ Your new app opens on its own setup page. Type your code, your email and a passw
 | **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. Afterwards you sign in once more, at the new address. |
 | **Plans for sale** | Press **Run the cost test**. It costs about 10 cents, and shows what each plan costs you in AI. Growth and Pro start switched off. A plan can only be sold when its AI costs at most 40% of its price. |
 | **Payments** | An account at polar.sh. Paste one token, and the plans you have on sale are made for you. For practice, use a token from sandbox.polar.sh and tick the box for practice. Before you open, paste a token of your real Polar account in its place. |
-| **Terms and privacy** | Read both pages, write your refund rule, then approve them. A lawyer's look is wise, because you sell worldwide. |
+| **Terms and privacy** | **Before you approve:** three sentences, about cookies, visits and paying another way, wait for your yes. Ask me for them first. Then read both pages, write your refund rule, and approve them. A lawyer's look is wise, because you sell worldwide. |
 | **Open to customers** | One press. It stays closed until all steps above are done, and says what is missing. The accuracy test must show 0 wrong answers, and every question must have got a reply. |
 
 Below the steps, under **Keep it safe**, there are three more. Do the first two before you open:
@@ -67,16 +67,30 @@ While the app is closed, open **Testers** on Admin to make a private sign-up lin
 
 ## 5. Open
 
+1. In the step **Payments**, connect a token of your real Polar account in the place of the practice one. Practice plans end by themselves.
+2. On **Testers**, delete or keep each test account.
+3. In the last step, press **Open my app**. If something is missing, it says what.
+4. Open the front page on another phone, sign up with another address, and buy the smallest plan yourself. Then give that money back in Polar. Polar may keep its fee, about $1.50. This is the only way to know that real payments work.
+
+After that:
+
 - Tell a few shops you know, and help the first five set up by hand. You learn what they ask. On **Admin**, open **Accounts**, pick one, and you can give it a free plan.
 - When something breaks, you get an email and a Telegram message. It also stands at the top of **Admin**.
-- Each week, press **Download a backup** on Admin and keep the file private. If the server is ever lost, a new copy of the app takes that file on its setup page, and everything is back except photos in posts. With outside copies (step 6), the photos come back too.
+- Each week, press **Download a backup** on Admin and keep the file private. Then delete the older file. Your privacy page promises that backups are gone after 7 days. If the server is ever lost, a new copy of the app takes that file on its setup page, and everything is back except photos in posts. It then asks on Admin if it is your real app. If you only try out a backup, don't press that. With outside copies (step 6), the photos come back too.
 - **Somebody has no card that works abroad?** They can pay you another way. Your address stands beside the prices, so they write to you. When the money is there, open **Accounts** on Admin, pick theirs, and add the plan under **Paid another way**. It counts at once, and ends by itself.
 - **Numbers** on Admin shows visits, sign-ups, shops that went live, payments, income and AI cost.
 - **Plans by the year** and **a free month for bringing another shop** are switched off. The switches are on Admin under **Plans for sale**. Read the two sentences that they add to the terms first.
 - **Better words** on Admin holds what readers of the translations sent you.
 - **Close new sign-ups** is in the last setup step. Everybody who has an account can go on.
 - **Pause an account:** on Admin, open **Accounts**, pick one, and write a reason. The customer sees it. A pause does not stop their payments. You do that in Polar.
-- **Important news:** on Admin, open **Email all account holders**. Use it for new prices or terms, never for advertising.
+- **Important news:** on Admin, open **Email all account holders**. Use it for new prices or terms, never for advertising. Write at least 30 days before a price goes up.
+
+### When a customer writes to you
+
+- **"Send me my data" or "delete everything":** they can do both themselves on their **Account** page. If a customer of a shop asks you, tell the shop. It can delete chats and requests on its own pages.
+- **"I want my money back":** look at your refund rule. In Polar, open the order and press **Refund**. Then look at the subscription there. If it still runs, cancel it too, or they are charged again next month.
+- **A card failed:** the app writes to them on the first day and after 7 days. Then the plan is paused. You need to do nothing.
+- **A dispute** (their bank takes the money back): Polar writes to you. Answer it in time, because a dispute costs a fee. On Admin you can pause the account.
 
 ## 6. Copies away from the server (optional)
 
@@ -94,7 +108,7 @@ With Cloudflare R2, for example:
 
 With Backblaze B2, also set the bucket's **Lifecycle Settings** to keep only the last version of each file. Otherwise it keeps old ones, and you pay for them.
 
-**If the server is lost:** put the app online again as in step 2. If you had your own web address, add it to the new one in Railway too, under Networking. On its setup page, open **I have a copy in outside storage**. Afterwards, Admin asks you if this is your real app now, and then starts the copies again in a new folder. Delete the older folder in your storage once you no longer need it.
+**If the server is lost:** put the app online again as in step 2. If you had your own web address, add it to the new one in Railway too, under Networking. On its setup page, open **I have a copy in outside storage**. Afterwards, set your own web address again in the step **Web address**. Admin asks you if this is your real app now. Only when you say yes, it takes over the Telegram bots, the payments and the emails, and starts the copies again in a new folder. Switch the old app off before that. Delete the older folder in your storage once you no longer need it.
 
 ## 7. Go back to the last good version
 

@@ -11,7 +11,7 @@ export const PLANS = later({
 export const PAID = ['starter', 'growth', 'pro'];
 export const TRIAL_DAYS = 14;
 // A year costs ten months. In Polar and in the settings, a plan by the year is an item of its own, such as "growth_year".
-export const YEAR_PRICE = 10;
+const YEAR_PRICE = 10;
 export const ITEMS = PAID.flatMap((k) => [k, `${k}_year`]);
 export const itemOf = (k, every) => (every === 'year' ? `${k}_year` : k);
 export const partsOf = (item) => ({ plan: String(item).replace(/_year$/, ''), every: /_year$/.test(item) ? 'year' : 'month' });

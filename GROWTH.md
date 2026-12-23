@@ -42,7 +42,7 @@ The app watches the first three by itself and tells you. Look at the others once
 
 **2. "Emails are not going out", because 100 a day are used up.** My estimate is that this happens at about 60 to 80 active shops.
 - Cost: Resend's Pro plan, $20 a month for 50,000 emails.
-- Steps: change the plan at Resend. Nothing changes in the app.
+- Steps: change the plan at Resend. In the app, open **Email all account holders** on Admin and raise **Emails in one day**, or news still goes out at 100 a day.
 
 **3. "80% of today's AI limit is used", on more than two days in a month, with paying customers.**
 - Cost: only what is really used. At 40% of the price of each plan at most, or the app tells you.

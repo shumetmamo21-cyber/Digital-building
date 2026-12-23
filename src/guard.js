@@ -234,7 +234,7 @@ function stands(text, src, have, phones, linkText, cash) {
 }
 
 // The words of a fact that an answer may lean on. A subject that is a customer's question says nothing by itself: "Is it 500 birr?"
-export const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
+const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
 export const wrongly = (text, sources, more) => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(fullNumbers(text), sources.map(fullNumbers));
 

@@ -290,7 +290,7 @@ export function ethiopian(m, lang) {
   return `${NAMES[lang].find(([to]) => m < to)[1]} ${h}:${String(m % 60).padStart(2, '0')}`;
 }
 const SHOWN = /(\d{1,2})(?::(\d{2}))?\s?([AP])\.?M(?:-?(tti|itti|irraa|rraa|ttis|tiin)(?![\p{L}'])|\b\.?)/giu;
-export const minutesOf = (h, m, ap) => ((+h % 12) + (/p/i.test(ap) ? 12 : 0)) * HOUR + (+m || 0);
+const minutesOf = (h, m, ap) => ((+h % 12) + (/p/i.test(ap) ? 12 : 0)) * HOUR + (+m || 0);
 // "8:30 AM" becomes "8:30 AM (ከጠዋቱ 2:30)". A word for the part of the day in front of it is taken out, because it stands in the brackets now.
 export function bothClocks(text, lang) {
   if (!NAMES[lang]) return text;

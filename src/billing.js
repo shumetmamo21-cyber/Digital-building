@@ -5,7 +5,7 @@ import { ITEMS, PAID, PLANS, itemOf, partsOf, priceOf } from './plans.js';
 import { HttpError } from './http.js';
 
 const VERSION = '2026-10';
-export const EVENTS = ['customer.state_changed', 'subscription.created', 'subscription.updated', 'subscription.active', 'subscription.canceled', 'subscription.uncanceled', 'subscription.cycled', 'subscription.past_due', 'subscription.revoked', 'subscription.paused', 'subscription.resumed'];
+const EVENTS = ['customer.state_changed', 'subscription.created', 'subscription.updated', 'subscription.active', 'subscription.canceled', 'subscription.uncanceled', 'subscription.cycled', 'subscription.past_due', 'subscription.revoked', 'subscription.paused', 'subscription.resumed'];
 const WAITS = [1, 2, 5, 15, 60, 180, 360, 720].map((m) => m * 60000);
 
 // Standard Webhooks signing. Secrets made before September 2026 sign with the plain text of the secret, so both are tried.

@@ -5,7 +5,7 @@ import { PAID, PLANS, entitlement, handOf, priceOf } from '../plans.js';
 import { WAIT_DAYS } from '../invites.js';
 import { removeAccount } from '../remove.js';
 import { usageOf } from '../usage.js';
-import { REASONS, ask, replyToQuestion } from '../answer.js';
+import { REASONS, replyToQuestion } from '../answer.js';
 import { LANGS, STRINGS } from '../lang.js';
 import { ago, localParts, localToUtc, shortWeekday, showClock, showDay, showTime, validZone, zoneName, zones } from '../time.js';
 import { NETWORKS, STATUS } from '../posts.js';

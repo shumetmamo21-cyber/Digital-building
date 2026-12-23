@@ -1,6 +1,6 @@
 // The owner's pages for products and for requests from customers.
 import { html, raw } from '../html.js';
-import { HttpError, json, readBody } from '../http.js';
+import { HttpError, json, readBody, redirect } from '../http.js';
 import { csrf, note } from './layout.js';
 import { empty, head, icon, named } from './parts.js';
 import { plainDigits } from '../digits.js';

@@ -10,7 +10,7 @@ export function toEthiopian({ y, m, d }) {
   return { y: 4 * cycle + year + 1, m: Math.floor(day / 30) + 1, d: (day % 30) + 1 };
 }
 const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-export const isDate = ({ y, m, d }) => m >= 1 && m <= 12 && d >= 1 && d <= daysIn(y, m);
+const isDate = ({ y, m, d }) => m >= 1 && m <= 12 && d >= 1 && d <= daysIn(y, m);
 const isEthiopian = (y, m, d) => m >= 1 && m <= 13 && d >= 1 && d <= (m === 13 ? (y % 4 === 3 ? 6 : 5) : 30);
 export const dateText = ({ y, m, d }) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 export const readDate = (s) => { const x = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return x ? { y: +x[1], m: +x[2], d: +x[3] } : null; };

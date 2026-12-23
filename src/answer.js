@@ -210,7 +210,7 @@ export async function ask(app, shop, chat, question, uiLang) {
 
 // The owner's reply: shown in every chat that asked, emailed to those who left an address, and saved as a fact if wanted.
 // Emails to visitors are limited, so an account can't be used to send mail to strangers.
-export const REPLY_MAILS = { trial: 10, paid: 300 };
+const REPLY_MAILS = { trial: 10, paid: 300 };
 export function replyToQuestion(app, shop, account, question, text, { topic, learn }) {
   const { db, config } = app, now = app.now(), trial = entitlement(account, now).key === 'trial';
   const mailed = (x = text) => trial ? withoutLinks(x, T`[a link: see the shop's chat]`) : x, name = trial ? withoutLinks(shop.name, '…') : shop.name;

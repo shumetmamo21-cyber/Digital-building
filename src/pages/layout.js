@@ -50,7 +50,7 @@ const NOTES = later({
   password: 'Your password is changed, and other devices are signed out.', plan: 'Your plan is changed.', closed: 'Your account and everything in it is deleted.', nopost: 'That post has already started going out, so it can no longer be changed.',
 });
 const paused = (app, ctx) => ctx.account?.paused_at && html`<div class="note bad" role="alert"><p><b>Your account is paused.</b> The reason: ${ctx.account.paused_reason}</p><p>Your chat tells customers that it is closed, and your planned posts wait. You can still <a href="/app/account">download your data or delete your account</a>, and <a href="/app/billing">cancel your plan</a>.${app.config.supportEmail && html` Questions? Write to <a href="mailto:${app.config.supportEmail}">${app.config.supportEmail}</a>.`}</p></div>`;
-export const flash = (ctx) => note('good', { ...ADMIN_NOTES, ...NOTES }[ctx.query.get('ok')], true);
+const flash = (ctx) => note('good', { ...ADMIN_NOTES, ...NOTES }[ctx.query.get('ok')], true);
 // On the pages for sharing: a link to a chat that is off leads nowhere.
 export const closed = (shop) => !shop.chat_on && html`<div class="note bad" role="alert"><p><b>Your chat is switched off.</b> Its link and its poster open nothing until you turn it on. <a href="/app/s/${shop.id}/settings">Open settings</a></p></div>`;
 export const csrf = (ctx) => html`<input type="hidden" name="_csrf" value="${ctx.csrf}">`;

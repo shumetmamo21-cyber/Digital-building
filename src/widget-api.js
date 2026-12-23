@@ -9,7 +9,7 @@ import { ow } from './order-words.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
 const hostOf = (origin) => { try { const u = new URL(origin); return /^https?:$/.test(u.protocol) ? u.hostname.toLowerCase() : ''; } catch { return ''; } };
-export function originAllowed(app, shop, origin) {
+function originAllowed(app, shop, origin) {
   if (!origin) return false;
   if (origin === new URL(app.config.baseUrl).origin) return true;
   const host = hostOf(origin);

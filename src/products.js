@@ -148,7 +148,7 @@ function columnsOf(rows) {
   const long = rest.find((i) => rows.some((r) => (r[i] || '').length > 30)), kind = rest.find((i) => i !== long);
   return { at: { name, price, kind, about: long }, rows };
 }
-export function readRows(rows, currency = '') {
+function readRows(rows, currency = '') {
   const { at, rows: body } = columnsOf(rows);
   if (at.name === undefined) return [];
   return body.map((r) => {
@@ -172,7 +172,7 @@ function byHand(lines, currency) {
   return all.map(([l, { bare, ...x }]) => (bare && (money || !x.name) ? { ...x, name: tidy(l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '')), price: null, unit: '', check: true } : x));
 }
 // "Clay pot, small" and "Clay pot, large" are two kinds of one product. "Salt, pepper" alone stays as it is.
-export function sameName(items) {
+function sameName(items) {
   const cut = (x) => (x.kind ? null : /^(.{2,}?)(?:\s*,\s*|\s+[-–]\s+)([^,]{1,40})$/u.exec(x.name)), key = (s) => oneMark(s).toLowerCase().normalize('NFKC').trim(), many = new Map();
   for (const x of items) { const m = cut(x); if (m) many.set(key(m[1]), (many.get(key(m[1])) || 0) + 1); }
   return items.map((x) => { const m = cut(x); return m && many.get(key(m[1])) > 1 ? { ...x, name: m[1].trim(), kind: m[2].trim() } : x; });

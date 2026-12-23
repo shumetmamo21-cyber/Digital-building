@@ -8,7 +8,7 @@ import { modesOf } from './orders.js';
 import { T, withLang } from './i18n.js';
 
 const DAY = 24 * 3600000;
-export const TIP_DAYS = [1, 3, 10];
+const TIP_DAYS = [1, 3, 10];
 // Later than this, a tip says nothing new to somebody who came back on their own, or whose server stood still.
 const LATE = 2;
 // An email that could not leave for this long is dropped, or it might come at night, or say what is no longer so.

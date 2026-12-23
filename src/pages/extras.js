@@ -14,7 +14,7 @@ import { coverage, everyQuestion } from '../ready.js';
 import { goTo, way } from './path.js';
 import { report } from '../report.js';
 import { closed, csrf, note, posterPage, signOut } from './layout.js';
-import { head, icon, menu, named, wrong } from './parts.js';
+import { head, icon, menu, wrong } from './parts.js';
 import { qrOf } from './admin-tools.js';
 
 

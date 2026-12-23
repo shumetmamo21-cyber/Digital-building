@@ -7,7 +7,7 @@ import { ask } from '../answer.js';
 import { pickLang } from '../lang.js';
 import { coverage } from '../ready.js';
 import { N, T, later } from '../i18n.js';
-import { closed, csrf, note } from './layout.js';
+import { closed, csrf } from './layout.js';
 import { icon, menu } from './parts.js';
 
 export const STEPS = ['shop', 'facts', 'try', 'share'];

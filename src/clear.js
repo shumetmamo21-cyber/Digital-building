@@ -6,14 +6,14 @@ import { fullNumbers } from './money.js';
 import { MONTHS, bothCalendars, joinDays, localYears, monthsIn, worldYears, dateReadings, dateText, dayOf, ethiopianDate, oneCalendar, readDate, readDates, rewriteDates, settleDates, showDate, toEthiopian } from './calendar.js';
 
 const ZONES = new Set(['Africa/Addis_Ababa', 'Africa/Asmara', 'Africa/Asmera']);
-export const inEthiopia = (shop) => ZONES.has(shop?.timezone);
+const inEthiopia = (shop) => ZONES.has(shop?.timezone);
 // The same owner may write Amharic facts on one clock and English ones on the other. So what they chose is kept for each way of writing.
 const writing = (s) => (/[\u1200-\u137f]/.test(s) ? 'am' : usesEthiopianClock(s) ? 'om' : 'other');
-export const clockOf = (shop, s) => new RegExp(`${writing(s)}=(et|std)`).exec(shop?.clock || '')?.[1] || '';
+const clockOf = (shop, s) => new RegExp(`${writing(s)}=(et|std)`).exec(shop?.clock || '')?.[1] || '';
 export const withClock = (shop, s, clock) => [...(shop.clock || '').split(' ').filter((x) => x && !x.startsWith(`${writing(s)}=`)), `${writing(s)}=${clock}`].join(' ');
 const OPENING = /\b(?:open|opening|hours|öffnungszeiten|geöffnet|horario|horaires?|horário|abiert\w+|ouvert\w*|abert\w+)\b|ክፍት|እንከፍታለን|የሥራ ሰዓት|የስራ ሰዓት|banaa|مفتوح/iu, REST = /\b(?:lunch|break|happy)\b|ምሳ|እረፍት/iu;
 const opening = (s) => OPENING.test(s) && !REST.test(s);
-export const NOT_CLEAR = '[the shop has not said which time this is]';
+const NOT_CLEAR = '[the shop has not said which time this is]';
 const parse = (s) => { try { return JSON.parse(s) || null; } catch { return null; } };
 const kept = new Map();
 
@@ -40,7 +40,7 @@ export function clearFact(f, shop = {}) {
   kept.set(key, r);
   return r;
 }
-export const rawOf = (times, dates) => [...times.map((t) => t.raw.toLowerCase()), '|', ...dates.map((d) => d.raw.toLowerCase())].join(' ');
+const rawOf = (times, dates) => [...times.map((t) => t.raw.toLowerCase()), '|', ...dates.map((d) => d.raw.toLowerCase())].join(' ');
 // What is saved with the fact.
 export const keep = (c, minutes = c.minutes, days = c.days) => JSON.stringify({ raw: rawOf(c.asks.times, c.asks.dates), times: minutes, dates: days });
 

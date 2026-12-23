@@ -5,16 +5,27 @@ Last updated: 23 December 2026
 ## Works, and is tested automatically
 
 - **Chat box:** one line on any website, or a link of its own. Eight languages for buttons and set lines. Works on phone and desktop, by keyboard, and on sites with strict security rules.
-- **Telegram bot (new):** a shop's own bot answers customers with the same checks. Questions it can't answer go to the owner's Telegram, and a reply there reaches the customer.
+- **Telegram bot:** a shop's own bot answers customers with the same checks. Questions it can't answer go to the owner's Telegram, and a reply there reaches the customer.
 - **Answers:** only from the shop's facts, with a plain-code check and a second AI check. Unknown questions go to the owner, whose reply reaches the visitor and can become a fact.
-- **Easy facts (new):** seven quick questions, or facts found by AI in a pasted text or a page of the shop's own website. The owner checks them before they are saved.
-- **Posts:** Telegram with text or photo at a planned time, honest status, reminders by email for other networks. **New:** three ideas from the shop's facts, posts written from a few words, and posts that repeat every week.
-- **Poster (new):** a page to print, with a code that customers scan to open the chat.
-- **Owner's pages:** a new menu at the bottom on phones. Sign-up, email confirmation, password reset, facts, questions, chats, try-out, weekly report, settings, data download, account deletion.
-- **Setup page (new):** you connect the AI, email, payments and web address in the browser. Each step tries what you paste before it is saved.
-- **Backup and restore (new):** one downloaded file brings the whole app back on a new server, except photos in posts.
-- **Payments:** three monthly plans, change, cancel, failed payment, late or forged payment messages. You can also give a shop a free plan.
+- **Easy facts:** seven quick questions, or facts found by AI in a pasted text or a page of the shop's own website. The owner checks them before they are saved.
+- **Posts:** Telegram with text or photo at a planned time, honest status, reminders by email for other networks. Three ideas from the shop's facts, posts written from a few words, and posts that repeat every week.
+- **Poster:** a page to print, with a code that customers scan to open the chat.
+- **Owner's pages:** a menu at the bottom on phones. Sign-up, email confirmation, password reset, facts, questions, chats, try-out, weekly report, settings, data download, account deletion.
+- **Setup page:** you connect the AI, email, payments and web address in the browser. Each step tries what you paste before it is saved.
+- **Backup and restore:** one downloaded file brings the whole app back on a new server, except photos in posts.
+- **Payments:** three plans by the month, change, cancel, failed payment, late or forged payment messages. Plans by the year are built and switched off. A plan can also be paid another way than by card. You can also give a shop a free plan.
 - **Safety:** customers can't see each other's data, limits for each visitor and shop, a daily AI cost limit, tricked or wrong AI answers are stopped.
+
+## Stage 8: the last check
+
+Five people used the whole app from start to end, twice: a new shop owner, a customer writing Amharic, a customer writing Afaan Oromo, somebody with a screen reader, and you on Admin. All five were played by AI. No person has done this yet.
+
+- **Customers.** Words for danger and for stopping that people really use, a phone number with a missing digit, an order that is written instead of pressed, dates and times in both calendars, and set lines that sounded wrong. 172 more wrong answers were written by hand for the two languages. Plain code stops 137 of them. About 35 can only be stopped by the second AI check: the price of another product, or the hours of another day.
+- **The shop owner.** What stops when a plan or trial ends is now said on every page and in every email: answers, orders and planned posts. The app writes by itself when a card fails. A smaller plan warns before it stops the chat. A change of currency asks first. "before 9" is asked about, like other unclear times.
+- **The screen reader.** Each button says what it belongs to, mistakes are tied to their field, the chat reads new messages once and in the right language, and the page behind an open window is quiet.
+- **Admin.** An app that comes back from a backup now waits before it takes over the bots, the payments and the emails, until you press "This is my real app". You can't give a free plan to somebody who pays. The accuracy step needs three runs, 0 wrong and 90% answered.
+- **Found by the browser checks:** pressing "sold out" saved it, but showed an error page. This came in during Stage 8 and never reached the main version. Since then, every automatic test also fails when a page breaks anywhere while it runs.
+- **Dead code** is out: unused functions, texts and names.
 
 ## Stage 7: strong and safe
 
@@ -139,10 +150,10 @@ What only the second AI check can catch, because plain code can't know it: the p
 
 ## Test results
 
-- Automatic tests: 383 of 383 pass.
-- Browser checks: all pass on GitHub: fourteen journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
+- Automatic tests: 411 of 411 pass.
+- Browser checks: all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
 - The container builds, starts, is set up and restarts on GitHub.
-- Ten strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20, then 9 groups, then 27, then 25, then 23, then 13 problems, and three attacks found 27 more. They were done by AI, not by people. All are fixed except two, which stand above and under "Later" in PLAN.md.
+- Each stage had a strict review, and there were three attacks. The last check went through everything twice. All of it was done by AI, not by people. What was found is fixed, except what stands above as a choice and under "Later" in PLAN.md.
 - The data of the older version was opened with this one, and nothing was lost. The older version was also started once by hand on the newer data, and it ran.
 - A restore from an outside copy brought back every account, shop, fact, post and photo on an empty server. The storage was a stand-in that checks each signature.
 - The pictures of each screen were looked through. The newest ones are on the `pictures` branch.
@@ -163,9 +174,9 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 - Automatic posting to Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp. Each needs approval from the network, a fee, or has no official way.
 - Admin and Setup in other languages. Only the app's owner uses them.
-- More than one server at a time, team members on one account, and yearly plans.
+- More than one server at a time, and team members on one account.
 - Photos in the data download and in the backup file you download. The outside copy has them.
 
 ## Next
 
-See the checklist in [PLAN.md](PLAN.md). Stage 8, the last check, is next. Beside it, the live track waits for the owner's own accounts.
+See the checklist in [PLAN.md](PLAN.md). The eight stages are done. What is left needs your own accounts: Railway, the AI key and the real accuracy test first. The report for the planner is in [REPORT.md](REPORT.md).

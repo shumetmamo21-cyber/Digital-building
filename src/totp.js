@@ -4,7 +4,7 @@ import { decrypt, encrypt, hmac, safeEqual } from './crypto.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', STEP = 30000;
 export const base32 = (buf) => { let bits = '', out = ''; for (const b of buf) bits += b.toString(2).padStart(8, '0'); for (let i = 0; i < bits.length; i += 5) out += LETTERS[parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2)]; return out; };
-export const unbase32 = (s) => { let bits = ''; for (const c of s.replace(/=+$/, '')) bits += LETTERS.indexOf(c).toString(2).padStart(5, '0'); return Buffer.from((bits.match(/.{8}/g) || []).map((b) => parseInt(b, 2))); };
+const unbase32 = (s) => { let bits = ''; for (const c of s.replace(/=+$/, '')) bits += LETTERS.indexOf(c).toString(2).padStart(5, '0'); return Buffer.from((bits.match(/.{8}/g) || []).map((b) => parseInt(b, 2))); };
 export function codeAt(secret, step) {
   const n = Buffer.alloc(8); n.writeBigUInt64BE(BigInt(step));
   const h = crypto.createHmac('sha1', unbase32(secret)).update(n).digest(), at = h[19] & 15;

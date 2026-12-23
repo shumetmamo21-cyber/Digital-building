@@ -2,7 +2,7 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Stage 8 of the plan of 23 December 2026, on the branch `stage-8`. That plan stands word for word at the end of this file. It replaces the old Phases 3 and 4 and holds Part B. **Exact next step:** five people look at the whole app, twice, as the plan says. Then dead code, the documents and the final report.
+**Now:** the eight stages of the plan of 23 December 2026 are done and on main. That plan stands word for word further down in this file. It replaces the old Phases 3 and 4 and holds Part B. The report for the planner is in REPORT.md. **Exact next step:** B1 of the live track. It waits for what Railway shows the owner after signing in with GitHub. Then the AI key (B2) and the real accuracy test (B3). Without these, only ideas under "Later" are left, and they wait for the planner.
 
 ## Phase 1: safe to open
 
@@ -20,7 +20,7 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 
 ## Phase 2: first real try (needs the owner's accounts)
 
-The planner split it in two parts. Their full answer is at the end of this file, word for word.
+The planner split it in two parts. Their full answer stands further down in this file, word for word.
 
 Part A, without the owner's accounts:
 
@@ -65,8 +65,8 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - [x] **Stage 5: A new shop is ready in 10 minutes** (5.1 one path, 5.2 several pages, 5.3 ready questions, 5.4 emails on days 1, 3 and 10, 5.5 help)
 - [x] **Stage 6: Business** (6.1 paid another way, 6.2 yearly, 6.3 invitation, 6.4 search pages, 6.5 numbers)
 - [x] **Stage 7: Strong and safe** (7.1 attack, 7.2 break, 7.3 200 people and a large database, 7.4 growth plan, 7.5 restore and going back)
-- [ ] **Stage 8: The last check** (five people, twice; dead code; documents)
-- [ ] The final report for the planner
+- [x] **Stage 8: The last check** (five people, played by AI, twice; dead code; documents)
+- [x] The final report for the planner: REPORT.md
 
 ## Where the work stands
 
@@ -139,6 +139,8 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - PLAN.md, PROGRESS.md, LAUNCH.md, README.md and GROWTH.md say what is true today.
 - All tests and browser checks are green, and it is on main. The real accuracy test waits for the AI key, and the report says so.
 - The final report for the planner is in the repo, and its short form is sent.
+
+**Stage 8, done:** all of the above. The five people were played by AI. The first round found about 100 points and the second about 75, most of them small. All that were serious or middle are fixed, with tests. **Not done:** the real accuracy test, a real phone, a real screen reader, a native speaker, and every step that needs the owner's own accounts.
 
 ### Stage 7, what "finished" means
 

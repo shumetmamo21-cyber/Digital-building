@@ -8,10 +8,10 @@ import { nextWeekly, slotOf } from './time.js';
 import { entitlement } from './plans.js';
 import { T, later, withLang } from './i18n.js';
 
-export const TEXT_MAX = 4096, CAPTION_MAX = 1024;
+const TEXT_MAX = 4096, CAPTION_MAX = 1024;
 export const LATE = 6 * 3600000;
 // Telegram counts a character outside the basic plane, such as most emoji, as two.
-export const lengthOf = (s) => s.length;
+const lengthOf = (s) => s.length;
 export const NETWORKS = later({
   facebook: { name: 'Facebook', why: 'Facebook has to review an app before it may post for other people.' },
   instagram: { name: 'Instagram', why: 'Instagram needs the same review as Facebook, and a business account.' },
@@ -24,7 +24,7 @@ export const STATUS = later({
   draft: 'Draft', planned: 'Planned', sending: 'Sending', mailing: 'Emailing the reminder', sent: 'Posted', reminded: 'Reminder emailed', mixed: 'Posted, and reminder emailed', partly: 'Partly posted', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed',
 });
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-export function photoType(buf) {
+function photoType(buf) {
   if (buf.length > 12 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
   if (buf.length > 12 && buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
   if (buf.length > 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';

@@ -2,7 +2,7 @@
 import { randomToken } from './crypto.js';
 import { addFact } from './facts.js';
 
-export const DEMO_FACTS = [
+const DEMO_FACTS = [
   ['Delivery', 'We deliver anywhere in Addis Ababa in 1 to 2 days for 150 birr. Other cities take 3 to 5 days and cost 300 birr.'],
   ['Ways to pay', 'You can pay with telebirr, CBE Birr or bank transfer. In Addis Ababa you can also pay cash on delivery.'],
   ['Returns', 'You can return an unused item within 7 days. Please bring the receipt.'],

@@ -12,7 +12,7 @@ const DAY = 86400000, KEEP = 7;
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const mac = (k, s) => crypto.createHmac('sha256', k).update(s).digest();
 const quote = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-export class StorageError extends Error { constructor(m, status = 0) { super(m); this.status = status; } }
+class StorageError extends Error { constructor(m, status = 0) { super(m); this.status = status; } }
 
 // ---- The lock. The name of each file is part of it, so files can't be swapped.
 const newKey = () => base32(crypto.randomBytes(20)).match(/.{4}/g).join('-');

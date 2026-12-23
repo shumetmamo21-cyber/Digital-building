@@ -13,7 +13,7 @@ import { ALONE, STATUS } from './orders.js';
 import { T, later, withLang } from './i18n.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
-export const REPLY_MAX = 1500;
+const REPLY_MAX = 1500;
 const BAD_TOKEN = later('Telegram does not accept the token of this bot any more, so it no longer answers. Get the token from @BotFather again, and connect the bot below.');
 const dead = (e) => e instanceof TelegramError && [401, 404].includes(e.code);
 // How long a reply to a customer waits before it is tried again. It gives up after about a day.

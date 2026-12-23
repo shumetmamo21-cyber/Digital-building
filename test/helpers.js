@@ -78,7 +78,11 @@ export async function startApp({ env = {}, ai, world, before: self0, plans = ['s
       const r = await fetch(`${base}/w/v1/${shop.key}/${what}`, { method: body ? 'POST' : 'GET', headers: { ...(origin ? { origin } : {}), ...(ip ? { 'x-forwarded-for': ip } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
       return { status: r.status, headers: r.headers, data: await r.json().catch(() => null) };
     },
-    async stop() { await app.close(); await w.close(); fs.rmSync(dir, { recursive: true, force: true }); },
+    async stop() {
+      await app.close(); await w.close(); fs.rmSync(dir, { recursive: true, force: true });
+      // A page can save what was asked and still end in a mistake of the code. No test may pass over that.
+      const broken = logs.find((l) => /\b(?:ReferenceError|TypeError|SyntaxError|RangeError)\b/.test(`${l.error || ''}`)); if (broken) throw new Error(`The code broke while this test ran: ${JSON.stringify(broken).slice(0, 600)}`);
+    },
   };
   return self;
 }

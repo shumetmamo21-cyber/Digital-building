@@ -5,7 +5,7 @@ import { HELPER, RULES, SCHEMAS, SHARED, wrongShape, answerTask, checkTask, fact
 import { standin } from './standin.js';
 import { sha256 } from '../crypto.js';
 
-export class AiError extends Error {}
+class AiError extends Error {}
 // Claude Haiku 5.5 costs five times as much, for the whole request, when everything sent to it is over 100,000 tokens. Read on 23 December 2026:
 // https://platform.claude.com/docs/en/about-claude/pricing
 export const LINE = 100000, OVER = 5;
@@ -16,7 +16,7 @@ export function costOf(usage, cfg) {
   return Math.ceil(((t.plain + t.write5 * WRITE_5M + t.write60 * WRITE_1H + t.read * READ) * cfg.priceIn + t.out * cfg.priceOut) * times);
 }
 // The tokens of one request, each kind apart, because each has its own price.
-export function tokensOf(usage) {
+function tokensOf(usage) {
   const u = usage || {}, saved = u.cache_creation_input_tokens || 0, write60 = Math.min(saved, u.cache_creation?.ephemeral_1h_input_tokens || 0);
   return { plain: u.input_tokens || 0, write5: saved - write60, write60, read: u.cache_read_input_tokens || 0, out: u.output_tokens || 0 };
 }
@@ -26,7 +26,7 @@ const SPARE = 2000;
 const AFTER = 22000;
 // A token is never less than one byte, so a request with fewer bytes than the line is under it for certain.
 const bytes = (s) => Buffer.byteLength(s);
-export class TooLong extends AiError { constructor() { super('The facts are too long for the AI to read in one go'); this.tooLong = true; } }
+class TooLong extends AiError { constructor() { super('The facts are too long for the AI to read in one go'); this.tooLong = true; } }
 
 // What a question can bring about by itself: a reply that never ends, or one the AI refuses. `odd` says that the AI itself is fine.
 const early = (why, cost) => Object.assign(new AiError(`The AI stopped early: ${why}`), { cost, byQuestion: ['refusal', 'content_filter', 'max_tokens', 'length'].includes(why), odd: ['refusal', 'content_filter'].includes(why) });
