@@ -25,9 +25,9 @@ const lookup = (host, opts, done) => dns.lookup(host, { ...opts, all: true }, (e
 });
 
 export class PageError extends Error {}
-const get = (url, ms = ONE_MS) => new Promise((resolve, reject) => {
+export const get = (url, ms = ONE_MS, how = { lookup }) => new Promise((resolve, reject) => {
   const lib = url.protocol === 'https:' ? https : http;
-  const req = lib.get(url, { lookup, agent: false, headers: { 'user-agent': 'Mozilla/5.0 (compatible; ShopFactsReader/1.0)', accept: 'text/html,text/plain', 'accept-encoding': 'identity' } }, (res) => {
+  const req = lib.get(url, { ...how, agent: false, headers: { 'user-agent': 'Mozilla/5.0 (compatible; ShopFactsReader/1.0)', accept: 'text/html,text/plain', 'accept-encoding': 'identity' } }, (res) => {
     if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.destroy(); return resolve({ to: res.headers.location }); }
     if (res.statusCode !== 200) { res.destroy(); return reject(new PageError(T`Your website answered with an error (${res.statusCode}).`)); }
     const type = String(res.headers['content-type'] || '');

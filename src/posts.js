@@ -171,6 +171,7 @@ export function planner(app) {
         });
         if (['failed', 'unsure', 'missed'].includes(status)) tell(account, t, status, error);
       };
+      if (now - t.due_at > LATE && t.error) return end('failed', t.error);
       if (now - t.due_at > LATE) return end('missed', account.resumed_at > t.due_at ? later('Your account was paused at the planned time, so this post was held back. Post it now if it still makes sense.') : later('The app was not running at the planned time, so this post was held back. Post it now if it still makes sense.'));
       if (!take(db, account, 'posts', now)) return end('failed', entitlement(account, now).active ? later('Your plan has no posts left this month. See Plan and payments.') : t.repeats ? later('Your plan has ended. See Plan and payments. The weekly repeat has stopped too. It goes on when you press Try again after picking a plan.') : later('Your plan has ended. See Plan and payments.'));
       if (t.kind === 'reminder') {
