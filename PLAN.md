@@ -2,7 +2,7 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Phase 2. Part A is built, tested and checked. **Exact next step:** Part B, B1: the owner signs in at Railway with GitHub. The trial is free for 30 days without a card. Hobby is $5 a month and needs a credit card, so ask before that. One small step at a time.
+**Now:** Stage 1 of the plan of 23 December 2026, on the branch `stage-1`. That plan stands word for word at the end of this file. It replaces the old Phases 3 and 4 and holds Part B. **Exact next step:** see "Where the work stands" below.
 
 ## Phase 1: safe to open
 
@@ -43,16 +43,42 @@ Part B, with the owner, one small step at a time. Ask before each step that cost
 - [ ] B6. Restore a backup on a second, temporary copy that reaches nobody
 - [ ] Report for the planner. No real payments and no "Open my app" in this phase
 
-## Phase 3: open to the first 5 shops
+## The live track, next to the stages
 
-- [ ] 1. Owner's pages, emails and guides in Amharic
-- [ ] 2. Plans that were paid another way
-- [ ] 3. Fix what the first shops struggle with
+One small step at a time with the owner, with the price before each cost: B1 to B6 above. The real accuracy test runs again after stages 1, 3, 4 and 8.
 
-## Phase 4: after going live
+- B1 waits for the owner to sign in at Railway with GitHub. Asked on 23 December 2026.
 
-- [ ] Weekly look at errors, wrong answers, passed questions, cost and failed payments
-- [ ] Careful package updates each month
+## The stages
+
+- [ ] The fifth real customer has paid: the app alerts the owner that it is time for a native speaker and a lawyer. Test accounts, free plans and practice payments don't count
+- [ ] **Stage 1: Accuracy**
+  - [ ] 1.1 Ethiopian time
+  - [ ] 1.2 Ethiopian dates, prices with units, ranges, "from" prices, old prices, conditions
+  - [ ] 1.3 Facts that disagree or are out of date, fixed with one press
+  - [ ] 1.4 Which facts an answer came from, and in "Try it" why a question was passed on
+  - [ ] 1.5 At least 300 questions over at least 6 shops, 60 of them kept apart
+  - [ ] 1.6 The real AI: three times 0 wrong, at least 90% answered (needs the AI key)
+- [ ] **Stage 2: Premium design** (2.1 parts, 2.2 feeling, 2.3 logo, 2.4 all screens, 2.5 front page, 2.6 home, 2.7 movement and dark look, 2.8 speed, 2.9 for everyone, 2.10 three rounds of pictures)
+- [ ] **Stage 3: Languages** (3.1 better lines, 3.2 Amharic and Afaan Oromo everywhere, 3.3 translated back, 3.4 "Is this wording wrong?")
+- [ ] **Stage 4: From answers to sales** (4.1 products, 4.2 orders, 4.3 requests for a day and time, 4.4 little data, 4.5 report)
+- [ ] **Stage 5: A new shop is ready in 10 minutes** (5.1 one path, 5.2 several pages, 5.3 ready questions, 5.4 emails on days 1, 3 and 10, 5.5 help)
+- [ ] **Stage 6: Business** (6.1 paid another way, 6.2 yearly, 6.3 invitation, 6.4 search pages, 6.5 numbers)
+- [ ] **Stage 7: Strong and safe** (7.1 attack, 7.2 break, 7.3 200 people and a large database, 7.4 growth plan, 7.5 restore and going back)
+- [ ] **Stage 8: The last check** (five people, twice; dead code; documents)
+- [ ] The final report for the planner
+
+## Where the work stands
+
+### Stage 1, what "finished" means
+
+- A time in a fact is read by plain code in both clocks. The planner's three examples come out right: "2:30 AM" is stopped, "8:30 AM" is accepted, and "8:30 ሰዓት" can't be read as 2:30 PM. A time that could mean either clock is asked about once, when the fact is saved, and until the owner has said it the chat does not answer with that time.
+- In Amharic and Afaan Oromo the chat shows both clocks, written by plain code.
+- Dates in the Ethiopian calendar, units, ranges, "from" prices, old prices and conditions each have checks and tests, with right answers that pass and wrong ones that are stopped.
+- Facts that disagree or are out of date stand on the facts page with one button that fixes them.
+- An owner sees the facts behind each answer, and in "Try it" a plain reason when a question is passed on.
+- At least 300 questions, 6 shops, 60 kept apart in a file of their own that is only run, never tuned for.
+- All tests, browser checks and the strict review are done, and it is on main. Only 1.6 waits for the AI key.
 
 ## Later
 
@@ -183,3 +209,93 @@ THEN STOP AND SEND ME THE REPORT FOR MY PLANNER
 Use the same form as before, and add: the cost table, the three accuracy results with every wrong or missed question, the result of the 50 chats, what was tried with real services and what happened, and everything that is still not proven. If a step can't be done, for example because a service refuses my country or bank, tell me at once with the choices I have, and go on with the steps that don't need it.
 
 Start with Part A now.
+
+# The plan from 23 December 2026, 12:21 in Addis Ababa, word for word
+
+This is my planner's answer. Phase 2 Part A is accepted at commit 5bd2ab0: the planner read the main changes, ran all 211 tests, and GitHub is green. This prompt is the plan from now on. It replaces the old Phases 3 and 4 and folds in Part B of Phase 2. All safety rules in PLAN.md still hold. Save this prompt in PLAN.md first, with a checklist.
+
+THE GOAL
+Turn this working app into a product that feels world-class: accurate enough to trust with a shop's customers, beautiful enough that a shop is proud to show it, and simple enough for an owner on a cheap phone. Build it completely, from end to end. This will run for about three days. Don't hurry, don't take shortcuts, and don't stop at "good enough". Quality comes before speed, and finished comes before more.
+
+MY NEW RULE ON HUMAN REVIEW
+No outside human review (native speaker, lawyer, designer, tester) until 5 real customers have paid. Until then you do these reviews as carefully as you can, and never say that a human did them. Test accounts, free plans and practice payments don't count as real customers. Build this into the app: when the fifth real customer has paid, alert me that it is time for a native speaker and a lawyer. This rule changes no safety check. I still approve the terms and each cost myself, and the accuracy gate stays.
+
+HOW YOU WORK
+- Do the stages in order. Each stage has its own branch and tests, a strict review, green checks, and then goes to main. Then go on by yourself. Don't wait for me between stages.
+- Before each stage, write in PLAN.md what "finished" means. After it, write what is done, what is not, and the exact next step, so that a new chat can go on.
+- Keep the present technology: one server, SQLite, few packages. Don't rewrite it.
+- After each stage, send me five lines at most: what is better, what you tested, what is open.
+- No made-up customers, reviews, numbers or logos anywhere. No feature that only looks as if it works.
+- New features must not weaken the answer checks or push a plan's AI cost over 40% of its price.
+
+LIVE TRACK, NEXT TO THE STAGES
+Accuracy can't be proven without a real AI. So ask me now for the first step of Part B (Railway, then the AI key), one small step at a time, with the price before each cost. While you wait for me, go on building. Do B1 to B3 as soon as I answer. Do B4 to B6 when I am ready. The real accuracy test runs again after stages 1, 3, 4 and 8. Don't connect real payments and don't open the app before my planner has checked the final report.
+
+STAGE 1: ACCURACY
+1. Fix a real mistake with Ethiopian time. In Amharic and Afaan Oromo, many people count hours from 6 AM, so 2:30 in the morning means 8:30 AM. The planner tested the code: with the fact "ከጠዋቱ 2:30 እስከ ምሽቱ 1:00 ክፍት ነን።", it accepts the wrong answer "We open at 2:30 AM" and stops the right answer "8:30 AM". And "8:30 ሰዓት" for a shop that opens at 8:30 AM can be read as 2:30 PM. Store times in a clear form. When a fact could mean either clock, ask the owner once which one they mean. Let plain code, not the AI, turn one clock into the other. Show both in these two languages, for example "8:30 AM (ከጠዋቱ 2:30)". Test morning, afternoon, evening, night, midnight, closing after midnight and all supported languages.
+2. Check the same way for dates in the Ethiopian calendar, prices with units (each, kilo, pair), ranges, "from" prices, old prices and conditions.
+3. When two facts disagree or a fact is out of date, tell the owner and let them fix it with one press.
+4. Show owners which facts an answer came from. In "Try it", say in plain words why a question was passed on.
+5. Grow the accuracy test to at least 300 questions over at least 6 different made-up shops: food, clothes, beauty salon, electronics, guesthouse, pharmacy. Medical advice is always passed on. Cover all supported languages, mixed writing, spelling mistakes, follow-ups, tricks and unknowns. Keep 60 questions apart and never tune for them, so the result stays honest.
+6. The goal with the real AI, three times in a row: 0 wrong answers, and at least 90% of answerable questions answered. If you can't reach 90% without risk, stay careful and tell me the number. Never promise 100% to anyone.
+
+STAGE 2: PREMIUM DESIGN
+The planner looked at the present screens. They are clear, but plain: large flat blue bars, thick black lines, rows of text links, empty desktop pages, a phone menu on the front page that wraps to two lines, and a chat box in another font than the rest.
+1. First make a small design system: colors, type sizes, spacing, corners, shadows, icons, buttons, fields, cards, tables, empty pages, loading, errors, success. Show it on one private page. Every screen then uses only these parts.
+2. The feeling: calm, warm, precise, expensive. Give it a character of its own, for example with quiet patterns from Ethiopian weaving and basketry. One strong action color, a warm neutral background, much space, excellent type. No stock look, no purple gradients, no glass effects, no emoji as icons. Don't copy another company.
+3. Make a simple logo, app icon and share picture that also work very small.
+4. Redesign every screen: front page, prices, guides, sign-up, first use, all owner pages, admin, emails, poster, error pages. Above all the chat box, because every customer sees it. It must fit each shop's color and always stay readable.
+5. Front page: explain the value in 5 seconds, with a working demo and real pictures of the product.
+6. Owner's home: what needs me now, what the chat did for me, and the next best step. It should be good to look at with 0 and with 10,000 questions.
+7. Add gentle movement only where it helps, and respect the setting for less movement. Add a dark look for the owner's pages and the chat.
+8. Speed on a cheap phone with slow internet: the front page's main content within 2.5 seconds, nothing jumps, the chat box never slows the shop's own website.
+9. Everyone can use it: keyboard, screen reader, large text, strong contrast, big touch areas, right-to-left for Arabic.
+10. Look at pictures of every screen at 360, 390, 768 and 1440 pixels, with short, long and Amharic text. Do three rounds: note every weak spot, fix it, look again.
+
+STAGE 3: LANGUAGES
+1. Use these better lines. The planner's AI wrote them, no human checked them.
+Amharic: close "ውይይቱን ይዝጉ"; send "ይላኩ"; contactSend "ያስቀምጡ"; passed "ይህን አላውቅም፤ ስለዚህ ጥያቄዎን ለሱቁ አስተላልፌያለሁ።"; partial "የቀረውን የጥያቄዎን ክፍል ለሱቁ አስተላልፌያለሁ።"; noted "እናመሰግናለን። እንዲያረጋግጠው ለሱቁ ነግሬያለሁ።"; ai "መልሶቹ ከሱቁ መረጃ በራስ-ሰር የተዘጋጁ ናቸው። ሊሳሳቱ ይችላሉ።"
+Afaan Oromo: close "Haasaa cufaa"; contactSend "Olkaa'aa"; partial "Kutaa gaaffii keessanii hafe suuqichaaf dabarseera." Use one kind of apostrophe everywhere, and accept every kind when customers type.
+Test questions: Q6 "Finfinnee keessatti geessuun meeqa?"; Q8 "Kennaa ni martuu?" The present Q8 uses a word close to "crazy".
+2. Put the front page, sign-up, all owner pages, guides and emails in Amharic and Afaan Oromo, with an easy switch. Use the same polite form everywhere and one fixed word for each idea. Translate meaning, not words.
+3. Check each text by translating it back without seeing the English, and fix what changed. Terms and privacy: English is the binding one, and the translation says so.
+4. A small "Is this wording wrong?" link lets users send a better text to me.
+
+STAGE 4: FROM ANSWERS TO SALES
+1. Products: name, photo, price, unit, sizes or kinds, in stock or sold out. Add by hand, from a pasted list or a table file. The owner checks everything first. The chat uses them as exact facts, so a price or stock change counts at once.
+2. Order requests: in the chat and in Telegram, a customer can pick products and leave a name, phone number and place. Plain code works out the total, never the AI. It is a request until the shop confirms it, and the chat says so. The shop gets it in Telegram and by email, and marks it new, confirmed, done or cancelled. The customer sees the status. No card or bank details are ever collected.
+3. For salons and guesthouses: the same as a request for a day and time, never as a confirmed booking.
+4. Ask only for what is needed, delete it after a clear time, protect it from spam, and update the draft privacy page.
+5. The report shows orders and their value as the shop marked them, plus questions that led to an order.
+
+STAGE 5: A NEW SHOP IS READY IN 10 MINUTES
+1. One guided path: name, language, kind of shop, facts from a website or a pasted text, try it, share it. It saves at each step and can be continued later.
+2. Read several pages of the shop's own website, with the present safety limits, and let the owner check all facts together.
+3. Ready questions for each kind of shop. Show what is still missing and what customers asked but nobody answered.
+4. Helpful emails on days 1, 3 and 10 of the trial, only about the next useful step, each easy to turn off.
+5. A help page with search, and one clear way to reach me.
+
+STAGE 6: BUSINESS
+1. Plans paid another way, for shops without an international card: on Admin I set the plan, 1 to 12 months, amount, currency and a note. Reminders before the end, an automatic end, and no clash with Polar.
+2. A yearly plan with 2 months free, off until I switch it on and only if its AI cost fits the 40% rule.
+3. A fair invitation: a shop that brings a paying shop gets one free month, with protection against cheating. Off until I switch it on.
+4. Pages that search engines understand, for each kind of shop and each language, with useful content and no filler.
+5. On Admin, the numbers that matter: visits, sign-ups, shops that went live, trials that paid, monthly income, losses, AI cost, wrong answers. Without following visitors across websites and without a cookie banner.
+
+STAGE 7: STRONG AND SAFE
+1. Attack your own app: one shop reading another's data, sign-in, payments, uploads, orders, the website reader, the bot, tricks against the AI. Fix it all, each with a test.
+2. Break it on purpose: full disk, slow AI, no internet, double presses, sudden stop in the middle of a job, clock changes, old phones.
+3. Test 200 people at once and a database with 500 shops and 1 million messages. Write down the safe limits.
+4. Write a growth plan: at which numbers the app needs a bigger server, another database or a second server, what it costs, and the steps. Don't build that before it is needed.
+5. Test restore and going back to the last version again with everything new.
+
+STAGE 8: THE LAST CHECK
+Use the whole app as five people: a new shop owner with little experience, a customer writing Amharic, a customer writing Afaan Oromo, a person using a screen reader, and me on Admin. Go through everything from start to end on a phone. Fix all you find, then do it once more. No known serious mistake may remain. Remove dead code. Make PLAN.md, PROGRESS.md, LAUNCH.md and README.md match the truth.
+
+LATER, NOT NOW
+WhatsApp, Instagram and Facebook messages, phone apps, voice, teams and a public interface for other programs. Decide after 5 paying shops, from what they ask for.
+
+FINAL REPORT FOR MY PLANNER
+Commit; each stage with done and not done; accuracy numbers with every wrong answer, and whether they come from the real AI or the stand-in; cost for each plan; speed numbers; safe limits; what a human should review after 5 paying customers; risks; and my next steps, one at a time. If you need a decision that changes prices, legal text or the goal, ask. Decide the rest yourself.
+
+Start now: save the plan, give me the first Railway step, and begin Stage 1 without waiting.
