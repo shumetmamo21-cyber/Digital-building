@@ -205,7 +205,7 @@ export function bots(app) {
     },
     // Saves an answered question as a fact. Returns the problem, or ''.
     learn(shop, x) {
-      const p = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()), topic = x.body.slice(0, 120), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=?', shop.id);
+      const p = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()), topic = /[?？፧؟]/.test(x.body.slice(0, 120)) ? x.body.slice(0, 120) : `${x.body.slice(0, 119)}?`, s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=?', shop.id);
       if (db.get('SELECT 1 FROM facts WHERE shop_id=? AND topic=? AND body=?', shop.id, topic, x.reply)) return '';
       if (s.n + 1 > p.facts || s.c + topic.length + x.reply.length > p.factChars) return T('Sent. Your facts are full, so it was not saved. Shorten or delete a few first.');
       addFact(db, shop, topic, x.reply, app.now());

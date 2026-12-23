@@ -252,7 +252,7 @@ ${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one pr
         const r = await app.ai.post({ shop, fact: clearFact(fact, shop), language: shop.language === 'auto' ? 'the same language as the fact' : STRINGS[shop.language].name, note: '' });
         addCost(db, ctx.account.id, r.cost, now);
         body = checkPost(r.data.post, [fact], shop) || body;
-      } catch (e) { addCost(db, ctx.account.id, e.cost || 0, now, true); giveBack(db, ctx.account.id, 'answers', now); app.alerts.ai(e); app.log('ai_failed', { shop: shop.id, error: String(e.message).slice(0, 200) }); }
+      } catch (e) { addCost(db, ctx.account.id, e.cost || 0, now, true); if (!e.byQuestion) giveBack(db, ctx.account.id, 'answers', now); app.alerts.ai(e); app.log('ai_failed', { shop: shop.id, error: String(e.message).slice(0, 200) }); }
     }
     const id = posts.save(shop, null, { text: body, photo: null, channels: db.all('SELECT id FROM channels WHERE shop_id=? AND removed_at IS NULL', shop.id).map((c) => c.id), due: undefined });
     return back(shop, `posts/${id}`, 'draft');

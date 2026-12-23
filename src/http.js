@@ -41,7 +41,9 @@ export function cookies(req) {
 }
 
 // The last addresses in X-Forwarded-For are the ones our own proxies wrote; earlier ones can be made up by the visitor.
-export function clientIp(req, hops, header = '') {
+export function clientIp(req, hops, header) { return line64(realIp(req, hops, header)); }
+const line64 = (ip) => { if (!ip.includes(':') || ip.includes('.')) return ip; const [a, b] = ip.split('%')[0].split('::'), h = a ? a.split(':') : [], t = b ? b.split(':') : []; return [...h, ...(b === undefined ? [] : Array(Math.max(0, 8 - h.length - t.length)).fill('0')), ...t].slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':') + '::/64'; };
+function realIp(req, hops, header = '') {
   const named = header && String(req.headers[header] || '').trim();
   if (named && named.length <= 60) return named;
   if (hops > 0) {

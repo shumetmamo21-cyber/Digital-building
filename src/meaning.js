@@ -1,6 +1,7 @@
 // A number can stand in the facts and still be said wrongly: the old price, one end of a range, a price without "from", or without
 // "per kilo". This is plain code that looks at the words around each amount, in the languages the chat speaks.
 import { even } from './clock.js';
+import { FREE as FREE_WORDS } from './claims.js';
 import { CURRENCY } from './money.js';
 
 const CUR = CURRENCY;
@@ -30,7 +31,7 @@ const OLD_B = re(`(?:${W}(?:was|were|previously|formerly|old price(?: was| is)?|
 const OLD_A = re(`^\\s*${CUR}?\\s*(?:ይልቅ|ምትክ|ፋንታ|ነበር|ነበረ|የነበረው|የነበረ|ture|before|previously|formerly|antes|avant|früher|vorher|سابقا|سابقاً)${E}`);
 const OVER_B = re(`(?:${W}(?:under|below|less than|unter|moins de|menos de|abaixo de|أقل من|(?:ab|über) einem (?:bestellwert|einkaufswert) von|mindestbestellwert(?: von)?|minimum order(?: is| of)?|spend(?:ing)?|dépensez|gasta(?:ndo)?|superior(?:es)? a|supérieure?s? à|inferior(?:es)? a|orders? (?:from|of)|over|above|more than|at least|from|exceeding|minimum(?: of)?|más de|a partir de|plus de|dès|à partir de|mais de|acima de|über|ab|أكثر من|فوق|تزيد عن))\\s*${CUR}?\\s*$`);
 const OVER_A = re(`^\\s*\\+|^\\s*${CUR}?\\s*(?:በታች|gadi|fi isaa ol|isaa ol|በላይ|and get|to get|for free|y recibe|እና ከዚያ በላይ|or more|and (?:over|above|more)|irra caal\\w*|ol|o más|ou plus|ou mais|oder mehr|أو أكثر|فأكثر)${E}`);
-const FREE = re(`(?<!(?:feel|gluten|sugar|dairy|nut|lactose|fat|alcohol|caffeine|duty|tax|hands|smoke|cruelty|oil|egg|meat)[ -])(?<![\\p{L}-])free(?![\\p{L}-])|no charge|ነፃ|ነጻ|bilisa|tola|gratis|gratuit|offerte?s?|sin coste|ohne versandkosten|grátis|gratuito|kostenlos|kostenfrei|مجان`);
+const FREE = re(FREE_WORDS);
 const OFF = /(?<!\p{L})(?:off|discount|rabatt|descuento|desconto|remise|réduction|hir'ina)(?!\p{L})|ቅናሽ|خصم/iu;
 const JOIN = `\\s*${CUR}?\\s*(?:-|–|—|to|bis|à|a|até|እስከ|hanga|إلى|الى)\\s*${CUR}?\\s*`, BETWEEN = re(`${W}(?:between|entre|zwischen|gidduu|بين)\\s*${CUR}?\\s*$`);
 
@@ -65,6 +66,7 @@ export function dropSame(text, facts) {
   const have = sameSpans(spans(facts)); if (!have.length) return text;
   return String(text).replace(SPAN, (all) => { const list = spans(all); return list.length && list.every((x) => have.includes(x)) ? ' ¦ ' : all; });
 }
+export const noSpans = (s) => s.replace(SPAN, ' ¦ ').replace(OM_SPAN, ' ¦ ');
 function wrongSpan(text, sources) {
   const have = new Set(sameSpans(sources.flatMap(spans))); if (!have.size) return '';
   const bad = spans(text).find((x) => !have.has(x)); return bad ? `a length of time that is not in the facts: ${bad}` : '';

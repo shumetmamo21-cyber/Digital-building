@@ -99,13 +99,14 @@ export function lookAt(db, shop, now) {
     return { ...f, ...read };
   });
   const said = new Map(db.all('SELECT p.* FROM pairs p JOIN facts f ON f.id=p.a WHERE f.shop_id=?', shop.id).map((p) => [`${p.a} ${p.b}`, p])), byId = new Map(all.map((f) => [f.id, f]));
+  const tried = new Set(), once = (f, g) => { const k = f.id < g.id ? `${f.id} ${g.id}` : `${g.id} ${f.id}`; return !tried.has(k) && tried.add(k); };
   const done = new Set(), add = (a, b, how) => { const [x, y] = a.id < b.id ? [a, b] : [b, a], k = `${x.id} ${y.id}`; if (done.has(k)) return; done.add(k); const p = said.get(k); if (p?.ok_at && p.ok_at >= Math.max(x.updated_at, y.updated_at)) return; out.pairs.push(Object.assign([x, y], { how })); };
   const same = new Map(), index = new Map(), put = (map, k, f) => (map.has(k) ? map.get(k).push(f) : map.set(k, [f]));
   for (const f of all) put(same, f.key, f);
   for (const list of same.values()) for (let i = 0; i < Math.min(list.length, 100); i++) for (let j = i + 1; j < Math.min(list.length, 100); j++) if (disagree(list[i], list[j], true) === 'sure') add(list[i], list[j], 'sure');
   // Only facts that share a word of their subject are held against each other, so many facts take no long time.
   for (const f of all) for (const w of new Set(norm(f.topic).split(' ').filter((x) => x.length > 1))) put(index, w, f);
-  for (const list of index.values()) if (list.length > 1 && list.length <= 60) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (disagree(list[i], list[j])) add(list[i], list[j], 'maybe');
+  for (const list of index.values()) if (list.length > 1 && list.length <= 60) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (once(list[i], list[j]) && disagree(list[i], list[j])) add(list[i], list[j], 'maybe');
   for (const p of said.values()) if (p.by_ai && p.at >= Math.max(byId.get(p.a)?.updated_at ?? Infinity, byId.get(p.b)?.updated_at ?? Infinity) - 1 && byId.has(p.b)) add(byId.get(p.a), byId.get(p.b), 'ai');
   out.pairs = out.pairs.slice(0, 20);
   return { ...out, fresh, n: out.unclear.length + out.pairs.length + out.old.length };

@@ -50,7 +50,7 @@ export function extraRoutes(app, router, { own, row, show, back, text, plan, pla
       return { data: r.data };
     } catch (e) {
       addCost(db, a.id, e.cost || 0, now, true);
-      giveBack(db, a.id, 'answers', now);
+      if (!e.byQuestion) giveBack(db, a.id, 'answers', now);
       if (e.tooLong) return { problem: T('Your facts are too long for the AI to read in one go. Shorten or delete a few first.') };
       app.alerts.ai(e);
       app.log('ai_failed', { account: a.id, error: String(e.message).slice(0, 200) });
