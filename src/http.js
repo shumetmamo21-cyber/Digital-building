@@ -45,7 +45,10 @@ export function cookies(req) {
 // The last addresses in X-Forwarded-For are the ones our own proxies wrote; earlier ones can be made up by the visitor.
 export const clientIp = (req, hops, header) => oneLine(realIp(req, hops, header));
 // One home or phone has billions of new-style addresses, all with the same first half. That half is what tries are counted by.
-function oneLine(ip) {
+function oneLine(raw) {
+  let ip = raw.replace(/^\[(.+)\](?::\d+)?$/, '$1');
+  const old = /^(?:0*:)*:?ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(ip);
+  if (old) ip = `::ffff:${[old[1], old[2]].flatMap((x) => { const n = parseInt(x, 16); return [n >> 8, n & 255]; }).join('.')}`;
   if (!ip.includes(':') || ip.includes('.')) return ip;
   const [a, b] = ip.split('%')[0].split('::'), head = a ? a.split(':') : [], tail = b ? b.split(':') : [];
   const all = [...head, ...(b === undefined ? [] : Array(Math.max(0, 8 - head.length - tail.length)).fill('0')), ...tail];

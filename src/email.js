@@ -26,7 +26,8 @@ export function mailer(app) {
     // A refused address or a wrong key won't get better by itself, but 401 and 403 may once the owner fixes the setting.
     throw Object.assign(new Error(`Email service answered ${res.status} ${detail}`), { final: res.status === 422 || res.status === 400, refused: res.status >= 400 && res.status < 500 && ![408, 409].includes(res.status) });
   }
-  let busy = null, inRow = 0;
+  // `since` is when the service stopped taking mail.
+  let busy = null, inRow = 0, since = 0;
   const work = async () => {
     // With no email service yet, mail waits here and goes out once one is connected.
     if (cfg.provider === 'none') return;
@@ -45,8 +46,9 @@ export function mailer(app) {
         await deliver(m);
         // The text is wiped once sent, since it can hold a sign-in link or a visitor's question.
         db.run("UPDATE outbox SET status='sent', body=NULL, error=NULL, sent_at=? WHERE id=?", app.now(), m.id);
-        // After an outage, what waits goes out now, not at its next turn many hours later. What was clearly refused keeps its own turn.
-        if (inRow >= 3) db.run("UPDATE outbox SET next_at=? WHERE status='waiting' AND attempts>0 AND next_at>? AND error NOT LIKE 'Email service answered 4%'", app.now(), app.now());
+        // After an outage of ten minutes or more, what waits goes out now, not at its next turn many hours later. Once for each outage,
+        // or a service that comes and goes would use up all the tries of a mail within a minute.
+        if (inRow >= 3 && app.now() - since >= 600000) db.run("UPDATE outbox SET next_at=? WHERE status='waiting' AND attempts>0 AND next_at>?", app.now(), app.now());
         inRow = 0; app.alerts?.close('mail_stuck');
         if (m.target_id) app.posts.reminded(m.target_id, true);
       } catch (e) {
@@ -58,6 +60,7 @@ export function mailer(app) {
         // An alert that can't be sent is no reason for another one.
         if (dead && !m.alert) app.alerts?.raise('mail', String(e.message).slice(0, 200));
         // A refused address is one person's mistake. Anything else, five times in a row, is a problem with the email service.
+        if (!e.final && !inRow) since = app.now();
         if (!e.final && ++inRow >= 5) app.alerts?.raise('mail_stuck', String(e.message).slice(0, 200));
         app.log('email_failed', { id: m.id, attempt: n, error: String(e.message).slice(0, 300) });
         // A service that says nothing at all costs 15 seconds each time. After about three, the rest waits for the next round.

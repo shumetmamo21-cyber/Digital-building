@@ -184,7 +184,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (ctx.method !== 'POST' || !(ctx.account || outside) || /^\/(?:login|logout|confirm|reset)/.test(ctx.path) || !/^application\/x-www-form-urlencoded/i.test(ctx.req.headers['content-type'] || '')) return run();
     const sent = ctx.req.sent = await readBody(ctx.req, 400000);
     const who = ctx.account ? ctx.sessionToken : `ip:${ctx.ip}`, key = sha256(`${ctx.url.pathname}${ctx.url.search}\n${sent.toString('latin1')}`), t = now(), old = lastForm.get(who);
-    if (old && old.key === key && Math.abs(t - old.at) < AGAIN) return copyOf(await old.out);
+    if (old && old.key === key && Math.abs(t - old.at) < (ctx.account ? AGAIN : 15000)) return copyOf(await old.out);
     const mine = { key, at: t, out: run() };
     lastForm.delete(who); lastForm.set(who, mine);
     if (lastForm.size > 2000) for (const [k, v] of lastForm) { if (t - v.at < AGAIN && lastForm.size <= 4000) break; lastForm.delete(k); }

@@ -27,7 +27,7 @@ const WORDS = new Map([
   ...list('doze treze catorze quinze dezesseis dezessete dezoito dezenove', 12), ['quarenta', 40], ['sessenta', 60], ['oitenta', 80], ['cento', 100], ...list('duzentos trezentos quatrocentos quinhentos seiscentos setecentos oitocentos novecentos', 2).map(([w, v]) => [w, v * 100]),
   ...list('zwölf dreizehn vierzehn fünfzehn sechzehn siebzehn achtzehn neunzehn', 12), ['vierzig', 40], ['sechzig', 60], ['siebzig', 70], ['achtzig', 80], ['neunzig', 90], ['tausend', 1000],
   ...list('واحد اثنان ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة'), ...['عشر', 'ثلاث', 'أربع', 'خمس', 'ست', 'سبع', 'ثمان', 'تسع'].flatMap((x, i) => [[`${x}ون`, 20 + 10 * i], [`${x}ين`, 20 + 10 * i]]), ['مئة', 100], ['مائة', 100], ['ألف', 1000],
-  ...'million millions millón millones milhão milhões millionen ሚሊዮን ሚልዮን miliyoona مليون'.split(' ').map((w) => [w, 1e6]), ['billion', 1e9], ['lakh', 1e5], ['fourty', 40], ['zero', 0], ["ja'a", 6], ['ja’a', 6],
+  ...'million millions millón millones milhão milhões millionen ሚሊዮን ሚልዮን miliyoona مليون'.split(' ').map((w) => [w, 1e6]), ['billion', 1e9], ['lakh', 1e5], ['fourty', 40], ['zero', 0], ['dozen', 12], ['ደርዘን', 12], ['darzana', 12], ['docena', 12], ['douzaine', 12], ['dúzia', 12], ['dutzend', 12], ['tokkoo', 1], ["ja'a", 6], ['ja’a', 6],
   ['afurtama', 40], ['jaatama', 60], ['torbaatama', 70], ['saddeettama', 80], ['sagaltama', 90], ['kudha', 10],
 ]);
 for (const [i, one] of 'ein zwei drei vier fünf sechs sieben acht neun'.split(' ').entries()) for (const [j, ten] of 'zwanzig dreißig vierzig fünfzig sechzig siebzig achtzig neunzig'.split(' ').entries()) WORDS.set(`${one}und${ten}`, 20 + 10 * j + i + 1);
@@ -123,6 +123,7 @@ export function numbers(text, asFact = false) {
     }
     found.push({ text: tok, any });
   });
+  if (asFact && /(?<!\p{L})(?:half|walakkaa|mitad|moitié|hälfte|metade)(?!\p{L})|ግማሽ|نصف/iu.test(s)) add('half', 'p50');
   const low = s.toLowerCase();
   const words = low.match(/ja['’]a(?!\p{L})|[\p{L}\p{M}]+|[^\s\p{L}\p{M}]/gu)?.filter((w) => w !== '-') || [], said = wordNumbers(words);
   if (asFact) {
@@ -133,6 +134,8 @@ export function numbers(text, asFact = false) {
     const unit = new RegExp(`^${UNIT}(?![\\p{L}\\p{M}])`, 'iu'), percent = new RegExp(`^${PERCENT}`, 'iu');
     for (const x of said) {
       // "One kilo is 900 birr" is another way to say "per kilo". src/meaning.js checks that the facts say per what.
+      // "Mil gracias" and "mille-feuille" are no numbers.
+      if (x.value === 1000 && /^(?:gracias|merci|mercis|feuilles?|grazie|excuses)$/.test(words[x.end + 1] || '')) continue;
       if (x.value === 1 && (EACH.test(words[x.first - 1] || '') || EACH.test(words[x.end + 1] || ''))) continue;
       const next = words.slice(x.end + 1, x.end + 4).filter((w) => !/^[(),:–—"'“”*]$/.test(w)).slice(0, 2).join(' '), text = words.slice(x.first, x.end + 1).join(' ');
       if (x.value >= 10 && !unit.test(next)) add(text, 'n' + x.value);
@@ -145,10 +148,12 @@ export function numbers(text, asFact = false) {
 // A phone number may leave out the shop's own country code. It never gets another one, and no digits in front.
 const samePhone = (fact, said, plus) => fact === said || (said === `251${fact}` && fact.length === 9) || (!plus && said.length >= 8 && fact.endsWith(said) && fact.length - said.length <= 3);
 
-const LINKS = /(?:[a-z][a-z0-9+.-]*:\/+|www\.)[^\s<>"'“”،؛]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.])@\w{3,}|(?<![\w@.-])(?:[\p{L}\p{M}\p{N}-]+\.)+(?:(?:[a-z]{2,24}|[A-Z]{2,24})\b|(?:рф|укр|бел|срб|қаз|مصر|السعودية|امارات|عمان|قطر|中国|한국|भारत)(?!\p{L}))(?:\/[^\s<>"'“”،؛]*)?/giu;
+const LINKS = /(?:[a-z][a-z0-9+.-]*:\/+|www\.)[^\s<>"'“”،؛]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.])@\w{3,}|(?<![\w@.-])(?:[\p{L}\p{M}\p{N}-]+\.)+(?:(?:[a-z]{2,24}|[A-Z]{2,24})\b|(?:рф|укр|бел|срб|қаз|онлайн|москва|рус|бг|сайт|مصر|السعودية|امارات|عمان|قطر|中国|한국|भारत)(?!\p{L}))(?:\/[^\s<>"'“”،؛]*)?/giu;
 const isLink = (x) => {
   if (/^(?:[a-z][a-z0-9+.-]*:\/+|www\.)|@/i.test(x)) return true;
-  if (/\.(?:com|net|org|info|biz|io|co|me|app|shop|store|site|online|xyz|top|pro|dev|link|click|live|club|et|ru|cn)(?:\/|$)/i.test(x)) return true;
+  const parts = x.split('/')[0].split('.');
+  if (parts.length > 1 && parts.every((l) => l.length > 1 && !/^\d+$/.test(l)) && (x.includes('/') || parts.length > 2)) return true;
+  if (/\.(?:bank|page|pw|cc|tv|vip|icu|com|net|org|info|biz|io|co|me|app|shop|store|site|online|xyz|top|pro|dev|link|click|live|club|et|ru|cn)(?:\/|$)/i.test(x)) return true;
   const labels = x.split('/')[0].split('.');
   // "a.m." and "e.g." are not websites, and neither is a missing space after a full stop ("days.We").
   return labels.some((l) => l.length > 1) && !/^[A-Z][a-z]/.test(labels.at(-1)) && !labels.every((l) => /^\d+$/.test(l));
@@ -176,18 +181,21 @@ export function reader(sources, more = []) {
 function cashOf(src) { const s = even(src).replace(/(?<![\d.,:])\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\b\.?|uhr\b)/giu, ' ¦ '), t = readTimes(s).reduceRight((a, x) => `${a.slice(0, x.at)} ¦ ${a.slice(x.end)}`, s); return new Set([...amounts(src).filter((x) => x.kind === 'm').map((x) => x.v), ...numbers(noSpans(t), true).flatMap((n) => [...n.any]).filter((v) => v[0] === 'n').map((v) => Number(v.slice(1)))]); }
 // The word beside the name of some money has to be a number of the facts, or a word that is no number. So "fifty" in any language, "1OO",
 // "a dozen birr" and "7 lakh birr" are stopped, though no list of number words holds them all.
-const PLAIN = new Set("in with by pay pays paid accept accepts take takes use ethiopian and or the per only local cash price prices is are en con y o efectivo aceptamos precios precio em ou de preços preço prix ou bar mit und oder preise preis የኢትዮጵያ ኢትዮጵያ በጥሬ ጥሬ ክፍያ ዋጋ ዋጋው ዋጋዎች itoophiyaa kaffaltii gatiin gatii maallaqa fi dha dhaan dhaani irraa hanga kan ta'a بال أو".split(' '));
+const PLAIN = new Set("no as both not your our yes any some sorry harkaa harkaan callaa callaan ni keenya kaffaltiin itoophiyaa በኢትዮጵያ cbe ሲቢኢ በcbe በሲቢኢ ይቅርታ አዎ የምንቀበለው ብቻ birrii in with by pay pays paid accept accepts take takes use ethiopian and or the per only local cash price prices is are en con y o efectivo aceptamos precios precio em ou de preços preço prix ou bar mit und oder preise preis የኢትዮጵያ ኢትዮጵያ በጥሬ ጥሬ ክፍያ ዋጋ ዋጋው ዋጋዎች itoophiyaa kaffaltii gatiin gatii maallaqa fi dha dhaan dhaani irraa hanga kan ta'a بال أو".split(' '));
 const MONEYS = new RegExp(CURRENCY, 'giu');
 function loose(body, src, cash) {
-  const words = (s) => s.toLowerCase().match(/[\p{L}\p{M}\p{N}'’.,\p{Extended_Pictographic}]+/gu) || [], known = new Set(words(src).map((w) => w.replace(/^[.,]+|[.,]+$/g, ''))), fine = (w) => !w || /^[\u1200-\u135a]{0,4}[\d.,]+$/.test(w) || WORDS.has(w) || PLAIN.has(w) || known.has(w) || new RegExp(`^${CURRENCY}`, 'iu').test(w);
+  const words = (s) => s.toLowerCase().match(/[\p{L}\p{M}\p{N}'’.,\p{Extended_Pictographic}]+/gu) || [], known = new Set(words(src).map((w) => w.replace(/^[.,]+|[.,]+$/g, ''))), fine = (w) => !w || /^(?:[\u1200-\u135a]{0,4}|[بل]ـ?)[\d.,]+$/.test(w) || WORDS.has(w) || PLAIN.has(w) || known.has(w) || new RegExp(`^${CURRENCY}`, 'iu').test(w);
   for (const m of body.matchAll(MONEYS)) {
     const at = m.index, end = at + m[0].length, line = body.slice(body.lastIndexOf('\n', at - 1) + 1, at), stem = /[\u1200-\u135a]*$/.exec(line)[0];
     if (m[0] === 'ብር' && (/^[\u1200-\u135a]/.test(body.slice(end)) || /[ክግ]$/.test(stem))) continue;
     if (stem.length > 1 && !['ባለ', 'እና', 'ስለ', 'በየ', 'ወይም'].includes(stem) && !WORDS.has(stem) && !known.has(`${stem}ብር`)) return m[0];
-    if (stem === 'በ') continue;
+    // "በብር" is "in birr", and "የብር ቀለበት" is a ring of silver.
+    if (stem === 'በ' || (stem === 'የ' && /^\s+[\u1200-\u135a]/.test(body.slice(end)) && !/\d\s*$/.test(line.slice(0, line.length - 1)))) continue;
     const before = words(line.slice(0, line.length - stem.length)).at(-1)?.replace(/^[.,]+|[.,]+$/g, '') || '', after = words(body.slice(end).split('\n')[0])[0]?.replace(/^[.,]+|[.,]+$/g, '') || '';
     // "7 hundred birr": the number in front belongs to the word.
-    if (/^[\d.,]+$/.test(after) || (/^qarshi/i.test(m[0]) && WORDS.has(after))) continue;
+    // A comma, a dot or a bracket in between: the word before belongs to something else.
+    if (!WORDS.has(before) && /[,፣،:;!?።—–(][\s"'“]*$/.test(line.slice(0, line.length - stem.length))) continue;
+    if (/^\d[\d.,]*\p{L}{0,4}$/u.test(after) || (/^qarshi/i.test(m[0]) && WORDS.has(after))) continue;
     if (before && src.toLowerCase().includes((line.slice(line.toLowerCase().lastIndexOf(before)) + m[0]).toLowerCase())) continue;
     if (!fine(before)) return `${before} ${m[0]}`;
     const low = WORDS.get(before), two = words(line.slice(0, line.length - stem.length)).at(-2) || ''; if (low < 10 && !cash.has(low) && !WORDS.has(two)) return `${before} ${m[0]}`;
@@ -196,14 +204,18 @@ function loose(body, src, cash) {
   }
   // "Nine one one two" is a phone number in words.
   for (const r of body.toLowerCase().match(/[\p{L}\p{M}'’]+(?:[\s,-]+[\p{L}\p{M}'’]+){3,}/gu) || []) { let run = ''; for (const w of [...r.split(/[\s,-]+/), '']) { const v = WORDS.get(w); if (v !== undefined && v < 10) { run += v; continue; } if (run.length > 3 && !src.replace(/\D/g, '').includes(run)) return run; run = ''; } }
-  const times = /(?:×|(?<![\p{L}\p{N}])x)\s?\d+(?!\d)|(?:minus|−)\s?\d+/iu.exec(body);
-  return times && !src.toLowerCase().includes(times[0].toLowerCase()) ? times[0] : '';
+  // "40 x 60" is "40×60". A bare "x2" behind a price would double it.
+  const even = (s) => s.toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1x').replace(/[x×]\s*(?=\d)/g, 'x').replace(/minus\s*|−\s*/g, '−'), all = even(src);
+  for (const m of even(body).matchAll(/(?:\d[\d.,]*)?(?<!\p{L})x\d[\d.,]*\d|(?:\d[\d.,]*)?(?<!\p{L})x\d|−\d[\d.,]*/gu)) if (!all.includes(m[0])) return m[0];
+  return '';
 }
 function stands(text, src, have, phones, linkText, cash) {
   let body = fullNumbers(plainDigits(String(text)));
   const marks = (body.match(/^\s*\d{1,2}[.)]\s+/gm) || []).map((x) => parseInt(x, 10));
   if (marks.length > 1 && marks.every((n, i) => n === i + 1)) body = body.replace(/^\s*\d{1,2}[.)]\s+/gm, '');
   for (const l of links(body)) if (!linkText.some((x) => x === l || x.startsWith(l + '/'))) return `link or address not in the facts: ${l}`;
+  // "(555) 010-2030" of "+1 (555) 010-2030", in any way of writing it.
+  body = body.replace(/(?<![\d+][\d\s().-]*)\(?\d[\d\s().-]{5,}\d(?!\d)/g, (x) => { const d = digitsOf(x); return d.length >= 7 && phones.some((p) => p.endsWith(d) && p.length - d.length <= 3) ? ' ¦ ' : x; });
   for (const n of numbers(body.replace(LINKS, (x) => (isLink(x) ? ' ¦ ' : x)))) {
     if ([...n.any].some((v) => have.has(v) || (v.startsWith('tel') && phones.some((p) => samePhone(p, v.slice(3), n.text.includes('+')))))) continue;
     return `number not in the facts: ${n.text}`;

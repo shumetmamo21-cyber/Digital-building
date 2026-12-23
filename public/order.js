@@ -23,7 +23,7 @@
 .tag{display:inline-block;border-radius:10px;padding:3px 10px;font-size:14px;font-weight:650;background:var(--wait)}.tag.confirmed,.tag.done{background:var(--shop)}.tag.cancelled{background:var(--say);color:var(--soft)}
 .req{display:flex;flex-direction:column;gap:8px}.req p{white-space:pre-line;overflow-wrap:anywhere}.req button{align-self:flex-start;min-height:44px;border:1px solid var(--edge);border-radius:14px;background:none;padding:6px 16px;font-weight:600}`;
 
-  window.__shopOrder = ({ shadow, box, hide, el, put, icon, api, base, key, cfg, chat, keep, sent, letters, fill = (s, v) => s.replace('{1}', v) }) => {
+  window.__shopOrder = ({ shadow, box, hide, el, icon, put = (e, ...kids) => { while (e.firstChild) e.removeChild(e.firstChild); e.append(...kids); }, api, base, key, cfg, chat, keep, sent, letters, fill = (s, v) => s.replace('{1}', v) }) => {
     try { const s = new CSSStyleSheet(); s.replaceSync(CSS); shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, s]; } catch { shadow.append(el('style', null, CSS)); }
     let menu = null, idem = '', pan = null, foot = null;
     const picked = new Map(), typed = {};

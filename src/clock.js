@@ -130,6 +130,8 @@ export function readTimes(text, { et = true, strict = false } = {}) {
     x.shut = /(?:clos\p{L}+|until|till|last|hasta|bis|jusqu'à|até|schließ\p{L}+|cerramos|cierra\p{L}*|ferm\p{L}+|fecha\p{L}*)(?:\s+\p{L}+){0,3}\s*$/iu.test(before);
     x.mark = !!(x.ap || seat || oc || x.sa || (x.meal ? !x.bare : x.b) || x.a || (x.sep && x.sep !== '.') || x.mark0 || says); x.says = says;
   }
+  // Looked up once for the whole text, or a long list of numbers would take minutes.
+  let top; const topOpen = () => (top ??= OPEN.test(s.split('\n')[0].slice(0, 2000))), localTime = et && LOCAL_TIME.test(s);
   // "9 to 6 PM", "ከ2 እስከ 11 ሰዓት", and "open 9 to 6": the other end of a range is a time too.
   all.forEach((x, i) => {
     const y = all[i + 1];
@@ -141,8 +143,8 @@ export function readTimes(text, { et = true, strict = false } = {}) {
     if (join === 'a' && !/(?:^|[\s(,;:])(?:de|desde|das?)\s*(?:las\s*)?$/iu.test(s.slice(Math.max(0, x.at - 12), x.at)) && !x.sep && !y.sep && !y.mark0) return;
     if (x.long || y.long) return;
     // "Open 9 to 5" has no sign of a time but the word before it, in the same sentence or in the subject above it.
-    const dots = german && x.sep === '.' && y.sep === '.', hint = OPEN.test(sentence(s, x.at)) || OPEN.test(s.split('\n')[0]) || x.meal || (y.h > 12 && /(?:^|\s)(?:de|das?|von|from)\s*$/iu.test(s.slice(Math.max(0, x.at - 8), x.at)));
-    const say = dots || x.h >= 1 && y.h >= 1 && x.bare && y.bare && !x.mark && (!y.mark || y.word) && ENDS.test(s.slice(y.end)) && !UNIT.test(s.slice(y.end)) && hint;
+    const dots = german && x.sep === '.' && y.sep === '.', hint = OPEN.test(sentence(s.slice(Math.max(0, x.at - 400), x.at + 400), Math.min(x.at, 400))) || topOpen() || x.meal || (y.h > 12 && /(?:^|\s)(?:de|das?|von|from)\s*$/iu.test(s.slice(Math.max(0, x.at - 8), x.at)));
+    const say = dots || x.h >= 1 && y.h >= 1 && x.bare && y.bare && !x.mark && (!y.mark || y.word) && ENDS.test(s.slice(y.end, y.end + 80)) && !UNIT.test(s.slice(y.end, y.end + 80)) && hint;
     if (x.word && !y.mark && !say) return;
     if ((x.mark || (y.mark && (!y.word || say)) || say) && (x.mark || x.bare || x.sep) && (y.mark || y.bare || y.sep)) { x.mark = y.mark = true; x.to = y; y.from = x; if (x.bare !== y.bare) x.maybeLong = y.maybeLong = false; }
     if (y.from !== x) return;
@@ -167,7 +169,7 @@ export function readTimes(text, { et = true, strict = false } = {}) {
     if (!x.b && x.a) taken.add(x);
     const at24 = (x.h % 24) * HOUR + x.min;
     const std = x.exact ? [at24] : x.ap ? [((x.h % 12) + (x.ap === 'p' ? 12 : 0)) * HOUR + x.min] : x.h > 12 || x.h === 0 ? [(x.h % 24) * HOUR + x.min] : [(x.h % 12) * HOUR + x.min, (x.h % 12) * HOUR + x.min + 720];
-    const local = et && !x.ap && LOCAL_TIME.test(s);
+    const local = localTime && !x.ap;
     const eth = x.ap || x.exact || x.std || x.far || x.h > 12 || x.h === 0 ? [] : [(x.h % 12) * HOUR + x.min + 360, ((x.h % 12) * HOUR + x.min + 1080) % DAY];
     const fit = (list) => (part ? list.filter((m) => inPart(m, part, list === std)) : list);
     if (x.ap && x.h > 12) x.ap = '';

@@ -58,7 +58,7 @@ test('a reminder whose email is long gone doesn’t wait for ever', async (t) =>
 test('after an outage of the email service, everything goes out at once, in one email for each shop', async (t) => {
   const s = await startApp({ ai: scriptedAi({ kind: 'unknown' }) }); t.after(s.stop); const o = await s.owner(); await s.mails(); s.clock.t += MINUTE; s.world.email = () => ({ status: 503 });
   for (let i = 0; i < 12; i++) { await s.widget(o.shop(), 'ask', { question: `Do you sell thing number ${i}?` }); s.app.jobs.questionMail(); s.app.mail({ to: `v${i}@example.com`, subject: 'x', body: 'y' }); s.clock.t += 2 * HOUR; await s.app.mailer.flush(); }
-  assert.equal(s.db.get("SELECT count(*) n FROM outbox WHERE to_addr='owner@example.com' AND status='waiting'").n, 1, 'new questions gather while the first email waits');
+  assert.equal(s.db.get("SELECT count(*) n FROM outbox WHERE to_addr='owner@example.com' AND status='waiting'").n <= 8, true, 'new questions gather: one email in three hours at most');
   s.world.email = null; s.app.mail({ to: 'now@example.com', subject: 'x', body: 'y' }); await s.app.mailer.flush(); for (let i = 0; i < 3; i++) await s.app.mailer.flush(); assert.equal(s.db.get("SELECT count(*) n FROM outbox WHERE status='waiting'").n, 0); s.app.jobs.questionMail(); const m = (await s.mails()).filter((x) => x.to[0] === 'owner@example.com').at(-1); assert.match(m.text, /thing number 11/);
 });
 test('a link that has ended is not sent any more', async (t) => {
@@ -91,7 +91,7 @@ test('on a full disk nothing half is saved, the owner hears it in Telegram, and 
 test('a clock that jumps deletes nothing, tells the owner, and holds nothing back', async (t) => {
   const s = await startApp({ ai: scriptedAi({ kind: 'unknown' }) }); t.after(s.stop); const o = await s.owner(), J = s.app.jobs; await s.widget(o.shop(), 'ask', { question: 'Do you sell lamps?' }); J.clock(); assert.equal(s.app.alerts.open().length, 0); const chats = () => s.db.get('SELECT count(*) n FROM chats').n;
   s.clock.t += 400 * DAY; J.clock(); assert.deepEqual(s.app.alerts.open().map((a) => a.kind), ['clock']); J.cleanUp(); assert.equal(chats(), 1, 'a year ahead by mistake'); s.db.run('UPDATE shops SET notified_at=?', s.clock.t); s.db.run("UPDATE outbox SET status='waiting', next_at=?", s.clock.t + HOUR);
-  s.clock.t -= 400 * DAY; J.clock(); J.cleanUp(); assert.equal(chats(), 1); assert.ok(o.shop().notified_at <= s.clock.t); assert.equal(s.db.get('SELECT count(*) n FROM outbox WHERE next_at>?', s.clock.t + 25 * HOUR).n, 0);
+  s.db.run("INSERT INTO events(id,type,status,next_at,created_at) VALUES('e','x','waiting',?,?)", s.clock.t, s.clock.t); s.db.run('UPDATE questions SET created_at=?', s.clock.t); s.clock.t -= 400 * DAY; J.clock(); J.cleanUp(); assert.equal(chats(), 1); assert.ok(o.shop().notified_at <= s.clock.t); assert.equal(s.db.get('SELECT count(*) n FROM outbox WHERE next_at>?', s.clock.t + 25 * HOUR).n, 0); assert.equal(s.db.get('SELECT count(*) n FROM events WHERE next_at>?', s.clock.t + 25 * HOUR).n, 0); assert.equal(s.db.get('SELECT count(*) n FROM questions WHERE created_at>?', s.clock.t).n, 0);
   // Two days later the clock is trusted again, and old chats go as promised. The test clock stands still between, so the count starts new.
   J.seen = null; s.db.run("UPDATE settings SET value=? WHERE name='clock_seen'", String(s.clock.t)); s.clock.t += 3 * DAY; J.clock(); assert.equal(J.unsure(), false); s.db.run('UPDATE chats SET last_at=1'); J.cleanUp(); assert.equal(chats(), 0);
 });
@@ -106,4 +106,14 @@ test('the days of another plan are given once, also when two rounds run at the s
 });
 test('an app that can’t start says why in plain words', () => {
   const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8'); assert.match(src, /start_failed/); assert.match(src, /The disk is full/); assert.equal(typeof openDb, 'function');
+});
+
+test('a copy that does not fit is not begun, and a half one is not left behind', async (t) => {
+  const s = await startApp(); t.after(s.stop); const dir = path.join(s.dir, 'backups'), J = s.app.jobs, parts = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /part/.test(f)) : []);
+  s.app.statfs = () => ({ blocks: 1000, bavail: 10, bsize: 1024 }); assert.throws(() => J.backup(), /no room/); assert.deepEqual(parts(), []); s.app.statfs = () => ({ blocks: 1000, bavail: 500, bsize: 1048576 });
+  const exec = s.db.raw.exec; s.db.raw.exec = (sql) => { if (!/VACUUM/.test(sql)) return exec.call(s.db.raw, sql); fs.writeFileSync(/'(.+)'/.exec(sql)[1], 'half'); throw new Error('database or disk is full'); }; assert.equal(J.dailyBackup(), false); delete s.db.raw.exec; s.db.raw.exec = exec.bind(s.db.raw); assert.deepEqual(parts(), []); assert.ok(J.dailyBackup());
+});
+test('a service that comes and goes doesn’t use up the tries of a mail', async (t) => {
+  const s = await startApp(); t.after(s.stop); await s.owner(); await s.mails(); let n = 0; s.world.email = ({ body }) => ({ status: /^bad/.test(body.to[0]) || n++ % 5 ? 503 : 200 }); for (let i = 0; i < 40; i++) s.app.mail({ to: `${i % 4 ? 'v' : 'bad'}${i}@example.com`, subject: 'x', body: 'y' });
+  for (let i = 0; i < 12; i++) await s.app.mailer.flush(); assert.equal(s.db.get("SELECT count(*) n FROM outbox WHERE status='failed'").n, 0); assert.ok(s.db.get('SELECT max(attempts) n FROM outbox').n <= 2);
 });

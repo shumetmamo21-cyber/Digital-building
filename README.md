@@ -5,7 +5,7 @@ An app for small shops, sold by the month.
 - **Answers:** a chat box for any website, added with one line, and the shop's own Telegram bot. Both answer from the shop's own facts, in the visitor's language. What it doesn't know goes to the shop's owner.
 - **Posts:** a planner that posts to Telegram by itself, and emails a reminder for the other networks.
 
-**The plan:** [PLAN.md](PLAN.md). **Start here:** [LAUNCH.md](LAUNCH.md) has your steps and costs. [PROGRESS.md](PROGRESS.md) says what works, what was tested, and what was not.
+**The plan:** [PLAN.md](PLAN.md). **Start here:** [LAUNCH.md](LAUNCH.md) has your steps and costs. [PROGRESS.md](PROGRESS.md) says what works, what was tested, and what was not. [GROWTH.md](GROWTH.md) says how much this server can carry, and what comes after.
 
 ## Run it on a computer
 

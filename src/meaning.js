@@ -12,7 +12,7 @@ const value = (s) => { const t = s.replace(/[ \u00a0]/g, ''); return Number(/^\d
 
 // What a price is for. "each" may be left out in an answer, the others may not.
 // "Daily" and "nightly" are units too, without a "per" before them.
-const LY = { day: /\b(?:daily|täglich\w*|pro tag|diari[oa]s?|diár\w+|quotidien\w*|journalier\w*)\b|በየቀኑ|يومي/iu, week: /\b(?:weekly|wöchentlich\w*|semanal\w*|semanai\w*|hebdomadaire\w*)\b/iu, month: /\b(?:monthly|mo|monatlich\w*|mensual\w*|mensue\w*|mensal|mensais)\b|በየወሩ|شهري/iu, night: /\bnightly\b/iu, hour: /\b(?:hourly|stündlich\w*|h)\b/iu, kilo: /\bkg\b/iu, person: /\b(?:pp|p\.p\.|each|pro kopf|cada un[oa])\b/iu };
+const LY = { dozen: /\btwelve\b|\b12\b/iu, day: /\b(?:daily|täglich\w*|pro tag|diari[oa]s?|diár\w+|quotidien\w*|journalier\w*)\b|በየቀኑ|يومي/iu, week: /\b(?:weekly|wöchentlich\w*|semanal\w*|semanai\w*|hebdomadaire\w*)\b/iu, month: /\b(?:monthly|mo|monatlich\w*|mensual\w*|mensue\w*|mensal|mensais)\b|በየወሩ|شهري/iu, night: /\bnightly\b/iu, hour: /\b(?:hourly|stündlich\w*|h)\b/iu, kilo: /\bkg\b/iu, person: /\b(?:pp|p\.p\.|each|pro kopf|cada un[oa])\b/iu };
 const UNITS = Object.entries({
   kilo: 'kg|kilos?|kilograms?|kilogramm|ኪሎ|ኪሎግራም|ኪ\\.ግ|kiiloo|kiiloogiraama|quilos?|كيلو', gram: 'grams?|gr|ግራም|giraama|gramos?|grammes?|gramas?|gramm|غرام|جرام',
   pair: 'pairs?|ጥንድ|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: 'met(?:er|re)s?|ሜትር|meetira|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|ሊትር|liitira|litros?|لتر',
@@ -42,7 +42,7 @@ const countRe = COUNTED.map(([k, v]) => [k, re(`(?<![\\p{L}\\p{M}\\d.,])${HOW_MA
 const many = (w) => (/^[\d.,]+$/.test(w) ? Number(w.replace(',', '.')) : NUMBER[w.toLowerCase()] ?? 0.5);
 function countOf(s, x) {
   // Only what stands in the same part of the sentence counts.
-  const cutB = s.slice(0, x.at).split(/[,;.!?()\n፣።]\s|\n|\s(?:and|or|እና|ወይም|fi|y|et|e|und)\s/u).at(-1), cutA = s.slice(x.end).split(/[,;.!?()\n፣።]|\s(?:and|or|እና|ወይም|fi|y|et|e|und)\s/u)[0];
+  const cutB = s.slice(Math.max(0, x.at - 200), x.at).split(/[,;.!?()\n፣።]\s|\n|\s(?:and|or|እና|ወይም|fi|y|et|e|und)\s/u).at(-1), cutA = s.slice(x.end, x.end + 200).split(/[,;.!?()\n፣።]|\s(?:and|or|እና|ወይም|fi|y|et|e|und)\s/u)[0];
   for (const [unit, p] of countRe) for (const t of [cutB, cutA]) { const m = p.exec(t); if (m) return { n: many(m[1] || m[2]), unit }; }
   return null;
 }
@@ -51,7 +51,7 @@ const otherCount = (line, unit) => { const v = UNITS.find(([k]) => k === unit)?.
 
 // How long something takes or lasts. "6 months" is not "6 years", and "14 days" is "2 weeks".
 const SPANS = Object.entries({ min: 'minutes?|mins?|ደቂቃ|ደቂቃዎች|daqiiqaa|minutos?|minuten?', h: "hours?|hrs?|ሰዓታት|ሰአታት|horas?|heures?|stunden?|ساعات?", d: 'days?|ቀን|ቀናት|ቀኖች|guyyaa|días?|dias?|jours?|tage?n?|أيام|يوم', w: 'weeks?|ሳምንት|ሳምንታት|torban|semanas?|semaines?|wochen?|أسابيع|أسبوع', mo: "months?|ወር|ወራት|ወሮች|ji'a|mes(?:es)?|mois|mês|monate?n?|أشهر|شهر", y: 'years?|ዓመት|ዓመታት|አመት|waggaa|años?|anos?|ans?|années?|jahre?n?|سنوات|سنة' });
-const SPAN = new RegExp(`(?<![a-zà-ÿ\\d.,:])(\\d{1,3}|${Object.keys(NUMBER).join('|')})(?:\\s*(?:-|–|to|እስከ|hanga|bis|à|a|or|ou|oder|o|ወይም)\\s*(\\d{1,3}|${Object.keys(NUMBER).join('|')}))?[\\s-]*(?:(?:working|business|የሥራ)\\s+)?(?:${SPANS.map(([k, v]) => `(?<${k}>${v})`).join('|')})(?:tti|itti|ን|ው|ኛ)?${E}`, 'giu'), OM_SPAN = new RegExp(`${W}(?:(?<d>guyyaa)|(?<w>torban)|(?<mo>ji'a)|(?<y>waggaa)|(?<min>daqiiqaa))\\s+(\\d{1,3})(?:\\s*(?:-|hanga)\\s*(\\d{1,3}))?(?![\\d.,:])`, 'giu');
+const SPAN = new RegExp(`(?<![a-zà-ÿ\\d.,:])(\\d{1,3}|${Object.keys(NUMBER).join('|')})(?:\\s*(?:-|–|to|እስከ|hanga|bis|à|a|or|ou|oder|o|ወይም)\\s*(\\d{1,3}|${Object.keys(NUMBER).join('|')}))?[\\s-]*(?:(?:working|business|የሥራ)\\s+)?(?:${SPANS.map(([k, v]) => `(?<${k}>${v})`).join('|')})(?:tti|itti|ን|ው|ኛ)?${E}`, 'giu'), OM_SPAN = new RegExp(`${W}(?:(?<d>guyyaa)|(?<w>torban)|(?<mo>ji'a)|(?<y>waggaa)|(?<min>daqiiqaa))\\s+(\\d{1,3}|tokko|lama|sadii|afur|shan)(?:\\s*(?:-|hanga)\\s*(\\d{1,3}))?(?![\\d,:]|\\.\\d|[\\p{L}\\p{M}])`, 'giu');
 export function spans(text) {
   const s = even(text), out = [], add = (n, unit) => { if (n) out.push(`${many(n)}${unit}`); };
   for (const m of s.matchAll(SPAN)) { const u = Object.keys(m.groups).find((k) => m.groups[k]); add(m[1], u); add(m[2], u); }
@@ -64,7 +64,8 @@ export const sameSpans = (list) => list.flatMap((x) => { const [, n, u] = /^([\d
 // "2 weeks" for a fact that says 14 days is right, so it is taken out before the numbers are compared.
 export function dropSame(text, facts) {
   const have = sameSpans(spans(facts)); if (!have.length) return text;
-  return String(text).replace(SPAN, (all) => { const list = spans(all); return list.length && list.every((x) => have.includes(x)) ? ' ¦ ' : all; });
+  const drop = (all) => { const list = spans(all); return list.length && list.every((x) => have.includes(x)) ? ' ¦ ' : all; };
+  return String(text).replace(SPAN, drop).replace(OM_SPAN, drop);
 }
 export const noSpans = (s) => s.replace(SPAN, ' ¦ ').replace(OM_SPAN, ' ¦ ');
 function wrongSpan(text, sources) {
@@ -109,7 +110,10 @@ const shared = (a, b) => { const y = new Set(stems(b)); return stems(a).filter((
 const unitIn = (s, k) => LY[k]?.test(s) || new RegExp(`(?:${UNITS.find(([x]) => x === k)[1]})`, 'iu').test(s);
 
 // Returns '' when each amount in the answer is meant as the facts mean it, or what is wrong.
-export function misread(answer, sources) {
+// "2 x 3 metres" is a size, and no price for each metre.
+const AREA = /\d[\d.,]*\s*[x×]\s*\d[\d.,]*(?:\s*[x×]\s*\d[\d.,]*)?(?:\s*(?:cm|mm|m|met(?:er|re)s?|metros?|mètres?|meetira|ሜትር|ሳ\.?ሜ|ሴ\.?ሜ|inch(?:es)?|feet|ft)(?!\p{L}))?/giu, noArea = (s) => s.replace(AREA, ' ¦ ');
+export function misread(answer0, sources0) {
+  const answer = noArea(answer0), sources = sources0.map(noArea);
   const facts = sources.flatMap((s) => amounts(s)), said = amounts(answer), text = even(answer);
   const span = wrongSpan(answer, sources); if (span) return span;
   if (!facts.length) return '';

@@ -17,7 +17,7 @@ export function jobs(app) {
       const now = app.now();
       for (const s of db.all(`SELECT s.*, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_questions=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND a.paused_at IS NULL AND s.notified_at<=?
         AND EXISTS(SELECT 1 FROM questions q WHERE q.shop_id=s.id AND q.status='open' AND q.created_at>s.notified_at)
-        AND NOT EXISTS(SELECT 1 FROM outbox o WHERE o.to_addr=a.email AND o.status='waiting' AND o.attempts>0)`, now - HOUR)) {
+        AND NOT EXISTS(SELECT 1 FROM outbox o WHERE o.to_addr=a.email AND o.status='waiting' AND o.attempts>0 AND o.created_at>?)`, now - HOUR, now - 3 * HOUR)) {
         const all = db.all("SELECT body, reason FROM questions WHERE shop_id=? AND status='open' AND created_at>? ORDER BY id", s.id, s.notified_at), fresh = all.slice(0, 10);
         // The mark that it was sent, and the email itself, are saved together.
         db.tx(() => {
@@ -80,7 +80,10 @@ export function jobs(app) {
       fs.mkdirSync(dir, { recursive: true });
       const tmp = `${file}.part`;
       fs.rmSync(tmp, { force: true });
-      db.raw.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+      // A copy that doesn't fit would fill the disk to the last byte, and then no question or order could be saved.
+      const need = Number(db.get('SELECT page_count*page_size n FROM pragma_page_count(), pragma_page_size()').n), left = self.left();
+      if (left !== null && left < need * 1.1) throw new Error(`There is no room for the copy. It needs ${Math.ceil(need / 1048576)} MB.`);
+      try { db.raw.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`); } catch (e) { for (const x of [tmp, `${tmp}-journal`]) fs.rmSync(x, { force: true }); throw e; }
       fs.renameSync(tmp, file);
       db.run("INSERT INTO settings(name,value) VALUES('last_backup',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", String(app.now()));
       // With a clock that is behind, today's copy has the oldest name. It is never the one to go.
@@ -94,6 +97,7 @@ export function jobs(app) {
     },
     // How full the disk is, from 0 to 1.
     disk() { try { const d = (app.statfs || fs.statfsSync)(config.dataDir); return d.blocks ? 1 - d.bavail / d.blocks : 0; } catch { return 0; } },
+    left() { try { const d = (app.statfs || fs.statfsSync)(config.dataDir); return d.bsize ? d.bavail * d.bsize : null; } catch { return null; } },
     full: () => self.disk() >= 0.9,
     room() {
       const used = self.disk();
@@ -102,6 +106,7 @@ export function jobs(app) {
       if (used < 0.8 || used >= 0.9) app.alerts.close('disk80');
       // Two copies stay in any case. The older ones make room.
       const dir = path.join(config.dataDir, 'backups');
+      if (used >= 0.9 && fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter((x) => /\.part/.test(x))) fs.rmSync(path.join(dir, f), { force: true });
       if (used >= 0.9 && fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter((x) => /^app-\d{4}-\d\d-\d\d\.db$/.test(x)).sort().slice(0, -2)) fs.rmSync(path.join(dir, f), { force: true });
     },
 
@@ -131,6 +136,8 @@ export function jobs(app) {
         db.run('UPDATE alerts SET mailed_at=NULL WHERE mailed_at>?', now);
         db.run('UPDATE alerts SET told_at=NULL WHERE told_at>?', now);
         db.run('UPDATE credits SET next_at=? WHERE next_at>?', now, now + 2 * HOUR);
+        for (const t of ['events', 'bot_out', 'brought']) db.run(`UPDATE ${t} SET next_at=? WHERE next_at>?`, now, far);
+        db.run('UPDATE questions SET created_at=? WHERE created_at>?', now, now);
       });
     },
     // Nothing old is deleted in the two days after the clock jumped. That is time to look at it.

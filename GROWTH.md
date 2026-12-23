@@ -18,13 +18,15 @@ No errors in any of them, and other pages of the app still opened within 0.1 sec
 
 **A full database** (`node scripts/big.js`): 500 shops with 120 facts each, and 1,002,000 messages. The file is 153 MB. Each page of an owner and of Admin opens within 11 thousandths of a second. The daily backup takes 0.3 seconds, and every other job less than 0.1.
 
+The same with 2,000 shops and 4,008,000 messages: a file of 619 MB. The pages of an owner open within 15 thousandths of a second, Admin within 53. The app stands still for 2.2 seconds during the daily backup and for 0.7 seconds during the daily clean-up.
+
 ## The safe limits
 
 | What | Safe up to | What happens beyond it |
 |---|---|---|
 | People who ask in the same half minute | 200 | From about 300 on, some questions go to the shop's owner instead of being answered |
-| Shops | 500 | Nothing breaks. More was not measured |
-| Messages of the last 90 days | 1,000,000 | The same. Older chats are deleted after 90 days by themselves |
+| Shops | 500 | At 2,000 the app is still quick. It then stands still for about 2 seconds once a day |
+| Messages of the last 90 days | 1,000,000 | The same with 4 million. Older chats are deleted after 90 days by themselves |
 | Memory | 512 MB | With less than that, the server could stop while 200 people ask |
 | Disk | 80% full | You get an alert at 80% and again at 90% |
 | Emails with Resend's free plan | 100 a day | Mail waits for the next day, and you get an alert |
@@ -53,9 +55,9 @@ The app watches the first three by itself and tells you. Look at the others once
 **5. The few seconds without the app at each update bother paying shops.** With a disk of its own, Railway stops the old version before it starts the new one.
 - Cost: nothing. Steps: put updates on main at night in Addis Ababa. That is enough for a long time.
 
-**6. More than about 2,000 paying shops, or 5 million messages in 90 days, or one server in one place is too little.** Only then does the app need another database (PostgreSQL) and a second server. Railway can't give one disk to two servers, so both steps come together.
+**6. More than about 2,000 paying shops, or 4 million messages in 90 days, or one server in one place is too little.** Only then does the app need another database (PostgreSQL) and a second server. Railway can't give one disk to two servers, so both steps come together.
 - Cost, as an estimate: on Railway roughly $30 to $80 a month for the database and two servers, and about three to four weeks of work, because every place that reads or writes data has to change. At 2,000 shops that pay $19, that is less than 1% of the income.
-- Steps: run the size test again with 2,000 shops and look which page gets slow first. Often one index solves it for another year. If not: write the same tests against PostgreSQL, change the data part, move a copy, compare every count, run both for a week, then switch on a quiet night. The daily limits and the line of waiting questions, which live in the memory of one server today, move into the database too.
+- Steps: run the size test again with twice as many shops and look which page gets slow first. Often one index solves it for another year. If not: write the same tests against PostgreSQL, change the data part, move a copy, compare every count, run both for a week, then switch on a quiet night. The daily limits and the line of waiting questions, which live in the memory of one server today, move into the database too.
 
 **What not to do before that:** no second server, no other database, no extra services. Each of them costs money each month and can break, and none of them is needed below these numbers.
 

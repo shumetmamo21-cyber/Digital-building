@@ -16,6 +16,22 @@ Last updated: 23 December 2026
 - **Payments:** three monthly plans, change, cancel, failed payment, late or forged payment messages. You can also give a shop a free plan.
 - **Safety:** customers can't see each other's data, limits for each visitor and shop, a daily AI cost limit, tricked or wrong AI answers are stopped.
 
+## Stage 7: strong and safe
+
+- **Attacked in three ways,** by AI and not by people. (1) Accounts, data of other shops, orders and payments: everything held but one small hole. (2) The AI, the website reader, the Telegram bot and the chat's addresses: 13 points. (3) Broken on purpose: 13 points. Each one is closed, and each has a test, except one that is a choice and stands below.
+- **The answer checks are stricter.** They now also stop prices written as words in eight languages, look-alike letters and invisible signs, links that hide ("evil dot com"), foreign country codes in front of the shop's number, a time of day said as a price, and promises that no fact speaks of: free, a discount, money back, a guarantee, paying later. An answer that asks for a card number or a code is stopped too. So is "we are open on Sunday" when the facts say closed.
+- **No right answer was lost for that.** 659 right answers in eight languages were run through the checks. All get through but three, which go to the owner on purpose.
+- **Pressing twice** gives the same answer twice, and nothing is posted, saved, paid or emailed twice.
+- **Without internet,** a planned post keeps trying for six hours. After an email outage, everything goes out at once.
+- **A disk that fills up** is told at 80% and 90%, and the app makes room by itself. On a full disk nothing half is saved.
+- **A wrong clock** deletes nothing. For two days after a jump, the app keeps everything old, and tells you.
+- **Phones from before 2020** can open the chat again. Before, it did not start there. This was checked by reading the code for words they don't know, not on such a phone.
+- **200 people at once, and 1 million messages:** see GROWTH.md, with the safe limits and the growth plan.
+- **Going back to the last version** was tried again: the version of Stage 6 ran on the data of this one, every page opened, and nothing was lost on the way forward again. A daily backup was started as a new app with everything in it.
+- **A choice:** ten wrong passwords in 15 minutes lock an address for everybody, also for its owner, who can still use "Forgot the password". That stays, because it also stops a guesser who comes from many places.
+
+What only the second AI check can catch, because plain code can't know it: the price of one product said for another, and a promise in words that no list holds.
+
 ## Stage 6: business
 
 - **Plans that are paid another way.** On Admin, open an account and write down the plan, 1 to 12 months, the amount, the currency and a note. It counts at once and ends by itself. The customer hears 7 days and 1 day before the end, and at the end.
@@ -123,10 +139,10 @@ Last updated: 23 December 2026
 
 ## Test results
 
-- Automatic tests: 310 of 310 pass.
-- Browser checks: 42 of 42 pass on GitHub: thirteen journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
+- Automatic tests: 383 of 383 pass.
+- Browser checks: all pass on GitHub: fourteen journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
 - The container builds, starts, is set up and restarts on GitHub.
-- Ten strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20, then 9 groups, then 27, then 25 problems. They were done by AI, not by people. All are fixed except one, which stands under "Later" in PLAN.md.
+- Ten strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20, then 9 groups, then 27, then 25, then 23, then 13 problems, and three attacks found 27 more. They were done by AI, not by people. All are fixed except two, which stand above and under "Later" in PLAN.md.
 - The data of the older version was opened with this one, and nothing was lost. The older version was also started once by hand on the newer data, and it ran.
 - A restore from an outside copy brought back every account, shop, fact, post and photo on an empty server. The storage was a stand-in that checks each signature.
 - The pictures of each screen were looked through. The newest ones are on the `pictures` branch.
@@ -152,4 +168,4 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Next
 
-See the checklist in [PLAN.md](PLAN.md). Stage 6 is next. Beside it, the live track waits for the owner's own accounts.
+See the checklist in [PLAN.md](PLAN.md). Stage 8, the last check, is next. Beside it, the live track waits for the owner's own accounts.

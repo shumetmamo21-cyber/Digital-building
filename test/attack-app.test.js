@@ -60,7 +60,7 @@ test('mail from a shop that only tries the app out carries no link, however it i
 });
 
 test('new-style addresses count as one per home, and mail to one address is limited from everywhere together', async (t) => {
-  const ip = (a) => clientIp({ headers: { 'x-forwarded-for': a }, socket: {} }, 1, ''); assert.equal(ip('2001:db8:1:2::5'), ip('2001:db8:1:2:ffff::9')); assert.notEqual(ip('2001:db8:1:2::5'), ip('2001:db8:1:3::5')); assert.equal(ip('::1'), '0:0:0:0::/64'); assert.equal(ip('5.6.7.8'), '5.6.7.8'); assert.equal(ip('::ffff:5.6.7.8'), '::ffff:5.6.7.8');
+  const ip = (a) => clientIp({ headers: { 'x-forwarded-for': a }, socket: {} }, 1, ''); assert.equal(ip('2001:db8:1:2::5'), ip('2001:db8:1:2:ffff::9')); assert.notEqual(ip('2001:db8:1:2::5'), ip('2001:db8:1:3::5')); assert.equal(ip('::1'), '0:0:0:0::/64'); assert.equal(ip('5.6.7.8'), '5.6.7.8'); assert.equal(ip('::ffff:5.6.7.8'), '::ffff:5.6.7.8'); assert.equal(ip('::ffff:506:708'), '::ffff:5.6.7.8'); assert.equal(ip('[2001:db8:1:2::5]:443'), ip('2001:db8:1:2::5'));
   const s = await startApp({ env: { TRUST_PROXY_HOPS: '1' } }); t.after(s.stop); for (let i = 0; i < 14; i++) await s.browser().post('/signup', { email: 'victim@example.com', password: `correct horse ${i} battery`, agree: 'yes' }, { 'x-forwarded-for': `5.5.5.${i}` });
   assert.equal((await s.mails()).filter((m) => m.to[0] === 'victim@example.com').length, 10);
 });

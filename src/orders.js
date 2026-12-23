@@ -184,7 +184,7 @@ export function orders(app) {
       const now = app.now();
       for (const s of db.all(`SELECT s.id, s.name, s.timezone, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE a.paused_at IS NULL AND a.verified_at IS NOT NULL
         AND EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at IS NULL AND status='new') AND NOT EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at>?)
-        AND NOT EXISTS(SELECT 1 FROM outbox o WHERE o.to_addr=a.email AND o.status='waiting' AND o.attempts>0)`, now - 5 * 60000)) db.tx(() => {
+        AND NOT EXISTS(SELECT 1 FROM outbox o WHERE o.to_addr=a.email AND o.status='waiting' AND o.attempts>0 AND o.created_at>?)`, now - 5 * 60000, now - 3600000)) db.tx(() => {
         const all = db.all("SELECT * FROM orders WHERE shop_id=? AND mailed_at IS NULL AND status='new' ORDER BY id", s.id);
         db.run('UPDATE orders SET mailed_at=? WHERE shop_id=? AND mailed_at IS NULL', now, s.id);
         withLang(s.lang, () => app.mail({

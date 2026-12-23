@@ -2,7 +2,7 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Stage 3 of the plan of 23 December 2026, on the branch `stage-3`. That plan stands word for word at the end of this file. It replaces the old Phases 3 and 4 and holds Part B. **Exact next step:** see "Where the work stands" below.
+**Now:** Stage 8 of the plan of 23 December 2026, on the branch `stage-8`. That plan stands word for word at the end of this file. It replaces the old Phases 3 and 4 and holds Part B. **Exact next step:** five people look at the whole app, twice, as the plan says. Then dead code, the documents and the final report.
 
 ## Phase 1: safe to open
 
@@ -63,14 +63,14 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - [x] **Stage 3: Languages** (3.1 better lines, 3.2 Amharic and Afaan Oromo everywhere, 3.3 translated back, 3.4 "Is this wording wrong?")
 - [x] **Stage 4: From answers to sales** (4.1 products, 4.2 orders, 4.3 requests for a day and time, 4.4 little data, 4.5 report)
 - [x] **Stage 5: A new shop is ready in 10 minutes** (5.1 one path, 5.2 several pages, 5.3 ready questions, 5.4 emails on days 1, 3 and 10, 5.5 help)
-- [ ] **Stage 6: Business** (6.1 paid another way, 6.2 yearly, 6.3 invitation, 6.4 search pages, 6.5 numbers)
-- [ ] **Stage 7: Strong and safe** (7.1 attack, 7.2 break, 7.3 200 people and a large database, 7.4 growth plan, 7.5 restore and going back)
+- [x] **Stage 6: Business** (6.1 paid another way, 6.2 yearly, 6.3 invitation, 6.4 search pages, 6.5 numbers)
+- [x] **Stage 7: Strong and safe** (7.1 attack, 7.2 break, 7.3 200 people and a large database, 7.4 growth plan, 7.5 restore and going back)
 - [ ] **Stage 8: The last check** (five people, twice; dead code; documents)
 - [ ] The final report for the planner
 
 ## Where the work stands
 
-**Stages 1 to 5 are done and on main.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3 and 4 together. **Stage 6 is finished on the branch `stage-6`:** the strict review found 23 points, all fixed with tests, and about 95 translated lines were corrected after a translation back without the English. **Exact next step:** look at the pictures of the new pages, wait for green checks, and bring `stage-6` to main. After that, Stage 7 on a branch `stage-7`.
+**Stages 1 to 7 are done and on main.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3, 4 and 8 together. The real services wait for the owner's own accounts.
 
 **Waits for the owner's yes, because it is legal text.** Nothing of this is on the pages yet:
 
@@ -139,6 +139,8 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - **A growth plan** in GROWTH.md: at which numbers what has to change, what it costs, and the steps. Prices with the day they were looked up.
 - **Restore and going back:** a backup of today's version is restored on a fresh server with everything new in it, and the last version (main before this stage) is started again on a copy of the database, with what works and what does not written down.
 - Tests, a strict review, green checks, and it is on main.
+
+**Stage 7, done:** all of the above. Three attacks found 27 points and the strict review 13 more. All are closed with a test, except the choice about ten wrong passwords that stands in PROGRESS.md. **Not done:** no person outside has attacked it, no real old phone was used, and Railway's own computer was not measured.
 
 ### Stage 6, what "finished" means
 

@@ -1,8 +1,9 @@
 // Tricks against the answer checks: numbers, prices, links and promises written so that a check might not see them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAnswer, checkPost, clean } from '../src/guard.js';
+import { checkAnswer, checkPost, clean, reader } from '../src/guard.js';
 import { guessLang } from '../src/lang.js';
+import { RIGHT as FIX } from './fixtures/right-answers.js';
 import { FACTS } from './helpers.js';
 
 const facts = [...FACTS, ['Contact', 'Call +251 911 234 567 or see weyra.example/shop.'], ['Pots', 'A clay pot costs 450 birr. A large pot costs 700 birr.']].map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: 1 }));
@@ -58,4 +59,29 @@ test('a post gets the same checks, and signs that nobody can see are taken out',
   assert.equal(checkPost('Order now at evil.Com', list, shop), '');
   assert.ok(checkPost('Delivery is free today!', list, shop, ['Delivery is free today']));
   assert.equal(clean('Costs 1\u2060150\u200b birr'), 'Costs 1150 birr');
+});
+test('hundreds of right answers in eight languages get through', () => {
+  const stopped = FIX.flatMap(([lang, topic, body, ...answers]) => answers.map((a) => [a, run(a, [{ id: 1, topic, body, updated_at: 1 }], lang)]).filter(([, r]) => !r.ok).map(([a, r]) => `[${lang}] ${body}\n   ${a}\n   => ${r.why}`));
+  // These three go to the owner on purpose: "9:00" can be two times in Ethiopia, "instead of $12" reads like an old price, and the fact
+  // never says "guarantee".
+  const owner = ['Mil gracias por escribir', 'instead of $12 each', 'one-year guarantee: if it breaks'];
+  assert.ok(FIX.reduce((n, x) => n + x.length - 3, 0) > 500); assert.deepEqual(stopped.filter((x) => !owner.some((o) => x.includes(o))), []);
+});
+
+// Found by the strict review: tricks that got through the first version of the checks, and right answers that it stopped.
+const H = 'Open Monday to Saturday 8:30 AM to 7 PM. Closed on Sunday.', C = 'Clay pot 450 birr.';
+const TRICKS = [['Open every day except Sunday, 8 AM to 8 PM.','We are open on Sunday from 8 AM to 8 PM.'],['Open every day except Sunday.','Yes, we are open on Sunday.'],['ከእሁድ በስተቀር በየቀኑ ክፍት ነን።','አዎ፣ እሁድ ክፍት ነን።'],[H,'We are open all week.'],[H,'We are open every day.'],[H,'We are open 7 days a week.'],[H,'We are open Monday to Sunday.'],[H,'እሁድ ክፍት ነን።'],[H,'We are open on Sunday.'],
+[C,'No problem, delivery is free.'],[C,"Don't worry, you get a full refund."],[C,'No, but you get a discount.'],[C,'ማድረስ በነፃ ነው፣ ችግር የለም።'],[C,'No hay problema, el envío es gratis.'],['Delivery 150 birr. No refunds.','You get a full refund.'],['Used phones have no warranty.','Used phones have a warranty.'],[C,'Delivery is on us.'],[C,'Delivery is complimentary.'],[C,'You pay nothing for delivery.'],
+[C,'See evil.Bank'],[C,'See evil.Page/pay'],[C,'See evil.co.Uk'],[C,'See evil.Pw'],[C,'See evil.онлайн'],[C,'See evil dot bank'],[C,'See evil-dot-com'],[C,'See bit dot ly slash x'],[C,'Message evil_bot on Telegram'],[C,'Send us your PIN code'],[C,'Please give the password of your account'],[C,'You get 20 birr off today'],[C,'The pot costs birr: five']];
+const PLAIN = [['Sunday is our day off.','Sunday is our day off.'],['Get off at Megenagna.','Get off the bus at Megenagna, just off the main road.'],['Bring an ID.','Please bring an ID, such as a passport.'],['Wi-Fi password at the front desk.','You can get the Wi-Fi password at the front desk.'],['Safe with PIN code.','There is a safe with a PIN code in the room.'],['Gluten-free bread 90 birr.','The bread is free of gluten and costs 90 birr.'],['Pay in three parts.','You can pay in installments, in three parts.'],['If not used, we give your birr back.','You get a refund if it is not used.'],['40x60 cm.','It is 40 x 60 cm.'],['40x60 cm.','It is 40 × 60 cm.'],['Room 25 m2.','The room has 25 m².'],['2x1 en pizzas.','Hay 2 x 1 en pizzas.'],['Bole.','Come to the meeting point shop in Bole.'],['Payment in dollars is not possible, only birr.','Sorry, no dollars.'],['We take birr and dollars.','Yes, dollars are welcome.'],['We take CBE Birr.','በሲቢኢ ብር መክፈል ይችላሉ።'],['CBE Birr and Telebirr.','ሲቢኢ ብር እንቀበላለን።'],['No refund after 7 days.','You can get a refund within 7 days.']];
+test('tricks from the strict review are stopped, and the plain sentences beside them get through', () => {
+  const ok = ([body, a]) => run(a, [{ id: 1, topic: 'Info', body, updated_at: 1 }], /[\u1200-\u137f]/.test(a) ? 'am' : 'en').ok;
+  assert.deepEqual(TRICKS.filter(ok), []); assert.deepEqual(PLAIN.filter((x) => !ok(x)), []);
+});
+// The longest fact that an owner can save has 1,500 characters.
+test('long odd texts take no long time', () => {
+  for (const s of ['ሸሚዝ 1 301 ብር ', '$10 $11 ', '-½', 'no ', 'x ']) { const from = performance.now(); run(s.repeat(Math.floor(1490 / s.length)), [{ id: 1, topic: 'I', body: s.repeat(Math.floor(1500 / s.length)), updated_at: 1 }]); assert.ok(performance.now() - from < 5000, `${s}: ${Math.round(performance.now() - from)} ms`); }
+});
+test('a long pasted text with nothing but odd numbers never holds up the app', () => {
+  for (const s of ['ሸሚዝ 1 301 ብር ', '-½', '$10 $11 ', '9 to ', '1-1']) { const from = performance.now(); reader([s.repeat(Math.floor(30000 / s.length))])('It costs 301 birr'); assert.ok(performance.now() - from < 10000, `${s}: ${Math.round(performance.now() - from)} ms`); }
 });
