@@ -140,7 +140,7 @@ code{font:.93em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wr
 .days div{background:var(--card);border-radius:10px;padding:8px 2px;text-align:center;font-size:13.5px;line-height:1.25;min-height:74px}
 .days b{display:block;font-size:20px}.days .has{background:var(--blue);color:#fff}
 .photo{max-width:220px;max-height:220px;border-radius:12px;display:block;margin:8px 0}
-.scroll{overflow-x:auto;margin-bottom:26px}
+.scroll{position:relative;overflow-x:auto;margin-bottom:26px}
 table{border-collapse:collapse;width:100%;font-size:15.5px}th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--soft);font-weight:600}
 details{margin-bottom:14px}summary{cursor:pointer;font-weight:650;padding:9px 0}
 .solo{height:100dvh;display:flex;flex-direction:column}

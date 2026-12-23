@@ -163,7 +163,7 @@ test('the app’s owner sets everything up in the browser, on a new server', asy
   await page.goto(s.base + '/');
   await expect(page.getByRole('heading', { name: 'Your new app is running' })).toBeVisible();
   await accessible(page, 'setup'); await fits(page, 'setup'); await shot(page, 'setup');
-  await page.getByLabel('Setup code').fill('my-own-code');
+  await page.locator('#code').fill('my-own-code');
   await page.getByLabel('Your email address').fill('me@example.com');
   await page.getByLabel('Choose a password').fill(PW);
   await page.getByRole('button', { name: 'Start' }).click();
