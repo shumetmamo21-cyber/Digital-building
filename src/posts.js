@@ -42,7 +42,8 @@ export function planner(app) {
     // The weekday and time the owner chose, even when this round went out later than planned.
     const slot = p.repeat_at || slotOf(p.due_at, p.timezone);
     let due = nextWeekly(slot, p.due_at, p.timezone);
-    for (let n = 0; due && due <= app.now() && n < 60; n++) due = nextWeekly(slot, due, p.timezone);
+    // Never twice within a day or so, such as after the shop's time zone was changed.
+    for (let n = 0; due && (due <= app.now() || due - p.due_at < 30 * 3600000) && n < 60; n++) due = nextWeekly(slot, due, p.timezone);
     const places = db.all('SELECT t.channel_id id FROM targets t JOIN channels c ON c.id=t.channel_id WHERE t.post_id=? AND c.removed_at IS NULL', postId);
     if (!places.length || !due || due <= app.now()) return;
     const id = Number(db.run("INSERT INTO posts(shop_id,body,photo,status,due_at,repeats,repeat_at,created_at,updated_at) VALUES(?,?,?,'planned',?,'week',?,?,?)", p.shop_id, p.body, p.photo, due, slot, app.now(), app.now()).lastInsertRowid);

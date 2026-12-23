@@ -68,32 +68,35 @@ export function billing(app) {
     // Creates the three plans and the webhook in the owner's Polar account. Safe to press twice.
     async setUp() {
       if (!config.polar.token) throw new HttpError(422, 'Connect Polar first.');
-      return (async () => {
-        // Each plan that should exist is looked up with this token. That also proves the token works, and that it is the same Polar account.
-        for (const k of PAID) {
-          const id = products()[k];
-          if (!id || await api('GET', `/v1/products/${encodeURIComponent(id)}`, undefined, true)) continue;
-          if (config.polar.products[k]) throw new Error(`This Polar account has no product ${id}, which your server's settings name for ${PLANS[k].name}.`);
-          // Another Polar account: its plans and its messages are set up from the start.
-          db.run('DELETE FROM settings WHERE name IN (?,?,?)', `polar_${scope()}_${k}`, `polar_${scope()}_webhook`, `polar_${scope()}_webhook_id`);
-        }
-        for (const k of PAID) {
-          if (products()[k]) continue;
-          const p = await api('POST', '/v1/products/', {
-            name: `${config.appName} ${PLANS[k].name}`, recurring_interval: 'month',
-            description: `${PLANS[k].answers.toLocaleString('en-US')} AI answers and ${PLANS[k].posts.toLocaleString('en-US')} posts a month, for ${PLANS[k].shops} website${PLANS[k].shops > 1 ? 's' : ''}.`,
-            prices: [{ amount_type: 'fixed', price_amount: PLANS[k].price * 100, price_currency: 'usd' }], metadata: { plan: k },
-          });
-          put(`polar_${scope()}_${k}`, p.id);
-        }
-        remember();
-        if (!secret()) {
-          const w = await api('POST', '/v1/webhooks/endpoints', { url: `${config.baseUrl}/webhooks/polar`, name: config.appName, format: 'raw', events: EVENTS, api_version: VERSION });
-          if (!w.secret) throw new Error('Polar returned no webhook secret');
-          put(`polar_${scope()}_webhook`, encrypt(config.secret, w.secret));
-          if (w.id) put(`polar_${scope()}_webhook_id`, w.id);
-        }
-      })();
+      // Each plan that should exist is looked up with this token. That also proves the token works, and that it is the same Polar account.
+      const gone = [];
+      for (const k of PAID) if (products()[k] && !(await api('GET', `/v1/products/${encodeURIComponent(products()[k])}`, undefined, true))) {
+        if (config.polar.products[k]) throw new Error(`This Polar account has no product ${products()[k]}, which your server's settings name for ${PLANS[k].name}.`);
+        gone.push(k);
+      }
+      // Another Polar account. The plans of people who pay through the old one would end here, while it still charges them.
+      if (gone.length && db.get("SELECT 1 FROM accounts WHERE plan_status!='none'")) throw new HttpError(422, 'This token belongs to another Polar account, and you have customers who pay through the one you use now. Keep using that one, or end their plans in Polar first.');
+      const make = async (k) => (await api('POST', '/v1/products/', {
+        name: `${config.appName} ${PLANS[k].name}`, recurring_interval: 'month',
+        description: `${PLANS[k].answers.toLocaleString('en-US')} AI answers and ${PLANS[k].posts.toLocaleString('en-US')} posts a month, for ${PLANS[k].shops} shop${PLANS[k].shops > 1 ? 's' : ''}.`,
+        prices: [{ amount_type: 'fixed', price_amount: PLANS[k].price * 100, price_currency: 'usd' }], metadata: { plan: k },
+      })).id;
+      const listen = async () => {
+        const w = await api('POST', '/v1/webhooks/endpoints', { url: `${config.baseUrl}/webhooks/polar`, name: config.appName, format: 'raw', events: EVENTS, api_version: VERSION });
+        if (!w.secret) throw new Error('Polar returned no webhook secret');
+        return () => { put(`polar_${scope()}_webhook`, encrypt(config.secret, w.secret)); if (w.id) put(`polar_${scope()}_webhook_id`, w.id); };
+      };
+      if (gone.length) {
+        // The old connection stays as it is until everything in the new account is made.
+        const ids = {};
+        for (const k of gone) ids[k] = await make(k);
+        const save = await listen();
+        db.tx(() => { for (const k of gone) put(`polar_${scope()}_${k}`, ids[k]); save(); });
+      }
+      // The first time, each part is kept as soon as it is made, so pressing again after a problem makes nothing twice.
+      for (const k of PAID) if (!products()[k]) put(`polar_${scope()}_${k}`, await make(k));
+      if (!secret()) (await listen())();
+      remember();
     },
     // After the app moves to a new web address, Polar sends its messages there. The old address keeps working for as long as it leads here.
     async moved() {

@@ -46,7 +46,7 @@ const HIDDEN = new Set(['script', 'style', 'noscript', 'svg', 'template', 'ifram
 const NEW_LINE = new Set('p div br li ul ol h1 h2 h3 h4 h5 h6 tr table section article header footer main nav dt dd dl figure form hr blockquote address title'.split(' '));
 // Goes through the page once, from start to end. A broken page can't make it slow, because it never goes back.
 export function htmlToText(source) {
-  const low = source.replace(/[A-Z]+/g, (m) => m.toLowerCase()), name = /<(\/?)([a-z][a-z0-9]{0,15})(?![a-z0-9])/y, open = new Set(), out = [];
+  const low = source.replace(/[A-Z]+/g, (m) => m.toLowerCase()), name = /<(\/?)([a-z][a-z0-9]{0,15})(?![a-z0-9-])/y, open = new Set(), out = [];
   for (let i = 0; i < low.length;) {
     const at = low.indexOf('<', i);
     out.push(source.slice(i, at < 0 ? undefined : at));

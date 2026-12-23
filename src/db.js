@@ -90,7 +90,7 @@ ALTER TABLE posts ADD COLUMN repeat_at TEXT;
 -- A Telegram message stays here until it is answered, so a restart loses nothing.
 ALTER TABLE bot_seen ADD COLUMN body TEXT;
 -- The shop's replies on their way to customers in Telegram.
-CREATE TABLE bot_out(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, chat TEXT NOT NULL, text TEXT NOT NULL, question TEXT NOT NULL,
+CREATE TABLE bot_out(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, chat TEXT NOT NULL, text TEXT NOT NULL, question TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'reply',
   attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
 `];
 

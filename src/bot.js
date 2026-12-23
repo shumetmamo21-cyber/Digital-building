@@ -25,18 +25,26 @@ export function bots(app) {
     p.finally(() => { working.delete(p); if (chains.get(key) === p) chains.delete(key); });
     return p;
   };
-  // Sends one message. A person who blocked the bot is not an error, and one busy moment is waited out.
-  const say = async (b, chat, text, { must = false, ...extra } = {}) => {
+  // Sends one message, once.
+  const sendOne = async (b, chat, text, extra = {}) => {
+    try {
+      const r = await app.telegram.call(tokenOf(b), 'sendMessage', { chat_id: chat, text: text.slice(0, 4000), link_preview_options: { is_disabled: true }, ...extra });
+      if (b.problem) db.run('UPDATE bots SET problem=NULL WHERE shop_id=? AND token_enc=?', b.shop_id, b.token_enc);
+      return r;
+    } catch (e) {
+      if (app.closed) throw e;
+      if (dead(e)) db.run('UPDATE bots SET problem=? WHERE shop_id=? AND token_enc=?', BAD_TOKEN, b.shop_id, b.token_enc);
+      app.log('bot_send_failed', { shop: b.shop_id, error: String(e.message).slice(0, 150) });
+      throw e;
+    }
+  };
+  // The same, for someone who is waiting. One busy moment is waited out. An answer that still can't be sent is kept, and sent a little later.
+  const say = async (b, chat, text, { keep = false, ...extra } = {}) => {
     for (let i = 0; ; i++) {
-      try {
-        const r = await app.telegram.call(tokenOf(b), 'sendMessage', { chat_id: chat, text: text.slice(0, 4000), link_preview_options: { is_disabled: true }, ...extra });
-        if (b.problem) db.run('UPDATE bots SET problem=NULL WHERE shop_id=? AND token_enc=?', b.shop_id, b.token_enc);
-        return r;
-      } catch (e) {
-        if (dead(e)) db.run('UPDATE bots SET problem=? WHERE shop_id=? AND token_enc=?', BAD_TOKEN, b.shop_id, b.token_enc);
-        if (e instanceof TelegramError && e.sure && e.temporary && i < 2) { await new Promise((r) => setTimeout(r, Math.min(10, e.retryAfter || 2) * 1000)); continue; }
-        app.log('bot_send_failed', { shop: b.shop_id, error: String(e.message).slice(0, 150) });
-        if (must) throw e;
+      try { return await sendOne(b, chat, text, extra); } catch (e) {
+        if (!(e instanceof TelegramError)) throw e;
+        if (e.sure && e.temporary && i < 2) { await new Promise((r) => setTimeout(r, Math.min(10, e.retryAfter || 2) * 1000)); continue; }
+        if (keep && e.temporary && !app.closed && get(b.shop_id)) db.run("INSERT INTO bot_out(shop_id,chat,text,question,kind,attempts,next_at,created_at) VALUES(?,?,?,'','answer',1,?,?)", b.shop_id, chat, text, app.now() + MINUTE, app.now());
         return null;
       }
     }
@@ -140,7 +148,7 @@ export function bots(app) {
         if (!isOwner && !shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shopId);
       }
       const r = await ask(app, shop, row, text, lang);
-      await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(Only you see this: ${REASONS[r.reason]}${r.why ? `, ${r.why}` : ''}. A customer's question would now come to you.)` : ''));
+      await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(Only you see this: ${REASONS[r.reason]}${r.why ? `, ${r.why}` : ''}. A customer's question would now come to you.)` : ''), { keep: true });
     },
 
     async ownerReply(shop, b, m, text) {
@@ -190,32 +198,36 @@ export function bots(app) {
       db.run('INSERT INTO bot_out(shop_id,chat,text,question,next_at,created_at) VALUES(?,?,?,?,?,?)', shopId, chat, `${STRINGS[LANGS.includes(lang) ? lang : 'en'].reply}:\n${text}`, question, app.now(), app.now());
       setImmediate(() => { if (!app.closing) self.send(); });
     },
-    // Sends the waiting replies. Each one is tried for about a day, and the owner hears about one that can't be delivered.
+    // Sends what is waiting. Different shops don't wait for each other, and the owner hears about a reply that can't be delivered.
     send() {
       if (self.sending) { self.more = true; return self.sending; }
-      self.sending = (async () => {
+      const p = (self.sending = (async () => {
         do {
           self.more = false;
-          for (const x of db.all('SELECT o.*, s.name shop_name, a.email FROM bot_out o JOIN shops s ON s.id=o.shop_id JOIN accounts a ON a.id=s.account_id WHERE o.next_at<=? ORDER BY o.id LIMIT 100', app.now())) {
-            if (app.closing) return;
-            const b = get(x.shop_id);
-            let why = 'The bot is no longer connected.';
-            if (b) try { await say(b, x.chat, x.text, { must: true }); why = ''; } catch (e) {
-              const wait = WAITS[x.attempts];
-              // A blocked bot stays blocked. Anything else may work later.
-              if (wait && e.code !== 403 && e.code !== 400) { if (!app.closed) db.run('UPDATE bot_out SET attempts=attempts+1, next_at=? WHERE id=?', app.now() + wait, x.id); continue; }
-              why = e.code === 403 ? 'This person has blocked your bot, or deleted their Telegram.' : e.message;
-            }
-            if (app.closed) return;
-            db.run('DELETE FROM bot_out WHERE id=?', x.id);
-            if (why) app.mail({ to: x.email, subject: `${x.shop_name}: a reply did not arrive`, body: `Your reply to a customer in Telegram could not be delivered. ${why}\n\nThey asked:\n${x.question.slice(0, 300)}\n\nYour reply:\n${x.text.split('\n').slice(1).join('\n')}` });
-          }
-        } while (self.more);
-      })().catch((e) => { if (!app.closed) app.log('bot_failed', { error: String(e.message || e).slice(0, 200) }); }).finally(() => { self.sending = null; });
-      working.add(self.sending);
-      const p = self.sending;
-      p.finally(() => working.delete(p));
+          const shops = new Map();
+          for (const x of db.all('SELECT o.*, s.name shop_name, a.email FROM bot_out o JOIN shops s ON s.id=o.shop_id JOIN accounts a ON a.id=s.account_id WHERE o.next_at<=? ORDER BY o.id LIMIT 100', app.now())) shops.set(x.shop_id, [...(shops.get(x.shop_id) || []), x]);
+          await Promise.all([...shops.values()].map(async (rows) => { for (const x of rows) if (app.closing || !(await self.deliver(x))) return; }));
+        } while (self.more && !app.closing);
+      })().catch((e) => { if (!app.closed) app.log('bot_failed', { error: String(e.message || e).slice(0, 200) }); }).finally(() => { self.sending = null; working.delete(p); }));
+      working.add(p);
       return p;
+    },
+    // Returns false when Telegram has a problem, so the rest of this shop's messages wait too.
+    async deliver(x) {
+      const b = get(x.shop_id);
+      let why = 'The bot is no longer connected.';
+      if (b) try { await sendOne(b, x.chat, x.text); why = ''; } catch (e) {
+        if (app.closed) return false;
+        if (!(e instanceof TelegramError)) throw e;
+        // Without a clear answer it may have arrived, so it is tried once more and not again and again. A blocked bot stays blocked.
+        const wait = (e.temporary && (e.sure || x.attempts < 1)) || dead(e) ? WAITS[x.attempts] : 0;
+        if (wait) { db.run('UPDATE bot_out SET attempts=attempts+1, next_at=? WHERE id=?', app.now() + Math.max(wait, e.retryAfter * 1000), x.id); return false; }
+        why = !e.sure ? 'Telegram did not say whether it arrived, so it may be there or not.' : e.code === 403 ? 'This person has blocked your bot, or deleted their Telegram.' : dead(e) ? 'The token of your bot no longer works. Connect the bot again on the Telegram page.' : e.temporary ? 'Telegram could not be reached for a day.' : 'Telegram does not let your bot write to this person. They may not have started the bot you use now.';
+      }
+      if (app.closed) return false;
+      db.run('DELETE FROM bot_out WHERE id=?', x.id);
+      if (why && x.kind === 'reply') app.mail({ to: x.email, subject: `${x.shop_name}: a reply may not have arrived`, body: `Your reply to a customer in Telegram ${why.startsWith('Telegram did not say') ? 'may not have arrived' : 'could not be delivered'}. ${why}\n\nThey asked:\n${x.question.slice(0, 300)}\n\nYour reply:\n${x.text.split('\n').slice(1).join('\n')}` });
+      return true;
     },
     // After the app moves to a new web address, each bot is pointed at it again.
     async check() {

@@ -7,7 +7,7 @@ import { randomToken } from './crypto.js';
 import { VERSION } from './db.js';
 
 const at = (dir) => path.join(dir, 'restore.db');
-const NAME = 'backup_secret';
+const NAME = 'backup_secret', MADE = 'backup_made', BASE = 'restored_at_address';
 
 // A fresh copy of everything except the photos, with the key inside.
 export function fullBackup(app) {
@@ -15,13 +15,13 @@ export function fullBackup(app) {
   try {
     app.db.raw.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
     const copy = new DatabaseSync(file);
-    try { copy.prepare('INSERT OR REPLACE INTO settings(name,value) VALUES(?,?)').run(NAME, app.config.secret); } finally { copy.close(); }
+    try { copy.prepare('INSERT OR REPLACE INTO settings(name,value) VALUES(?,?)').run(NAME, app.config.secret); copy.prepare('INSERT OR REPLACE INTO settings(name,value) VALUES(?,?)').run(MADE, String(app.now())); } finally { copy.close(); }
     return fs.readFileSync(file);
   } finally { for (const end of ['', '-journal']) fs.rmSync(file + end, { force: true }); }
 }
 
 // Saves an uploaded backup, and checks it. Returns the problem in plain words, or ''.
-export async function takeBackup(app, req, max = 2e9) {
+export async function takeBackup(app, req, base, max = 2e9) {
   const part = path.join(app.config.dataDir, `upload-${randomToken(8)}.db`), out = fs.createWriteStream(part, { mode: 0o600 });
   try {
     let size = 0;
@@ -33,12 +33,14 @@ export async function takeBackup(app, req, max = 2e9) {
     await new Promise((ok, bad) => { out.once('error', bad); out.end(ok); });
     let db;
     try {
-      db = new DatabaseSync(part, { readOnly: true });
+      db = new DatabaseSync(part);
       const { user_version: v } = db.prepare('PRAGMA user_version').get(), secret = db.prepare('SELECT value FROM settings WHERE name=?').get(NAME)?.value;
       if (db.prepare('PRAGMA quick_check').get().quick_check !== 'ok') return 'This backup is damaged. Try another one.';
       if (v > VERSION) return 'This backup comes from a newer version of the app. Update the app first.';
       if (!secret || !v) return 'This file is not a backup that was downloaded from the Setup page.';
       if (app.config.fromEnv.has('APP_SECRET') && app.config.secret !== secret) return 'Your server has its own APP_SECRET, and this backup was made with another one. Remove APP_SECRET from your server\'s settings, then try again.';
+      // The new server has its own address. The old one may be gone.
+      db.prepare('INSERT OR REPLACE INTO settings(name,value) VALUES(?,?)').run(BASE, base);
     } catch { return 'This file is not a backup of this app.'; } finally { db?.close(); }
     fs.renameSync(part, at(app.config.dataDir));
     return '';
@@ -63,3 +65,23 @@ export function applyRestore(dir) {
 }
 // The copy of the key inside the file isn't needed once the app runs with it.
 export const forgetKey = (db) => db.run('DELETE FROM settings WHERE name=?', NAME);
+
+// The first start after a restore. Between the backup and now, the old server may have sent things that this data still calls waiting.
+// So nothing of that time goes out by itself again. Anything planned for later goes out as usual.
+export function afterRestore(app) {
+  const { db } = app, value = (n) => db.get('SELECT value FROM settings WHERE name=?', n)?.value, base = value(BASE), now = app.now();
+  if (!base) { db.run('DELETE FROM settings WHERE name=?', MADE); return; }
+  if (!app.setup.locked('baseUrl')) app.setup.save({ baseUrl: base });
+  db.tx(() => {
+    const late = db.all("SELECT t.id, t.post_id FROM targets t JOIN posts p ON p.id=t.post_id WHERE p.status='planned' AND (t.status IN ('sending','mailing') OR (t.status='waiting' AND t.next_at<=?))", now);
+    for (const t of late) db.run("UPDATE targets SET status='unsure', error='A backup was put back, and this may have gone out after it was made. Look there first. If it is missing, press Try again.', done_at=? WHERE id=?", now, t.id);
+    for (const id of new Set(late.map((t) => t.post_id))) app.posts.settle(id);
+    db.run("DELETE FROM outbox WHERE status='waiting'");
+    db.run('DELETE FROM bot_out');
+    db.run('UPDATE bot_seen SET body=NULL');
+    // Each bot is connected again within a minute, since its secret may have changed.
+    db.run("UPDATE bots SET hook_url=''");
+    db.run('DELETE FROM settings WHERE name IN (?,?)', BASE, MADE);
+  });
+  app.billing.moved();
+}

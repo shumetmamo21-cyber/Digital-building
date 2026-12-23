@@ -22,7 +22,7 @@ import { sitePage } from './pages/layout.js';
 import { GUIDES } from './pages/guides.js';
 import { seedDemo } from './demo.js';
 import { setup } from './setup.js';
-import { forgetKey } from './restore.js';
+import { afterRestore, forgetKey } from './restore.js';
 import { bots } from './bot.js';
 import { ownSecret } from './config.js';
 import { safeEqual } from './crypto.js';
@@ -49,6 +49,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.bots = bots(app);
   app.jobs = jobs(app);
   app.runPosts = () => app.posts.run().catch((e) => app.log('error', { error: String(e) }));
+  afterRestore(app);
   app.demoKey = seedDemo(app);
   app.posts.recover();
 

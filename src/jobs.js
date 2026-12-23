@@ -91,12 +91,13 @@ export function jobs(app) {
     safely: async (name, fn) => { try { await fn(); } catch (e) { app.log('error', { job: name, error: e.stack || String(e) }); } },
     start() {
       app.bots.resume();
+      // On its own, so that a slow Telegram chat never holds up planned posts.
+      const replies = setInterval(() => app.bots.send(), 5000);
       let sending = false;
       const fast = setInterval(async () => {
         if (sending) return;
         sending = true;
         await self.safely('posts', () => app.posts.run());
-        await self.safely('replies', () => app.bots.send());
         await self.safely('mail', () => app.mailer.flush());
         sending = false;
       }, 5000);
@@ -114,7 +115,7 @@ export function jobs(app) {
         await self.safely('cleanUp', self.cleanUp);
         await self.safely('plans', () => app.billing.refreshAll());
       }, 30000);
-      return () => [fast, slow, daily].forEach(clearInterval);
+      return () => [fast, slow, daily, replies].forEach(clearInterval);
     },
   };
   return self;

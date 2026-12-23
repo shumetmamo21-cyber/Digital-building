@@ -103,7 +103,7 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     if (app.limiter.used(`setup:${ctx.ip}`) >= 10) throw new HttpError(429, 'Too many tries. Please wait an hour.');
     let code = ''; try { code = decodeURIComponent(ctx.req.headers['x-setup-code'] || ''); } catch { /* not the code */ }
     if (!app.setup.isCode(code)) { app.limiter.ok(`setup:${ctx.ip}`, 10, 3600000); ctx.req.resume(); throw new HttpError(422, 'That is not the setup code.'); }
-    const bad = await takeBackup(app, ctx.req);
+    const bad = await takeBackup(app, ctx.req, ctx.base);
     if (bad) throw new HttpError(422, bad);
     app.log('restore', { note: 'A backup was uploaded. The app starts again now.' });
     setTimeout(() => app.restart?.(), 500);
@@ -135,7 +135,7 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     admin(ctx);
     const f = await ctx.form(), other = f.get('kind') === 'openai-compatible', d = (k, def) => { const x = Number(f.get(k)); return f.get(k) && Number.isFinite(x) && x >= 0 ? x : def; };
     if (app.setup.aiLocked()) return fail(ctx, 'The AI is set in your server\'s settings.');
-    const v = other ? { provider: 'openai-compatible', compatibleUrl: say(f, 'url').replace(/\/+$/, ''), compatibleKey: say(f, 'key2', 300), model: say(f, 'model', 100), priceIn: d('priceIn', 0.1), priceOut: d('priceOut', 0.5) } : { provider: 'anthropic', anthropicKey: say(f, 'key', 300), model: config.fromEnv.has('AI_MODEL') ? config.ai.model : 'claude-haiku-5-5', priceIn: config.fromEnv.has('AI_PRICE_IN') ? config.ai.priceIn : 0.1, priceOut: config.fromEnv.has('AI_PRICE_OUT') ? config.ai.priceOut : 0.5 };
+    const v = other ? { provider: 'openai-compatible', compatibleUrl: say(f, 'url').replace(/\/+$/, ''), compatibleKey: say(f, 'key2', 300), model: config.fromEnv.has('AI_MODEL') ? config.ai.model : say(f, 'model', 100), priceIn: d('priceIn', 0.1), priceOut: d('priceOut', 0.5) } : { provider: 'anthropic', anthropicKey: say(f, 'key', 300), model: config.fromEnv.has('AI_MODEL') ? config.ai.model : 'claude-haiku-5-5', priceIn: config.fromEnv.has('AI_PRICE_IN') ? config.ai.priceIn : 0.1, priceOut: config.fromEnv.has('AI_PRICE_OUT') ? config.ai.priceOut : 0.5 };
     if (other ? !v.compatibleUrl || !v.compatibleKey || !v.model : !v.anthropicKey) return fail(ctx, 'Please paste the key.');
     if (other && !/^https:\/\/[^\s/]+/.test(v.compatibleUrl)) return fail(ctx, 'The address must start with https://');
     const bad = await tryAi(createAi({ ...config.ai, ...v }, { fetch: (...a) => app.fetch(...a) }));
@@ -176,6 +176,7 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     if (!config.fromEnv.has('POLAR_API_URL')) config.polar.apiUrl = f.get('sandbox') === 'yes' ? 'https://sandbox-api.polar.sh' : 'https://api.polar.sh';
     try { await billing.setUp(); } catch (e) {
       Object.assign(config.polar, { token: old.token, apiUrl: old.url });
+      if (e instanceof HttpError) return fail(ctx, `${e.message} Nothing was changed.`);
       app.log('polar_failed', { error: e.message });
       return fail(ctx, `${/ 401/.test(e.message) ? 'Polar does not accept this token. Check that you copied all of it, and whether it is for practice (sandbox) or for real.' : / 403/.test(e.message) ? 'This token is not allowed to do everything we need. Make a new one, and switch on all the permissions listed here.' : `Polar did not accept the setup. ${e.message.slice(0, 200)}`} Nothing was saved.`);
     }
