@@ -3,13 +3,15 @@ import { pausedMail, resumedMail } from '../notices.js';
 import qrcode from 'qrcode-generator';
 import { html, raw } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
-import { decrypt, encrypt, sha256 } from '../crypto.js';
+import { decrypt, encrypt, randomToken, sha256 } from '../crypto.js';
 import { KINDS } from '../alerts.js';
 import { asHtml } from '../email.js';
 import { empty, menu } from './parts.js';
 import { UI } from '../i18n.js';
 import { readForm } from '../outside.js';
-import { PLANS, dayKey, entitlement, monthKey } from '../plans.js';
+import { PAID, PLANS, dayKey, entitlement, monthKey, pays } from '../plans.js';
+import { amount, currencies, readPrice } from '../products.js';
+import { hasCard } from '../orders.js';
 import { TelegramError } from '../telegram.js';
 import { showTime } from '../time.js';
 import { csrf, note, ownerPage, sitePage } from './layout.js';
@@ -68,7 +70,7 @@ export function adminTools(app, router, { admin }) {
     const now = app.now(), limit = config.ai.dailyBudgetUsd * 1e6;
     const rows = db.all('SELECT a.*, d.answers used, d.cost_micro cost FROM days d JOIN accounts a ON a.id=d.account_id WHERE d.day=? AND a.is_system=0 ORDER BY d.answers DESC LIMIT 200', dayKey(now)).map((a) => ({ a, plan: entitlement(a, now) })).filter((x) => x.a.used >= x.plan.day * 0.8);
     const s = db.get('SELECT coalesce(sum(cost_micro),0) c, coalesce(sum(calls-failures),0) k FROM spend WHERE day>=?', dayKey(now - 30 * 86400000)), each = s.k >= 100 ? s.c / s.k : 2000;
-    const sold = db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status!='none'").reduce((sum, a) => sum + (PLANS[a.plan]?.sure || 0), 0), need = sold * each;
+    const sold = db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND (plan_status!='none' OR hand_plan IS NOT NULL)").filter((a) => pays(a, now)).reduce((sum, a) => sum + (PLANS[entitlement(a, now).key]?.sure || 0), 0), need = sold * each;
     return html`<p><a href="/admin/accounts">All accounts</a>. ${rows.length ? 'Close to the most answers for one day, or at it:' : 'No account is close to its limit for one day.'}</p>${rows.length > 0 && html`<ul>${rows.map(({ a, plan }) => html`<li><a href="/admin/account/${a.id}">${a.email}</a>: ${n(a.used)} of ${n(plan.day)} answers today, ${usd(a.cost)}</li>`)}</ul>`}
 ${need > limit && note('warn', `Your daily AI limit is $${config.ai.dailyBudgetUsd}. On a busy day, the plans you sold can need about $${Math.ceil(need / 1e6)}. Raise the limit in the AI step, so that no paying shop is stopped.`)}`;
   };
@@ -80,12 +82,36 @@ ${need > limit && note('warn', `Your daily AI limit is $${config.ai.dailyBudgetU
     return show(ctx, 'Accounts', html`<form class="narrow" method="get" action="/admin/accounts"><div class="field"><label for="find">Part of an email address</label><input id="find" name="find" value="${find}" maxlength="100" autocapitalize="none" spellcheck="false"></div><button>Find</button></form><p></p>${rows.length ? html`${menu(rows.map((a) => [`/admin/account/${a.id}`, a.email, `${a.paused_at ? 'Paused' : entitlement(a, app.now()).name}${a.tester === 1 ? ', tester' : ''}`]))}` : html`<p>No account fits this.</p>`}${rows.length === 100 && html`<p class="soft">Only the first 100 are shown. Type a part of the address to find another one.</p>`}`);
   });
   const one = (ctx) => { admin(ctx); const a = /^\d{1,15}$/.test(ctx.params.id) ? db.get('SELECT * FROM accounts WHERE id=? AND is_system=0', Number(ctx.params.id)) : null; if (!a) throw new HttpError(404, 'There is no such account.'); return a; };
-  const accountPage = (ctx, a, error = '', status) => {
+  const accountPage = (ctx, a, error = '', status, typed = {}) => {
     const now = app.now(), p = entitlement(a, now), used = db.get('SELECT answers, posts, cost_micro FROM usage WHERE account_id=? AND month=?', a.id, monthKey(now)), today = db.get('SELECT answers FROM days WHERE account_id=? AND day=?', a.id, dayKey(now));
     return show(ctx, a.email, html`${note('bad', error)}<p><b>${p.name}</b>${p.active ? '' : ', ended'}.${a.tester === 1 ? html` This is a <a href="/admin/testers">test account</a>.` : ''}${a.polar_scope === 'sandbox' ? ' The plan was bought with practice money.' : ''} Joined on ${new Date(a.created_at).toISOString().slice(0, 10)}. ${((k) => `${k} ${k === 1 ? 'shop' : 'shops'}`)(db.get('SELECT count(*) n FROM shops WHERE account_id=?', a.id).n)}.</p><p>This month: ${n(used?.answers)} of ${n(p.answers)} answers and ${n(used?.posts)} posts, for ${usd(used?.cost_micro)} of AI. Today: ${n(today?.answers)} of ${n(p.day)} answers.</p>
-${config.adminEmails.includes(a.email) ? html`<p>This is an admin, so it can't be paused.</p>` : a.paused_at ? html`<div class="note warn"><p><b>Paused on ${at(a.paused_at)}.</b> The reason they see: ${a.paused_reason}</p></div><form method="post" action="/admin/account/${a.id}/resume">${csrf(ctx)}<button class="go">End the pause</button></form><p class="soft small">Their chat answers again at once. Planned posts from the last six hours still go out. Older ones are held back, and they can post them by hand.</p>`
+${handBox(ctx, a, typed)}${config.adminEmails.includes(a.email) ? html`<p>This is an admin, so it can't be paused.</p>` : a.paused_at ? html`<div class="note warn"><p><b>Paused on ${at(a.paused_at)}.</b> The reason they see: ${a.paused_reason}</p></div><form method="post" action="/admin/account/${a.id}/resume">${csrf(ctx)}<button class="go">End the pause</button></form><p class="soft small">Their chat answers again at once. Planned posts from the last six hours still go out. Older ones are held back, and they can post them by hand.</p>`
       : html`<h2>Pause this account</h2><p>Use this when somebody breaks your terms. Their chat says that it is closed, and their planned posts wait. They can still sign in, download their data, cancel and delete.</p>${a.plan_status !== 'none' && note('warn', 'This customer pays you. A pause does not stop their payments. To pay money back or end the plan, open Polar.')}<form class="narrow" method="post" action="/admin/account/${a.id}/pause" data-confirm="Pause this account now?">${csrf(ctx)}<div class="field"><label for="reason">Reason <span class="hint">The customer sees these words on every page, and gets them by email</span></label><textarea id="reason" name="reason" required minlength="10" maxlength="500"></textarea></div><button class="danger">Pause this account</button></form>`}`, status);
   };
+  // ---- A plan that was paid another way
+  const until = (ms) => new Date(ms).toISOString().slice(0, 10), paidAs = (r) => (r.reason === 'invite' ? 'a free month for an invitation' : `${amount(r.amount)} ${r.currency}`);
+  const handBox = (ctx, a, v = {}) => {
+    const now = app.now(), list = app.hands.all(a.id), card = a.plan_status !== 'none', last = Math.max(0, ...list.filter((r) => !r.ended_at && !r.removed_at).map((r) => r.ends_at));
+    return html`<h2>Paid another way</h2><p>For somebody who pays by bank transfer, mobile money or cash. The plan starts at once and ends by itself. They get an email now, 7 days and 1 day before the end, and when it has ended.</p>
+${list.length > 0 && html`<ul class="items">${list.slice(0, 12).map((r) => { const live = !r.ended_at && !r.removed_at && r.ends_at > now; return html`<li><b>${PLANS[r.plan]?.name || r.plan}, ${r.months} ${r.months === 1 ? 'month' : 'months'}</b> <span class="tag ${live ? 'yes' : ''}">${r.removed_at ? 'Removed' : r.ended_at ? `Ended early on ${until(r.ended_at)}` : r.starts_at > now ? 'Comes next' : live ? 'Runs now' : 'Over'}</span><p>From ${until(r.starts_at)} to ${until(r.ends_at)}, for ${paidAs(r)}.${r.note && html` <span class="soft">${r.note}</span>`}</p>${live && html`<form class="row" method="post" action="/admin/account/${a.id}/hand/${r.id}">${csrf(ctx)}<button name="do" value="end" data-confirm="End this plan now? They are not told by email.">End it now</button><button class="plain danger" name="do" value="mistake" data-confirm="Take this plan away, as if it had never been there?">It was a mistake</button></form>`}</li>`; })}</ul>`}
+${card ? note('warn', 'This customer pays by card through Polar. Add nothing here before that plan has ended, or they pay twice.') : html`<details${v.plan ? raw(' open') : ''}><summary>${last > now ? 'Add more months' : 'Add a plan'}</summary><form class="narrow" method="post" action="/admin/account/${a.id}/hand">${csrf(ctx)}<input type="hidden" name="once" value="${v.once || randomToken(12)}">${last > now && html`<p>It begins when the present one ends, on ${until(last)}.</p>`}
+<div class="field"><label for="plan">Plan</label><select id="plan" name="plan" required>${PAID.map((k) => html`<option value="${k}"${k === (v.plan || a.hand_plan) ? raw(' selected') : ''}>${PLANS[k].name}, $${PLANS[k].price} a month by card</option>`)}</select></div>
+<div class="pair"><div class="field"><label for="months">Months</label><select id="months" name="months">${Array.from({ length: 12 }, (_, i) => html`<option${String(i + 1) === v.months ? raw(' selected') : ''}>${i + 1}</option>`)}</select></div><div class="field"><label for="amount">What they paid in all</label><input id="amount" name="amount" required inputmode="decimal" maxlength="20" value="${v.amount || ''}"></div><div class="field"><label for="currency">Currency</label><select id="currency" name="currency">${currencies.map((c) => html`<option${c === (v.currency || list[0]?.currency || 'ETB') ? raw(' selected') : ''}>${c}</option>`)}</select></div></div>
+<div class="field"><label for="note">Note <span class="hint">Only you see it, such as the number of the transfer. No card or bank account numbers</span></label><input id="note" name="note" maxlength="200" value="${v.note || ''}"></div><button class="go">Add this plan</button></form></details>`}`;
+  };
+  router.post('/admin/account/:id/hand', async (ctx) => {
+    const a = one(ctx), f = await ctx.form(), v = Object.fromEntries(['plan', 'months', 'amount', 'currency', 'note', 'once'].map((k) => [k, say(f, k, 200)])), months = Number(v.months), paid = currencies.includes(v.currency) ? readPrice(v.amount, v.currency) : null;
+    const bad = a.plan_status !== 'none' ? 'This customer pays by card through Polar, so nothing was added.' : !PAID.includes(v.plan) ? 'Please pick a plan.' : !(Number.isInteger(months) && months >= 1 && months <= 12) ? 'Please pick 1 to 12 months.' : !paid ? 'Please write the amount as a number, such as 4500.' : hasCard(v.note) ? 'The note seems to hold a card number. Please leave it out.' : !/^[\w-]{8,60}$/.test(v.once) ? 'This page is out of date. Reload it, and try again.' : '';
+    if (bad) return accountPage(ctx, a, bad, 422, v);
+    app.hands.give(a, { plan: v.plan, months, amount: paid, currency: v.currency, note: v.note, once: v.once });
+    return redirect(`/admin/account/${a.id}?ok=hand`);
+  });
+  router.post('/admin/account/:id/hand/:row', async (ctx) => {
+    const a = one(ctx), what = (await ctx.form()).get('do'), row = app.hands.get(a.id, ctx.params.row);
+    if (!row || !['end', 'mistake'].includes(what)) throw new HttpError(404, 'That is not here.');
+    app.hands.end(a, row, what === 'mistake');
+    return redirect(`/admin/account/${a.id}?ok=handend`);
+  });
   router.get('/admin/account/:id', (ctx) => accountPage(ctx, one(ctx)));
   router.post('/admin/account/:id/pause', async (ctx) => {
     const a = one(ctx), reason = say(await ctx.form(), 'reason', 500);

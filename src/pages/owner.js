@@ -1,7 +1,7 @@
 import { html, raw } from '../html.js';
 import { HttpError, json, page, readBody, redirect } from '../http.js';
 import { decrypt, encrypt, randomToken, sha256 } from '../crypto.js';
-import { PAID, PLANS, entitlement } from '../plans.js';
+import { PAID, PLANS, entitlement, handOf, priceOf } from '../plans.js';
 import { removeAccount } from '../remove.js';
 import { usageOf } from '../usage.js';
 import { REASONS, ask, replyToQuestion } from '../answer.js';
@@ -57,7 +57,7 @@ export function ownerRoutes(app, router) {
     const p = plan(ctx), u = usageOf(db, ctx.account.id, app.now());
     if (p.pastDue) return html`<div class="note bad" role="alert"><p>Your last payment did not go through. Your plan works until ${showDay(p.graceEnds, 'UTC')}. <a href="/app/billing">Update your card</a></p></div>`;
     if (p.ended && ctx.account.plan_status === 'past_due') return html`<div class="note bad" role="alert"><p>Your plan is paused, because your payment did not go through. The chat passes every question to you. <a href="/app/billing">Update your card</a></p></div>`;
-    if (p.ended) return html`<div class="note warn"><p>${PAID.includes(ctx.account.plan) ? T('Your plan has ended, so the chat passes every question to you.') : T('Your free trial has ended, so the chat passes every question to you.')} <a href="/app/billing">Pick a plan</a></p></div>`;
+    if (p.ended) return html`<div class="note warn"><p>${PAID.includes(ctx.account.plan) || ctx.account.hand_plan ? T('Your plan has ended, so the chat passes every question to you.') : T('Your free trial has ended, so the chat passes every question to you.')} <a href="/app/billing">Pick a plan</a></p></div>`;
     if (todayOf(db, ctx.account.id, app.now()).answers >= p.day && u.answers < p.answers) return html`<div class="note warn"><p>Today's ${n(p.day)} AI answers are used, so the chat passes every question to you. It answers again after midnight UTC, and your month still has ${n(p.answers - u.answers)}.</p></div>`;
     if (u.answers >= p.answers) return html`<div class="note warn"><p>This month's AI answers are used up, so the chat passes every question to you. <a href="/app/billing">See your plan</a></p></div>`;
     return '';
@@ -527,43 +527,52 @@ ${full ? html`<div class="note"><p>${N(p.channels, 'Your plan allows {1} channel
   });
 
   // ---- Plan and account
+  const priceText = (k, every) => (every === 'year' ? T`$${priceOf(k, every)} a year` : T`$${PLANS[k].price} a month`), everyOf = (x) => (x === 'year' ? 'year' : 'month');
   router.get('/app/billing', async (ctx) => {
     ctx.need();
     if (ctx.query.get('paid') === '1' && ctx.account.plan_status === 'none') ctx.account = await billing.catchUp(ctx.account);
-    const a = ctx.account, p = plan(ctx), u = usageOf(db, a.id, app.now()), paying = PAID.includes(a.plan) && a.plan_status !== 'none', ready = billing.ready(), paused = paying && !p.active;
-    return show(ctx, { title: T('Plan'), body: html`<h1>Your plan</h1>${ctx.query.get('paid') === '1' ? note('good', paying ? 'Thank you. Your plan is active.' : 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.') : ''}${planNote(ctx)}<div class="card">${paused && html`<p><b>${PLANS[a.plan].name}</b>, ${T`$${PLANS[a.plan].price} a month`}. It is paused, because your payment did not go through. The chat passes every question to you until it does.</p><form method="post" action="/app/billing/portal">${csrf(ctx)}<button class="go">Update your card</button></form>`}<p>${!paused && html`<b>${T(p.name)}</b>${paying ? html`, ${T`$${PLANS[a.plan].price} a month`}` : ''}. `}${paused ? '' : p.trialEnds ? (p.active ? T`It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : T`It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? T`You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end ? T`It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>
+    const a = ctx.account, p = plan(ctx), u = usageOf(db, a.id, app.now()), paying = PAID.includes(a.plan) && a.plan_status !== 'none', ready = billing.ready(), paused = paying && !p.active && !p.handEnds, soon = p.handEnds && p.handEnds - app.now() <= 7 * 86400000;
+    return show(ctx, { title: T('Plan'), body: html`<h1>Your plan</h1>${ctx.query.get('paid') === '1' ? note('good', paying ? 'Thank you. Your plan is active.' : 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.') : ''}${planNote(ctx)}<div class="card">${paused && html`<p><b>${PLANS[a.plan].name}</b>, ${priceText(a.plan, a.plan_every)}. It is paused, because your payment did not go through. The chat passes every question to you until it does.</p><form method="post" action="/app/billing/portal">${csrf(ctx)}<button class="go">Update your card</button></form>`}<p>${!paused && html`<b>${T(p.name)}</b>${paying && !p.handEnds ? html`, ${priceText(a.plan, a.plan_every)}` : ''}. `}${paused ? '' : p.handEnds ? T`It is paid until ${showDay(p.handEnds, 'UTC')}, and then ends by itself.` : p.trialEnds && a.hand_plan ? '' : p.trialEnds ? (p.active ? T`It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : T`It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? T`You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end ? T`It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>
 ${meter(u.answers, p.answers, 'AI answers used this month')}${meter(u.posts, p.posts, 'Posts used this month')}<p class="soft small">The count starts again on the first day of the month. In one day, you can use up to ${n(p.day)} answers.</p>
 ${paying && !paused && html`<form method="post" action="/app/billing/portal">${csrf(ctx)}<button>Cancel, invoices and card</button></form>`}</div>
 ${!ready && html`<div class="note"><p>Paid plans are not open yet.</p></div>`}
-${ready && billing.status().scope === 'sandbox' && html`<div class="note"><p>Payments are in practice mode. No real money moves.</p></div>`}${ready && html`<h2>Plans</h2>`}${ready && planCards(PAID.filter((k) => app.sale.offered(a).includes(k) || (paying && a.plan === k)), (k) => (paying && a.plan === k ? html`<b class="tag yes">This is your plan</b>` : paying ? html`<a class="btn" href="/app/billing/change/${k}">Change to ${PLANS[k].name}</a>` : html`<form method="post" action="/app/billing/buy/${k}">${csrf(ctx)}<button class="go">Choose ${PLANS[k].name}</button></form>`), { now: paying ? a.plan : '' })}
+${ready && billing.status().scope === 'sandbox' && html`<div class="note"><p>Payments are in practice mode. No real money moves.</p></div>`}${p.handEnds && !paying && !soon && html`<div class="note"><p>You paid for this time already. In the last 7 days of it, you can pick a plan here and pay by card.</p></div>`}${ready && html`<h2>Plans</h2>`}${ready && planCards(PAID.filter((k) => app.sale.offered(a).includes(k) || (paying && a.plan === k)), (k) => {
+      const year = app.sale.years().includes(k), mine = paying && a.plan === k;
+      if (paying) return html`${mine && html`<p><b class="tag yes">This is your plan</b></p>`}${(!mine || a.plan_every === 'year') && app.sale.offered(a).includes(k) && html`<a class="btn" href="/app/billing/change/${k}">${mine ? T('Pay by the month') : T`Change to ${PLANS[k].name}`}</a>`}${year && !(mine && a.plan_every === 'year') && html`<a class="btn plain" href="/app/billing/change/${k}?every=year">${mine ? T('Pay for a year') : T`Change to ${PLANS[k].name} for a year`}</a>`}`;
+      if (p.handEnds && !soon) return p.key === k ? html`<b class="tag yes">This is your plan</b>` : '';
+      return html`<form method="post" action="/app/billing/buy/${k}">${csrf(ctx)}<button class="go">Choose ${PLANS[k].name}</button>${year && html`<button class="plain" name="every" value="year">${T`A year for $${priceOf(k, 'year')}`}</button>`}</form>`;
+    }, { now: paying ? a.plan : p.handEnds ? p.key : '', years: app.sale.years() })}
 ${ready && html`<p class="soft small">Polar, a payment company, takes the payment on its own page. Tax may be added there.</p>`}` });
   });
   router.post('/app/billing/buy/:plan', async (ctx) => {
     ctx.need();
-    await ctx.form();
+    const every = everyOf((await ctx.form()).get('every'));
     // Asks Polar first, so nobody pays twice while the first payment is still on its way here.
     const a = ctx.account.plan_status === 'none' ? await billing.catchUp(ctx.account) : ctx.account;
     if (a.plan_status !== 'none') return redirect('/app/billing');
+    // Nobody pays by card for time that is paid already.
+    const hand = handOf(a, app.now()); if (hand && (a.hand_next_until || hand.until) - app.now() > 7 * 86400000) return redirect('/app/billing');
     const no = PAID.includes(ctx.params.plan) && tooSmall(a, ctx.params.plan);
     if (no) return show(ctx, { title: T('Plan'), body: html`<h1>That plan is too small</h1>${note('bad', no)}<p><a href="/app/billing">Back to the plans</a></p>` }, 422);
     if (!app.limiter.ok(`buy:${a.id}`, 10, 600000)) throw new HttpError(429, 'Please wait a few minutes, then try again.');
-    return redirect(await billing.checkout(a, ctx.params.plan));
+    return redirect(await billing.checkout(a, ctx.params.plan, every));
   });
   const tooSmall = (a, k) => {
     const shops = db.all('SELECT id, name FROM shops WHERE account_id=?', a.id), p = PLANS[k];
     return shops.length > p.shops ? N(p.shops, '{2} includes {1} shop, and you have {3}. Delete some first.', '{2} includes {1} shops, and you have {3}. Delete some first.', p.name, shops.length) : '';
   };
+  // Somebody can change to another plan, and between paying by the month and for a year.
+  const cantChange = (a, k, every) => !PAID.includes(k) || !app.sale.canBuy(a, k, every) || a.plan_status === 'none' || (a.plan === k && a.plan_every === every);
   router.get('/app/billing/change/:plan', (ctx) => {
-    const a = ctx.need(), k = ctx.params.plan;
-    if (!app.sale.offered(a).includes(k) || a.plan_status === 'none' || a.plan === k) return redirect('/app/billing');
-    const no = tooSmall(a, k);
-    return show(ctx, { title: T('Change plan'), body: html`<h1>Change to ${PLANS[k].name}?</h1>${no ? note('bad', no) : html`<p>Your plan changes from ${PLANS[a.plan].name} at $${PLANS[a.plan].price} to <b>${PLANS[k].name} at $${PLANS[k].price} a month</b>, before tax. It starts now. ${PLANS[k].price > PLANS[a.plan].price ? T('Polar works out the difference for the rest of this month and charges it to your card today.') : T('Polar works out the difference for the rest of this month and takes it off what you pay next.')}</p><form method="post" action="/app/billing/change/${k}">${csrf(ctx)}<div class="row"><button class="go">Change my plan</button><a class="btn plain" href="/app/billing">Keep ${PLANS[a.plan].name}</a></div></form>`}` });
+    const a = ctx.need(), k = ctx.params.plan, every = everyOf(ctx.query.get('every'));
+    if (cantChange(a, k, every)) return redirect('/app/billing');
+    const no = tooSmall(a, k), more = priceOf(k, every) > priceOf(a.plan, a.plan_every);
+    return show(ctx, { title: T('Change plan'), body: html`<h1>${a.plan === k ? (every === 'year' ? T('Pay for a year?') : T('Pay by the month?')) : T`Change to ${PLANS[k].name}?`}</h1>${no ? note('bad', no) : html`<p>Now you have ${PLANS[a.plan].name} at ${priceText(a.plan, a.plan_every)}. Then you have <b>${PLANS[k].name} at ${priceText(k, every)}</b>, before tax. It starts now.</p><p>${more ? T('Polar works out what is left of the time you paid for, and charges the difference to your card today.') : T('Polar works out what is left of the time you paid for, and takes it off what you pay next.')}</p>${every === 'year' && html`<p>The AI answers still count by the month. The plan renews every year until you cancel.</p>`}<form method="post" action="/app/billing/change/${k}">${csrf(ctx)}<input type="hidden" name="every" value="${every}"><div class="row"><button class="go">Change my plan</button><a class="btn plain" href="/app/billing">Keep it as it is</a></div></form>`}` });
   });
   router.post('/app/billing/change/:plan', async (ctx) => {
-    const a = ctx.need(), k = ctx.params.plan;
-    await ctx.form();
-    if (!app.sale.offered(a).includes(k) || a.plan_status === 'none' || a.plan === k || tooSmall(a, k)) return redirect('/app/billing');
-    await billing.change(a, k);
+    const a = ctx.need(), k = ctx.params.plan, every = everyOf((await ctx.form()).get('every'));
+    if (cantChange(a, k, every) || tooSmall(a, k)) return redirect('/app/billing');
+    await billing.change(a, k, every);
     return redirect('/app/billing?ok=plan');
   });
   router.post('/app/billing/portal', async (ctx) => { const a = ctx.need(); await ctx.form(); return redirect(await billing.portal(a)); });
@@ -600,7 +609,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
       requests: all('SELECT * FROM orders WHERE shop_id=? ORDER BY id', s.id).map((o) => ({ ...o, lines: all('SELECT name, unit, price, count FROM order_lines WHERE order_id=?', o.id) })),
       posts: all('SELECT * FROM posts WHERE shop_id=?', s.id).map((p) => ({ ...p, places: all('SELECT channel_id, status, error, remote_id, done_at FROM targets WHERE post_id=?', p.id) })),
     }));
-    return json({ made_at: new Date(app.now()).toISOString(), account: { email: a.email, language: a.lang, plan: a.plan, plan_status: a.plan_status, created_at: a.created_at, trial_ends_at: a.trial_ends_at, helpful_emails: !a.tips_off }, usage: all('SELECT month, answers, posts FROM usage WHERE account_id=?', a.id), shops }, 200, { 'content-disposition': 'attachment; filename="my-data.json"' });
+    return json({ made_at: new Date(app.now()).toISOString(), account: { email: a.email, language: a.lang, plan: a.plan, plan_status: a.plan_status, paid_another_way: app.hands.all(a.id).map((r) => ({ plan: r.plan, months: r.months, amount: r.amount / 100, currency: r.currency, from: r.starts_at, to: r.ended_at || r.ends_at })), created_at: a.created_at, trial_ends_at: a.trial_ends_at, helpful_emails: !a.tips_off }, usage: all('SELECT month, answers, posts FROM usage WHERE account_id=?', a.id), shops }, 200, { 'content-disposition': 'attachment; filename="my-data.json"' });
   });
   router.post('/app/account/delete', async (ctx) => {
     const a = ctx.need(), f = await ctx.form();

@@ -135,7 +135,7 @@ export async function decide(app, shop, question, history, uiLang) {
     const no = app.closing || !db.get('SELECT 1 FROM accounts WHERE id=? AND paused_at IS NULL', account.id) ? 'busy' : stopToday(db, config, account, now, p.held) || (take(db, account, 'answers', now) ? '' : 'allowance');
     if (no) return pass(no);
     asked = true;
-    done = p.hold(shop.id, p.guess(shop.id, facts, config.ai), isUnpaid(account));
+    done = p.hold(shop.id, p.guess(shop.id, facts, config.ai), isUnpaid(account, now));
     const local = localParts(now, shop.timezone);
     const input = { shop, facts: facts.map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question, asked: askedTimes(question), history: history.map((m) => ({ ...m, body: forAi(m.body) })), now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
     let reply;

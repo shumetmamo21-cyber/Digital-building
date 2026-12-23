@@ -54,7 +54,7 @@ export function jobs(app) {
     },
     trialMail() {
       const now = app.now();
-      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND plan_status='none' AND trial_ends_at BETWEEN ? AND ?", now, now + 3 * DAY)) {
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND plan_status='none' AND coalesce(hand_next_until,hand_until,0)<=? AND trial_ends_at BETWEEN ? AND ?", now, now, now + 3 * DAY)) {
         if (db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
         db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
         withLang(a.lang, () => app.mail({
@@ -129,6 +129,7 @@ export function jobs(app) {
         await self.safely('orders', () => app.orders.mail());
         await self.safely('letters', () => app.letters.work());
         await self.safely('tips', () => app.tips.work());
+        await self.safely('hands', () => app.hands.work());
         await self.safely('sale', () => app.sale.check());
         await self.safely('alerts', () => app.alerts.check());
         // Not waited for: a copy of many photos takes a while.

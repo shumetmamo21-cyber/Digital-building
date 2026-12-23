@@ -3,7 +3,8 @@ import { html } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
 import { MOST, percent } from '../sale.js';
 import { SIZES } from '../ai/price.js';
-import { PAID, PLANS, entitlement } from '../plans.js';
+import { PAID, PLANS, entitlement, itemOf, priceOf } from '../plans.js';
+import { YEAR_TERMS } from './legal.js';
 import { removeAccount } from '../remove.js';
 import { LINK_DAYS, MOST_TESTERS } from '../testers.js';
 import { showTime } from '../time.js';
@@ -21,11 +22,15 @@ export function adminPlans(app, router, { admin }) {
   // ---- Plans for sale
   const pressed = {};
   const NAMES = { small: 'Few facts', middle: 'Some facts', ...Object.fromEntries(PAID.map((k) => [k, `The most on ${PLANS[k].name}`])) };
+  const yearBox = (ctx, k) => {
+    const on = sale.years().includes(k), bad = sale.problem(k, 'year'), s = sale.share(k, 'year');
+    return html`<p><b>For a year: $${priceOf(k, 'year')}</b>, so 2 months are free. <span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${s !== null && html` At full use, its AI costs ${percent(s)} of what a year brings in.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${(on || !bad) && html`${!on && html`<p class="soft small">This sentence is then added to your terms by itself: "${YEAR_TERMS}"</p>`}<form method="post" action="/admin/plans/${k}/year">${csrf(ctx)}<button name="on" value="${on ? 'no' : 'yes'}">${on ? 'Stop selling it for a year' : 'Sell it for a year too'}</button></form>`}`;
+  };
   const plansPage = (ctx, error = '', status) => {
     admin(ctx);
     const t = sale.test(), old = !t && sale.lastTest(), real = !['standin', 'none'].includes(app.ai.name);
     return show(ctx, 'Plans for sale', html`${note('bad', error)}<p>A plan can go on sale when its AI costs you at most ${percent(MOST)} of its price, also for a shop that uses everything. A plan that is off is not shown to new customers. People who already have it keep it.</p>
-<ul class="items">${PAID.map((k) => { const on = sale.on(k), m = sale.month(k), bad = sale.problem(k); return html`<li><b>${PLANS[k].name}, $${PLANS[k].price} a month</b><p><span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${m && html` At full use, its AI costs about ${usd(m.full)} a month, which is ${percent(m.full / 1e6 / PLANS[k].price)} of its price.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${on || !bad ? html`<form method="post" action="/admin/plans/${k}">${csrf(ctx)}<button class="${on ? '' : 'go'}" name="on" value="${on ? 'no' : 'yes'}">${on ? 'Take it off sale' : 'Put it on sale'}</button></form>` : ''}</li>`; })}</ul>
+<ul class="items">${PAID.map((k) => { const on = sale.on(k), m = sale.month(k), bad = sale.problem(k); return html`<li><b>${PLANS[k].name}, $${PLANS[k].price} a month</b><p><span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${m && html` At full use, its AI costs about ${usd(m.full)} a month, which is ${percent(m.full / 1e6 / PLANS[k].price)} of its price.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${on || !bad ? html`<form method="post" action="/admin/plans/${k}">${csrf(ctx)}<button class="${on ? '' : 'go'}" name="on" value="${on ? 'no' : 'yes'}">${on ? 'Take it off sale' : 'Put it on sale'}</button></form>` : ''}${on && yearBox(ctx, k)}</li>`; })}</ul>
 <h2 class="after">Cost test</h2><p>This asks the real AI ${Object.keys(SIZES).length * 3} questions about made-up shops, from few facts to the most each plan allows, all in Amharic. It costs you about 10 cents.</p>
 ${sale.running ? note('warn', 'The test is running. Refresh this page in a minute or two.') : real ? html`<form method="post" action="/admin/plans/test">${csrf(ctx)}<button class="${t && !t.error ? '' : 'go'}">Run the cost test</button></form>` : html`<p class="soft">Connect the AI first.</p>`}
 ${old?.at && note('warn', 'The last test was made with another AI or other prices. Please run it again.')}${t?.error && note('bad', `The test stopped: ${t.error}`)}
@@ -61,6 +66,26 @@ ${t?.sizes && html`<p>Run on ${showTime(t.at, 'UTC')} UTC. The test cost ${usd(t
       return plansPage(ctx, on ? 'Polar did not answer as expected, so the plan is still off. Please try again in a few minutes.' : 'The plan is off here. Polar did not answer, so the app tries again there tomorrow.', 502);
     }
     else if (on) sale.set(k, true);
+    return redirect('/admin/plans?ok=saved');
+  });
+
+  router.post('/admin/plans/:plan/year', async (ctx) => {
+    admin(ctx);
+    const k = ctx.params.plan, item = itemOf(k, 'year'), on = (await ctx.form()).get('on') === 'yes';
+    if (!PAID.includes(k)) throw new HttpError(404, 'There is no such plan.');
+    const bad = on && (sale.on(k) ? sale.problem(k, 'year') : `Put ${PLANS[k].name} on sale first.`);
+    if (bad) return plansPage(ctx, bad, 422);
+    // The same order as above: in Polar first when it goes on, here first when it goes off.
+    const mine = (pressed[item] = {});
+    if (!on) sale.setYear(k, false);
+    if (config.polar.token) try {
+      await (on ? billing.setUp(item) : billing.shelve());
+      if (on && pressed[item] === mine) { sale.setYear(k, true); await billing.shelve(); }
+    } catch (e) {
+      app.log('polar_failed', { error: e.message });
+      return plansPage(ctx, on ? 'Polar did not answer as expected, so the yearly plan is still off. Please try again in a few minutes.' : 'The yearly plan is off here. Polar did not answer, so the app tries again there tomorrow.', 502);
+    }
+    else if (on) sale.setYear(k, true);
     return redirect('/admin/plans?ok=saved');
   });
 

@@ -1,7 +1,7 @@
 // Which plans can be bought, and what each one can cost in AI. No plan goes on sale before its AI cost at full use is known,
 // and is at most 40% of its price.
 import { measurePrices, monthOf } from './ai/price.js';
-import { PAID, PLANS, monthKey } from './plans.js';
+import { PAID, PLANS, entitlement, itemOf, monthKey, monthlyOf } from './plans.js';
 
 export const MOST = 0.4;
 export const percent = (x) => `${Math.round(x * 100)}%`;
@@ -16,6 +16,12 @@ export function sale(app) {
     list: () => { const v = get('on_sale') || ['starter']; return PAID.filter((k) => v.includes(k)); },
     on: (k) => self.list().includes(k),
     set: (k, on) => put('on_sale', PAID.filter((x) => (x === k ? on : self.on(x)))),
+    // The same plans by the year. All of them start switched off, and none is on without its monthly plan.
+    years: () => { const v = get('on_sale_year') || []; return self.list().filter((k) => v.includes(k)); },
+    setYear: (k, on) => put('on_sale_year', PAID.filter((x) => (x === k ? on : (get('on_sale_year') || []).includes(x)))),
+    // Everything that can be bought now, as it is named in Polar.
+    items: () => [...self.list(), ...self.years().map((k) => itemOf(k, 'year'))],
+    canBuy: (account, k, every) => (every === 'year' ? self.years().includes(k) : self.offered(account).includes(k)),
     // What one account may buy. Testers try every plan, since practice payments move no money.
     offered: (account) => (account?.tester === 1 && app.billing.status().scope === 'sandbox' ? PAID : self.list()),
 
@@ -23,13 +29,13 @@ export function sale(app) {
     test: () => { const t = get('cost_test'); return t && t.model === model() && t.priceIn === config.ai.priceIn && t.priceOut === config.ai.priceOut ? t : null; },
     lastTest: () => get('cost_test'),
     month: (k) => { const t = self.test(), size = t?.sizes?.[k]; return size ? monthOf(PLANS[k], size) : null; },
-    share: (k) => { const m = self.month(k); return m ? m.full / 1e6 / PLANS[k].price : null; },
+    share: (k, every = 'month') => { const m = self.month(k); return m ? m.full / 1e6 / monthlyOf(k, every) : null; },
     // Why a plan can't be on sale, in plain words, or ''.
-    problem(k) {
+    problem(k, every = 'month') {
       if (['standin', 'none'].includes(app.ai.name)) return `Connect the AI and run the cost test, to see what ${PLANS[k].name} costs you.`;
-      const s = self.share(k);
+      const s = self.share(k, every);
       if (s === null) return `Run the cost test with the AI you use now, to see what ${PLANS[k].name} costs you.`;
-      return s > MOST ? `${PLANS[k].name} costs too much: at full use, its AI takes ${percent(s)} of its price. It has to be ${percent(MOST)} or less.` : '';
+      return s > MOST ? `${PLANS[k].name}${every === 'year' ? ' by the year' : ''} costs too much: at full use, its AI takes ${percent(s)} of ${every === 'year' ? 'what a year brings in' : 'its price'}. It has to be ${percent(MOST)} or less.` : '';
     },
     running: false,
     async run() {
@@ -49,14 +55,14 @@ export function sale(app) {
     // Looked at every minute: an account whose AI cost in this month passed 40% of what it pays. Told once a month for each account.
     check() {
       const month = monthKey(app.now());
-      const all = db.all("SELECT a.id, a.email, a.plan, a.cost_told, u.cost_micro cost FROM accounts a JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.free=0 AND a.plan_status!='none' AND coalesce(a.polar_scope,'live')='live'", month)
-        .filter((a) => PLANS[a.plan]?.price && a.cost > PLANS[a.plan].price * 1e6 * MOST);
+      const all = db.all("SELECT a.*, u.cost_micro cost FROM accounts a JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.free=0 AND ((a.plan_status!='none' AND coalesce(a.polar_scope,'live')='live') OR a.hand_plan IS NOT NULL)", month)
+        .map((a) => { const plan = entitlement(a, app.now()).key; return { ...a, plan, pays: PLANS[plan]?.price ? monthlyOf(plan, plan === a.plan && a.plan_status !== 'none' ? a.plan_every : 'month') : 0 }; }).filter((a) => a.pays && a.cost > a.pays * 1e6 * MOST);
       const fresh = all.filter((a) => a.cost_told !== month);
       if (!fresh.length) return;
       for (const a of fresh) db.run('UPDATE accounts SET cost_told=? WHERE id=?', month, a.id);
       // The new ones come first, since the others were told before.
       const names = [...fresh, ...all.filter((a) => a.cost_told === month)];
-      app.alerts.raise('costly', names.slice(0, 5).map((a) => `${a.email} (${PLANS[a.plan].name}): $${(a.cost / 1e6).toFixed(2)} of the $${PLANS[a.plan].price} it pays`).join('; ') + (all.length > 5 ? `; and ${all.length - 5} more` : ''));
+      app.alerts.raise('costly', names.slice(0, 5).map((a) => `${a.email} (${PLANS[a.plan].name}): $${(a.cost / 1e6).toFixed(2)} of the $${a.pays % 1 ? a.pays.toFixed(2) : a.pays} it pays`).join('; ') + (all.length > 5 ? `; and ${all.length - 5} more` : ''));
     },
   };
   return self;

@@ -183,6 +183,18 @@ ALTER TABLE accounts ADD COLUMN tip_day INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE accounts ADD COLUMN tip_last TEXT NOT NULL DEFAULT '';
 ALTER TABLE accounts ADD COLUMN tips_off INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE outbox ADD COLUMN off_url TEXT;
+`, `
+-- Plans that are paid another way. The amount is in hundredths. When an account is deleted, what it paid stays for the numbers, without a name or a note.
+CREATE TABLE hand_plans(id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, once TEXT NOT NULL UNIQUE, plan TEXT NOT NULL, months INTEGER NOT NULL,
+  amount INTEGER NOT NULL, currency TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT 'paid', starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, created_at INTEGER NOT NULL, ended_at INTEGER, removed_at INTEGER);
+CREATE INDEX hand_plans_account ON hand_plans(account_id, ends_at);
+CREATE TRIGGER hand_plans_forget BEFORE DELETE ON accounts BEGIN UPDATE hand_plans SET note='' WHERE account_id=OLD.id; END;
+ALTER TABLE accounts ADD COLUMN plan_every TEXT NOT NULL DEFAULT 'month';
+ALTER TABLE accounts ADD COLUMN hand_plan TEXT;
+ALTER TABLE accounts ADD COLUMN hand_until INTEGER;
+ALTER TABLE accounts ADD COLUMN hand_next TEXT;
+ALTER TABLE accounts ADD COLUMN hand_next_until INTEGER;
+ALTER TABLE accounts ADD COLUMN hand_told INTEGER NOT NULL DEFAULT 0;
 `];
 
 export const VERSION = MIGRATIONS.length;

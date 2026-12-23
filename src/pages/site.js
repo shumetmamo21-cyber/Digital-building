@@ -1,6 +1,6 @@
 import { html } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
-import { PLANS, TRIAL_DAYS } from '../plans.js';
+import { PLANS, TRIAL_DAYS, priceOf } from '../plans.js';
 import { csrf, note, sitePage, soloPage } from './layout.js';
 import { icon, menu } from './parts.js';
 import { passwordProblem, validEmail } from '../auth.js';
@@ -9,9 +9,9 @@ import { privacy, terms } from './legal.js';
 import { N, T, UI, isUi, lang } from '../i18n.js';
 
 const n = (x) => x.toLocaleString('en-US');
-const planCards = (which, button, { now = '' } = {}) => (!which.length ? html`<p>No plan can be bought right now. Please come back soon.</p>` : html`<div class="plans${which.length < 3 ? ' few' : ''}">${which.map((k) => {
+const planCards = (which, button, { now = '', years = [] } = {}) => (!which.length ? html`<p>No plan can be bought right now. Please come back soon.</p>` : html`<div class="plans${which.length < 3 ? ' few' : ''}">${which.map((k) => {
   const p = PLANS[k], line = (text) => html`<li>${icon('check')}${text}</li>`;
-  return html`<section class="plan${now === k ? ' on' : ''}"><h3>${T(p.name)}</h3><p class="price">$${p.price} <small>a month</small></p><ul>
+  return html`<section class="plan${now === k ? ' on' : ''}"><h3>${T(p.name)}</h3><p class="price">$${p.price} <small>a month</small></p>${years.includes(k) && html`<p class="soft small">${T`Or $${priceOf(k, 'year')} for a year, so 2 months are free`}</p>`}<ul>
 ${line(T`${n(p.answers)} AI answers a month`)}${line(N(p.shops, '{1} shop, with a website chat and a Telegram bot', '{1} shops, each with a website chat and a Telegram bot'))}${line(T`Up to ${n(p.facts)} facts for each shop`)}${line(T`${n(p.posts)} posts a month`)}${line(T`${p.channels} post channels for each shop`)}${p.hideBadge && line(T('Hide our name in the chat box'))}</ul>${button(k)}</section>`;
 })}</div>`);
 export { planCards };
@@ -48,14 +48,14 @@ export function siteRoutes(app, router) {
 <li><span class="tile">${icon('inbox')}</span><b>You confirm each request</b><p>It comes to your phone with a name, a number and a place. Plain code adds up the total, not the AI. No payment is taken here.</p></li>
 <li><span class="tile">${icon('clock')}</span><b>Salons and guesthouses too</b><p>Customers ask for a day and time, or for nights to stay. You say yes or no.</p></li></ul></div></section>
 <section class="band tint"><div class="wrap split"><div><p class="kicker">Posts</p><h2>Turn a common question into a post</h2><ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div><div>${shot('pic', 'posts', T('The page with planned posts: a week with its days, and posts with their time and where they go'))}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
-<section class="band"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="/signup">Start free</a>`)}</div></section>
+<section class="band"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="/signup">Start free</a>`, { years: app.sale.years() })}</div></section>
 <section class="band last"><div class="wrap"><h2>Your next customer may ask tonight</h2><p>Give it your website or a price list, or answer a few questions.</p><a class="btn big" href="/signup">Start free</a></div></section>
 <script src="/widget.js" data-shop="${app.demoKey}" data-inline="demo-chat" async></script>`,
   }));
 
   router.get('/pricing', (ctx) => send(ctx, {
     title: T('Prices'), description: T`Plans from $${Math.min(...(app.sale.list().length ? app.sale.list() : ['starter']).map((k) => PLANS[k].price))} a month, with a free trial.`,
-    body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p><h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? T('See my plan') : T('Start free')}</a>`)}
+    body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p><h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? T('See my plan') : T('Start free')}</a>`, { years: app.sale.years() })}
 <div class="split top-in"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, there is also a limit for one day: a fifth of the month's answers, or ${PLANS.trial.day} answers during the trial. It is for your whole account, also when you have several shops.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
   }));
 

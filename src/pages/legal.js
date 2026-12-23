@@ -1,7 +1,7 @@
 // Drafts. They describe what the app really does, but a lawyer or the owner must review them before launch.
 import { html } from '../html.js';
 import { PLANS, TRIAL_DAYS } from '../plans.js';
-import { T, lang } from '../i18n.js';
+import { T, lang, later } from '../i18n.js';
 const n = (x) => x.toLocaleString('en-US');
 
 const draft = () => html`<div class="draft" role="note"><div class="wrap"><p>Draft for review. The owner of this website has not approved this page yet.</p></div></div>`;
@@ -9,6 +9,8 @@ const draft = () => html`<div class="draft" role="note"><div class="wrap"><p>Dra
 const binding = () => lang() !== 'en' && html`<div class="wrap prose"><div class="note"><p>This is a translation, to help you read. The English text is the one that counts. <a href="?lang=en">Read it in English</a></p></div></div>`;
 const banner = (app) => html`${app.config.legalReviewed ? '' : draft()}${binding()}`;
 const who = (app) => app.config.companyName || '[your name or company]';
+// Added by itself while a yearly plan is on sale. Admin shows it to the app's owner before that.
+export const YEAR_TERMS = later('A plan that is paid for a year renews every year until you cancel. When you cancel, it runs until the end of the year you paid for. The AI answers and posts still count by the month.');
 const mail = (app) => app.config.supportEmail || '[your support email]';
 const place = (app) => app.config.legalCountry || '[your country]';
 
@@ -35,7 +37,7 @@ export const terms = (app) => html`${banner(app)}<div class="wrap prose"><h1>Ter
 <h2>What you get</h2><p>A chat box that answers questions from facts you write, and a planner for social posts. Your plan sets how many answers, websites and posts you get each month.</p>
 <h2>AI answers can be wrong</h2><p>We check each answer against your facts, but we can't promise that every answer is right. You are responsible for the facts you write, for checking what the chat says, and for what you tell your customers. Don't use the chat for medical, legal, financial or emergency advice.</p>
 <h2>What you may not do</h2><ul><li>Break the law, mislead people, or pretend to be someone else.</li><li>Send spam, or post to channels you don't run.</li><li>Collect private details that you don't need.</li><li>Attack the service, get around its limits, or resell it without our written agreement.</li></ul><p>We may pause an account that does these things. We tell you why, unless the law stops us.</p>
-<h2>Free trial and payment</h2><ul><li>The trial lasts ${TRIAL_DAYS} days and includes ${PLANS.trial.answers} AI answers. It ends by itself, and nothing is charged.</li><li>There is also a limit for one day, so that one account can't slow the service down for everyone. It is ${PLANS.trial.day} AI answers in the trial, and a fifth of the month's answers on a paid plan${app.sale.list().length ? ` (${app.sale.list().map((k) => T`${n(PLANS[k].day)} on ${PLANS[k].name}`).join(', ')})` : ''}. It counts for your whole account, also when you have several shops. After that, the chat passes questions to you until the next day begins (midnight UTC).</li><li>Paid plans renew every month until you cancel. Polar is the seller and takes the payment.</li><li>You can cancel at any time. The plan then runs until the end of the month you paid for.</li><li>${app.config.refunds || '[Refunds: write your own rule here, for example a full refund within 14 days of the first payment.]'}</li><li>We tell you by email at least 30 days before a price goes up.</li></ul>
+<h2>Free trial and payment</h2><ul><li>The trial lasts ${TRIAL_DAYS} days and includes ${PLANS.trial.answers} AI answers. It ends by itself, and nothing is charged.</li><li>There is also a limit for one day, so that one account can't slow the service down for everyone. It is ${PLANS.trial.day} AI answers in the trial, and a fifth of the month's answers on a paid plan${app.sale.list().length ? ` (${app.sale.list().map((k) => T`${n(PLANS[k].day)} on ${PLANS[k].name}`).join(', ')})` : ''}. It counts for your whole account, also when you have several shops. After that, the chat passes questions to you until the next day begins (midnight UTC).</li><li>Paid plans renew every month until you cancel. Polar is the seller and takes the payment.</li>${app.sale.years().length > 0 && html`<li>${T(YEAR_TERMS)}</li>`}<li>You can cancel at any time. The plan then runs until the end of the month you paid for.</li><li>${app.config.refunds || '[Refunds: write your own rule here, for example a full refund within 14 days of the first payment.]'}</li><li>We tell you by email at least 30 days before a price goes up.</li></ul>
 <h2>Your content</h2><p>Your facts, chats and posts stay yours. You let us store and use them only to run the service for you. You can download them or delete them at any time.</p>
 <h2>Social networks</h2><p>Posts go through other companies' services, such as Telegram. They can refuse a post or change their rules. We show you when a post did not go out.</p>
 <h2>If something goes wrong</h2><p>We work to keep the service running, but it can be down at times. As far as the law allows, we aren't liable for lost sales or other indirect losses, and our total liability is limited to what you paid in the last 12 months. Nothing here takes away rights that the law gives you as a consumer.</p>
