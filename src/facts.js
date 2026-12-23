@@ -1,6 +1,7 @@
 // Saving facts, and finding the ones that need the owner's eye: a time that is not clear, two that disagree, one that is out of date.
-import { choices, clearFact, keep } from './clear.js';
-import { dayNumber, readDate } from './calendar.js';
+import { choices, clearFact, keep, withClock } from './clear.js';
+import { dayNumber, readDate, readDates } from './calendar.js';
+import { even, readTimes } from './clock.js';
 import { amounts } from './meaning.js';
 import { localParts } from './time.js';
 
@@ -25,7 +26,7 @@ export function chooseReading(db, shop, f, picked, again = false) {
   if (!hit) return false;
   db.tx(() => {
     db.run('UPDATE facts SET clear=? WHERE id=?', keep(c, hit.minutes, hit.days), f.id);
-    if (hit.clock) db.run('UPDATE shops SET clock=? WHERE id=?', hit.clock, shop.id);
+    if (hit.clock) db.run('UPDATE shops SET clock=? WHERE id=?', withClock(db.get('SELECT * FROM shops WHERE id=?', shop.id), `${f.topic}\n${f.body}`, hit.clock), shop.id);
     if (hit.calendar) db.run('UPDATE shops SET calendar=? WHERE id=?', hit.calendar, shop.id);
     for (const x of db.all('SELECT id FROM facts WHERE shop_id=? AND clear IS NULL', shop.id)) store(db, shop, x.id);
   });
@@ -34,17 +35,37 @@ export function chooseReading(db, shop, f, picked, again = false) {
 export const clearAll = (facts, shop) => facts.map((f) => clearFact(f, shop));
 
 // ---- Two facts that disagree
-const SMALL = new Set('the a an is are we our you your it in on at to of for and or with from by be can this that per each costs cost price ነው ነን ናቸው ብር እና ወይም በ ከ birr br etb usd dollars qarshii fi kan dha el la los las de en un una es le les des du et est der die das und ist'.split(' '));
-const words = (s) => new Set(s.toLowerCase().normalize('NFKC').match(/[\p{L}\p{M}]+/gu)?.filter((w) => w.length > 1 && !SMALL.has(w)) || []);
-const share = (a, b) => { const small = a.size <= b.size ? a : b, big = small === a ? b : a; return small.size ? [...small].filter((w) => big.has(w)).length / small.size : 0; };
-const apart = (a, b) => a.size && b.size && ![...a].some((x) => b.has(x));
-const DAYS = /sunday|monday|tuesday|wednesday|thursday|friday|saturday|እሁድ|እሑድ|ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ዓርብ|አርብ|ቅዳሜ|dilbata|wiixata|kibxata|roobii|kamisa|jimaata|sanbata/giu, OPEN = /\bopen\b|ክፍት|banaa|abiert|ouvert|abert|geöffnet|مفتوح/iu, SHUT = /\bclosed\b|ዝግ|cufaa|cerrad|fermé|fechad|geschlossen|مغلق/iu;
+const SMALL = new Set('the a an is are was we our you your it its in on at to of for and or with from by be can this that per each costs cost price prices only now just also takes take there have has will do does ነው ነን ናቸው ብር እና ወይም በ ከ እስከ ዋጋ ዋጋው birr br etb usd dollars qarshii fi kan dha irraa hanga gatii el la los las de en un una es son le les des du et est der die das und ist sind am pm'.split(' '));
+const LASTS = /(?<![\d.,:])(\d{1,3})(?:\s*(?:-|–|to|እስከ|hanga|bis|à|a)\s*(\d{1,3}))?\s*(?:(?:working|business)\s+)?(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|ደቂቃ|ሰዓታት|ቀናት|ቀን|ሳምንት|ወር|ዓመት|daqiiqaa|guyyaa|torban|ji'a|tage?|wochen?|jours?|días?|dias?)(?![\p{L}])/giu, TEL = /(?<![\d.,:])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){6,}(?!\d)/g;
+const DAYS = /sunday|monday|tuesday|wednesday|thursday|friday|saturday|እሁድ|እሑድ|ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ዓርብ|አርብ|ቅዳሜ|dilbata|wiixata|kibxata|roobii|kamisa|jimaata|sanbata/giu, OPEN = /\bopen\b|ክፍት|banaa|abiert|ouvert|abert|geöffnet|مفتوح/iu, SHUT = /\bclosed\b|ዝግ|cufaa|cerrad|fermé|fechad|geschlossen|مغلق/iu, ALL_DAYS = /every day|7 days|seven days|daily|በየቀኑ|ሁሌም|guyyaa hunda|todos los días|tous les jours|täglich/iu;
+const FREE = /(?<![\p{L}-])free(?![\p{L}-])|no charge|ነፃ|ነጻ|bilisa|gratis|gratuit|kostenlos|مجان/iu, ONLY = /\b(?:over|above|from|more than|orders? of|minimum)\b|በላይ|ol\b|más de|plus de|ab \d/iu;
+// What a fact is about, and what it says about it. "A small pot costs 450 birr" is about "small pot" and says 450.
+function parts(f, c, money) {
+  const said = { m: new Set(), p: new Set(), t: new Set(), d: new Set(), l: new Set(), tel: new Set() }, spans = [];
+  for (const x of money) { said[x.kind].add(x.v); spans.push([x.at, x.end]); }
+  const s = even(c.body);
+  if (FREE.test(s)) said.m.add(0);
+  for (const m of s.matchAll(TEL)) { said.tel.add(m[0].replace(/\D/g, '').replace(/^0+/, '')); spans.push([m.index, m.index + m[0].length]); }
+  for (const m of s.matchAll(LASTS)) { said.l.add(`${m[1]}-${m[2] || ''}${m[3].slice(0, 3).toLowerCase()}`); spans.push([m.index, m.index + m[0].length]); }
+  for (const x of readTimes(s)) spans.push([x.at, x.end]);
+  for (const x of [...c.minutes.filter((m) => m !== null && m >= 0), ...c.may]) said.t.add(x);
+  for (const x of readDates(s)) { spans.push([x.at, x.end]); if (x.name === 'world') said.d.add(`${x.m}-${x.days}`); }
+  const rest = s.split(''); for (const [a, b] of spans) for (let i = a; i < b; i++) rest[i] = ' ';
+  const all = `${/[?？፧؟]/.test(f.topic) ? '' : f.topic} ${rest.join('')}`.toLowerCase().normalize('NFKC').match(/[\p{L}\p{M}]+|\d+(?:[.,]\d+)?/gu) || [], trim = (w) => (/^[a-z]{3,}s$/.test(w) ? w.slice(0, -1) : w), full = new Set(all.map(trim)), key = new Set([...full].filter((w) => !SMALL.has(w) && !/^(?:free|charge|ነፃ|ነጻ|gratis|bilisa)$/.test(w)));
+  return { said, about: key.size ? key : full, only: ONLY.test(s) && said.m.has(0) };
+}
+const equal = (a, b) => a.size === b.size && [...a].every((x) => b.has(x)), apart = (a, b) => a.size > 0 && b.size > 0 && ![...a].some((x) => b.has(x)), within = (a, b) => [...a].every((x) => b.has(x));
+// 'sure' when both are about the very same thing and say one different thing about it. Then no customer is told either of them.
+// 'maybe' when one is about a part of the other, such as delivery and delivery in Bole. The owner sees it, and the chat goes on.
 export function disagree(f, g) {
-  const same = norm(f.topic) === norm(g.topic), near = share(f.words, g.words);
-  if (near < (same ? 0.5 : 0.8)) return false;
-  if (apart(f.money, g.money) || apart(f.off, g.off) || apart(f.times, g.times)) return true;
-  const day = [...f.dayNames].some((d) => g.dayNames.has(d));
-  return day && ((OPEN.test(f.body) && !SHUT.test(f.body) && SHUT.test(g.body) && !OPEN.test(g.body)) || (OPEN.test(g.body) && !SHUT.test(g.body) && SHUT.test(f.body) && !OPEN.test(f.body)));
+  const a = f.parts, b = g.parts, kinds = Object.keys(a.said), other = kinds.filter((k) => a.said[k].size && b.said[k].size && !equal(a.said[k], b.said[k]));
+  if (a.only !== b.only) return '';
+  if (equal(a.about, b.about) && other.length === 1 && a.said[other[0]].size === b.said[other[0]].size) return 'sure';
+  const near = within(a.about, b.about) || within(b.about, a.about), differ = [...a.about, ...b.about].some((w) => /^\d|^(?:x{0,2}[sl]|m)$/.test(w) && a.about.has(w) !== b.about.has(w));
+  if (near && !differ && other.length === 1 && other.some((k) => apart(a.said[k], b.said[k]))) return 'maybe';
+  const day = [...f.dayNames].some((d) => g.dayNames.has(d)), opens = (x) => OPEN.test(x.body) && !SHUT.test(x.body), shuts = (x) => SHUT.test(x.body) && !OPEN.test(x.body);
+  const topical = [...a.about].filter((w) => b.about.has(w)).length > 0 || norm(f.topic) === norm(g.topic);
+  return topical && [[f, g], [g, f]].some(([x, y]) => opens(x) && shuts(y) && (day || (ALL_DAYS.test(x.body) && y.dayNames.size > 0 && !y.parts.said.d.size))) ? 'maybe' : '';
 }
 const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 const NOW_ONLY = [[/\b(?:today|tonight|tomorrow)\b|ዛሬ|ነገ |har'a|harʼa|\bboru\b|\bhoy\b|aujourd'hui|\bhoje\b|\bheute\b|اليوم/iu, 2], [/\bthis (?:week|weekend)\b|በዚህ ሳምንት|torban kana|esta semana|cette semaine|diese woche|هذا الأسبوع/iu, 7], [/\bthis month\b|በዚህ ወር|ji'a kana|este mes|ce mois|este mês|diesen monat|هذا الشهر/iu, 31]];
@@ -60,16 +81,20 @@ export function lookAt(db, shop, now, { codeOnly = false } = {}) {
     const last = c.days.flatMap((d) => d || []).map((d) => dayNumber(readDate(d))), end = last.length ? Math.max(...last) : null, seen = Math.max(f.updated_at, f.checked_at || 0);
     const age = (now - seen) / DAY, now1 = NOW_ONLY.find(([re, n]) => re.test(f.body) && age > n);
     if (end !== null && end < today && !((f.checked_at || 0) / DAY > end - 2440588 + 1)) out.old.push({ fact: f, why: 'date' }); else if (now1) out.old.push({ fact: f, why: 'words' });
-    return { ...f, words: words(`${f.topic} ${f.body}`), money: new Set(money.filter((x) => x.kind === 'm').map((x) => x.v)), off: new Set(money.filter((x) => x.kind === 'p').map((x) => x.v)), times: new Set(c.minutes.filter((m) => m !== null && m >= 0)), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) };
+    return { ...f, parts: parts(f, c, money), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) };
   });
   const said = new Map(db.all('SELECT p.* FROM pairs p JOIN facts f ON f.id=p.a WHERE f.shop_id=?', shop.id).map((p) => [`${p.a} ${p.b}`, p])), byId = new Map(all.map((f) => [f.id, f]));
-  // Only facts that share a word of their subject are held against each other, so many facts take no long time.
-  const index = new Map();
-  for (const f of all) for (const w of words(f.topic)) { if (!index.has(w)) index.set(w, []); index.get(w).push(f); }
-  const done = new Set(), add = (a, b) => { const [x, y] = a.id < b.id ? [a, b] : [b, a], k = `${x.id} ${y.id}`; if (done.has(k)) return; done.add(k); const p = said.get(k); if (p?.ok_at && p.ok_at >= Math.max(x.updated_at, y.updated_at)) return; out.pairs.push([x, y]); };
-  if (!codeOnly) for (const p of said.values()) if (p.by_ai && p.at >= Math.max(byId.get(p.a)?.updated_at ?? Infinity, byId.get(p.b)?.updated_at ?? Infinity) - 1 && byId.has(p.b)) add(byId.get(p.a), byId.get(p.b));
-  for (const list of index.values()) if (list.length > 1 && list.length <= 60) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (disagree(list[i], list[j])) add(list[i], list[j]);
-  if (!codeOnly) out.pairs = out.pairs.slice(0, 20);
+  const done = new Set(), add = (a, b, how) => { const [x, y] = a.id < b.id ? [a, b] : [b, a], k = `${x.id} ${y.id}`; if (done.has(k)) return; done.add(k); const p = said.get(k); if (p?.ok_at && p.ok_at >= Math.max(x.updated_at, y.updated_at)) return; out.pairs.push(Object.assign([x, y], { how })); };
+  const same = new Map(), index = new Map(), put = (map, k, f) => (map.has(k) ? map.get(k).push(f) : map.set(k, [f]));
+  for (const f of all) put(same, [...f.parts.about].sort().join(' '), f);
+  for (const list of same.values()) for (let i = 0; i < Math.min(list.length, 100); i++) for (let j = i + 1; j < Math.min(list.length, 100); j++) if (disagree(list[i], list[j]) === 'sure') add(list[i], list[j], 'sure');
+  if (!codeOnly) {
+    // Only facts that share a word of their subject are held against each other, so many facts take no long time.
+    for (const f of all) for (const w of new Set(norm(f.topic).split(' ').filter((x) => x.length > 1))) put(index, w, f);
+    for (const list of index.values()) if (list.length > 1 && list.length <= 60) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (disagree(list[i], list[j])) add(list[i], list[j], 'maybe');
+    for (const p of said.values()) if (p.by_ai && p.at >= Math.max(byId.get(p.a)?.updated_at ?? Infinity, byId.get(p.b)?.updated_at ?? Infinity) - 1 && byId.has(p.b)) add(byId.get(p.a), byId.get(p.b), 'ai');
+    out.pairs = out.pairs.slice(0, 20);
+  }
   return { ...out, fresh, n: out.unclear.length + out.pairs.length + out.old.length };
 }
 // The two facts that stand against each other behind an answer, until the owner has said which one is right. Only what plain code

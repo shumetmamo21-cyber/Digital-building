@@ -34,7 +34,7 @@ test('every part of the day, in Amharic, Afaan Oromo and English', () => {
     ['8:30 AM to 7 PM', '8:30 AM 7:00 PM'], ['9:00-18:00', '9:00 AM 6:00 PM'], ['6 PM to 2 AM', '6:00 PM 2:00 AM'], ['from noon to 2 AM', '12:00 PM 2:00 AM'], ['0:30', '12:30 AM'],
   ]) assert.equal(times(text), want, text);
   // The clock is known, so the rest follows. Without that it stays open.
-  assert.equal(times('8:30 ሰዓት'), '?'); assert.equal(times('ከ2:30 እስከ 1:00 ሰዓት'), '? ?'); assert.equal(times('ከቀኑ 6:00'), '?'); assert.equal(times('ከምሽቱ 5:00'), '?'); assert.equal(times('ከቀኑ 6:00', { clock: 'et' }), '12:00 PM');
+  assert.equal(times('8:30 ሰዓት'), '?'); assert.equal(times('ከ2:30 እስከ 1:00 ሰዓት'), '? ?'); assert.equal(times('ከቀኑ 6:00'), '12:00 PM'); assert.equal(times('ከምሽቱ 5:00'), '?'); assert.equal(times('ከቀኑ 6:00', { clock: 'et' }), '12:00 PM');
   // How long something takes is no time of day.
   for (const t of ['በ2 ሰዓት ውስጥ እናደርሳለን', '24 ሰዓት ክፍት ነን', '3 ሰዓታት ይወስዳል', "sa'aatii 2 keessatti", 'It takes 2 hours', '150 ብር', 'በ1 ቀን']) assert.equal(times(t), '', t);
 });
@@ -57,9 +57,9 @@ test('all languages: the right hour passes and the wrong one is stopped', () => 
 test('a time that could be either clock is asked about, and never told before that', () => {
   const f = fact('8:30 ሰዓት እንከፍታለን።'), c = clearFact(f, ADDIS); assert.equal(c.open, true); assert.match(c.body, /has not said which time/); assert.doesNotMatch(c.body, /8:30/);
   no('We open at 8:30 AM', f.body); no('We open at 2:30 PM', f.body); no('8:30 ሰዓት እንከፍታለን።', f.body, 'am');
-  assert.deepEqual(choices(f, ADDIS).map((x) => x.says), ['2:30 PM (ከቀኑ 8:30)', '8:30 AM (ከጠዋቱ 2:30)', '2:30 AM (ከሌሊቱ 8:30)', '8:30 PM (ከምሽቱ 2:30)']);
+  assert.deepEqual(choices(f, ADDIS).map((x) => x.says), ['2:30 PM (ከቀኑ 8:30)', '8:30 AM (ከጠዋቱ 2:30)', '2:30 AM (ከሌሊቱ 8:30)', '8:30 PM (ከምሽቱ 2:30)', 'This is not a time of day']);
   assert.deepEqual(choices(fact('ከ2:30 እስከ 1:00 ሰዓት ክፍት ነን'), ADDIS)[0].says, '8:30 AM (ከጠዋቱ 2:30) to 7:00 PM (ከምሽቱ 1:00)'); assert.equal(choices(fact('Open 9 to 6'), ADDIS)[0].says, '9:00 AM (ከጠዋቱ 3:00) to 6:00 PM (ከምሽቱ 12:00)');
-  assert.ok(choices(fact('ለ2 ሰዓት ይቆያል'), ADDIS).some((x) => /how long/.test(x.says)));
+  assert.ok(choices(fact('ለ2 ሰዓት ይቆያል'), ADDIS).some((x) => /not a time of day/.test(x.says)));
   assert.match(askedTimes('ቅዳሜ 3 ሰዓት ክፍት ናችሁ?'), /9:00 AM.*did not say/); assert.match(askedTimes('ከጠዋቱ 3 ሰዓት'), /is 9:00 AM/); assert.equal(askedTimes('Are you open at 9?'), '');
 });
 
@@ -103,9 +103,9 @@ test('questions about health always go to a person, in every language', async (t
 
 test('the owner is asked once which clock they mean, and the chat follows', async (t) => {
   const seen = [], ai = scriptedAi((i) => { seen.push(i); return { fact_ids: [i.facts.at(-1).id].map((x) => `fact_${x}`), answer: i.facts.at(-1).body }; }), s = await startApp({ ai }); t.after(s.stop); const o = await s.owner('o@example.com', { facts: [] }), F = () => s.db.get('SELECT * FROM facts ORDER BY id DESC'), add = (body, topic = 'Hours') => o.post(o.at('/facts'), { topic, body });
-  await add('ከ2:30 እስከ 1:00 ሰዓት ክፍት ነን።'); let h = (await o.get(o.at('/facts'))).html; assert.match(h, /what do you mean\?/); assert.match(h, /8:30 AM \(ከጠዋቱ 2:30\) to 7:00 PM/); assert.match((await o.get(o.at(''))).html, /One of your facts needs/); assert.equal(F().clear, null);
+  await add('ከ2:30 እስከ 1:00 ሰዓት ክፍት ነን።'); let h = (await o.get(o.at('/facts'))).html; assert.match(h, /which one do you mean\?/); assert.match(h, /8:30 AM \(ከጠዋቱ 2:30\) to 7:00 PM/); assert.match((await o.get(o.at(''))).html, /One of your facts needs/); assert.equal(F().clear, null);
   await s.widget(o.shop(), 'ask', { question: 'When are you open?' }); assert.match(seen.at(-1).facts[0].body, /has not said which time/); assert.equal((await o.post(o.at(`/facts/${F().id}/clear`), { pick: '[[1,2],[]]' })).headers.get('location').split('ok=')[1], 'notclear', 'only one of the choices is taken');
-  await o.post(o.at(`/facts/${F().id}/clear`), { pick: JSON.stringify([[510, 1140], []]) }); assert.equal(o.shop().clock, 'et'); h = (await o.get(o.at('/facts'))).html; assert.doesNotMatch(h, /what do you mean/); assert.match(h, /The chat says: 8:30 AM/);
+  await o.post(o.at(`/facts/${F().id}/clear`), { pick: JSON.stringify([[510, 1140], []]) }); assert.equal(o.shop().clock, 'am=et'); h = (await o.get(o.at('/facts'))).html; assert.doesNotMatch(h, /which one do you mean/); assert.match(h, /The chat says: 8:30 AM/);
   const r = await s.widget(o.shop(), 'ask', { question: 'ስንት ሰዓት ትከፍታላችሁ?' }); assert.equal(seen.at(-1).facts[0].body, 'ከ8:30 AM እስከ 7:00 PM ክፍት ነን።'); assert.equal(r.data.answer, 'ከ8:30 AM (ከጠዋቱ 2:30) እስከ 7:00 PM (ከምሽቱ 1:00) ክፍት ነን።');
   // The next answer gets the earlier one in the clear form alone, and what the visitor's own hour can mean.
   await s.widget(o.shop(), 'ask', { chat: r.data.chat, question: 'ቅዳሜ 3 ሰዓት ክፍት ናችሁ?' }); assert.equal(seen.at(-1).history.at(-1).body, 'ከ8:30 AM እስከ 7:00 PM ክፍት ነን።'); assert.match(seen.at(-1).asked, /9:00 AM/);
@@ -118,11 +118,11 @@ test('the owner is asked once which clock they mean, and the chat follows', asyn
 test('facts that disagree or are out of date are shown, and one press settles each', async (t) => {
   const s = await startApp({ ai: scriptedAi((i) => (/old|new/.test(i.question) ? { kind: 'conflict', fact_ids: i.facts.slice(0, 2).map((f) => `fact_${f.id}`) } : { kind: 'unknown' })) }); t.after(s.stop); const o = await s.owner('o@example.com', { facts: [] }), page = async () => (await o.get(o.at('/facts'))).html, add = (topic, body) => o.post(o.at('/facts'), { topic, body }), all = (id = o.shopId) => s.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', id);
   await add('Delivery', 'Delivery costs 150 birr in the city.'); await add('Delivery', 'Delivery in the city is 200 birr.'); await add('Baskets', 'A small basket is 600 birr.'); await add('Pots', 'A large pot is 900 birr.');
-  let h = await page(); assert.equal((h.match(/These two may disagree/g) || []).length, 1); const [a, b] = all(); await o.post(o.at(`/facts/${b.id}/keep`), { other: String(a.id) }); assert.equal(all().length, 3); assert.doesNotMatch(await page(), /may disagree/);
-  await add('Sunday', 'We are open on Sunday.'); await add('Sunday', 'We are closed on Sunday.'); assert.match(await page(), /may disagree/); const [x, y] = all().slice(-2); await o.post(o.at(`/facts/${x.id}/both`), { other: String(y.id) }); assert.doesNotMatch(await page(), /may disagree/, 'both are right, so it is not asked again'); s.clock.t += 1000; await o.post(o.at(`/facts/${x.id}`), { topic: 'Sunday', body: 'We are open on Sunday from 9 AM.' }); assert.match(await page(), /may disagree/, 'until one is changed');
+  let h = await page(); assert.equal((h.match(/These two disagree/g) || []).length, 1); const [a, b] = all(); await o.post(o.at(`/facts/${b.id}/keep`), { other: String(a.id) }); assert.equal(all().length, 3); assert.doesNotMatch(await page(), /these two disagree/);
+  await add('Sunday', 'We are open on Sunday.'); await add('Sunday', 'We are closed on Sunday.'); assert.match(await page(), /these two disagree/); const [x, y] = all().slice(-2); await o.post(o.at(`/facts/${x.id}/both`), { other: String(y.id) }); assert.doesNotMatch(await page(), /these two disagree/, 'both are right, so it is not asked again'); s.clock.t += 1000; await o.post(o.at(`/facts/${x.id}`), { topic: 'Sunday', body: 'We are open on Sunday from 9 AM.' }); assert.match(await page(), /these two disagree/, 'until one is changed');
   await o.post(o.at(`/facts/${x.id}/keep`), { other: String(y.id) });
   // The AI noticed one that plain code can't see.
-  const r = await s.widget(o.shop(), 'ask', { question: 'Is it the old or the new one?' }); assert.equal(r.data.status, 'passed'); assert.match(await page(), /may disagree/); assert.match((await o.get(o.at('/questions'))).html, /say different things/); assert.match((await o.post(o.at('/try'), { q: 'old or new?' })).html, /These two disagree/);
+  const r = await s.widget(o.shop(), 'ask', { question: 'Is it the old or the new one?' }); assert.equal(r.data.status, 'passed'); assert.match(await page(), /these two disagree/); assert.match((await o.get(o.at('/questions'))).html, /say different things/); assert.match((await o.post(o.at('/try'), { q: 'old or new?' })).html, /These two disagree/);
   // A date that has passed, and "this week" from two weeks ago.
   await add('Offer', 'The Genna offer ends on ታህሳስ 29.'); await add('News', 'New shoes arrive this week.'); assert.doesNotMatch(await page(), /has passed|still right\?/); s.clock.t += 12 * DAY; await o.post('/login', { email: 'o@example.com', password: 'correct horse battery' }); assert.match(await page(), /Is this still right\?/); s.clock.t += 7 * DAY; h = await page(); assert.match(h, /The date in this fact has passed/); const [offer, news] = all().slice(-2); await o.post(o.at(`/facts/${news.id}/still`)); await o.post(o.at(`/facts/${offer.id}/delete`)); assert.doesNotMatch(await page(), /has passed|still right\?/);
   const other = await s.owner('x@example.com', { shop: 'X', website: 'x.example' }), theirs = all(other.shopId).at(-1); assert.equal((await o.post(o.at(`/facts/${news.id}/keep`), { other: String(theirs.id) })).status, 404); assert.equal((await o.post(o.at(`/facts/${news.id}/both`), { other: String(theirs.id) })).status, 404); assert.ok(all(other.shopId).some((f) => f.id === theirs.id));

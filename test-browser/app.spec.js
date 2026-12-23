@@ -327,10 +327,10 @@ test('an owner settles a time, a clash and an old date with one press each', asy
   await expect(page.getByRole('heading', { name: /^Please look at these/ })).toBeVisible();
   await fits(page, 'look'); await accessible(page, 'look'); await shot(page, 'look');
   await page.getByRole('button', { name: '12:30 PM', exact: false }).first().click();
-  await expect(page.getByText('Lunch: what do you mean?')).toHaveCount(0);
+  await expect(page.getByText('Lunch: which one do you mean?')).toHaveCount(0);
   page.once('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: 'Keep this one' }).last().click();
-  await expect(page.getByText('These two may disagree')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Keep this, delete the other' }).last().click();
+  await expect(page.getByText('These two disagree')).toHaveCount(0);
   await page.getByRole('button', { name: 'It is still right' }).click();
   await expect(page.getByRole('heading', { name: /^Please look at/ })).toHaveCount(0);
   await page.getByRole('link', { name: 'Not right?' }).first().click();

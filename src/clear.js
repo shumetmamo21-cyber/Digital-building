@@ -1,9 +1,17 @@
 // Facts in a clear form. The owner's own words stay as they are. What the AI reads, and what answers are checked against, has every time
 // written as "8:30 AM" and every date as "January 7, 2027". What a time or a date means is kept with the fact, in minutes and in days.
-import { bothClocks, even, ethiopian, oneClock, readTimes, readings, rewrite, settle, showMinutes, usesEthiopianClock } from './clock.js';
-import { bothCalendars, dateReadings, dateText, dayOf, ethiopianDate, oneCalendar, readDate, readDates, rewriteDates, settleDates, showDate, toEthiopian } from './calendar.js';
+import { bothClocks, even, mayBe, ethiopian, oneClock, readTimes, readings, rewrite, settle, showMinutes, usesEthiopianClock } from './clock.js';
+import { fullNumbers } from './money.js';
+import { MONTHS, bothCalendars, localYears, monthsIn, worldYears, dateReadings, dateText, dayOf, ethiopianDate, oneCalendar, readDate, readDates, rewriteDates, settleDates, showDate, toEthiopian } from './calendar.js';
 
 const ZONES = new Set(['Africa/Addis_Ababa', 'Africa/Asmara', 'Africa/Asmera']);
+export const inEthiopia = (shop) => ZONES.has(shop?.timezone);
+// The same owner may write Amharic facts on one clock and English ones on the other. So what they chose is kept for each way of writing.
+const writing = (s) => (/[\u1200-\u137f]/.test(s) ? 'am' : usesEthiopianClock(s) ? 'om' : 'other');
+export const clockOf = (shop, s) => new RegExp(`${writing(s)}=(et|std)`).exec(shop?.clock || '')?.[1] || '';
+export const withClock = (shop, s, clock) => [...(shop.clock || '').split(' ').filter((x) => x && !x.startsWith(`${writing(s)}=`)), `${writing(s)}=${clock}`].join(' ');
+const OPENING = /\b(?:open|opening|hours|öffnungszeiten|geöffnet|horario|horaires?|horário|abiert\w+|ouvert\w*|abert\w+)\b|ክፍት|እንከፍታለን|የሥራ ሰዓት|የስራ ሰዓት|banaa|مفتوح/iu, REST = /\b(?:lunch|break|happy)\b|ምሳ|እረፍት/iu;
+const opening = (s) => OPENING.test(s) && !REST.test(s);
 export const NOT_CLEAR = '[the shop has not said which time this is]';
 const parse = (s) => { try { return JSON.parse(s) || null; } catch { return null; } };
 const kept = new Map();
@@ -12,24 +20,25 @@ const kept = new Map();
 export function clearFact(f, shop = {}) {
   const key = `${f.id}|${f.updated_at || 0}|${f.clear || ''}|${shop.clock || ''}|${shop.calendar || ''}|${shop.timezone || ''}|${f.topic}|${f.body}`, old = kept.get(key);
   if (old) return old;
-  const both = ZONES.has(shop.timezone) || usesEthiopianClock(f.body), body = even(f.body), base = dayOf(f.updated_at || Date.now()), saved = parse(f.clear);
-  const times = readTimes(body), dates = readDates(body), same = saved && saved.raw === rawOf(times, dates);
-  let minutes = settle(times, { clock: shop.clock || '', both }).got, days = settleDates(dates, base, shop.calendar || '');
+  // The subject is read together with the text below it. A subject that is a customer's question says nothing, so it is left alone.
+  const head = f.topic && !/[?？፧؟]/.test(f.topic) ? `${f.topic}\n` : '', all = head + f.body;
+  const both = inEthiopia(shop) || usesEthiopianClock(all), body = even(all), base = dayOf(f.updated_at || Date.now()), saved = parse(f.clear), clock = clockOf(shop, all), open = opening(all);
+  const times = readTimes(body, { et: both }), dates = readDates(body, { et: both, zone: shop.timezone || '' }), same = saved && saved.raw === rawOf(times, dates);
+  let minutes = settle(times, { clock, both, opening: open }).got, days = settleDates(dates, base, shop.calendar || '');
   if (same) { minutes = saved.times?.length === times.length ? saved.times : minutes; days = saved.dates?.length === dates.length ? saved.dates : days; }
-  // Outside Ethiopia, "open 9:00 to 5:00" is left as it is. There is only one clock it can mean.
-  const waits = both && minutes.includes(null), dayWaits = days.includes(null);
-  let text = body;
-  if (times.length || dates.length) {
-    // Both kinds are replaced from the end of the text to its start, so no place moves.
-    const parts = [...times.map((t, i) => ({ t, at: t.at, v: minutes[i], time: true })), ...dates.map((t, i) => ({ t, at: t.at, v: days[i] }))].sort((a, b) => b.at - a.at);
-    for (const p of parts) text = p.time ? (p.v === null && !both ? text : rewrite(text, [p.t], [p.v], NOT_CLEAR)) : rewriteDates(text, [p.t], [p.v], NOT_CLEAR);
-  } else text = plain(f.body);
-  const r = { id: f.id, topic: f.topic, body: text, asks: { times, dates, both, first: /[\u1200-\u137f]/.test(f.body) || usesEthiopianClock(f.body) ? 'et' : 'std', base }, minutes, days, open: waits || dayWaits, waits, dayWaits, clear: true };
+  // Outside Ethiopia, "open 9:00 to 5:00" is left as it is. There is only one clock it can mean. `may` holds what an answer can say for it.
+  const waits = both && minutes.includes(null), dayWaits = days.includes(null), may = both ? [] : mayBe(times, minutes).flat().filter((m) => m >= 0);
+  let text = /[^\u0000-\u024f]/.test(all) || times.length || dates.length ? body : all;
+  // Both kinds are replaced from the end of the text to its start, so no place moves.
+  const parts = [...times.map((t, i) => ({ t, at: t.at, v: minutes[i], time: true })), ...dates.map((t, i) => ({ t, at: t.at, v: days[i] }))].sort((a, b) => b.at - a.at);
+  for (const p of parts) text = p.time ? (p.v === null && !both ? text : rewrite(text, [p.t], [p.v], NOT_CLEAR)) : rewriteDates(text, [p.t], [p.v], NOT_CLEAR);
+  text = worldYears(fullNumbers(text));
+  const cut = head ? text.indexOf('\n') : -1;
+  const r = { id: f.id, topic: head ? text.slice(0, cut) : f.topic, body: text.slice(cut + 1), asks: { times, dates, both, zone: shop.timezone || '', first: writing(all) === 'other' ? 'std' : 'et', base, clock, open }, minutes, may, days, open: waits || dayWaits, waits, dayWaits, clear: true };
   if (kept.size > 20000) kept.clear();
   kept.set(key, r);
   return r;
 }
-const plain = (s) => (/[^\u0000-\u024f]/.test(s) ? even(s) : s);
 export const rawOf = (times, dates) => [...times.map((t) => t.raw.toLowerCase()), '|', ...dates.map((d) => d.raw.toLowerCase())].join(' ');
 // What is saved with the fact.
 export const keep = (c, minutes = c.minutes, days = c.days) => JSON.stringify({ raw: rawOf(c.asks.times, c.asks.dates), times: minutes, dates: days });
@@ -38,63 +47,77 @@ export const keep = (c, minutes = c.minutes, days = c.days) => JSON.stringify({ 
 export function choices(f, shop = {}, again = false) {
   const c = clearFact(f, shop);
   if (!c.open && !(again && c.asks.times.some((t) => !t.said))) return [];
-  const { times, dates, both, first, base } = c.asks, out = [];
-  const clock = shop.clock || '', ts = c.waits || (again && !c.dayWaits) ? readings(times, { clock, both, first, again }) : [c.minutes], ds = c.dayWaits ? dateReadings(dates, base, shop.calendar || '') : [c.days];
+  const { times, dates, both, first, base, clock, open } = c.asks, out = [];
+  const ts = c.waits || (again && !c.dayWaits) ? readings(times, { clock, both, first, again, opening: open }) : [c.minutes], ds = c.dayWaits ? dateReadings(dates, base, shop.calendar || '') : [c.days];
   for (const m of ts) for (const d of ds.length ? ds : [c.days]) {
     if (m.includes(null) && both || d.includes(null)) continue;
     const changed = times.map((t, i) => (c.minutes[i] === null || (again && !t.said) ? i : -1)).filter((i) => i >= 0);
     const used = changed.length && m[changed[0]] >= 0 ? (times[changed[0]].any.eth.includes(m[changed[0]]) && !times[changed[0]].any.std.includes(m[changed[0]]) ? 'et' : 'std') : '';
     const cal = c.dayWaits ? (d.some((x, i) => c.days[i] === null && x[0] && inEthiopian(dates[i], x[0])) ? 'et' : 'world') : '';
-    out.push({ minutes: m, days: d, clock: used, calendar: cal, says: says(m, d, times, dates) });
+    out.push({ minutes: m, days: d, clock: used, calendar: cal, says: changed.length && !c.dayWaits && changed.every((i) => m[i] === -1) ? 'This is not a time of day' : says(m, d, times, dates, both) });
   }
-  return out.slice(0, 6);
+  return out.slice(0, 8);
 }
 const inEthiopian = (t, day) => { const e = toEthiopian(readDate(day)); return e.d === t.days[0]; };
 // "8:30 AM (ከጠዋቱ 2:30) to 7:00 PM (ከምሽቱ 1:00)", for the owner's eyes.
-export function says(minutes, days, times, dates) {
+export function says(minutes, days, times, dates, both = true) {
   const parts = [];
-  times.forEach((t, i) => { if (minutes[i] !== null) parts.push({ at: t.at, text: minutes[i] === -1 ? `${t.raw}: how long it takes` : `${showMinutes(minutes[i])} (${ethiopian(minutes[i], 'am')})`, to: !!t.from && minutes[i] !== -1 }); });
-  dates.forEach((t, i) => { if (days[i]) parts.push({ at: t.at, text: days[i].map((d) => `${showDate(readDate(d))} (${ethiopianDate(readDate(d), 'am')})`).join(' to ') }); });
+  times.forEach((t, i) => { if (minutes[i] !== null) parts.push({ at: t.at, text: minutes[i] === -1 ? `${t.raw} is not a time of day` : `${showMinutes(minutes[i])}${both ? ` (${ethiopian(minutes[i], 'am')})` : ''}`, to: !!t.from && minutes[i] !== -1 }); });
+  dates.forEach((t, i) => { if (days[i]) parts.push({ at: t.at, text: days[i].map((d) => `${showDate(readDate(d))}${both ? ` (${ethiopianDate(readDate(d), 'am')})` : ''}`).join(' to ') }); });
   return parts.sort((a, b) => a.at - b.at).map((p, i) => `${i ? (p.to ? ' to ' : ', ') : ''}${p.text}`).join('');
 }
-export const factSays = (f, shop) => { const c = clearFact(f, shop); return c.asks.both || c.asks.dates.some((d) => d.name !== 'world') ? says(c.minutes, c.days, c.asks.times, c.asks.dates) : ''; };
+export const factSays = (f, shop) => { const c = clearFact(f, shop); const { both, times, dates } = c.asks, read = both || dates.some((d) => d.name !== 'world') || times.some((t, i) => !t.ap && c.minutes[i] !== null); return read ? says(c.minutes, c.days, times, dates, both) : ''; };
 
 // ---- Answers
 // In Amharic and Afaan Oromo a bare "8:30" can be read on two clocks. So each time in an answer is matched with a time of the facts and
 // written out, or the answer is stopped. Dates are matched in every language.
 export function clearAnswer(text, lang, facts) {
-  const local = lang === 'am' || lang === 'om', have = [...new Set(facts.flatMap((f) => f.minutes.filter((m) => m !== null && m >= 0)))], known = facts.flatMap((f) => f.days.flatMap((d) => d || [])).map(readDate);
+  const local = lang === 'am' || lang === 'om', et = facts.some((f) => f.asks.both), have = [...new Set(facts.flatMap((f) => [...f.minutes.filter((m) => m !== null && m >= 0), ...f.may]))], known = facts.flatMap((f) => f.days.flatMap((d) => d || [])).map(readDate);
   let s = local ? even(oneCalendar(oneClock(text))) : text;
   if (s.includes('has not said which')) return { bad: 'a time that the shop still has to make clear' };
-  const dates = readDates(local ? s : even(text));
+  const dates = readDates(local ? s : even(text), { et: local || et, zone: facts[0]?.asks.zone });
   const got = [];
   for (const d of dates) {
     if (!known.length) break;
     const hit = d.days.map((n) => known.filter((k) => {
       const e = toEthiopian(k), w = k.m === d.m && k.d === n && (!d.y || d.y === k.y), et = e.m === (d.name === 'om' ? ((d.m + 3) % 12) + 1 : d.m) && e.d === n && (!d.y || d.y === e.y);
-      return d.kind === 'world' ? w : d.kind === 'et' ? et : d.kind === 'om' ? w || et : false;
+      return d.kind === 'world' ? w : d.kind === 'et' ? et : d.kind === 'om' || d.kind === 'num' ? w || et : false;
     }));
     const one = hit.map((h) => new Set(h.map(dateText)));
     if (one.some((h) => h.size !== 1)) return { bad: one.some((h) => !h.size) ? `date not in the facts: ${d.raw}` : `it is not clear which date this is: ${d.raw}` };
     got.push(one.map((h) => [...h][0]));
   }
-  if (!local) return { text: s, known };
+  // A month that the facts don't name: "closed in July" for a fact about Pagume.
+  const months = monthsIn(even(facts.map((f) => `${f.topic}\n${f.body}`).join('\n')), et), other = [...monthsIn(readDates(even(text), { et: local || et }).reduceRight((t, d) => `${t.slice(0, d.at)} ¦ ${t.slice(d.end)}`, even(text)), local || et)].filter((m) => !months.has(m));
+  if (months.size && !months.unsure && other.length) return { bad: 'a month that is not in the facts' };
+  if (!local) {
+    // Midnight, noon and words such as "de la noche" are times too. Each one that is certain has to stand in the facts.
+    const e = even(text), list = readTimes(e, { et: false }), got1 = settle(list, { both: false, opening: OPENING.test(e) }).got;
+    const told = facts.map((f) => `${f.topic}\n${f.body}`).join('\n');
+    for (const [i, t] of list.entries()) if (got1[i] === null ? !t.loose && !t.maybeLong && !t.std.some((m) => have.includes(m)) && !told.includes(t.raw) : (t.word || t.named || t.part || t.said) && !have.includes(got1[i]) && !facts.some((f) => rawTimes(f).includes(t.raw.toLowerCase()))) return { bad: `time not in the facts: ${t.raw}` };
+    return { text: s, known };
+  }
   if (got.length) s = dates.reduceRight((t, d, i) => { const days = got[i].map(readDate), show = days.map((x) => showDate(x, !!d.y || d.name !== 'world')).join(lang === 'am' ? ' እስከ ' : ' hanga '); return t.slice(0, d.at) + show + (/\s$/.test(t.slice(d.at, d.end)) ? ' ' : '') + t.slice(d.end); }, s);
   const times = readTimes(s), minutes = [];
   const numbers = facts.map((f) => f.body).join('\n');
   for (const t of times) {
     const can = t.said ? t.std : t.part ? [...t.std, ...t.eth] : t.std, hit = [...new Set(can.filter((m) => have.includes(m)))];
     if (hit.length === 1) { minutes.push(hit[0]); continue; }
+    if (!hit.length && facts.some((f) => rawTimes(f).includes(t.raw.toLowerCase()))) { minutes.push(-1); continue; }
     // "2 ሰዓት" can also be how long something takes. Then the number has to stand in the facts as it is.
     if (!hit.length && (t.loose || t.maybeLong) && new RegExp(`(?<!\\d)${parseInt(t.raw, 10)}\\s*(?:ሰዓት|ሰዓታት|hours?)|sa'?aa?tii\\s*${parseInt(t.raw, 10)}(?!\\d)`, 'iu').test(numbers)) { minutes.push(-1); continue; }
     return { bad: hit.length ? `it is not clear which time this is: ${t.raw}` : `time not in the facts: ${t.raw}` };
   }
-  return { text: rewrite(s, times.map((t) => ({ ...t, ap: false })), minutes, ''), known };
+  return { text: once(rewrite(s, times.map((t) => ({ ...t, ap: false })), minutes, '')), known };
 }
+// What the owner said is no time of day, such as the size "2:30".
+const rawTimes = (f) => f.asks.times.filter((t, i) => f.minutes[i] === -1).map((t) => t.raw.toLowerCase());
+// "2:30 (8:30 AM)" says one time twice. So it is said once.
+const once = (s) => s.replace(/(\d{1,2}:\d{2} [AP]M)\s*\(\s*\1\s*\)/g, '$1').replace(new RegExp(`((?:${MONTHS.join('|')}) \\d{1,2})((?:, \\d{4})?)\\s*\\(\\s*\\1(?:, \\d{4})?\\s*\\)`, 'g'), '$1$2');
 // The last step before a customer sees it: both clocks and both calendars.
-export const showAnswer = (text, lang, known = []) => bothCalendars(bothClocks(text, lang), lang, known);
+export const showAnswer = (text, lang, known = []) => localYears(bothCalendars(bothClocks(text, lang), lang, known), lang);
 // Earlier answers go to the AI in the clear form alone.
-export const forAi = (text) => oneCalendar(oneClock(text));
+export const forAi = (text) => worldYears(oneCalendar(oneClock(text)));
 
 // What a time or date in the visitor's own words can mean. The AI is told this, so it never has to work it out.
 export function askedTimes(question) {

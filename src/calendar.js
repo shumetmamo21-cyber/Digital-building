@@ -46,43 +46,61 @@ const PRE = '(?<![\\p{L}\\p{M}])((?:ከ|እስከ|በ|ለ|የ)?)', NOT = '(?![\\
 const dayFirst = new RegExp(`(?<![\\d.,:/-])${D}(?:${JOIN}${D})?\\s*(?:of |de |del |من )?(?<n>${MONTH})${NOT}\\.?${Y}${ERA}`, 'giu'), monthFirst = new RegExp(`${PRE}(?<n>${MONTH})${NOT}\\.?\\s*(?:ቀን\\s*)?${D}(?:${JOIN}${D}(?!\\s*(?:${MONTH})))?${Y}${ERA}`, 'giu'), iso = /(?<![\d/-])(\d{4})-(\d{2})-(\d{2})(?![\d/-])/g;
 
 // Finds each date with a day in it. `kind` is 'world', 'et', or 'om' when the name alone doesn't say which calendar it is.
-export function readDates(text) {
+//   et     whether Ethiopian months can stand here. Outside Ethiopia "12 ter rue de la Paix" is an address
+//   zone   the shop's time zone. In America 7/1 is July 1, and nearly everywhere else January 7, so there such a date is left as it is
+export function readDates(text, { et = true, zone = '' } = {}) {
   const out = [], free = (a, b) => !out.some((x) => a < x.end && b > x.at);
   const push = (m, d1, d2, y, era, at, end, raw) => {
     const n = NAME.get(m.toLowerCase());
     // "You may 3 times" holds no date.
-    if (!n || !free(at, end) || (/^(?:may|march|mar|ter|tir|sene|et|jan|dec)$/.test(m) && raw.startsWith(m))) return;
+    if (!n || !free(at, end) || (!et && n.kind === 'et' && /^(?:ter|tir|sene|hidar|hamle)$/i.test(m)) || (/^(?:may|march|mar|ter|tir|sene|et|jan|dec)$/.test(m) && raw.startsWith(m))) return;
     const e = (era || '').replace(/[.\s]/g, '').toUpperCase(), kind = /^(?:ዓም|ዓመተምህረት|EC|ALI)$/.test(e) && n.kind !== 'world' ? 'et' : /^(?:እኤአ|GC|ALA|ALF)$/.test(e) ? (n.kind === 'et' ? 'odd' : 'world') : n.kind;
     out.push({ at, end, raw, m: n.m, kind, name: n.kind, days: [+d1, ...(d2 ? [+d2] : [])], y: y ? +y : null });
   };
   for (const m of text.matchAll(monthFirst)) { const g = m.slice(1); push(g[1], g[2], g[3], g[4], g[5], m.index + (g[0] || '').length, m.index + m[0].length, m[0].slice((g[0] || '').length).trim()); }
   for (const m of text.matchAll(dayFirst)) { const g = m.slice(1); push(g[2], g[0], g[1], g[3], g[4], m.index, m.index + m[0].length, m[0].trim()); }
   for (const m of text.matchAll(iso)) if (free(m.index, m.index + 10) && isDate({ y: +m[1], m: +m[2], d: +m[3] })) out.push({ at: m.index, end: m.index + 10, raw: m[0], m: +m[2], kind: 'world', name: 'world', days: [+m[3]], y: +m[1], iso: true });
+  // Dates in numbers alone: 29/04/2019, 07.01.2027, and in German "am 3.10.".
+  if (!/^(?:America|US)\//.test(zone)) for (const m of text.matchAll(NUMERIC)) {
+    let [d, mo] = [+m[1], +m[2]]; if (mo > 12 && d <= 12) [d, mo] = [mo, d];
+    const end = m.index + m[0].length, e = (m[4] || '').replace(/[.\s]/g, '').toUpperCase(), y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    if (free(m.index, end) && mo >= 1 && mo <= 13 && d >= 1 && d <= 31 && y > 1900 && y < 2100) out.push({ at: m.index, end, raw: m[0], m: mo, kind: /^(?:ዓም|EC|ALI)$/.test(e) ? 'et' : /^(?:እኤአ|GC|ALA|ALF)$/.test(e) || !et ? 'world' : 'num', name: 'num', days: [d], y });
+  }
+  for (const m of text.matchAll(/(?<=\b(?:am|ab|bis|vom|zum|den|dem|und)\s)(\d{1,2})\.\s?(\d{1,2})\.(?!\d)/giu)) if (free(m.index, m.index + m[0].length) && isDate({ y: 2024, m: +m[2], d: +m[1] })) out.push({ at: m.index, end: m.index + m[0].length, raw: m[0], m: +m[2], kind: 'world', name: 'num', days: [+m[1]], y: null });
+  for (const x of out) if (!x.y) {
+    // "Since Tikimt 10" lies behind us. "ከጥቅምት 10 ጀምሮ" can be either.
+    const b = text.slice(Math.max(0, x.at - 40), x.at), a = text.slice(x.end, x.end + 30);
+    x.when = /\b(?:since|opened|moved|started|founded|launched|depuis|desde|seit|ouvert|abierto|eröffnet)\b[^.!?\n]*$/iu.test(b) && !/\b(?:will|closed|sale|offer)\b/i.test(b) ? 'past' : /^\s*(?:ቀን\s*)?(?:ጀምሮ|irraa|ከፍተናል|ተከፍቷል|ተከፈተ|banne|jalqab)/iu.test(a) ? 'either' : '';
+  }
   return out.sort((a, b) => a.at - b.at);
 }
+const NUMERIC = new RegExp(`(?<![\\d/.,-])(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4}|\\d{2}(?![\\d.]))(?![\\d/-]|[.,]\\d)${ERA}`, 'giu');
 // The same day of the year that lies nearest: from a month ago to eleven months ahead.
-const nearest = (make, base) => {
-  const b = dayNumber(base), c = [-1, 0, 1].map((k) => make(k)).filter(Boolean).map((x) => [x, dayNumber(x) - b]).filter(([, n]) => n >= -31 && n < 335);
+const nearest = (make, base, back = 31) => {
+  const b = dayNumber(base), c = [-1, 0, 1].map((k) => make(k)).filter(Boolean).map((x) => [x, dayNumber(x) - b]).filter(([, n]) => n >= -back && n < 366 - back);
   return c.length ? c.sort((p, q) => p[1] - q[1])[0][0] : null;
 };
 // What a date means in one calendar, or null when there is no such day. `base` is the day on which the text was written.
-function meanings(t, cal, base) {
-  const e = toEthiopian(base);
+function meanings(t, cal, base, past = t.when === 'past') {
+  const e = toEthiopian(base), back = past ? 365 : 31;
   return t.days.map((d) => {
     if (cal === 'et') {
       const m = t.name === 'om' ? ((t.m + 3) % 12) + 1 : t.m, at = (y) => (isEthiopian(y, m, d) ? toWorld(y, m, d) : null);
-      return t.y ? at(t.y) : nearest((k) => at(e.y + k), base);
+      return t.y ? at(t.y) : nearest((k) => at(e.y + k), base, back);
     }
     const at = (y) => { const x = { y, m: t.m, d }; return isDate(x) ? x : null; };
-    return t.y ? at(t.y) : nearest((k) => at(base.y + k), base);
+    return t.y ? at(t.y) : nearest((k) => at(base.y + k), base, back);
   });
 }
 // Works out each date. Null for one that could be of either calendar, or that is no real day.
+const twoYears = (t, base) => ['et', 'world'].some((cal) => { if (t.kind === 'et' && cal === 'world') return false; const a = meanings(t, cal, base, true)[0], b = meanings(t, cal, base, false)[0]; return a && b && a.y !== b.y && dayNumber(base) - dayNumber(a) < 240; });
 export function settleDates(list, base, calendar = '') {
   let use = calendar;
   const far = (t, cal) => { const x = meanings(t, cal, base)[0]; return x ? Math.abs(dayNumber(x) - dayNumber(base)) : Infinity; };
   const kindOf = (t) => {
     if (t.kind === 'world') return 'world';
+    // "From Tikimt 10", written two months later: it began already, or it begins next year. Only the owner knows.
+    if (t.when === 'either' && t.kind !== 'world' && !t.y && twoYears(t, base)) return '';
     // "ጥር 10 ቀን 2027" can only be the other calendar, written with an Ethiopian name. The owner has to say it.
     if (t.kind === 'et') return t.y && far(t, 'et') > 1500 ? '' : 'et';
     if (t.kind === 'odd') return '';
@@ -91,14 +109,14 @@ export function settleDates(list, base, calendar = '') {
   };
   const kinds = list.map(kindOf);
   for (const k of ['et', 'world']) if (kinds.includes(k) && !kinds.includes(k === 'et' ? 'world' : 'et')) use = k;
-  return list.map((t, i) => { const k = kinds[i] || (t.kind === 'om' ? use : ''), r = k ? meanings(t, k, base) : []; return r.length && !r.includes(null) ? r.map(dateText) : null; });
+  return list.map((t, i) => { const k = kinds[i] || (['om', 'num'].includes(t.kind) && !(t.when === 'either' && twoYears(t, base)) ? use : ''), r = k ? meanings(t, k, base) : []; return r.length && !r.includes(null) ? r.map(dateText) : null; });
 }
 export function dateReadings(list, base, calendar = '') {
   const got = settleDates(list, base, calendar);
   if (!got.includes(null)) return [];
   const out = [], seen = new Set();
-  for (const cal of ['et', 'world']) {
-    const r = list.map((t, i) => got[i] || (t.kind === 'world' ? null : meanings(t.name === 'et' && cal === 'world' ? { ...t, m: t.m <= 4 ? t.m + 8 : t.m - 4 } : t, cal, base)));
+  for (const past of list.some((t, i) => !got[i] && t.when === 'either') ? [true, false] : [undefined]) for (const cal of list.some((t, i) => !got[i] && t.kind === 'et' && !t.y) ? ['et'] : ['et', 'world']) {
+    const r = list.map((t, i) => got[i] || (t.kind === 'world' ? null : meanings(t.name === 'et' && cal === 'world' ? { ...t, m: t.m <= 4 ? t.m + 8 : t.m - 4 } : t, cal, base, past)));
     if (r.some((x) => !x || x.includes(null))) continue;
     const v = r.map((x) => x.map((y) => (typeof y === 'string' ? y : dateText(y)))), k = JSON.stringify(v);
     if (!seen.has(k)) { seen.add(k); out.push(v); }
@@ -126,3 +144,21 @@ export const bothCalendars = (text, lang, known = []) => (lang !== 'am' && lang 
   return x && isDate(x) ? `${all} (${ethiopianDate(x, lang)})` : all;
 }));
 export const oneCalendar = (text) => text.replace(new RegExp(`(\\b(?:${MONTHS.join('|')}) \\d{1,2}(?:, \\d{4})?) \\((?:${[...AM_SHOW, ...OM_SHOW].join('|')}) \\d{1,2}(?: A\\.L\\.I)?\\)`, 'g'), '$1');
+
+// ---- Years and months without a day
+// "ከ2008 ዓ.ም ጀምሮ" is 2015 or 2016 for everybody else. Customers who read Amharic or Afaan Oromo get the first year back.
+const YEAR = new RegExp(`(?<![\\d/.,-])(\\d{4})\\s*(?:ዓ\\.?\\s?ም\\.?|ዓመተ ምህረት|E\\.?C\\.?(?![\\p{L}])|A\\.?L\\.?I\\.?(?![\\p{L}]))`, 'giu');
+export const worldYears = (s) => s.replace(YEAR, (_, y) => `${+y + 7}/${+y + 8}`);
+export const localYears = (s, lang) => (lang !== 'am' && lang !== 'om' ? s : s.replace(/(?<![\d/.,-])(20\d\d|19\d\d)\/(20\d\d|19\d\d)(?![\d/])/g, (all, a, b) => (+b === +a + 1 ? `${+a - 7} ${lang === 'am' ? 'ዓ.ም.' : 'A.L.I'}` : all)));
+// The months that a text names, as numbers of the international calendar. An Ethiopian month lies in two of them.
+const UNSURE = /^(?:may|march|mar|mars|marco|março|mai|maio|sene|tir|ter|jan|dec|abril|hidar|marzo|august|ኤፕሪን|جيد)$/i, ANY_MONTH = new RegExp(`${PRE}(${MONTH})(?:ii?|tti|n|ን)?${NOT}`, 'giu');
+export function monthsIn(text, et = true) {
+  const out = new Set();
+  for (const m of text.matchAll(ANY_MONTH)) {
+    const n = NAME.get(m[2].toLowerCase()); if (!n) continue;
+    if (UNSURE.test(m[2]) && !/^(?:May|August|March)$/.test(m[2])) { if (et || !/^(?:sene|tir|ter|hidar)$/i.test(m[2])) out.unsure = true; continue; }
+    if (n.kind !== 'et') out.add(n.m);
+    if (n.kind !== 'world') { const k = n.kind === 'om' ? ((n.m + 3) % 12) + 1 : n.m; if (k === 13) out.add(9); else { out.add(((k + 7) % 12) + 1); out.add(((k + 8) % 12) + 1); } }
+  }
+  return out;
+}
