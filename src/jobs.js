@@ -14,7 +14,7 @@ export function jobs(app) {
     // Tells an owner about new questions at most once an hour.
     questionMail() {
       const now = app.now();
-      for (const s of db.all(`SELECT s.*, a.email FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_questions=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND s.notified_at<=?
+      for (const s of db.all(`SELECT s.*, a.email FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_questions=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND a.paused_at IS NULL AND s.notified_at<=?
         AND EXISTS(SELECT 1 FROM questions q WHERE q.shop_id=s.id AND q.status='open' AND q.created_at>s.notified_at)`, now - HOUR)) {
         const all = db.all("SELECT body, reason FROM questions WHERE shop_id=? AND status='open' AND created_at>? ORDER BY id", s.id, s.notified_at), fresh = all.slice(0, 10);
         db.run('UPDATE shops SET notified_at=? WHERE id=?', now, s.id);
@@ -24,7 +24,7 @@ export function jobs(app) {
     // Monday from 8 in the morning, in each shop's own time zone.
     weeklyReports() {
       const now = app.now();
-      for (const s of db.all('SELECT s.* FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_report=1 AND a.is_system=0 AND a.verified_at IS NOT NULL')) {
+      for (const s of db.all('SELECT s.* FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_report=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND a.paused_at IS NULL')) {
         const week = weekKey(now, s.timezone);
         if (s.reported_week === week || weekday(now, s.timezone) !== 'Monday' || localParts(now, s.timezone).time < '08:00') continue;
         db.run('UPDATE shops SET reported_week=? WHERE id=?', week, s.id);
@@ -46,7 +46,7 @@ export function jobs(app) {
     },
     trialMail() {
       const now = app.now();
-      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND plan_status='none' AND trial_ends_at BETWEEN ? AND ?", now, now + 3 * DAY)) {
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND plan_status='none' AND trial_ends_at BETWEEN ? AND ?", now, now + 3 * DAY)) {
         if (db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
         db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
         app.mail({ to: a.email, subject: 'Your free trial ends soon', body: `Your trial ends on ${new Date(a.trial_ends_at).toUTCString().slice(0, 16)}. Nothing is charged unless you pick a plan.\n\nAfter that, your chat still takes questions, but it passes each one to you instead of answering.\n\nPick a plan: ${config.baseUrl}/app/billing` });
@@ -65,11 +65,16 @@ export function jobs(app) {
       for (const f of old) fs.rmSync(path.join(dir, f), { force: true });
       return file;
     },
+    // Returns false when it failed, and tells the owner.
+    dailyBackup() {
+      try { self.backup(); app.alerts.close('backup'); return true; } catch (e) { app.log('error', { job: 'backup', error: e.stack || String(e) }); app.alerts.raise('backup', String(e.message).slice(0, 200)); return false; }
+    },
     cleanUp() {
       const now = app.now();
       db.run('DELETE FROM sessions WHERE expires_at<?', now);
       db.run('DELETE FROM tokens WHERE expires_at<?', now);
       db.run('DELETE FROM bot_seen WHERE at<?', now - 2 * DAY);
+      db.run('DELETE FROM days WHERE day<?', dayKey(now - 60 * DAY));
       db.run('DELETE FROM chats WHERE last_at<?', now - config.chatRetentionDays * DAY);
       db.run("DELETE FROM questions WHERE status!='open' AND closed_at<?", now - config.chatRetentionDays * DAY);
       // An open question goes with the last chat that asked it.
@@ -105,13 +110,17 @@ export function jobs(app) {
         await self.safely('polar', () => app.billing.work());
         await self.safely('bots', () => app.bots.check());
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail']) await self.safely(n, self[n]);
+        await self.safely('letters', () => app.letters.work());
+        await self.safely('alerts', () => app.alerts.check());
+        // Not waited for: a copy of many photos takes a while.
+        self.safely('outside', () => app.outside.work());
       }, 60000);
-      let day = '';
+      let day = '', backupDay = '', backupAt = 0;
       const daily = setInterval(async () => {
         const d = dayKey(app.now());
+        if (d !== backupDay && app.now() >= backupAt) { if (self.dailyBackup()) backupDay = d; else backupAt = app.now() + HOUR; }
         if (d === day) return;
         day = d;
-        await self.safely('backup', self.backup);
         await self.safely('cleanUp', self.cleanUp);
         await self.safely('plans', () => app.billing.refreshAll());
       }, 30000);

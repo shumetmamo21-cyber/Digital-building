@@ -9,7 +9,7 @@ import { ago, localParts, localToUtc, showDay, showTime, validZone, zoneName, zo
 import { NETWORKS, STATUS } from '../posts.js';
 import { TelegramError } from '../telegram.js';
 import { clean, unsupported } from '../guard.js';
-import { addCost, budgetLeft, giveBack, take } from '../usage.js';
+import { addCost, giveBack, stopToday, take, todayOf } from '../usage.js';
 import { numbersFor, report } from '../report.js';
 import { csrf, note, ownerPage } from './layout.js';
 import { planCards } from './site.js';
@@ -53,6 +53,7 @@ export function ownerRoutes(app, router) {
     if (p.pastDue) return html`<div class="note bad" role="alert"><p>Your last payment did not go through. Your plan works until ${showDay(p.graceEnds, 'UTC')}. <a href="/app/billing">Update your card</a></p></div>`;
     if (p.ended && ctx.account.plan_status === 'past_due') return html`<div class="note bad" role="alert"><p>Your plan is paused, because your payment did not go through. The chat passes every question to you. <a href="/app/billing">Update your card</a></p></div>`;
     if (p.ended) return html`<div class="note warn"><p>Your ${PAID.includes(ctx.account.plan) ? 'plan' : 'free trial'} has ended, so the chat passes every question to you. <a href="/app/billing">Pick a plan</a></p></div>`;
+    if (todayOf(db, ctx.account.id, app.now()).answers >= p.day && u.answers < p.answers) return html`<div class="note warn"><p>Today's ${n(p.day)} AI answers are used, so the chat passes every question to you. It answers again after midnight UTC, and your month still has ${n(p.answers - u.answers)}.</p></div>`;
     if (u.answers >= p.answers) return html`<div class="note warn"><p>This month's AI answers are used up, so the chat passes every question to you. <a href="/app/billing">See your plan</a></p></div>`;
     return '';
   };
@@ -111,6 +112,13 @@ ${open > 0 && html`<div class="note warn"><p><b>${one(open, 'question is', 'ques
     if (s.c + topic.length + body.length > p.factChars) return `Your facts are full. Your plan allows ${n(p.factChars)} characters for each website, and you have used ${n(s.c)}. Shorten or delete a few.`;
     return '';
   };
+  // The AI has to be able to read all facts in one go. Amharic takes far more of its room than English.
+  const tooLong = async (shop, adds, oldId = 0) => {
+    const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=? AND id!=? ORDER BY id', shop.id, oldId), ...adds.map(([topic, body], i) => ({ id: 1e9 + i, topic, body }))];
+    // When it can't be counted just now, it is saved. The check before each answer still holds, and tells the owner.
+    const ok = await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true);
+    return ok ? '' : 'The AI can\'t read this many facts in one go. Amharic takes more of its room than English. Shorten or delete a few facts first.';
+  };
   const factsPage = (ctx, shop, { error = '', draft = {}, bulk = '' } = {}, status) => {
     const all = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY topic COLLATE NOCASE, id', shop.id), used = all.reduce((s, f) => s + f.topic.length + f.body.length, 0);
     const have = all.map((f) => f.topic.toLowerCase()).join(' ');
@@ -124,7 +132,7 @@ ${all.length ? html`<ul class="items">${all.map((f) => html`<li id="f${f.id}"><h
   router.get('/app/s/:shop/facts', (ctx) => factsPage(ctx, own(ctx)));
   router.post('/app/s/:shop/facts', async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), draft = { topic: text(f, 'topic', 120), body: text(f, 'body', 1500) };
-    const error = !draft.topic || !draft.body ? 'Please write a subject and a fact.' : roomFor(ctx, shop, draft.topic, draft.body);
+    const error = !draft.topic || !draft.body ? 'Please write a subject and a fact.' : roomFor(ctx, shop, draft.topic, draft.body) || await tooLong(shop, [[draft.topic, draft.body]]);
     if (error) return factsPage(ctx, shop, { error, draft }, 422);
     db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop.id, draft.topic, draft.body, app.now(), app.now());
     return back(shop, 'facts', 'saved');
@@ -140,6 +148,8 @@ ${all.length ? html`<ul class="items">${all.map((f) => html`<li id="f${f.id}"><h
     if (!rows.length || bad >= 0) return factsPage(ctx, shop, { error: rows.length ? `Line ${bad + 1} needs a subject, a colon, then the fact. Nothing was added.` : 'Please write at least one line.', bulk }, 422);
     const long = rows.findIndex((r) => r.body.length > 1500);
     if (long >= 0) return factsPage(ctx, shop, { error: `Line ${long + 1} is too long. A fact can have up to 1,500 characters, so split it into two. Nothing was added.`, bulk }, 422);
+    const heavy = await tooLong(shop, rows.map((r) => [r.topic, r.body]));
+    if (heavy) return factsPage(ctx, shop, { error: `${heavy} Nothing was added.`, bulk }, 422);
     // All or nothing, so a half-added list never has to be sorted out by hand.
     let error = '';
     try {
@@ -157,7 +167,7 @@ ${all.length ? html`<ul class="items">${all.map((f) => html`<li id="f${f.id}"><h
   router.get('/app/s/:shop/facts/:id', (ctx) => { const shop = own(ctx); return editFact(ctx, shop, row('facts', ctx.params.id, shop.id)); });
   router.post('/app/s/:shop/facts/:id', async (ctx) => {
     const shop = own(ctx), old = row('facts', ctx.params.id, shop.id), f = await ctx.form(), v = { id: old.id, topic: text(f, 'topic', 120), body: text(f, 'body', 1500) };
-    const error = !v.topic || !v.body ? 'Please write a subject and a fact.' : roomFor(ctx, shop, v.topic, v.body, old);
+    const error = !v.topic || !v.body ? 'Please write a subject and a fact.' : roomFor(ctx, shop, v.topic, v.body, old) || (v.topic.length + v.body.length > old.topic.length + old.body.length ? await tooLong(shop, [[v.topic, v.body]], old.id) : '');
     if (error) return editFact(ctx, shop, v, error, 422);
     db.run('UPDATE facts SET topic=?, body=?, updated_at=? WHERE id=?', v.topic, v.body, app.now(), old.id);
     return back(shop, 'facts', 'saved');
@@ -173,19 +183,19 @@ ${all.length ? html`<ul class="items">${all.map((f) => html`<li id="f${f.id}"><h
     const shop = own(ctx), fact = row('facts', ctx.params.id, shop.id), now = app.now();
     await ctx.form();
     let body = fact.body;
-    if (budgetLeft(db, config, now) && take(db, ctx.account, 'answers', now)) {
+    if (!stopToday(db, config, ctx.account, now) && take(db, ctx.account, 'answers', now)) {
       try {
         const r = await app.ai.post({ shop, fact, language: shop.language === 'auto' ? 'the same language as the fact' : STRINGS[shop.language].name, note: '' });
         addCost(db, ctx.account.id, r.cost, now);
         const t = clean(r.data.post);
         if (t && t.length <= 1000 && !unsupported(t.replaceAll(shop.name, ' '), [`${fact.topic}\n${fact.body}`])) body = t;
-      } catch (e) { addCost(db, ctx.account.id, e.cost || 0, now, true); giveBack(db, ctx.account.id, 'answers', now); app.log('ai_failed', { shop: shop.id, error: String(e.message).slice(0, 200) }); }
+      } catch (e) { addCost(db, ctx.account.id, e.cost || 0, now, true); giveBack(db, ctx.account.id, 'answers', now); app.alerts.ai(e); app.log('ai_failed', { shop: shop.id, error: String(e.message).slice(0, 200) }); }
     }
     const id = posts.save(shop, null, { text: body, photo: null, channels: db.all('SELECT id FROM channels WHERE shop_id=? AND removed_at IS NULL', shop.id).map((c) => c.id), due: undefined });
     return back(shop, `posts/${id}`, 'draft');
   });
 
-  extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, channelsOf, one, n });
+  extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf, one, n });
 
   // ---- Try it
   const tryPage = (ctx, shop, r, q = '') => show(ctx, { title: 'Try it', shop, tab: 'try', body: html`<h1>Try it</h1><p>Ask what a customer would ask. Each try uses one of this month's answers. Customers don't see it.</p>${planNote(ctx)}${app.ai.name === 'standin' && html`<div class="note warn"><p>No AI is connected. Simple word matching stands in for it, so these answers don't show what the real chat can do.</p></div>`}
@@ -221,7 +231,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     if (q.status !== 'open') return back(shop, 'questions');
     const reply = text(f, 'reply', 1500), topic = text(f, 'topic', 120) || q.body.slice(0, 120), learn = f.get('learn') === 'yes';
     if (!reply) throw new HttpError(422, 'Please write a reply first.');
-    if (learn) { const error = roomFor(ctx, shop, topic, reply); if (error) throw new HttpError(422, `${error} To reply without saving a fact, go back and untick the box.`); }
+    if (learn) { const error = roomFor(ctx, shop, topic, reply) || await tooLong(shop, [[topic, reply]]); if (error) throw new HttpError(422, `${error} To reply without saving a fact, go back and untick the box.`); }
     const { held } = replyToQuestion(app, shop, ctx.account, q, reply, { topic, learn });
     return back(shop, 'questions', held ? 'held' : learn ? 'learned' : 'replied');
   });
@@ -451,7 +461,7 @@ ${full ? html`<div class="note"><p>Your plan allows ${one(p.channels, 'channel',
     if (ctx.query.get('paid') === '1' && ctx.account.plan_status === 'none') ctx.account = await billing.catchUp(ctx.account);
     const a = ctx.account, p = plan(ctx), u = usageOf(db, a.id, app.now()), paying = PAID.includes(a.plan) && a.plan_status !== 'none', ready = billing.ready(), paused = paying && !p.active;
     return show(ctx, { title: 'Plan', body: html`<h1>Your plan</h1>${ctx.query.get('paid') === '1' ? note('good', paying ? 'Thank you. Your plan is active.' : 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.') : ''}${planNote(ctx)}${paused && html`<p><b>${PLANS[a.plan].name}</b>, $${PLANS[a.plan].price} a month. It is paused, because your payment did not go through. The chat passes every question to you until it does.</p><form method="post" action="/app/billing/portal">${csrf(ctx)}<button class="go">Update your card</button></form>`}<p>${!paused && html`<b>${p.name}</b>${paying ? `, $${PLANS[a.plan].price} a month` : ''}. `}${paused ? '' : p.trialEnds ? (p.active ? `It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : `It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? `You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end ? `It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>
-<p>This month you used ${n(u.answers)} of ${n(p.answers)} AI answers, and ${n(u.posts)} of ${n(p.posts)} posts. The count starts again on the first day of the month.</p>
+<p>This month you used ${n(u.answers)} of ${n(p.answers)} AI answers, and ${n(u.posts)} of ${n(p.posts)} posts. The count starts again on the first day of the month. In one day, you can use up to ${n(p.day)} answers.</p>
 ${paying && !paused && html`<form method="post" action="/app/billing/portal">${csrf(ctx)}<button>Cancel, invoices and card</button></form>`}
 ${!ready && html`<div class="note"><p>Paid plans are not open yet.</p></div>`}
 ${ready && planCards((k) => (paying && a.plan === k ? html`<b>This is your plan</b>` : paying ? html`<a class="btn" href="/app/billing/change/${k}">Change to ${PLANS[k].name}</a>` : html`<form method="post" action="/app/billing/buy/${k}">${csrf(ctx)}<button class="go">Choose ${PLANS[k].name}</button></form>`))}

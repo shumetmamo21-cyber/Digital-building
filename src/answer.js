@@ -1,17 +1,18 @@
 // Answers one visitor question from the shop's facts, or passes it to the shop's owner.
 import { checkAnswer, clean } from './guard.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
-import { addCost, budgetLeft, giveBack, take } from './usage.js';
+import { addCost, giveBack, stopToday, take } from './usage.js';
 import { localParts, weekday } from './time.js';
 import { entitlement } from './plans.js';
 
 export const REASONS = {
   unknown: 'Not in your facts', checked: 'An answer was written, but it failed the accuracy check', no_facts: 'You have no facts yet', allowance: "This month's answers are used up",
-  ended: 'Your trial or plan has ended', unverified: 'Your email address is not confirmed', ai_down: 'The AI did not respond', budget: 'The daily AI limit was reached', wrong: 'A visitor said the answer was wrong', partial: 'Only part of the question was in your facts', busy: 'Too many questions at once',
+  ended: 'Your trial or plan has ended', unverified: 'Your email address is not confirmed', ai_down: 'The AI did not respond', budget: 'The daily AI limit was reached', day: 'Your account reached its limit for one day', kept: 'The AI was nearly used up for today, so the rest was kept for shops that had asked less', too_long: 'Your facts are too long for the AI to read in one go. Shorten a few', wrong: 'A visitor said the answer was wrong', partial: 'Only part of the question was in your facts', busy: 'Too many questions at once',
 };
 const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 300);
 
 export const isDemo = (db, shop) => !!db.get('SELECT is_system FROM accounts WHERE id=?', shop.account_id)?.is_system;
+export const isPaused = (db, shop) => !!db.get('SELECT 1 FROM accounts WHERE id=? AND paused_at IS NOT NULL', shop.account_id);
 export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null } = {}) {
   const { db } = app, now = app.now();
   // Nobody stands behind the made-up demo shop, so visitors' questions are not collected there.
@@ -49,13 +50,14 @@ export async function decide(app, shop, question, history, uiLang) {
   const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id);
   const guess = pickLang(guessLang(question), uiLang);
   const pass = (reason, lang = guess, why = '') => ({ status: 'passed', reason, text: t(lang, 'passed'), lang, factIds: [], used: [], why });
+  // A paused account's chat says politely that it is closed. No question is collected.
+  if (account.paused_at) return { status: 'closed', text: t(guess, 'off'), lang: guess, factIds: [], used: [] };
   if (!account.verified_at) return pass('unverified');
   if (!entitlement(account, now).active) return pass('ended');
   const facts = db.all('SELECT id, topic, body FROM facts WHERE shop_id=? ORDER BY id', shop.id);
   if (!facts.length) return pass('no_facts');
-  if (!budgetLeft(db, config, now)) return pass('budget');
-  // The public demo has its own daily limit, so it can never use up what customers pay for.
-  if (account.is_system && !app.limiter.ok('demo-day', 300, 86400000)) return pass('budget');
+  const stop = stopToday(db, config, account, now);
+  if (stop) return pass(stop);
   if (running >= MOST_AT_ONCE) return pass('busy');
   if (!take(db, account, 'answers', now)) return pass('allowance');
 
@@ -72,11 +74,14 @@ export async function decide(app, shop, question, history, uiLang) {
       reply = r.data;
     } catch (e) {
       cost += e.cost || 0;
-      failed = true;
       giveBack(db, account.id, 'answers', now);
+      if (e.tooLong) return pass('too_long');
+      failed = true;
+      app.alerts?.ai(e);
       app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
       return pass('ai_down');
     }
+    app.alerts?.ai();
     const said = String(reply.language || '').toLowerCase().slice(0, 2);
     const seen = script(question);
     // Trust the letters first: a question in Ethiopic letters never gets an English line back.
@@ -95,8 +100,10 @@ export async function decide(app, shop, question, history, uiLang) {
         if (c.data.supported !== true) return pass('checked', lang, String(c.data.reason || 'the second check did not agree').slice(0, 200));
       } catch (e) {
         cost += e.cost || 0;
-        failed = true;
         giveBack(db, account.id, 'answers', now);
+        if (e.tooLong) return pass('too_long', lang);
+        failed = true;
+        app.alerts?.ai(e);
         app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
         return pass('ai_down', lang, 'the second check did not run');
       }
@@ -112,6 +119,7 @@ export async function decide(app, shop, question, history, uiLang) {
 // Saves the question and what came of it.
 export async function ask(app, shop, chat, question, uiLang) {
   const { db } = app;
+  if (isPaused(db, shop)) return { status: 'closed', text: t(pickLang(guessLang(question), uiLang), 'off'), lang: pickLang(guessLang(question), uiLang), factIds: [], used: [], messageId: 0 };
   const history = db.all("SELECT role, body FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 6", chat.id).reverse().map((m) => ({ role: m.role, body: m.body.slice(0, 600) }));
   db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)", chat.id, question, app.now());
   const r = await decide(app, shop, question, history, uiLang);

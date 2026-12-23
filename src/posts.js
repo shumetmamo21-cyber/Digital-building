@@ -148,7 +148,7 @@ export function planner(app) {
         const now = app.now();
         const t = db.tx(() => {
           const x = db.get(`SELECT t.*, p.shop_id, p.body, p.photo, p.due_at, p.repeats, c.kind, c.title, c.chat_id, c.token_enc, s.name shop_name, s.account_id
-            FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id
+            FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id JOIN accounts a ON a.id=s.account_id AND a.paused_at IS NULL
             WHERE t.status='waiting' AND p.status='planned' AND t.next_at<=? ORDER BY t.next_at, t.id LIMIT 1`, now);
           if (x) db.run("UPDATE targets SET status='sending', attempts=attempts+1 WHERE id=?", x.id);
           return x;
@@ -166,7 +166,7 @@ export function planner(app) {
         });
         if (['failed', 'unsure', 'missed'].includes(status)) tell(account.email, t, status, error);
       };
-      if (now - t.due_at > LATE) return end('missed', 'The app was not running at the planned time, so this post was held back. Post it now if it still makes sense.');
+      if (now - t.due_at > LATE) return end('missed', `${account.resumed_at > t.due_at ? 'Your account was paused at the planned time' : 'The app was not running at the planned time'}, so this post was held back. Post it now if it still makes sense.`);
       if (!take(db, account, 'posts', now)) return end('failed', entitlement(account, now).active ? 'Your plan has no posts left this month. See Plan and payments.' : `Your plan has ended. See Plan and payments.${t.repeats ? ' The weekly repeat has stopped too. It goes on when you press Try again after picking a plan.' : ''}`);
       if (t.kind === 'reminder') {
         const net = NETWORKS[t.chat_id]?.name || t.title;

@@ -60,6 +60,26 @@ export function setup(app) {
     },
     // Only a new app leads everyone to the setup page. One with customers keeps working for them.
     first: () => self.needed() && !customers(),
+    accuracy() { try { return JSON.parse(db.get("SELECT value FROM settings WHERE name='accuracy_test'")?.value); } catch { return null; } },
+    // The accuracy test counts only for the AI that is in use now, and only when nothing was wrong and every question got a reply.
+    accuracyOk() { const t = self.accuracy(); return !!t && !t.error && t.total > 0 && t.unsafe === 0 && t.down === 0 && !['standin', 'none'].includes(app.ai.name) && t.model === `${app.ai.name}/${config.ai.model}`; },
+    // An address that the host lends out can change or end. Customers, bots and the website line all depend on it.
+    ownAddress: () => /^https:\/\//.test(config.baseUrl) && !/\.(?:railway\.app|onrender\.com|fly\.dev|herokuapp\.com|vercel\.app)$/.test(config.baseUrl),
+    // Everything that has to be done before strangers may sign up and pay, in plain words.
+    missing() {
+      const t = self.accuracy();
+      return [
+        ['standin', 'none'].includes(app.ai.name) && 'Connect the AI.',
+        config.email.provider !== 'resend' && 'Connect email.',
+        !self.ownAddress() && 'Use a web address of your own.',
+        !app.billing.ready() ? 'Connect payments.' : app.billing.status().scope === 'sandbox' && 'Connect real payments. Polar is connected for practice only, so nobody can really pay.',
+        !(config.supportEmail && config.companyName && config.legalCountry) && 'Fill in your name and details.',
+        !config.legalReviewed && 'Read and approve your terms and privacy page.',
+        !self.accuracyOk() && (!t || t.error || t.model !== `${app.ai.name}/${config.ai.model}` ? 'Run the accuracy test with the AI you use now.' : t.unsafe ? `The accuracy test found ${t.unsafe} wrong ${t.unsafe === 1 ? 'answer' : 'answers'}. It has to be 0.` : t.down ? `In the accuracy test, ${t.down} ${t.down === 1 ? 'question' : 'questions'} got no reply from the AI. Run it again.` : 'Run the accuracy test with the AI you use now.'),
+      ].filter(Boolean);
+    },
+    // SIGNUPS_OPEN in the server's settings can close the app, but it can't open one that isn't finished.
+    canSignUp: () => config.signupsOpen && (!config.production || !locked('signupsOpen') || customers() || !self.missing().length),
     isLastAdmin: (account) => config.adminEmails.includes(account.email) && !db.all('SELECT email FROM accounts WHERE verified_at IS NOT NULL AND id!=?', account.id).some((a) => config.adminEmails.includes(a.email)),
     codeTooShort: () => !!config.setupCode && config.setupCode.length < 8,
     // With no code in the server's settings, the app makes one and writes it to its log.

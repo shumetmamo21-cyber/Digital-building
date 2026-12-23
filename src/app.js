@@ -24,6 +24,10 @@ import { seedDemo } from './demo.js';
 import { setup } from './setup.js';
 import { afterRestore, forgetKey } from './restore.js';
 import { bots } from './bot.js';
+import { alerts } from './alerts.js';
+import { letters } from './letters.js';
+import { twoStep } from './totp.js';
+import { outside } from './outside.js';
 import { ownSecret } from './config.js';
 import { safeEqual } from './crypto.js';
 
@@ -47,9 +51,14 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.posts = planner(app);
   app.billing = billing(app);
   app.bots = bots(app);
+  app.alerts = alerts(app);
+  app.letters = letters(app);
+  app.twoStep = twoStep(app);
+  app.outside = outside(app);
   app.jobs = jobs(app);
   app.runPosts = () => app.posts.run().catch((e) => app.log('error', { error: String(e) }));
   afterRestore(app);
+  app.twoStep.offFromServer();
   app.demoKey = seedDemo(app);
   app.posts.recover();
 
@@ -125,9 +134,11 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       if (!/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'That form could not be read.');
       const f = new URLSearchParams((await readBody(req, 400000)).toString('utf8'));
       // These pages also work for people who are not signed in, so they carry no code. The check above still holds.
-      if (ctx.account && !['/login', '/signup', '/confirm', '/forgot', '/reset'].includes(p)) ctx.checkCsrf(f.get('_csrf'));
+      if (ctx.account && !['/login', '/login/code', '/setup/outside', '/signup', '/confirm', '/forgot', '/reset'].includes(p)) ctx.checkCsrf(f.get('_csrf'));
       return f;
     };
+    // A paused account can still look, download, cancel and delete. It can change nothing else.
+    if (method === 'POST' && ctx.account?.paused_at && p.startsWith('/app/') && !/^\/app\/(?:account\/(?:password|delete)|billing\/portal|s\/\d+\/(?:delete|telegram\/stop))$/.test(p)) throw new HttpError(403, `Your account is paused, so this is not possible right now. The reason: ${ctx.account.paused_reason}`);
     // Until the owner has set the app up, every page leads to the setup page.
     if (method === 'GET' && p !== '/setup' && !p.startsWith('/c/') && app.setup.first()) return redirect('/setup');
     return null;
@@ -147,7 +158,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     clearTimeout(force);
     // A post that is being sent right now gets a few seconds, so its result is saved.
     let wait;
-    await Promise.race([Promise.all([Promise.resolve(app.posts.running).catch(() => {}), app.bots.idle()]), new Promise((r) => { wait = setTimeout(r, 8000); })]);
+    await Promise.race([Promise.all([Promise.resolve(app.posts.running).catch(() => {}), app.bots.idle(), app.alerts.idle()]), new Promise((r) => { wait = setTimeout(r, 8000); })]);
     clearTimeout(wait);
     app.closed = true;
     await app.mailer.flush().catch(() => {});

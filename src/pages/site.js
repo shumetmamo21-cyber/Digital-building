@@ -44,7 +44,7 @@ export function siteRoutes(app, router) {
   router.get('/pricing', (ctx) => send(ctx, {
     title: 'Prices', description: 'Plans from $19 a month, with a free trial.',
     body: html`<div class="wrap band"><h1>Prices</h1><p>Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p>${planCards(() => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? 'See my plan' : 'Start free'}</a>`)}
-<div class="split"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
+<div class="split"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, one shop can use up to a fifth of its month in one day, or ${PLANS.trial.day} answers during the trial.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
   }));
 
   router.get('/guides', (ctx) => send(ctx, { title: 'Guides', body: html`<div class="wrap prose"><h1>Guides</h1><ul class="lines">${Object.entries(GUIDES).map(([k, g]) => html`<li><b><a href="/guides/${k}">${g.title}</a></b>${g.about}</li>`)}</ul></div>` }));
@@ -69,13 +69,13 @@ export function siteRoutes(app, router) {
   const slow = (ctx, what, max, ms = HOUR, extra = '') => { if (!limiter.ok(`${what}:${ctx.ip}:${extra}`, max, ms)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.'); };
   const emailOf = (f) => String(f.get('email') || '').trim().toLowerCase();
 
-  const signupForm = (ctx, { email = '', error = '' } = {}, status) => send(ctx, sheet('Start free', config.signupsOpen ? html`${note('bad', error)}<form method="post" action="/signup"><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"></div>
+  const signupForm = (ctx, { email = '', error = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() ? html`${note('bad', error)}<form method="post" action="/signup"><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"></div>
 <div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div>
 <label class="check"><input type="checkbox" name="agree" value="yes" required><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
 <button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>New accounts are not open right now. Please come back soon.</p>`), status);
   router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : signupForm(ctx)));
   router.post('/signup', async (ctx) => {
-    if (!config.signupsOpen) throw new HttpError(403, 'New accounts are not open right now.');
+    if (!app.setup.canSignUp()) throw new HttpError(403, 'New accounts are not open right now.');
     slow(ctx, 'signup', 10);
     const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '';
     const error = !validEmail(email) ? 'Please check the email address.' : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? 'Please tick the box to agree to the terms.' : '');
@@ -97,16 +97,24 @@ export function siteRoutes(app, router) {
 
   // Only our own owner and admin pages, so a link can't send anyone elsewhere.
   const nextOf = (v) => (/^\/(?:app|admin)(?:\/[\w/-]*)?$/.test(v || '') ? v : '');
-  const loginForm = (ctx, { email = '', error = '', next = '' } = {}, status) => send(ctx, sheet('Sign in', html`${note('bad', error)}${ctx.query.get('ok') === 'closed' ? note('good', 'Your account and everything in it is deleted.') : ''}<form method="post" action="/login">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required value="${email}"></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Sign in</button></form><p class="small"><a href="/forgot">Forgot your password?</a></p><p class="small">New here? <a href="/signup">Start free</a></p>`), status);
+  const loginForm = (ctx, { email = '', error = '', next = '' } = {}, status) => send(ctx, sheet('Sign in', html`${note('bad', error)}${ctx.query.get('ok') === 'closed' ? note('good', 'Your account and everything in it is deleted.') : ctx.query.get('ok') === 'reset' ? note('good', 'Your password is changed. Sign in with it now.') : ''}<form method="post" action="/login">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required value="${email}"></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Sign in</button></form><p class="small"><a href="/forgot">Forgot your password?</a></p><p class="small">New here? <a href="/signup">Start free</a></p>`), status);
   router.get('/login', (ctx) => (ctx.account ? redirect(nextOf(ctx.query.get('next')) || '/app') : loginForm(ctx, { next: nextOf(ctx.query.get('next')) })));
   router.post('/login', async (ctx) => {
     const f = await ctx.form(), email = emailOf(f), next = nextOf(f.get('next'));
     slow(ctx, 'login', 30, HOUR / 4);
     if (!limiter.ok(`login-to:${email}`, 10, HOUR / 4)) throw new HttpError(429, 'Too many tries for this address. Please wait 15 minutes, or reset your password.');
     const r = await auth.signIn(email, f.get('password'));
+    if (r.second) return codeForm(ctx, { token: r.second, next });
     if (r.unconfirmed) return loginForm(ctx, { email, next, error: 'Please confirm your email address first. We just sent you a new link.' }, 403);
     if (!r.ok) return loginForm(ctx, { email, next, error: 'That email address and password do not match.' }, 401);
     return redirect(next || '/app', { 'set-cookie': auth.cookie(r.token) });
+  });
+  const codeForm = (ctx, { token, next = '', error = '' }, status) => send(ctx, sheet('One more step', html`${note('bad', error)}<form method="post" action="/login/code"><input type="hidden" name="token" value="${token}">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="code">Code from your authenticator app <span class="hint">Or one of your recovery codes</span></label><input id="code" name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20"></div><button class="go">Sign in</button></form><details><summary class="small">I lost my phone and my recovery codes</summary><p class="small">Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then sign in, turn two-step sign-in on again, and remove that setting.</p></details>`), status);
+  router.post('/login/code', async (ctx) => {
+    const f = await ctx.form(), token = f.get('token') || '', next = nextOf(f.get('next'));
+    slow(ctx, 'login', 30, HOUR / 4);
+    const session = await auth.secondStep(token, f.get('code'));
+    return session ? redirect(next || '/app', { 'set-cookie': auth.cookie(session) }) : codeForm(ctx, { token, next, error: 'That code is not right, or it was used already. Wait for the next one.' }, 401);
   });
   router.get('/forgot', (ctx) => send(ctx, sheet('Reset your password', html`<form method="post" action="/forgot"><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="username" required></div><button class="go">Email me a link</button></form>`)));
   router.post('/forgot', async (ctx) => {
@@ -126,7 +134,8 @@ export function siteRoutes(app, router) {
     const f = await ctx.form(), token = f.get('token') || '', password = f.get('password') || '';
     const error = passwordProblem(password);
     if (error) return resetForm(ctx, token, error, 422);
-    return redirect('/app?ok=password', { 'set-cookie': auth.cookie(await auth.reset(token, password)) });
+    const session = await auth.reset(token, password);
+    return session ? redirect('/app?ok=password', { 'set-cookie': auth.cookie(session) }) : redirect('/login?ok=reset');
   });
   router.post('/logout', async (ctx) => {
     ctx.need();

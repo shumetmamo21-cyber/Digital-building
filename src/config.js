@@ -39,6 +39,8 @@ export function loadConfig(env = process.env) {
     secret: env.APP_SECRET || '',
     setupCode: (env.SETUP_CODE || '').trim(),
     setupWanted: production,
+    // The email address of an admin who lost their phone and their recovery codes. See totp.js.
+    twoStepOff: (env.TWO_STEP_OFF || '').trim().toLowerCase(),
     adminEmails: list(env.ADMIN_EMAILS).map((s) => s.toLowerCase()),
     trustProxyHops: num(env.TRUST_PROXY_HOPS, 0),
     // Railway writes the visitor's address in this header. Anywhere else, X-Forwarded-For is counted from the end.

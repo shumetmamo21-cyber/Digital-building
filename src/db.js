@@ -92,6 +92,25 @@ ALTER TABLE bot_seen ADD COLUMN body TEXT;
 -- The shop's replies on their way to customers in Telegram.
 CREATE TABLE bot_out(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, chat TEXT NOT NULL, text TEXT NOT NULL, question TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'reply',
   attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
+`, `
+-- What each account used in one day (UTC), so that one busy shop can't use up the day for everyone.
+CREATE TABLE days(account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day TEXT NOT NULL, answers INTEGER NOT NULL DEFAULT 0, cost_micro INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(account_id, day));
+-- Problems the app's owner should know about. One row for each kind. closed_at is set when it is solved, or was seen.
+CREATE TABLE alerts(kind TEXT PRIMARY KEY, detail TEXT NOT NULL DEFAULT '', times INTEGER NOT NULL DEFAULT 1, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, mailed_at INTEGER, told_at INTEGER, closed_at INTEGER);
+-- A paused account: its chat stops answering and its posts wait.
+ALTER TABLE accounts ADD COLUMN paused_at INTEGER;
+ALTER TABLE accounts ADD COLUMN paused_reason TEXT;
+ALTER TABLE accounts ADD COLUMN resumed_at INTEGER;
+-- Two-step sign-in. totp_last is the last code that was used, so that no code works twice.
+ALTER TABLE accounts ADD COLUMN totp_enc TEXT;
+ALTER TABLE accounts ADD COLUMN totp_last INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE recovery(account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, hash TEXT NOT NULL, used_at INTEGER, PRIMARY KEY(account_id, hash));
+-- Important news to all account holders. letter_to holds each person once, so nobody can get the same one twice.
+CREATE TABLE letters(id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, tested_at INTEGER, confirmed_at INTEGER, stopped_at INTEGER);
+CREATE TABLE letter_to(letter_id INTEGER NOT NULL REFERENCES letters(id) ON DELETE CASCADE, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, queued_at INTEGER, PRIMARY KEY(letter_id, account_id));
+ALTER TABLE outbox ADD COLUMN letter_id INTEGER;
+ALTER TABLE outbox ADD COLUMN tried_at INTEGER;
+ALTER TABLE outbox ADD COLUMN sent_at INTEGER;
 `];
 
 export const VERSION = MIGRATIONS.length;

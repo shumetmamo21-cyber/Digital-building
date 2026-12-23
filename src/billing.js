@@ -146,7 +146,7 @@ export function billing(app) {
       const live = (state?.active_subscriptions || []).filter((s) => rank(s) >= 0).sort((a, b) => rank(b) - rank(a));
       // Someone who pays for a product this app doesn't know must not be forgotten. The admin page shows it.
       const odd = (state?.active_subscriptions || []).some((s) => !planOf(s.product_id)) && !live.length;
-      if (odd) { put(`polar_odd_${account.id}`, String(app.now())); app.log('polar_unknown_product', { account: account.id }); } else db.run('DELETE FROM settings WHERE name=?', `polar_odd_${account.id}`);
+      if (odd) { put(`polar_odd_${account.id}`, String(app.now())); app.log('polar_unknown_product', { account: account.id }); app.alerts?.keep('payment_odd'); } else db.run('DELETE FROM settings WHERE name=?', `polar_odd_${account.id}`);
       let sub = live[0], status = 'active', pastDue = null;
       if (!sub && account.polar_subscription_id) {
         const old = await api('GET', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, undefined, true);
@@ -186,11 +186,12 @@ export function billing(app) {
               // Someone who pays for an account that no longer exists needs the owner's help. The admin page shows it.
               const lost = !found && ['subscription.created', 'subscription.active'].includes(e.type);
               db.run('UPDATE events SET status=? WHERE id=?', lost ? 'lost' : 'done', e.id);
-              if (lost) app.log('payment_without_account', { event: e.id, external_id: e.external_id });
+              if (lost) { app.log('payment_without_account', { event: e.id, external_id: e.external_id }); app.alerts?.raise('payment_lost'); }
             } catch (err) {
               const wait = WAITS[e.attempts];
               app.log('polar_failed', { event: e.id, error: err.message });
               db.run('UPDATE events SET attempts=attempts+1, status=?, next_at=? WHERE id=?', wait ? 'waiting' : 'failed', app.now() + (wait || 0), e.id);
+              if (!wait) app.alerts?.raise('payment', err.message);
             }
           }
         } while (self.again);

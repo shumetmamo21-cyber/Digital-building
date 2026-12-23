@@ -2,7 +2,7 @@
 // The owner gets new questions in Telegram too, and answers by replying to the message.
 import { decrypt, encrypt, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
-import { REASONS, ask, replyToQuestion } from './answer.js';
+import { REASONS, ask, isPaused, replyToQuestion } from './answer.js';
 import { LANGS, STRINGS, pickLang } from './lang.js';
 import { TelegramError } from './telegram.js';
 import { entitlement } from './plans.js';
@@ -120,6 +120,7 @@ export function bots(app) {
       const chat = String(m.chat.id), isOwner = b.owner_chat === chat, lang = pickLang(shop.language === 'auto' ? m.from?.language_code : shop.language), T = STRINGS[lang];
       const text = typeof m.text === 'string' ? m.text.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
       if (!app.limiter.ok(`tg-any:${shopId}:${chat}`, 30, MINUTE)) return;
+      if (isPaused(db, shop)) { await say(b, chat, T.off); return; }
       const link = /^\/start owner_([\w-]{8,40})$/.exec(text);
       if (link) {
         if (!safeEqual(link[1], b.link_code)) { await say(b, chat, 'This link was already used or is out of date. Open the Telegram page of your shop and use the newest one.'); return; }
@@ -167,11 +168,13 @@ export function bots(app) {
       if (!shop || !b) return;
       const chat = String(q.message.chat.id), done = (text) => app.telegram.call(tokenOf(b), 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text }).catch(() => {});
       app.telegram.call(tokenOf(b), 'answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
-      if (b.owner_chat !== chat) return;
+      if (b.owner_chat !== chat || isPaused(db, shop)) return;
       const id = /^learn:(\d{1,15})$/.exec(q.data || '')?.[1];
       if (!id) { await done('Sent.'); return; }
       const x = db.get("SELECT * FROM questions WHERE id=? AND shop_id=? AND status='answered'", Number(id), shopId);
       if (!x) { await done('Sent. That question is no longer here, so nothing was saved.'); return; }
+      const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=?', shop.id), { id: 1e9, topic: x.body.slice(0, 120), body: x.reply }];
+      if (!(await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true))) { await done('Sent. The AI can\'t read more facts in one go, so it was not saved. Shorten or delete a few first.'); return; }
       await done(self.learn(shop, x) || 'Sent, and saved as a fact. I can answer this next time.');
     },
     // Saves an answered question as a fact. Returns the problem, or ''.

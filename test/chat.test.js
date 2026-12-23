@@ -94,8 +94,11 @@ test('when the AI is down, out of budget or used up, the owner gets the question
   const o = await s.owner(), shop = o.shop(), reason = () => s.db.get('SELECT reason FROM questions ORDER BY id DESC LIMIT 1').reason, used = () => s.db.get('SELECT answers FROM usage WHERE account_id=?', shop.account_id).answers;
   assert.equal((await s.widget(shop, 'ask', { question: 'one' })).data.status, 'passed'); assert.equal(reason(), 'ai_down'); assert.equal(used(), 0, 'a failed try is not counted');
   down = false;
+  // A paying shop, because a trial is stopped sooner: only a part of the day's budget is for trials.
+  s.db.run("UPDATE accounts SET plan='starter', plan_status='active' WHERE id=?", shop.account_id);
   await s.widget(shop, 'ask', { question: 'two' }); assert.equal(reason(), 'unknown'); assert.equal(used(), 1);
   await s.widget(shop, 'ask', { question: 'three' }); await s.widget(shop, 'ask', { question: 'four' }); assert.equal(reason(), 'budget'); assert.equal(used(), 2);
+  s.db.run("UPDATE accounts SET plan='trial', plan_status='none' WHERE id=?", shop.account_id);
   s.clock.t += DAY;
   s.db.run('UPDATE usage SET answers=100'); await s.widget(shop, 'ask', { question: 'five' }); assert.equal(reason(), 'allowance');
   s.clock.t += 14 * DAY; await s.widget(shop, 'ask', { question: 'six' }); assert.equal(reason(), 'ended');

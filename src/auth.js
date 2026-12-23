@@ -91,7 +91,18 @@ export function auth(app) {
       const ok = await checkPassword(String(password || '').slice(0, 1000), a ? a.pass_hash : dummy);
       if (!a || !ok) return { ok: false };
       if (!a.verified_at) { self.sendConfirm(a); return { ok: false, unconfirmed: true }; }
+      // With two-step sign-in, the password only opens the second step.
+      if (a.totp_enc) return { ok: false, second: makeToken(a.id, 'second', DAY / 144) };
       return { ok: true, token: self.start(a.id) };
+    },
+    // The second step. Returns null for a wrong code. The first step has to be done again after ten minutes.
+    async secondStep(token, code) {
+      const a = findToken(token, 'second');
+      if (!a) throw new HttpError(410, 'That took too long. Please sign in again.');
+      if (app.limiter.used(`second:${a.id}`) >= 10) throw new HttpError(429, 'Too many wrong codes. Please wait 15 minutes.');
+      if (!app.twoStep.check(a.id, code)) { app.limiter.ok(`second:${a.id}`, 10, DAY / 96); return null; }
+      db.run('DELETE FROM tokens WHERE hash=?', a.hash);
+      return self.start(a.id);
     },
     forgot(email) {
       const a = db.get('SELECT * FROM accounts WHERE email=? AND verified_at IS NOT NULL AND is_system=0', email);
@@ -109,7 +120,8 @@ export function auth(app) {
         db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, a.id);
         db.run('DELETE FROM tokens WHERE account_id=?', a.id);
         db.run('DELETE FROM sessions WHERE account_id=?', a.id);
-        return self.start(a.id);
+        // An email alone is not enough for an account with two-step sign-in.
+        return a.totp_enc ? null : self.start(a.id);
       });
     },
     async changePassword(account, oldOne, newOne) {

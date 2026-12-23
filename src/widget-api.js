@@ -1,7 +1,7 @@
 // The addresses the chat box calls from a shop's website. They are open to the web, so each one is checked and limited.
 import { HttpError, json, readBody } from './http.js';
 import { randomToken, sha256 } from './crypto.js';
-import { ask, isDemo, passToOwner } from './answer.js';
+import { ask, isDemo, isPaused, passToOwner } from './answer.js';
 import { STRINGS, pickLang } from './lang.js';
 import { entitlement } from './plans.js';
 import { validEmail } from './auth.js';
@@ -79,6 +79,7 @@ export function widgetRoutes(app, router) {
     const q = typeof b.question === 'string' ? b.question.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
     if (!q) throw new HttpError(400, 'Please type a question.');
     if ([...q].length > 500) throw new HttpError(413, 'Please make your question shorter.');
+    if (isPaused(db, shop)) { const lang = pickLang(b.lang); return json({ chat: chatOf(shop, b.chat) ? b.chat : null, id: 0, status: 'closed', answer: STRINGS[lang].off, lang, rtl: lang === 'ar', canEmail: false }); }
     let chat = chatOf(shop, b.chat), token = b.chat;
     // A very long chat goes on in a new one, so nobody is locked out.
     const contact = chat?.contact || null;

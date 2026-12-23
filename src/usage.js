@@ -9,16 +9,38 @@ export function take(db, account, what, now) {
   if (!plan.active) return false;
   const limit = plan[what];
   db.run('INSERT OR IGNORE INTO usage(account_id, month) VALUES(?,?)', account.id, monthKey(now));
-  return db.run(`UPDATE usage SET ${what === 'posts' ? 'posts=posts+1' : 'answers=answers+1'} WHERE account_id=? AND month=? AND ${what === 'posts' ? 'posts' : 'answers'}<?`, account.id, monthKey(now), limit).changes === 1;
+  const ok = db.run(`UPDATE usage SET ${what === 'posts' ? 'posts=posts+1' : 'answers=answers+1'} WHERE account_id=? AND month=? AND ${what === 'posts' ? 'posts' : 'answers'}<?`, account.id, monthKey(now), limit).changes === 1;
+  if (ok && what === 'answers') db.run('INSERT INTO days(account_id,day,answers) VALUES(?,?,1) ON CONFLICT(account_id,day) DO UPDATE SET answers=answers+1', account.id, dayKey(now));
+  return ok;
 }
 export function giveBack(db, accountId, what, now) {
   const col = what === 'posts' ? 'posts' : 'answers';
   db.run(`UPDATE usage SET ${col}=max(0,${col}-1) WHERE account_id=? AND month=?`, accountId, monthKey(now));
+  if (what === 'answers') db.run('UPDATE days SET answers=max(0,answers-1) WHERE account_id=? AND day=?', accountId, dayKey(now));
 }
 export function addCost(db, accountId, micro, now, failed = false) {
   db.run('INSERT INTO spend(day,cost_micro,calls,failures) VALUES(?,?,1,?) ON CONFLICT(day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro, calls=calls+1, failures=failures+excluded.failures', dayKey(now), micro, failed ? 1 : 0);
   // The account can be deleted while the AI is still writing.
-  if (db.get('SELECT 1 FROM accounts WHERE id=?', accountId)) db.run('INSERT INTO usage(account_id,month,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,month) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, monthKey(now), micro);
+  if (!db.get('SELECT 1 FROM accounts WHERE id=?', accountId)) return;
+  db.run('INSERT INTO usage(account_id,month,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,month) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, monthKey(now), micro);
+  db.run('INSERT INTO days(account_id,day,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, dayKey(now), micro);
 }
-// The daily money limit protects the app's owner from a surprise AI bill.
-export const budgetLeft = (db, config, now) => (db.get('SELECT cost_micro FROM spend WHERE day=?', dayKey(now))?.cost_micro || 0) < config.ai.dailyBudgetUsd * 1e6;
+export const todayOf = (db, accountId, now) => db.get('SELECT answers, cost_micro FROM days WHERE account_id=? AND day=?', accountId, dayKey(now)) || { answers: 0, cost_micro: 0 };
+export const spentToday = (db, now) => db.get('SELECT cost_micro FROM spend WHERE day=?', dayKey(now))?.cost_micro || 0;
+
+// The daily money limit protects the app's owner from a surprise AI bill. It is shared fairly:
+// - No account can have more answers in one day than its plan's daily limit.
+// - The last 30% of the money is kept for accounts that had less than their sure part today.
+// - All trials and the demo together get 40% at most, so they never use up what customers pay for.
+// Returns '' when the AI may be asked, or the reason why not.
+export function stopToday(db, config, account, now) {
+  const limit = config.ai.dailyBudgetUsd * 1e6, spent = spentToday(db, now), plan = entitlement(account, now), used = todayOf(db, account.id, now).answers;
+  if (spent >= limit) return 'budget';
+  if (used >= plan.day) return 'day';
+  if (used >= plan.sure && spent >= limit * 0.7) return 'kept';
+  if (['trial', 'system'].includes(plan.key) && spent >= limit * 0.1) {
+    const free = db.get("SELECT coalesce(sum(d.cost_micro),0) n FROM days d JOIN accounts a ON a.id=d.account_id WHERE d.day=? AND a.free=0 AND (a.is_system=1 OR a.plan_status='none')", dayKey(now)).n;
+    if (free >= limit * 0.4) return 'kept';
+  }
+  return '';
+}

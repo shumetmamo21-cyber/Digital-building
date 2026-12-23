@@ -66,6 +66,7 @@ test('a wrong Polar token is never saved, and another Polar account starts afres
 });
 test('the accuracy test counts only for the AI it was run with', async (t) => {
   const s = await setup(t), boss = await s.owner('boss@example.com', { shop: null }), said = async () => (await boss.get('/admin')).html; const save = (model) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, right: 5, unsafe: 0, total: 5, down: 0, cost: 0, problems: [], model }));
+  s.app.ai = { ...s.app.ai, name: 'anthropic' }; // the built-in stand-in never counts as a test
   save(`${s.app.ai.name}/${s.config.ai.model}`); assert.match(await said(), /5 of 5 right, and nothing false/); save('anthropic/other-model'); assert.match(await said(), /with other-model\. You use another AI now/); assert.doesNotMatch(await said(), /5 of 5 right, and nothing false/);
 });
 test('facts are saved all together or not at all, and never twice', async (t) => {
