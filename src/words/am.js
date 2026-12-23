@@ -111,7 +111,7 @@ export default {
   "One more step": "አንድ እርምጃ ይቀራል",
   "Code from your authenticator app <1>Or one of your recovery codes</1>": "ከማረጋገጫ መተግበሪያዎ ያገኙት ኮድ <1>ወይም ከመልሶ ማግኛ ኮዶችዎ አንዱ</1>",
   "I lost my phone and my recovery codes": "ስልኬም የመልሶ ማግኛ ኮዶቼም ጠፍተውብኛል",
-  "Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then sign in, turn two-step sign-in on again, and remove that setting.": "የሰርቨርዎን ቅንብሮች ይክፈቱ፣ TWO_STEP_OFF የሚለውን ይጨምሩና ዋጋው የኢሜይል አድራሻዎ እንዲሆን ያድርጉ፣ ከዚያ መተግበሪያው እንደገና እስኪጀምር ይጠብቁ። ከዚያ ይግቡ፣ ባለ ሁለት ደረጃ መግቢያን እንደገና ያብሩ፣ ያንን ቅንብርም ያስወግዱ።",
+  "Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then remove that setting, wait until the app has started once more, sign in, and turn two-step sign-in on again.": "የሰርቨርዎን ቅንብሮች ይክፈቱ፣ TWO_STEP_OFF የሚለውን ይጨምሩና ዋጋው የኢሜይል አድራሻዎ እንዲሆን ያድርጉ፣ ከዚያ መተግበሪያው እንደገና እስኪጀምር ይጠብቁ። ከዚያ ያንን ቅንብር ያስወግዱ፣ መተግበሪያው አንድ ጊዜ እንደገና እስኪጀምር ይጠብቁ፣ ይግቡ፣ ባለ ሁለት ደረጃ መግቢያንም እንደገና ያብሩ።",
   "That code is not right, or it was used already. Wait for the next one.": "ይህ ኮድ ትክክል አይደለም ወይም ጥቅም ላይ ውሏል። ቀጣዩን ኮድ ይጠብቁ።",
   "Reset your password": "የይለፍ ቃልዎን ይቀይሩ",
   "Email me a link": "ሊንክ በኢሜይል ይላክልኝ",

@@ -111,7 +111,7 @@ export default {
   "One more step": "Tarkaanfii tokkotu hafe",
   "Code from your authenticator app <1>Or one of your recovery codes</1>": "Koodii appii \"authenticator\" keessan irraa <1>Yookaan koodiiwwan deebi'anii ittiin seenan keessaa tokko</1>",
   "I lost my phone and my recovery codes": "Bilbila koo fi koodiiwwan deebi'anii ittiin seenan dhabeera",
-  "Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then sign in, turn two-step sign-in on again, and remove that setting.": "Qindaa'inoota sarvarii keessanii banaa, TWO_STEP_OFF dabalaatii bakka isaatti teessoo imeelii keessan galchaa, hanga appichi irra deebi'ee ka'utti eegaa. Sana booda seenaa, seensa tarkaanfii lamaa irra deebi'aa banaa, qindaa'ina sanas haqaa.",
+  "Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then remove that setting, wait until the app has started once more, sign in, and turn two-step sign-in on again.": "Qindaa'inoota sarvarii keessanii banaa, TWO_STEP_OFF dabalaatii bakka isaatti teessoo imeelii keessan galchaa, hanga appichi irra deebi'ee ka'utti eegaa. Sana booda qindaa'ina sana haqaa, hanga appichi ammas ka'utti eegaa, seenaa, seensa tarkaanfii lamaas irra deebi'aa banaa.",
   "That code is not right, or it was used already. Wait for the next one.": "Koodiin sun sirrii miti, yookaan duraan itti fayyadamameera. Isa itti aanu eegaa.",
   "Reset your password": "Jecha iccitii keessan haaromsaa",
   "Email me a link": "Liinkii imeeliidhaan naaf ergaa",

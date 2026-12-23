@@ -4,14 +4,14 @@ import { decrypt, encrypt, hashPassword, randomToken, safeEqual, sha256 } from '
 import { HttpError } from './http.js';
 
 const FIELDS = {
-  // name here: [name in the server's settings, how it is put in place]
+  // name here: [name in the server's settings, or empty when it is only set on the page; how it is put in place]
   appName: ['APP_NAME', (c, v) => { c.appName = v; }],
   companyName: ['COMPANY_NAME', (c, v) => { c.companyName = v; }],
   legalCountry: ['LEGAL_COUNTRY', (c, v) => { c.legalCountry = v; }],
   supportEmail: ['SUPPORT_EMAIL', (c, v) => { c.supportEmail = v; }],
-  refunds: ['REFUNDS', (c, v) => { c.refunds = v; }],
-  hosting: ['HOSTING', (c, v) => { c.hosting = v; }],
-  legalDate: ['LEGAL_DATE', (c, v) => { c.legalDate = v; }],
+  refunds: ['', (c, v) => { c.refunds = v; }],
+  hosting: ['', (c, v) => { c.hosting = v; }],
+  legalDate: ['', (c, v) => { c.legalDate = v; }],
   legalReviewed: ['LEGAL_REVIEWED', (c, v) => { c.legalReviewed = v; }],
   signupsOpen: ['SIGNUPS_OPEN', (c, v) => { c.signupsOpen = v; }],
   baseUrl: ['BASE_URL', (c, v) => { c.baseUrl = v; }],
