@@ -298,8 +298,9 @@ test('plans for sale, private links for testers and a sign-up with one of them',
   s.db.run("DELETE FROM settings WHERE name IN ('on_sale','cost_test')");
   await look('/admin/plans', 'plans-new');
   s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s, 0.35); await look('/admin/plans', 'plans-tested');
-  const starter = page.locator('li', { hasText: 'Starter,' }); await starter.getByRole('button').click(); await expect(page.locator('li', { hasText: 'Starter,' }).getByText('On sale')).toBeVisible();
-  await page.goto(`${s.base}/pricing`); await fits(page, 'one plan'); await accessible(page, 'one plan'); await shot(page, 'pricing-one-plan');
+  await page.locator('li', { hasText: 'Growth,' }).getByRole('button', { name: 'Put it on sale' }).click(); await expect(page.locator('li', { hasText: 'Growth,' }).getByRole('button', { name: 'Take it off sale' })).toBeVisible();
+  await page.locator('li', { hasText: 'Growth,' }).getByRole('button', { name: 'Take it off sale' }).click(); await expect(page.locator('li', { hasText: 'Growth,' }).getByRole('button', { name: 'Put it on sale' })).toBeVisible();
+  await page.goto(`${s.base}/pricing`); await expect(page.getByRole('heading', { name: 'Starter' })).toBeVisible(); await fits(page, 'one plan'); await accessible(page, 'one plan'); await shot(page, 'pricing-one-plan');
 
   s.config.signupsOpen = false; s.config.production = true;
   await look('/admin/testers', 'testers-empty');
