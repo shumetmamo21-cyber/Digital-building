@@ -214,6 +214,9 @@ INSERT INTO counts SELECT date(s.live_at/1000,'unixepoch'),'live',count(*) FROM 
 INSERT INTO counts SELECT date(m.created_at/1000,'unixepoch'), CASE m.status WHEN 'passed' THEN 'passed' ELSE 'answered' END, count(*) FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id JOIN accounts a ON a.id=s.account_id WHERE m.role='bot' AND m.status IN ('answered','partial','passed') AND c.is_test=0 AND a.is_system=0 GROUP BY 1,2;
 INSERT INTO counts SELECT date(m.created_at/1000,'unixepoch'),'wrong',count(*) FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id JOIN accounts a ON a.id=s.account_id WHERE m.helpful=0 AND c.is_test=0 AND a.is_system=0 GROUP BY 1;
 UPDATE accounts SET pays_now=1, paid_since=paid_at WHERE paid_at IS NOT NULL AND plan_status!='none';
+`,
+// 16: an email with a link that ends is not sent any more once the link has ended.
+`ALTER TABLE outbox ADD COLUMN until INTEGER;
 `];
 
 export const VERSION = MIGRATIONS.length;
@@ -244,7 +247,8 @@ export function openDb(file, upTo = VERSION) {
         raw.exec('COMMIT');
         return r;
       } catch (e) {
-        raw.exec('ROLLBACK');
+        // On a full disk, SQLite has already taken everything back by itself.
+        try { raw.exec('ROLLBACK'); } catch { /* nothing to take back */ }
         throw e;
       } finally {
         depth--;

@@ -2,7 +2,7 @@
 // The owner gets new questions in Telegram too, and answers by replying to the message.
 import { decrypt, encrypt, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
-import { addFact } from './facts.js';
+import { addFact, asked } from './facts.js';
 import { REASONS, ask, isPaused, replyToQuestion } from './answer.js';
 import { LANGS, STRINGS, pickLang } from './lang.js';
 import { TelegramError } from './telegram.js';
@@ -199,13 +199,13 @@ export function bots(app) {
       if (!id) { await done(T('Sent.')); return; }
       const x = db.get("SELECT * FROM questions WHERE id=? AND shop_id=? AND status='answered'", Number(id), shopId);
       if (!x) { await done(T('Sent. That question is no longer here, so nothing was saved.')); return; }
-      const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=?', shop.id), { id: 1e9, topic: x.body.slice(0, 120), body: x.reply }];
+      const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=?', shop.id), { id: 1e9, topic: asked(x.body.slice(0, 120)), body: x.reply }];
       if (!(await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true))) { await done(T('Sent. The AI can\'t read more facts in one go, so it was not saved. Shorten or delete a few first.')); return; }
       await done(self.learn(shop, x) || T('Sent, and saved as a fact. I can answer this next time.'));
     },
     // Saves an answered question as a fact. Returns the problem, or ''.
     learn(shop, x) {
-      const p = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()), topic = /[?？፧؟]/.test(x.body.slice(0, 120)) ? x.body.slice(0, 120) : `${x.body.slice(0, 119)}?`, s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=?', shop.id);
+      const p = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()), topic = asked(x.body.slice(0, 120)), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=?', shop.id);
       if (db.get('SELECT 1 FROM facts WHERE shop_id=? AND topic=? AND body=?', shop.id, topic, x.reply)) return '';
       if (s.n + 1 > p.facts || s.c + topic.length + x.reply.length > p.factChars) return T('Sent. Your facts are full, so it was not saved. Shorten or delete a few first.');
       addFact(db, shop, topic, x.reply, app.now());

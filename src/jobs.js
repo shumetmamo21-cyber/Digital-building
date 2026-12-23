@@ -12,18 +12,22 @@ const HOUR = 3600000, DAY = 24 * HOUR;
 export function jobs(app) {
   const { db, config } = app;
   const self = {
-    // Tells an owner about new questions at most once an hour.
+    // Tells an owner about new questions at most once an hour. While the email service is down, they gather for one email.
     questionMail() {
       const now = app.now();
       for (const s of db.all(`SELECT s.*, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_questions=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND a.paused_at IS NULL AND s.notified_at<=?
-        AND EXISTS(SELECT 1 FROM questions q WHERE q.shop_id=s.id AND q.status='open' AND q.created_at>s.notified_at)`, now - HOUR)) {
+        AND EXISTS(SELECT 1 FROM questions q WHERE q.shop_id=s.id AND q.status='open' AND q.created_at>s.notified_at)
+        AND NOT EXISTS(SELECT 1 FROM outbox o WHERE o.to_addr=a.email AND o.status='waiting' AND o.attempts>0)`, now - HOUR)) {
         const all = db.all("SELECT body, reason FROM questions WHERE shop_id=? AND status='open' AND created_at>? ORDER BY id", s.id, s.notified_at), fresh = all.slice(0, 10);
-        db.run('UPDATE shops SET notified_at=? WHERE id=?', now, s.id);
-        const list = fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n'), at = `${config.baseUrl}/app/s/${s.id}`;
-        withLang(s.lang, () => app.mail({
-          to: s.email, subject: fresh.length === 1 ? T`${s.name}: a question for you` : T`${s.name}: questions for you`,
-          body: [fresh.length === 1 ? T('Your chat passed this question to you:') : T('Your chat passed these questions to you:'), `\n${list}\n`, all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n` : '', `\n${T('Reply once, and the chat can answer it next time:')}\n${at}/questions\n\n${T('Turn these emails off:')} ${at}/settings`].join(''),
-        }));
+        // The mark that it was sent, and the email itself, are saved together.
+        db.tx(() => {
+          db.run('UPDATE shops SET notified_at=? WHERE id=?', now, s.id);
+          const list = fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n'), at = `${config.baseUrl}/app/s/${s.id}`;
+          withLang(s.lang, () => app.mail({
+            to: s.email, subject: fresh.length === 1 ? T`${s.name}: a question for you` : T`${s.name}: questions for you`,
+            body: [fresh.length === 1 ? T('Your chat passed this question to you:') : T('Your chat passed these questions to you:'), `\n${list}\n`, all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n` : '', `\n${T('Reply once, and the chat can answer it next time:')}\n${at}/questions\n\n${T('Turn these emails off:')} ${at}/settings`].join(''),
+          }));
+        });
       }
     },
     // Monday from 8 in the morning, in each shop's own time zone.
@@ -32,10 +36,11 @@ export function jobs(app) {
       for (const s of db.all('SELECT s.* FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_report=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND a.paused_at IS NULL')) {
         const week = weekKey(now, s.timezone);
         if (s.reported_week === week || weekday(now, s.timezone) !== 'Monday' || localParts(now, s.timezone).time < '08:00') continue;
-        db.run('UPDATE shops SET reported_week=? WHERE id=?', week, s.id);
         const a = db.get('SELECT * FROM accounts WHERE id=?', s.account_id);
-        if (now - s.created_at < 2 * DAY || !entitlement(a, now).active) continue;
-        withLang(a.lang, () => app.mail(reportMail(app, s, a)));
+        db.tx(() => {
+          db.run('UPDATE shops SET reported_week=? WHERE id=?', week, s.id);
+          if (now - s.created_at >= 2 * DAY && entitlement(a, now).active) withLang(a.lang, () => app.mail(reportMail(app, s, a)));
+        });
       }
     },
     allowanceMail() {
@@ -45,22 +50,28 @@ export function jobs(app) {
         if (!plan.active) continue;
         const level = a.used >= plan.answers ? 2 : a.used >= plan.answers * 0.8 ? 1 : 0;
         if (!level || (a.warned_month === month && a.warned_plan === plan.key && a.warned_level >= level)) continue;
-        db.run('UPDATE accounts SET warned_month=?, warned_level=?, warned_plan=? WHERE id=?', month, level, plan.key, a.id);
-        withLang(a.lang, () => app.mail({
-          to: a.email, subject: level === 2 ? T("This month's answers are used up") : T("80% of this month's answers are used"),
-          body: `${T`Your plan has ${plan.answers.toLocaleString('en-US')} AI answers a month, and ${a.used.toLocaleString('en-US')} are used.`}\n\n${level === 2 ? T('Your chat still takes questions, and passes each one to you.') : T('When they are used up, your chat still takes questions, and passes each one to you.')}\n\n${T('See your plan:')} ${config.baseUrl}/app/billing`,
-        }));
+        // The mark that it was sent, and the email itself, are saved together.
+        db.tx(() => {
+          db.run('UPDATE accounts SET warned_month=?, warned_level=?, warned_plan=? WHERE id=?', month, level, plan.key, a.id);
+          withLang(a.lang, () => app.mail({
+            to: a.email, subject: level === 2 ? T("This month's answers are used up") : T("80% of this month's answers are used"),
+            body: `${T`Your plan has ${plan.answers.toLocaleString('en-US')} AI answers a month, and ${a.used.toLocaleString('en-US')} are used.`}\n\n${level === 2 ? T('Your chat still takes questions, and passes each one to you.') : T('When they are used up, your chat still takes questions, and passes each one to you.')}\n\n${T('See your plan:')} ${config.baseUrl}/app/billing`,
+          }));
+        });
       }
     },
     trialMail() {
       const now = app.now();
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND plan_status='none' AND coalesce(hand_next_until,hand_until,0)<=? AND trial_ends_at BETWEEN ? AND ?", now, now, now + 3 * DAY)) {
         if (db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
-        db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
-        withLang(a.lang, () => app.mail({
-          to: a.email, subject: T('Your free trial ends soon'),
-          body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${T('After that, your chat still takes questions, but it passes each one to you instead of answering.')}\n\n${T('Pick a plan:')} ${config.baseUrl}/app/billing`,
-        }));
+        // The mark that it was sent, and the email itself, are saved together.
+        db.tx(() => {
+          db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
+          withLang(a.lang, () => app.mail({
+            to: a.email, subject: T('Your free trial ends soon'),
+            body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${T('After that, your chat still takes questions, but it passes each one to you instead of answering.')}\n\n${T('Pick a plan:')} ${config.baseUrl}/app/billing`,
+          }));
+        });
       }
     },
     backup() {
@@ -72,7 +83,8 @@ export function jobs(app) {
       db.raw.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
       fs.renameSync(tmp, file);
       db.run("INSERT INTO settings(name,value) VALUES('last_backup',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", String(app.now()));
-      const old = fs.readdirSync(dir).filter((f) => /^app-\d{4}-\d\d-\d\d\.db$/.test(f)).sort().slice(0, -7);
+      // With a clock that is behind, today's copy has the oldest name. It is never the one to go.
+      const old = fs.readdirSync(dir).filter((f) => /^app-\d{4}-\d\d-\d\d\.db$/.test(f) && f !== path.basename(file)).sort().slice(0, self.full() ? -1 : -6);
       for (const f of old) fs.rmSync(path.join(dir, f), { force: true });
       return file;
     },
@@ -80,33 +92,81 @@ export function jobs(app) {
     dailyBackup() {
       try { self.backup(); app.alerts.close('backup'); return true; } catch (e) { app.log('error', { job: 'backup', error: e.stack || String(e) }); app.alerts.raise('backup', String(e.message).slice(0, 200)); return false; }
     },
+    // How full the disk is, from 0 to 1.
+    disk() { try { const d = (app.statfs || fs.statfsSync)(config.dataDir); return d.blocks ? 1 - d.bavail / d.blocks : 0; } catch { return 0; } },
+    full: () => self.disk() >= 0.9,
+    room() {
+      const used = self.disk();
+      if (used >= 0.8) app.alerts.keep(used >= 0.9 ? 'disk90' : 'disk80', `${Math.round(used * 100)}% is used`);
+      if (used < 0.9) app.alerts.close('disk90');
+      if (used < 0.8 || used >= 0.9) app.alerts.close('disk80');
+      // Two copies stay in any case. The older ones make room.
+      const dir = path.join(config.dataDir, 'backups');
+      if (used >= 0.9 && fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter((x) => /^app-\d{4}-\d\d-\d\d\.db$/.test(x)).sort().slice(0, -2)) fs.rmSync(path.join(dir, f), { force: true });
+    },
+
+    // ---- The clock of the server. A wrong one could delete everything that looks old.
+    // How long it has really been is counted apart from the clock. When the two differ by more than an hour, somebody or something set the clock.
+    clock() {
+      const now = app.now(), t = performance.now(), last = self.seen, saved = Number(db.get("SELECT value FROM settings WHERE name='clock_seen'")?.value || 0);
+      const jump = last ? now - last.now - (t - last.t) : saved && now < saved ? now - saved : saved && now - saved > 7 * DAY ? now - saved : 0;
+      self.seen = { now, t };
+      if (Math.abs(jump) > HOUR) {
+        app.log('clock_jump', { minutes: Math.round(jump / 60000) });
+        db.run("INSERT INTO settings(name,value) VALUES('clock_jump',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", String(now));
+        // After a long time switched off, the clock is only suspected. No alert for that.
+        if (last || jump < 0) app.alerts.raise('clock', `It jumped by ${Math.abs(jump) >= 2 * DAY ? `${Math.round(Math.abs(jump) / DAY)} days` : `${Math.round(Math.abs(jump) / HOUR)} hours`} ${jump > 0 ? 'forward' : 'back'}, and now says ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
+        if (jump < 0) self.unstick();
+      }
+      if (Math.abs(jump) > HOUR || !saved || now - saved >= 600000) db.run("INSERT INTO settings(name,value) VALUES('clock_seen',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", String(now));
+    },
+    // Marks from a time that has not come yet would hold everything back until then.
+    unstick() {
+      const now = app.now(), far = now + DAY + HOUR;
+      db.tx(() => {
+        db.run('UPDATE shops SET notified_at=? WHERE notified_at>?', now, now);
+        db.run('UPDATE orders SET mailed_at=? WHERE mailed_at>?', now, now);
+        db.run("UPDATE outbox SET next_at=? WHERE status='waiting' AND next_at>?", now, far);
+        db.run("UPDATE targets SET next_at=? WHERE status='waiting' AND next_at>? AND post_id IN (SELECT id FROM posts WHERE due_at<=?)", now, now, now);
+        db.run('UPDATE alerts SET mailed_at=NULL WHERE mailed_at>?', now);
+        db.run('UPDATE alerts SET told_at=NULL WHERE told_at>?', now);
+        db.run('UPDATE credits SET next_at=? WHERE next_at>?', now, now + 2 * HOUR);
+      });
+    },
+    // Nothing old is deleted in the two days after the clock jumped. That is time to look at it.
+    unsure() { const at = Number(db.get("SELECT value FROM settings WHERE name='clock_jump'")?.value || 0), gone = app.now() - at; return at > 0 && gone >= 0 && gone < 2 * DAY; },
+
     cleanUp() {
       const now = app.now();
-      app.orders.wipe();
-      db.run('DELETE FROM carts WHERE at<?', now - 2 * DAY);
-      db.run('DELETE FROM finds WHERE at<?', now - 14 * DAY);
-      db.run('DELETE FROM sessions WHERE expires_at<?', now);
-      db.run('DELETE FROM tokens WHERE expires_at<?', now);
-      db.run('DELETE FROM bot_seen WHERE at<?', now - 2 * DAY);
-      db.run('DELETE FROM days WHERE day<?', dayKey(now - 60 * DAY));
-      db.run('DELETE FROM chats WHERE last_at<?', now - config.chatRetentionDays * DAY);
-      db.run("DELETE FROM questions WHERE status!='open' AND closed_at<?", now - config.chatRetentionDays * DAY);
-      // An open question goes with the last chat that asked it.
-      db.run('DELETE FROM questions WHERE created_at<? AND NOT EXISTS(SELECT 1 FROM askers WHERE question_id=questions.id)', now - config.chatRetentionDays * DAY);
-      db.run("DELETE FROM outbox WHERE status!='waiting' AND letter_id IS NULL AND created_at<?", now - 30 * DAY);
-      // How many got a letter is kept, but not who.
-      db.run("UPDATE outbox SET to_addr='' WHERE status!='waiting' AND letter_id IS NOT NULL AND to_addr!='' AND created_at<?", now - 30 * DAY);
-      db.run("DELETE FROM events WHERE status!='waiting' AND created_at<?", now - 60 * DAY);
-      db.run('DELETE FROM accounts WHERE verified_at IS NULL AND is_system=0 AND created_at<?', now - 14 * DAY);
-      for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 90 * DAY)) {
-        db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
-        app.posts.dropPhoto(p.shop_id, p.photo);
-      }
+      if (self.unsure()) { app.log('clean_up_waits', { why: 'the clock jumped' }); return; }
+      const long = now - config.chatRetentionDays * DAY, wrong = [];
+      // Each part by itself, so that one that fails doesn't keep the others from making room.
+      const part = (fn) => { try { fn(); } catch (e) { wrong.push(e); } };
+      for (const [sql, ...v] of [
+        ['DELETE FROM carts WHERE at<?', now - 2 * DAY], ['DELETE FROM finds WHERE at<?', now - 14 * DAY], ['DELETE FROM sessions WHERE expires_at<?', now], ['DELETE FROM tokens WHERE expires_at<?', now],
+        ['DELETE FROM bot_seen WHERE at<?', now - 2 * DAY], ['DELETE FROM days WHERE day<?', dayKey(now - 60 * DAY)], ['DELETE FROM chats WHERE last_at<?', long], ["DELETE FROM questions WHERE status!='open' AND closed_at<?", long],
+        // An open question goes with the last chat that asked it.
+        ['DELETE FROM questions WHERE created_at<? AND NOT EXISTS(SELECT 1 FROM askers WHERE question_id=questions.id)', long],
+        ["DELETE FROM outbox WHERE status!='waiting' AND letter_id IS NULL AND created_at<?", now - 30 * DAY],
+        // How many got a letter is kept, but not who.
+        ["UPDATE outbox SET to_addr='' WHERE status!='waiting' AND letter_id IS NOT NULL AND to_addr!='' AND created_at<?", now - 30 * DAY],
+        ["DELETE FROM events WHERE status!='waiting' AND created_at<?", now - 60 * DAY], ['DELETE FROM accounts WHERE verified_at IS NULL AND is_system=0 AND created_at<?', now - 14 * DAY],
+      ]) part(() => db.run(sql, ...v));
+      part(() => app.orders.wipe());
+      part(() => {
+        for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 90 * DAY)) {
+          db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
+          app.posts.dropPhoto(p.shop_id, p.photo);
+        }
+      });
       // Photos that were uploaded but never saved with a post.
       const root = path.join(config.dataDir, 'photos');
-      if (fs.existsSync(root)) for (const shop of fs.readdirSync(root)) for (const f of fs.readdirSync(path.join(root, shop))) {
-        if (now - fs.statSync(path.join(root, shop, f)).mtimeMs > DAY) app.posts.dropPhoto(Number(shop), f);
-      }
+      part(() => {
+        if (fs.existsSync(root)) for (const shop of fs.readdirSync(root)) for (const f of fs.readdirSync(path.join(root, shop))) {
+          if (now - fs.statSync(path.join(root, shop, f)).mtimeMs > DAY) app.posts.dropPhoto(Number(shop), f);
+        }
+      });
+      if (wrong.length) throw wrong[0];
       app.limiter.sweep();
     },
     safely: async (name, fn) => { try { await fn(); } catch (e) { app.log('error', { job: name, error: e.stack || String(e) }); } },
@@ -119,10 +179,20 @@ export function jobs(app) {
         if (sending) return;
         sending = true;
         await self.safely('posts', () => app.posts.run());
-        await self.safely('mail', () => app.mailer.flush());
         sending = false;
       }, 5000);
+      // On its own too, so that an email service that says nothing never holds up planned posts.
+      let mailing = false;
+      const mail = setInterval(async () => {
+        if (mailing) return;
+        mailing = true;
+        await self.safely('mail', () => app.mailer.flush());
+        mailing = false;
+      }, 5000);
+      self.safely('clock', self.clock);
       const slow = setInterval(async () => {
+        await self.safely('clock', self.clock);
+        if (app.now() - (self.looked || 0) >= 600000 || app.now() < self.looked) { self.looked = app.now(); await self.safely('disk', self.room); }
         await self.safely('polar', () => app.billing.work());
         await self.safely('bots', () => app.bots.check());
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail']) await self.safely(n, self[n]);
@@ -149,7 +219,7 @@ export function jobs(app) {
         await self.safely('numbers', () => app.numbers.work());
         await self.safely('plans', () => app.billing.refreshAll());
       }, 30000);
-      return () => [fast, slow, daily, replies].forEach(clearInterval);
+      return () => [fast, mail, slow, daily, replies].forEach(clearInterval);
     },
   };
   return self;

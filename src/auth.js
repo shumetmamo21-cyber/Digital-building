@@ -125,7 +125,7 @@ export function auth(app) {
       const a = db.get('SELECT * FROM accounts WHERE email=? AND verified_at IS NOT NULL AND is_system=0', email);
       if (!a) return;
       const t = makeToken(a.id, 'reset', DAY / 24);
-      withLang(a.lang || lang(), () => app.mail({ to: email, subject: T`Reset your ${config.appName} password`, body: T`Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` }));
+      withLang(a.lang || lang(), () => app.mail({ to: email, until: app.now() + DAY / 24, subject: T`Reset your ${config.appName} password`, body: T`Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` }));
     },
     canReset: (token) => !!findToken(token, 'reset'),
     async reset(token, password) {

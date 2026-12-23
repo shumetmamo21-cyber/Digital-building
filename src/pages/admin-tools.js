@@ -120,16 +120,14 @@ ${card ? note('warn', 'This customer pays by card through Polar. Add nothing her
     if (config.adminEmails.includes(a.email)) return accountPage(ctx, a, 'An admin can\'t be paused.', 422);
     if (reason.length < 10) return accountPage(ctx, a, 'Please write a reason that the customer can understand.', 422);
     if (!a.paused_at) {
-      db.run('UPDATE accounts SET paused_at=?, paused_reason=?, resumed_at=NULL WHERE id=?', app.now(), reason, a.id);
-      pausedMail(app, a, reason);
+      db.tx(() => { if (db.run('UPDATE accounts SET paused_at=?, paused_reason=?, resumed_at=NULL WHERE id=? AND paused_at IS NULL', app.now(), reason, a.id).changes) pausedMail(app, a, reason); });
     }
     return redirect(`/admin/account/${a.id}?ok=paused`);
   });
   router.post('/admin/account/:id/resume', async (ctx) => {
     const a = one(ctx); await ctx.form();
     if (a.paused_at) {
-      db.run('UPDATE accounts SET paused_at=NULL, paused_reason=NULL, resumed_at=? WHERE id=?', app.now(), a.id);
-      resumedMail(app, a);
+      db.tx(() => { if (db.run('UPDATE accounts SET paused_at=NULL, paused_reason=NULL, resumed_at=? WHERE id=? AND paused_at IS NOT NULL', app.now(), a.id).changes) resumedMail(app, a); });
     }
     return redirect(`/admin/account/${a.id}?ok=resumed`);
   });

@@ -45,7 +45,7 @@ function wrongDay(text, facts) {
   return at < 0 ? '' : 'the facts say something else about that day';
 }
 
-const HIDDEN = /[\p{L}\p{N}-]+\s*(?:[[({]\s*(?:\.|dot)?\s*[\])}]|\s(?:dot|punto|point|punkt|ponto|ነጥብ|tuqaa|نقطة)\s|\s+\.\s*|\.\s+(?=com\b))\s*(?:com|net|org|info|biz|io|co|me|app|shop|store|site|online|xyz|et|ru|cn|link|click)(?![\p{L}\p{M}])/giu;
+export const HIDDEN = /[\p{L}\p{N}-]+\s*(?:[[({]\s*(?:\.|dot)?\s*[\])}]|\s(?:dot|punto|point|punkt|ponto|ነጥብ|tuqaa|نقطة)\s|\s+\.\s*|\.\s+(?=com\b))\s*(?:com|net|org|info|biz|io|co|me|app|shop|store|site|online|xyz|et|ru|cn|link|click)(?![\p{L}\p{M}])/giu;
 const squash = (s) => s.toLowerCase().replace(/[\s[\](){}]+/g, '').replace(/dot|punto|punkt|ponto|ነጥብ|نقطة/g, '.');
 // Seven words in a row out of the AI's own instructions.
 const wordsOf = (s) => s.toLowerCase().match(/[\p{L}\p{M}']+/gu) || [], runs = (s) => { const w = wordsOf(s); return w.map((_, i) => w.slice(i, i + 7)).filter((x) => x.length === 7).map((x) => x.join(' ')); };

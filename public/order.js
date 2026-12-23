@@ -23,7 +23,7 @@
 .tag{display:inline-block;border-radius:10px;padding:3px 10px;font-size:14px;font-weight:650;background:var(--wait)}.tag.confirmed,.tag.done{background:var(--shop)}.tag.cancelled{background:var(--say);color:var(--soft)}
 .req{display:flex;flex-direction:column;gap:8px}.req p{white-space:pre-line;overflow-wrap:anywhere}.req button{align-self:flex-start;min-height:44px;border:1px solid var(--edge);border-radius:14px;background:none;padding:6px 16px;font-weight:600}`;
 
-  window.__shopOrder = ({ shadow, box, hide, el, icon, api, base, key, cfg, chat, keep, sent, letters, fill = (s, v) => s.replace('{1}', v) }) => {
+  window.__shopOrder = ({ shadow, box, hide, el, put, icon, api, base, key, cfg, chat, keep, sent, letters, fill = (s, v) => s.replace('{1}', v) }) => {
     try { const s = new CSSStyleSheet(); s.replaceSync(CSS); shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, s]; } catch { shadow.append(el('style', null, CSS)); }
     let menu = null, idem = '', pan = null, foot = null;
     const picked = new Map(), typed = {};
@@ -32,10 +32,10 @@
     const kinds = () => menu.products.flatMap((p) => p.kinds.map((k) => ({ ...k, full: k.name ? `${p.name}, ${k.name}` : p.name, per: p.per ? ` (${p.per})` : '' })));
     const money = (minor) => menu.money[0] + (minor / 100).toLocaleString(menu.way, minor % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).replace(/[\u202f\u00a0]/g, ' ') + menu.money[1];
     const total = () => { const on = kinds().filter((k) => picked.get(k.id) && k.price !== null); return on.length ? on.reduce((n, k) => n + k.price * picked.get(k.id), 0) : null; };
-    const leave = () => { pan?.remove(); foot?.remove(); pan = foot = null; hide(false); };
+    const leave = () => { for (const e of [pan, foot]) if (e) e.remove(); pan = foot = null; hide(false); };
     // Puts one page in the place of the talk, and tells a screen reader its name.
     const page = (title, ...kids) => {
-      pan?.remove(); foot?.remove(); foot = null; hide(true);
+      for (const e of [pan, foot]) if (e) e.remove(); foot = null; hide(true);
       const h = el('h2', { tabindex: '-1' }, title);
       pan = el('div', { class: 'pan' }, el('button', { class: 'bk', type: 'button', onclick: leave }, icon('M19 12H5M11 6l-6 6 6 6'), menu.text.back), h, ...kids);
       box.append(pan); letters(pan.textContent); h.focus({ preventScroll: true });
@@ -53,13 +53,13 @@
       const said = el('p', { role: 'status', 'aria-live': 'polite' }), next = el('button', { class: 'go', type: 'button', onclick: () => details('order') }, W().next);
       const show = () => {
         const t = total(), n = [...picked.values()].reduce((a, b) => a + b, 0), open = kinds().some((k) => picked.get(k.id) && k.price === null);
-        said.replaceChildren(W().total, el('b', null, t === null ? (n ? '…' : money(0)) : money(t)), ...(open ? [el('span', { class: 'soft' }, W().open)] : []));
+        put(said, W().total, el('b', null, t === null ? (n ? '…' : money(0)) : money(t)), ...(open ? [el('span', { class: 'soft' }, W().open)] : []));
         next.disabled = !n;
       };
       const row = (p, k) => {
         const name = k.name ? `${p.name}, ${k.name}` : p.name, out = el('output', null, String(picked.get(k.id) || 0));
         const move = (by) => () => {
-          if (by > 0 && !picked.has(k.id) && picked.size >= menu.most) { said.replaceChildren(W().tooMany); return; }
+          if (by > 0 && !picked.has(k.id) && picked.size >= menu.most) { put(said, W().tooMany); return; }
           const n = Math.max(0, Math.min(99, (picked.get(k.id) || 0) + by)); if (n) picked.set(k.id, n); else picked.delete(k.id); out.textContent = n; fresh(); show(); };
         return el('div', { class: 'kind' }, el('span', { dir: 'auto' }, k.name ? el('b', null, k.name) : null, el('span', { class: k.price === null ? 'soft' : '' }, k.shown || W().noPrice)),
           k.stock ? el('span', { class: 'step' }, el('button', { type: 'button', 'aria-label': fill(W().less, name), onclick: move(-1) }, '−'), out, el('button', { type: 'button', 'aria-label': fill(W().more, name), onclick: move(1) }, '+')) : el('span', { class: 'none' }, W().soldOut));
@@ -72,7 +72,7 @@
 
     const field = (name, label, { hint = '', area = false, options, ...more } = {}) => {
       const id = `f-${name}`, input = options ? el('select', { id, ...more }, ...options.map(([v, t]) => el('option', { value: v }, t))) : el(area ? 'textarea' : 'input', { id, 'aria-describedby': hint ? `${id}-h` : null, ...more });
-      input.value = typed[name] ?? (options ? '' : input.value);
+      input.value = typed[name] === undefined ? (options ? '' : input.value) : typed[name];
       // The shop gets a corrected name, phone number or place for the same request. Another day or thing is another request.
       input.addEventListener('input', () => { typed[name] = input.value; input.removeAttribute('aria-invalid'); if (['day', 'time', 'nights', 'people', 'what'].includes(name)) fresh(); });
       return { name, input, node: el('div', { class: 'fd' }, el('label', { for: id }, label), hint ? el('small', { id: `${id}-h` }, hint) : null, input) };

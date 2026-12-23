@@ -5,7 +5,12 @@ import { applyRestore } from './src/restore.js';
 let config;
 try { config = loadConfig(); } catch (e) { console.error(e.message); process.exit(1); }
 if (applyRestore(config.dataDir)) console.log(JSON.stringify({ what: 'restored', note: 'The backup is in place.' }));
-const app = createApp(config);
+let app;
+try { app = createApp(config); } catch (e) {
+  // In plain words first, because this line is all that the host shows.
+  console.error(JSON.stringify({ what: 'start_failed', reason: /full|ENOSPC/i.test(String(e.message)) ? 'The disk is full. Make the volume of this app larger, then start it again.' : 'The app could not start. The lines below say why.', error: e.stack || String(e) }));
+  process.exit(1);
+}
 // Used after a backup was uploaded. The host starts the app again, and then the backup is put in place.
 app.restart = () => app.close().finally(() => process.exit(1));
 app.stopJobs = app.jobs.start();

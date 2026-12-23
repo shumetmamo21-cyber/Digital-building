@@ -30,18 +30,23 @@ export function mailer(app) {
   const work = async () => {
     // With no email service yet, mail waits here and goes out once one is connected.
     if (cfg.provider === 'none') return;
+    let lost = 0;
     for (;;) {
       const m = db.get("SELECT * FROM outbox WHERE status='waiting' AND next_at<=? ORDER BY id LIMIT 1", app.now());
       if (!m) return;
       const now = app.now();
       // The email service remembers for a day what it already sent. After that, a second try could send the same news twice.
       if (m.letter_id && m.tried_at && now - m.tried_at > LETTER_MS) { db.run("UPDATE outbox SET status='failed', body=NULL, error='Given up after a day, so that nobody gets it twice.' WHERE id=?", m.id); continue; }
+      if (m.until && now > m.until) { db.run("UPDATE outbox SET status='failed', body=NULL, error='The link in it had ended before it could go out.' WHERE id=?", m.id); continue; }
       if (m.off_url && !app.tips.still(m)) { db.run("UPDATE outbox SET status='stopped', body=NULL WHERE id=?", m.id); continue; }
       if (!m.tried_at) db.run('UPDATE outbox SET tried_at=? WHERE id=?', now, m.id);
+      const from = performance.now();
       try {
         await deliver(m);
         // The text is wiped once sent, since it can hold a sign-in link or a visitor's question.
         db.run("UPDATE outbox SET status='sent', body=NULL, error=NULL, sent_at=? WHERE id=?", app.now(), m.id);
+        // After an outage, what waits goes out now, not at its next turn many hours later. What was clearly refused keeps its own turn.
+        if (inRow >= 3) db.run("UPDATE outbox SET next_at=? WHERE status='waiting' AND attempts>0 AND next_at>? AND error NOT LIKE 'Email service answered 4%'", app.now(), app.now());
         inRow = 0; app.alerts?.close('mail_stuck');
         if (m.target_id) app.posts.reminded(m.target_id, true);
       } catch (e) {
@@ -55,13 +60,15 @@ export function mailer(app) {
         // A refused address is one person's mistake. Anything else, five times in a row, is a problem with the email service.
         if (!e.final && ++inRow >= 5) app.alerts?.raise('mail_stuck', String(e.message).slice(0, 200));
         app.log('email_failed', { id: m.id, attempt: n, error: String(e.message).slice(0, 300) });
+        // A service that says nothing at all costs 15 seconds each time. After about three, the rest waits for the next round.
+        if ((lost += performance.now() - from) > 40000) return;
       }
     }
   };
   return {
-    queue({ to, subject, body, replyTo = null, targetId = null, letterId = null, alert = null, offUrl = null, idem = randomToken(16) }) {
+    queue({ to, subject, body, replyTo = null, targetId = null, letterId = null, alert = null, offUrl = null, until = null, idem = randomToken(16) }) {
       const now = app.now();
-      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id,letter_id,alert,off_url) VALUES(?,?,?,?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, idem, now, targetId, letterId, alert, offUrl);
+      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id,letter_id,alert,off_url,until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, idem, now, targetId, letterId, alert, offUrl, until);
       setImmediate(() => { if (!app.closed) this.flush().catch((e) => app.log('error', { error: String(e) })); });
     },
     // Tries new settings with one real email, before they are saved. Returns the problem in plain words, or ''.

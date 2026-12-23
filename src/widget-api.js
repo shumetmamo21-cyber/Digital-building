@@ -134,8 +134,10 @@ export function widgetRoutes(app, router) {
     const b = await body(ctx), lang = pickLang(b.lang);
     if (!app.orders.open(shop).length) return json({ error: ow(lang).shut, what: 'shut' }, 403);
     const had = chatOf(shop, b.chat);
-    // The first answer got lost on the way, so this phone doesn't know its chat yet. The long secret of the request brings it back.
-    const lost = !had && typeof b.idem === 'string' && b.idem.length >= 20 && db.get('SELECT c.* FROM orders o JOIN chats c ON c.id=o.chat_id WHERE o.shop_id=? AND o.idem=? AND c.tg_chat IS NULL', shop.id, b.idem);
+    // The first answer got lost on the way, so this phone doesn't know its chat yet. The long secret of the request brings it back:
+    // only on the same day, and only a chat that was made for this request and holds nothing else.
+    const lost = !had && typeof b.idem === 'string' && b.idem.length >= 20 && db.get(`SELECT c.* FROM orders o JOIN chats c ON c.id=o.chat_id WHERE o.shop_id=? AND o.idem=? AND o.created_at>? AND c.tg_chat IS NULL AND c.contact IS NULL
+      AND NOT EXISTS(SELECT 1 FROM messages WHERE chat_id=c.id AND role!='order') AND NOT EXISTS(SELECT 1 FROM orders WHERE chat_id=c.id AND id!=o.id)`, shop.id, b.idem, app.now() - 24 * HOUR);
     let found = had && { chat: had, token: b.chat };
     if (lost) { const token = randomToken(24); db.run('UPDATE chats SET token_hash=? WHERE id=?', sha256(token), lost.id); found = { chat: lost, token }; }
     const { chat, token } = found || chatFor(shop, null), r = app.orders.place(shop, chat, b, lang);
@@ -181,7 +183,7 @@ export function widgetRoutes(app, router) {
     const shop = open(ctx);
     limited(ctx, shop, 'contact', 10, HOUR);
     const b = await body(ctx), chat = needChat(shop, b.chat);
-    const email = String(b.email || '').trim().toLowerCase();
+    const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
     if (!validEmail(email)) throw new HttpError(422, 'Please check that email address.');
     if (isDemo(db, shop)) throw new HttpError(403, 'This is a made-up shop, so it keeps no addresses.');
     db.run('UPDATE chats SET contact=? WHERE id=?', email, chat.id);

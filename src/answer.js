@@ -2,7 +2,7 @@
 import { oneMark } from './digits.js';
 import { askedTimes, forAi } from './clear.js';
 import { addFact, clearAll, clash, notePair, sameThing } from './facts.js';
-import { checkAnswer, clean } from './guard.js';
+import { checkAnswer, clean, withoutLinks } from './guard.js';
 import { aboutHealth, inDanger } from './health.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
@@ -95,6 +95,9 @@ function gone(db, shop, { used, text }, byId, lang) {
   return out.length ? `\n\n${t(lang, 'soldOut').replace('{1}', () => out.map((f) => f.topic).join(' · '))}` : '';
 }
 
+// The hours of an answer are read the way of its own language, whatever language the question seemed to be in.
+const writtenIn = (text, lang) => (script(text) === 'ethiopic' ? 'am' : guessLang(text) === 'om' ? 'om' : lang);
+
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
 export async function decide(app, shop, question, history, uiLang) {
   const { db, config, ai } = app, now = app.now();
@@ -159,7 +162,7 @@ export async function decide(app, shop, question, history, uiLang) {
       return { ...pass('disagree', lang), used: two.map((id) => byId.get(id)) };
     }
     if (reply.kind !== 'answer') return pass('unknown', lang);
-    const result = checkAnswer(reply, facts, shop, script(String(reply.answer || '')) === 'ethiopic' ? 'am' : lang);
+    const result = checkAnswer(reply, facts, shop, writtenIn(String(reply.answer || ''), lang));
     if (!result.ok) return pass('checked', lang, result.why);
     const two = clash(db, shop, own, result.used.map((f) => f.id));
     if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
@@ -208,9 +211,10 @@ export async function ask(app, shop, chat, question, uiLang) {
 export const REPLY_MAILS = { trial: 10, paid: 300 };
 export function replyToQuestion(app, shop, account, question, text, { topic, learn }) {
   const { db, config } = app, now = app.now(), trial = entitlement(account, now).key === 'trial';
-  const mailed = (x = text) => trial ? x.replace(/(?:https?:\/\/|www\.)\S+|(?<![\w@.-])(?:[a-z0-9-]+\.)+[a-z]{2,24}\b(?:\/\S*)?/gi, T`[a link: see the shop's chat]`) : text;
+  const mailed = (x = text) => trial ? withoutLinks(x, T`[a link: see the shop's chat]`) : x, name = trial ? withoutLinks(shop.name, '…') : shop.name;
   return db.tx(() => {
-    db.run("UPDATE questions SET status='answered', reply=?, closed_at=? WHERE id=?", text, now, question.id);
+    // Two presses, or a reply in Telegram and one here at the same moment: only the first one goes out.
+    if (!db.run("UPDATE questions SET status='answered', reply=?, closed_at=? WHERE id=? AND status='open'", text, now, question.id).changes) return { sent: 0, held: 0, late: true };
     let sent = 0, held = 0;
     for (const c of db.all('SELECT c.* FROM askers a JOIN chats c ON c.id=a.chat_id WHERE a.question_id=?', question.id)) {
       db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES(?,'owner',?,'reply',?)", c.id, text, now);
@@ -219,7 +223,7 @@ export function replyToQuestion(app, shop, account, question, text, { topic, lea
       else if (c.contact && !app.limiter.ok(`reply-mail:${account.id}`, trial ? REPLY_MAILS.trial : REPLY_MAILS.paid, 86400000)) held++;
       else if (c.contact) {
         sent++;
-        withLang(isUi(c.language) ? c.language : 'en', () => app.mail({ to: c.contact, replyTo: account.email, subject: T`${shop.name}: reply to your question`, body: T`You asked ${shop.name}:\n${mailed(question.body)}\n\nTheir reply:\n${mailed()}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` }));
+        withLang(isUi(c.language) ? c.language : 'en', () => app.mail({ to: c.contact, replyTo: account.email, subject: T`${name}: reply to your question`, body: T`You asked ${name}:\n${mailed(question.body)}\n\nTheir reply:\n${mailed()}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` }));
       }
     }
     if (learn) addFact(db, shop, topic, text, now);

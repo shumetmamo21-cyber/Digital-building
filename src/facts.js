@@ -7,6 +7,8 @@ import { amounts } from './meaning.js';
 import { localParts } from './time.js';
 
 const DAY = 86400000;
+// A customer's own words can become the subject of a fact, and must not count as something that the shop says. A question never does.
+export const asked = (topic) => (/[?？፧؟]/.test(topic) ? topic : `${topic.slice(0, 119)}?`);
 export function addFact(db, shop, topic, body, now) {
   const id = Number(db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop.id, topic, body, now, now).lastInsertRowid);
   store(db, shop, id);

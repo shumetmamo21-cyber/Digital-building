@@ -38,7 +38,9 @@ const get = (url, ms = ONE_MS) => new Promise((resolve, reject) => {
     res.on('error', reject);
   });
   const timer = setTimeout(() => req.destroy(new PageError(T('Your website took too long to answer.'))), ms);
-  req.on('close', () => clearTimeout(timer));
+  // A website that answers with something else than a page, such as "let us change the line", ends here too.
+  req.on('upgrade', (res, socket) => { socket.destroy(); });
+  req.on('close', () => { clearTimeout(timer); reject(new PageError(T('Your website took too long to answer.'))); });
   req.on('error', reject);
 });
 

@@ -19,6 +19,9 @@ export const KINDS = {
   twice: { title: 'A customer pays twice', text: 'They pay by card, and they have more than a week left that they paid for another way. Both run now, and the larger plan counts. Write to them, and give one of the two back.' },
   review: { title: 'Five real customers have paid', text: 'It is time for people to check what the AI wrote: a native speaker of Amharic and one of Afaan Oromo for the wording, and a lawyer for your terms and privacy page. Until now no person has done that. LAUNCH.md says what to give them.' },
   backup: { title: 'The daily backup failed', self: true, text: 'The app tries again every hour. The disk of your server may be full. Look at the size of your volume in Railway.' },
+  disk80: { title: 'The disk of your server is 80% full', self: true, text: 'Everything still works. In Railway, make the volume of this app larger before it is full. A larger volume costs a little more each month, and Railway shows the price first.' },
+  disk90: { title: 'The disk of your server is almost full', self: true, text: 'Make the volume of this app larger in Railway today. When it is full, no question, order or payment can be saved. The app has already deleted its older backups and kept the two newest.' },
+  clock: { title: 'The clock of your server jumped', text: 'Look at the time below. If it is right, nothing is needed. If it is wrong, restart the app in Railway, and write to Railway if it stays wrong. For two days the app deletes nothing that is old, so nothing is lost by mistake.' },
   copy: { title: 'The copy to your outside storage failed', self: true, text: 'The app tries again every hour. Open "Backups away from the server" on Admin, and check that the storage still accepts your key.' },
   copy_wait: { title: 'Backups away from the server wait for you', self: true, text: 'This app was brought back from a copy. Open "Backups away from the server" on Admin and start them again, if this is now your real app.' },
   copy_old: { title: 'Your last outside copy is older than 7 days', self: true, text: 'If the server is lost now, everything since that copy is lost too. Open "Backups away from the server" on Admin.' },
@@ -33,8 +36,16 @@ export function alerts(app) {
   const admins = () => config.adminEmails.filter((e) => db.get('SELECT 1 FROM accounts WHERE email=? AND verified_at IS NOT NULL', e));
   const quiet = (at, now) => at && now - at < QUIET;
   const self = {
+    // On a full disk not even this can be written down. Then it goes straight to the owner's Telegram, at most once in six hours.
     raise(kind, detail = '') {
       if (app.closed) return;
+      try { self.note(kind, detail); } catch (e) {
+        app.log('error', { where: 'alert', kind, error: String(e.message || e) });
+        const t = app.setup.get().alertBot, now = app.now(), text = /full|disk|readonly|I\/O/i.test(String(e.message)) ? KINDS.disk90 : KINDS[kind];
+        if (t?.chat && !quiet(self.cried, now)) { self.cried = now; self.send(t, `${text.title}\n\n${text.text}\n\n${config.baseUrl}/admin`); }
+      }
+    },
+    note(kind, detail) {
       const now = app.now(), old = get(kind), text = String(detail).slice(0, 300);
       if (!old) db.run('INSERT INTO alerts(kind,detail,first_at,last_at) VALUES(?,?,?,?)', kind, text, now, now);
       else if (old.closed_at) db.run('UPDATE alerts SET detail=?, times=1, first_at=?, last_at=?, closed_at=NULL WHERE kind=?', text, now, now, kind);
@@ -54,10 +65,10 @@ export function alerts(app) {
         const to = admins();
         // One that still waits for the email service is enough. Otherwise they would all arrive together.
         if (db.get("SELECT 1 FROM outbox WHERE alert=? AND status='waiting'", kind)) db.run('UPDATE alerts SET mailed_at=? WHERE kind=?', now, kind);
-        else if (to.length) {
+        else if (to.length) db.tx(() => {
           db.run('UPDATE alerts SET mailed_at=? WHERE kind=?', now, kind);
           for (const e of to) app.mail({ to: e, subject: `${config.appName}: ${k.title}`, body: `${body}\n\nOpen Admin: ${config.baseUrl}/admin\n\nYou get at most one email in 6 hours about this.`, alert: kind });
-        }
+        });
       }
       const t = app.setup.get().alertBot;
       if (t?.chat && now >= telegramAt && !quiet(a.told_at, now) && !(a.told_at >= a.last_at)) {

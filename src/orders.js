@@ -36,7 +36,7 @@ export function hasCard(s) {
   }
   return false;
 }
-const line = (v, max) => String(typeof v === 'string' ? v : '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, max);
+const line = (v, max) => (typeof v === 'string' ? v : '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, max);
 // "0911 23 45 67" or "+251 911 234567". Returns '' for anything else.
 export function cleanPhone(v) {
   const s = plainDigits(line(v, 40)), digits = s.replace(/\D/g, '');
@@ -89,11 +89,11 @@ export function orders(app) {
     },
     // Saves a request. Returns { order }, or { error } with the name of the words that say what is wrong.
     place(shop, chat, v, lang) {
-      const W = ow(lang), now = app.now(), kind = String(v.kind || ''), idem = line(v.idem, 60);
+      const W = ow(lang), now = app.now(), kind = line(v.kind, 20), idem = line(v.idem, 60);
       if (!self.open(shop).includes(kind)) return { error: 'shut' };
       if (!/^[\w-]{8,60}$/.test(idem)) return { error: 'badNumber' };
       const name = line(v.name, 80), phone = cleanPhone(v.phone), place = line(v.place, 200), note = line(v.note, 300);
-      if ([v.name, v.place, v.note].some((x) => hasCard(x ?? '')) || cardInPhone(v.phone)) return { error: 'noCards' };
+      if ([v.name, v.place, v.note].some((x) => hasCard(typeof x === 'string' ? x : '')) || cardInPhone(v.phone)) return { error: 'noCards' };
       // A second press, or a request that the phone sent twice, brings back the first one. When the customer corrected
       // something in between, because the first answer never came, the shop gets it corrected.
       const same = db.get('SELECT * FROM orders WHERE shop_id=? AND idem=?', shop.id, idem);
@@ -112,7 +112,7 @@ export function orders(app) {
       if (picked.bad) return { error: 'badNumber' };
       if (kind === 'order' && !picked.lines.length && !picked.gone) return { error: 'badPick' };
       if (picked.gone || (kind === 'order' && ((v.total ?? null) !== picked.total || v.currency !== currencyOf(shop)))) return { error: 'changed', total: picked.total };
-      const today = localParts(now, shop.timezone).date, day = /^\d{4}-\d\d-\d\d$/.test(v.day || '') && !Number.isNaN(Date.parse(`${v.day}T00:00:00Z`)) ? v.day : null, time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time || '') ? v.time : null;
+      const today = localParts(now, shop.timezone).date, day = typeof v.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(v.day) && !Number.isNaN(Date.parse(`${v.day}T00:00:00Z`)) ? v.day : null, time = typeof v.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : null;
       let nights = null, people = null;
       if (kind !== 'order') {
         if (!day || day < today || Date.parse(day) - Date.parse(today) > 366 * DAY) return { error: 'badDay' };
@@ -183,14 +183,15 @@ export function orders(app) {
     mail() {
       const now = app.now();
       for (const s of db.all(`SELECT s.id, s.name, s.timezone, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE a.paused_at IS NULL AND a.verified_at IS NOT NULL
-        AND EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at IS NULL AND status='new') AND NOT EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at>?)`, now - 5 * 60000)) {
+        AND EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at IS NULL AND status='new') AND NOT EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at>?)
+        AND NOT EXISTS(SELECT 1 FROM outbox o WHERE o.to_addr=a.email AND o.status='waiting' AND o.attempts>0)`, now - 5 * 60000)) db.tx(() => {
         const all = db.all("SELECT * FROM orders WHERE shop_id=? AND mailed_at IS NULL AND status='new' ORDER BY id", s.id);
         db.run('UPDATE orders SET mailed_at=? WHERE shop_id=? AND mailed_at IS NULL', now, s.id);
         withLang(s.lang, () => app.mail({
           to: s.email, subject: all.length === 1 ? T`${s.name}: a new request` : T`${s.name}: ${all.length} new requests`,
           body: `${all.slice(0, 10).map((o) => self.forOwner(o)).join('\n\n----\n\n')}\n\n${all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n\n` : ''}${T('The customer waits until you confirm it here:')}\n${config.baseUrl}/app/s/${s.id}/requests`,
         }));
-      }
+      });
     },
     // Everything the shop needs to know about a request, in the owner's language.
     forOwner(o, lang) {

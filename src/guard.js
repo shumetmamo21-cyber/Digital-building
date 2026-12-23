@@ -1,7 +1,7 @@
 // Checks an AI answer against the facts it says it used. Plain code, not AI, so it can't be talked round.
 // Every number, time, percentage, currency, link, email address, phone number and handle in the answer must stand in those facts.
 // It would rather stop a right answer than let a made-up detail through: a stopped answer goes to the shop's owner.
-import { claims } from './claims.js';
+import { HIDDEN, claims } from './claims.js';
 import { clearAnswer, clearFact, showAnswer } from './clear.js';
 import { plainDigits } from './digits.js';
 import { guessLang } from './lang.js';
@@ -154,6 +154,9 @@ const isLink = (x) => {
   return labels.some((l) => l.length > 1) && !/^[A-Z][a-z]/.test(labels.at(-1)) && !labels.every((l) => /^\d+$/.test(l));
 };
 const links = (s) => (s.replace(/[。｡]/g, '.').match(LINKS) || []).filter(isLink).map((x) => x.toLowerCase().replace(/[.,;:!?)\]።፣؟،]+$/, '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, ''));
+
+// For mail to customers of shops that are only trying the app out: no link of any kind goes along.
+export const withoutLinks = (s, put) => String(s).normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/[。｡]/g, '.').replace(LINKS, (x) => (isLink(x) ? put : x)).replace(HIDDEN, put);
 
 export function clean(text) {
   return String(text || '').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();

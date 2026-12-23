@@ -2,7 +2,7 @@
 import { T, later } from './i18n.js';
 export class TelegramError extends Error {
   // sure=false means Telegram gave no clear answer, so the post may or may not have gone out.
-  constructor(message, { retryAfter = 0, temporary = false, sure = true, code = 0 } = {}) { super(message); Object.assign(this, { retryAfter, temporary, sure, code }); }
+  constructor(message, { retryAfter = 0, temporary = false, away = false, sure = true, code = 0 } = {}) { super(message); Object.assign(this, { retryAfter, temporary, away, sure, code }); }
 }
 const REFUSED = 'Telegram refused the post: ';
 const PLAIN = later([
@@ -31,7 +31,7 @@ export function telegram(app) {
       data = await res.json();
     } catch (e) {
       // When no connection was made at all, nothing can have been posted, so trying again is safe.
-      if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'].includes(e?.cause?.code)) throw new TelegramError(later('Telegram could not be reached.'), { temporary: true });
+      if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'UND_ERR_CONNECT_TIMEOUT'].includes(e?.cause?.code) || (e?.cause?.code === 'ETIMEDOUT' && e.cause.syscall === 'connect')) throw new TelegramError(later('Telegram could not be reached.'), { temporary: true, away: true });
       // The address holds the bot token, so the original error never goes into a message or a log.
       throw new TelegramError(later('Telegram did not answer.'), { temporary: true, sure: false });
     }

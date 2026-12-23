@@ -11,7 +11,7 @@ import { ago, localParts, localToUtc, shortWeekday, showDay, showTime, validZone
 import { NETWORKS, STATUS } from '../posts.js';
 import { TelegramError, whatWentWrong } from '../telegram.js';
 import { choices, clearFact, factSays } from '../clear.js';
-import { addFact, changeFact, chooseReading, lookAt } from '../facts.js';
+import { addFact, asked, changeFact, chooseReading, lookAt } from '../facts.js';
 import { checkPost } from '../guard.js';
 import { plainWhy } from '../why.js';
 import { addCost, giveBack, stopToday, take, todayOf } from '../usage.js';
@@ -247,6 +247,8 @@ ${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one pr
     const shop = own(ctx), fact = row('facts', ctx.params.id, shop.id), now = app.now();
     await ctx.form();
     let body = fact.body;
+    if (db.get("SELECT count(*) n FROM posts WHERE shop_id=? AND status IN ('draft','planned')", shop.id).n > 497) throw new HttpError(422, 'You have 500 drafts and planned posts. Delete some first.');
+    if (!app.limiter.ok(`helper:${ctx.account.id}`, 20, 3600000)) throw new HttpError(429, 'That is a lot in one hour. Please wait a while, then try again.');
     if (!stopToday(db, config, ctx.account, now) && take(db, ctx.account, 'answers', now)) {
       try {
         const r = await app.ai.post({ shop, fact: clearFact(fact, shop), language: shop.language === 'auto' ? 'the same language as the fact' : STRINGS[shop.language].name, note: '' });
@@ -294,10 +296,11 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.post('/app/s/:shop/questions/:id', async (ctx) => {
     const shop = own(ctx), q = row('questions', ctx.params.id, shop.id), f = await ctx.form();
     if (q.status !== 'open') return back(shop, 'questions');
-    const reply = text(f, 'reply', 1500), topic = text(f, 'topic', 120) || q.body.slice(0, 120), learn = f.get('learn') === 'yes';
+    const reply = text(f, 'reply', 1500), named = text(f, 'topic', 120), theirs = q.body.slice(0, 120), topic = !named || named === theirs.trim() ? asked(theirs) : named, learn = f.get('learn') === 'yes';
     if (!reply) throw new HttpError(422, 'Please write a reply first.');
     if (learn) { const error = roomFor(ctx, shop, topic, reply) || await tooLong(shop, [[topic, reply]]); if (error) throw new HttpError(422, T`${error} To reply without saving a fact, go back and untick the box.`); }
-    const { held } = replyToQuestion(app, shop, ctx.account, q, reply, { topic, learn });
+    const { held, late } = replyToQuestion(app, shop, ctx.account, q, reply, { topic, learn });
+    if (late) return back(shop, 'questions');
     return back(shop, 'questions', held ? 'held' : learn ? 'learned' : 'replied');
   });
   router.post('/app/s/:shop/questions/:id/dismiss', async (ctx) => {

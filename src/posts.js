@@ -183,23 +183,28 @@ export function planner(app) {
         // It only counts as sent once the email service took it. See reminded() below.
         return db.tx(() => { db.run("UPDATE targets SET status='mailing' WHERE id=?", t.id); settle(t.post_id); });
       }
+      let remote;
       try {
         const photo = t.photo ? self.readPhoto(t.shop_id, t.photo) : null;
         if (t.photo && !photo) throw new TelegramError(later('The photo is missing. Add it again.'));
-        const remote = await app.telegram.post(decrypt(config.secret, t.token_enc), t.chat_id, t.body, photo);
-        end('sent', null, remote);
+        remote = await app.telegram.post(decrypt(config.secret, t.token_enc), t.chat_id, t.body, photo);
       } catch (e) {
         giveBack(db, account.id, 'posts', now);
         if (!(e instanceof TelegramError)) { app.log('error', { where: 'post', error: String(e.message) }); return end('failed', later('Something went wrong on our side. Please try again.')); }
         if (!e.sure) return end('unsure', later('Telegram did not answer in time, so the post may or may not be in your channel. Look there first. If it is missing, press Try again.'));
+        // No internet, so nothing was sent. It goes on trying for as long as the post still makes sense.
+        const next = app.now() - t.due_at < 600000 ? 60000 : 600000;
+        if (e.away && app.now() + next - t.due_at < LATE) { db.run("UPDATE targets SET status='waiting', attempts=?, next_at=?, error=? WHERE id=?", t.attempts, app.now() + next, e.message, t.id); return; }
         // This was try number attempts + 1. After the fifth, it gives up.
         if (e.temporary && t.attempts < 4) {
           const wait = e.retryAfter ? (e.retryAfter + 1) * 1000 : 60000 * 2 ** t.attempts;
           db.run("UPDATE targets SET status='waiting', next_at=?, error=? WHERE id=?", app.now() + wait, e.message, t.id);
           return;
         }
-        end('failed', e.message);
+        return end('failed', e.message);
       }
+      // It is in the channel now. If even that can't be written down, it stays as "sending", and recover() asks the owner to look.
+      end('sent', null, remote);
     },
     reminded(targetId, ok) {
       const t = db.get(`SELECT t.id, t.post_id, p.body, p.shop_id, c.title, s.name shop_name, s.account_id FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id WHERE t.id=? AND t.status='mailing'`, targetId);
@@ -215,6 +220,8 @@ export function planner(app) {
         settle(t.post_id);
         tell(t, t, 'unsure', why);
       }
+      // A reminder that waited for its email, when that email has long gone out or given up.
+      for (const t of db.all("SELECT id, (SELECT status FROM outbox WHERE target_id=targets.id ORDER BY id DESC LIMIT 1) mail FROM targets WHERE status='mailing' AND NOT EXISTS(SELECT 1 FROM outbox WHERE target_id=targets.id AND status='waiting')")) self.reminded(t.id, t.mail !== 'failed');
     },
     settle,
   };

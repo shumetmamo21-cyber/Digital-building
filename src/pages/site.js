@@ -145,7 +145,8 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     const error = !validEmail(email) ? T('Please check the email address.') : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? T('Please tick the box to agree to the terms.') : '');
     if (error) return signupForm(ctx, { email, error, invite: open ? '' : token, from: fromOf(f.get('from')) }, 422);
     slow(ctx, 'signup-to', 4, HOUR, email);
-    await auth.signUp(email, password, invite, String(f.get('from') || ''));
+    // Mail to one address is limited from everywhere together, so this form can't be used to flood a stranger.
+    if (limiter.ok(`signup-mail:${email}`, 10, 24 * HOUR)) await auth.signUp(email, password, invite, String(f.get('from') || ''));
     return send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup">Try again</a> and check the address.</p>`));
   });
 

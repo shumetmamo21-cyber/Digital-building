@@ -15,6 +15,8 @@ export const json = (data, status = 200, headers = {}) => ({ status, headers: { 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; manifest-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; form-action 'self' https://polar.sh https://*.polar.sh; frame-ancestors 'none'; base-uri 'none'";
 
 export function readBody(req, limit) {
+  // Read already, to see whether the same form came twice.
+  if (req.sent) return req.sent.length > limit ? Promise.reject(new HttpError(413, 'That is too large.')) : Promise.resolve(req.sent);
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -41,8 +43,14 @@ export function cookies(req) {
 }
 
 // The last addresses in X-Forwarded-For are the ones our own proxies wrote; earlier ones can be made up by the visitor.
-export function clientIp(req, hops, header) { return line64(realIp(req, hops, header)); }
-const line64 = (ip) => { if (!ip.includes(':') || ip.includes('.')) return ip; const [a, b] = ip.split('%')[0].split('::'), h = a ? a.split(':') : [], t = b ? b.split(':') : []; return [...h, ...(b === undefined ? [] : Array(Math.max(0, 8 - h.length - t.length)).fill('0')), ...t].slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':') + '::/64'; };
+export const clientIp = (req, hops, header) => oneLine(realIp(req, hops, header));
+// One home or phone has billions of new-style addresses, all with the same first half. That half is what tries are counted by.
+function oneLine(ip) {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [a, b] = ip.split('%')[0].split('::'), head = a ? a.split(':') : [], tail = b ? b.split(':') : [];
+  const all = [...head, ...(b === undefined ? [] : Array(Math.max(0, 8 - head.length - tail.length)).fill('0')), ...tail];
+  return `${all.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':')}::/64`;
+}
 function realIp(req, hops, header = '') {
   const named = header && String(req.headers[header] || '').trim();
   if (named && named.length <= 60) return named;
@@ -88,7 +96,7 @@ export function pack(accept, type, body, file) {
   return { how: 'gzip', body: file ? (file.gz ||= zlib.gzipSync(body, { level: 9 })) : zlib.gzipSync(body, { level: 5 }) };
 }
 
-export function serve({ config, router, before, errorPage, log }) {
+export function serve({ config, router, before, once = (ctx, run) => run(), errorPage, log }) {
   const server = http.createServer((req, res) => inBox(async () => {
     let out;
     const method = req.method === 'HEAD' ? 'GET' : req.method;
@@ -100,7 +108,7 @@ export function serve({ config, router, before, errorPage, log }) {
       if (!out) {
         const { handler, params } = router.match(method, url.pathname);
         ctx.params = params;
-        out = await handler(ctx);
+        out = await once(ctx, () => handler(ctx));
       }
       if (!out) throw new Error('A page gave no answer');
       out.headers = { ...ctx.extraHeaders, ...out.headers };

@@ -41,7 +41,7 @@ import { invites } from './invites.js';
 import { twoStep } from './totp.js';
 import { outside } from './outside.js';
 import { ownSecret } from './config.js';
-import { masked, safeEqual, unmasked } from './crypto.js';
+import { masked, safeEqual, sha256, unmasked } from './crypto.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -176,11 +176,28 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (method === 'GET' && p !== '/setup' && !p.startsWith('/c/') && app.setup.first()) return redirect('/setup');
     return null;
   };
+  // A finger that presses twice sends the same form twice. The second one gets the answer of the first, and nothing happens twice.
+  // Each page carries a code of its own inside its forms, so the same words sent again from a fresh page are a new wish.
+  const lastForm = new Map(), AGAIN = 120000;
+  const once = async (ctx, run) => {
+    const outside = /^\/(?:signup|forgot)$/.test(ctx.path);
+    if (ctx.method !== 'POST' || !(ctx.account || outside) || /^\/(?:login|logout|confirm|reset)/.test(ctx.path) || !/^application\/x-www-form-urlencoded/i.test(ctx.req.headers['content-type'] || '')) return run();
+    const sent = ctx.req.sent = await readBody(ctx.req, 400000);
+    const who = ctx.account ? ctx.sessionToken : `ip:${ctx.ip}`, key = sha256(`${ctx.url.pathname}${ctx.url.search}\n${sent.toString('latin1')}`), t = now(), old = lastForm.get(who);
+    if (old && old.key === key && Math.abs(t - old.at) < AGAIN) return copyOf(await old.out);
+    const mine = { key, at: t, out: run() };
+    lastForm.delete(who); lastForm.set(who, mine);
+    if (lastForm.size > 2000) for (const [k, v] of lastForm) { if (t - v.at < AGAIN && lastForm.size <= 4000) break; lastForm.delete(k); }
+    // An answer that says "try again" is not kept, so trying again works.
+    const drop = () => { if (lastForm.get(who) === mine) lastForm.delete(who); };
+    try { const out = await mine.out; if (out?.status !== 303 && !(outside && out?.status === 200)) drop(); return copyOf(out); } catch (e) { drop(); throw e; }
+  };
+  const copyOf = (out) => out && { ...out, headers: { ...out.headers } };
   class SignIn extends HttpError { constructor() { super(303, 'Sign in'); } }
   // After signing in, people land on the page they wanted, such as the post in an email.
   const errorPage = (status, message, ctx) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? T('Not found') : T('Something is wrong'), index: false, body: html`<div class="lost"><div class="hem"></div><h1>${status === 404 ? T('Not found') : status === 429 ? T('Please wait') : status >= 500 ? T('Something went wrong') : T("That didn't work")}</h1><p class="lead">${T(message)}</p><p><a class="btn go" href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? T('Back to my shop') : T('Go to the front page')}</a></p></div>` }), status));
 
-  app.server = serve({ config, router, before, errorPage, log: app.log });
+  app.server = serve({ config, router, before, once, errorPage, log: app.log });
   app.close = async () => {
     if (app.closed) return;
     app.stopJobs?.();

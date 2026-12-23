@@ -87,7 +87,7 @@ export const STRINGS = {
 export const LANGS = Object.keys(STRINGS);
 export const pickLang = (...wants) => {
   for (const w of wants) {
-    const code = String(w || '').toLowerCase().split(/[-_]/)[0];
+    const code = (typeof w === 'string' ? w : '').toLowerCase().split(/[-_]/)[0];
     if (LANGS.includes(code)) return code;
   }
   return 'en';

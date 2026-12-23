@@ -56,7 +56,7 @@ button{cursor:pointer}
 .left .box{right:auto;left:18px}
 .inline{height:100%}
 .inline .box{position:static;width:100%;max-width:none;max-height:none;height:100%;min-height:420px;border:0;box-shadow:none;border-radius:inherit;animation:none}
-@media(max-width:480px){.root:not(.inline) .box{inset:var(--top,0) 0 auto;width:100%;max-width:none;height:var(--tall,100%);max-height:none;border:0;border-radius:0}}
+@media(max-width:480px){.root:not(.inline) .box{top:var(--top,0);right:0;bottom:auto;left:0;width:100%;max-width:none;height:var(--tall,100%);max-height:none;border:0;border-radius:0}}
 .head{display:flex;align-items:center;gap:12px;padding:12px 10px 10px;padding-inline-start:16px;min-height:66px}
 .face{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;border:1px solid var(--rim);background:var(--c);color:var(--i);font-weight:750;font-size:19px;line-height:1}
 .head b{flex:1;font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -101,6 +101,8 @@ button{cursor:pointer}
 .err{color:var(--bad);font-weight:600;font-size:15px;margin:0;padding:0 16px 10px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(forced-colors:active){.m,.fab,.go,.face{border:1px solid}}`;
+  // Written the long way, because phones from before 2020 don't know the short one.
+  const put = (e, ...kids) => { while (e.firstChild) e.removeChild(e.firstChild); e.append(...kids); };
   const icon = (d) => {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
@@ -120,7 +122,7 @@ button{cursor:pointer}
   };
 
   // The first letter as a person sees it: a flag or a face made of several signs stays whole.
-  const first = (s) => { try { return [...new Intl.Segmenter().segment(s)][0]?.segment || ''; } catch { return [...s][0] || ''; } };
+  const first = (s) => { try { return [...new Intl.Segmenter().segment(s)][0].segment || ''; } catch { return [...s][0] || ''; } };
   const build = (cfg) => {
     const T = cfg.text, inline = inlineIn && document.getElementById(inlineIn);
     const host = document.createElement('div');
@@ -151,7 +153,7 @@ button{cursor:pointer}
       try {
         order = order || await new Promise((ok, no) => {
           const s = document.createElement('script'); s.src = base + '/order.js'; s.async = true; if (tag.nonce) s.nonce = tag.nonce;
-          s.onload = () => ok(window.__shopOrder({ shadow, box, el, icon, api, base, key, cfg, letters, chat: () => current().chat, keep: (chat) => { state = { chat }; save(state); }, sent, hide: (on) => { for (const e of [log, acts, form, foot]) e.hidden = on; if (!on) { showActs(); down(); input.focus({ preventScroll: true }); } } })); s.onerror = () => { s.remove(); no(new Error('script')); }; document.head.append(s);
+          s.onload = () => ok(window.__shopOrder({ shadow, box, el, put, icon, api, base, key, cfg, letters, chat: () => current().chat, keep: (chat) => { state = { chat }; save(state); }, sent, hide: (on) => { for (const e of [log, acts, form, foot]) e.hidden = on; if (!on) { showActs(); down(); input.focus({ preventScroll: true }); } } })); s.onerror = () => { s.remove(); no(new Error('script')); }; document.head.append(s);
         });
         await order(what);
       } catch (e) { err.textContent = e.say || T.error; err.hidden = false; }
@@ -160,9 +162,9 @@ button{cursor:pointer}
     let has = false;
     const showActs = () => {
       const list = [...(cfg.asks || []), ...(has ? [['mine', cfg.mine]] : [])];
-      acts.replaceChildren(...list.map(([k, label]) => el('button', { type: 'button', onclick: () => goTo(k) }, label))); acts.hidden = !list.length;
+      put(acts, ...list.map(([k, label]) => el('button', { type: 'button', onclick: () => goTo(k) }, label))); acts.hidden = !list.length;
     };
-    const sent = (r) => { if (r) { has = true; if (r.chat) { state = { chat: r.chat }; save(state); } showActs(); } log.querySelector('.sug')?.remove(); if (r && r.message) add(r.message); news().catch(() => {}).then(watch); };
+    const sent = (r) => { if (r) { has = true; if (r.chat) { state = { chat: r.chat }; save(state); } showActs(); } gone('.sug'); if (r && r.message) add(r.message); news().catch(() => {}).then(watch); };
     const form = el('form', { class: 'form line', onsubmit: (e) => { e.preventDefault(); ask(input.value); } }, input, send);
     const foot = el('div', { class: 'foot' }, el('span', null, T.ai), cfg.badge ? el('a', { href: cfg.badge.url, target: '_blank', rel: 'noopener' }, cfg.badge.label) : null);
     const box = el('div', { class: 'box', role: inline ? 'region' : 'dialog', 'aria-label': cfg.name, hidden: !inline },
@@ -173,6 +175,7 @@ button{cursor:pointer}
     shadow.append(root);
     (inline || document.body).append(host);
 
+    const gone = (what) => { const e = log.querySelector(what); if (e) e.remove(); };
     const down = () => { log.scrollTop = log.scrollHeight; };
     const bubble = (cls, text, dir, label) => {
       letters(text + (label || ''));
@@ -190,19 +193,19 @@ button{cursor:pointer}
     };
     let last = 0, waiting = false, busy = false, timer = 0, loaded = false, isOpen = !!inline;
     const rate = (id) => {
-      const done = (text) => { row.replaceChildren(el('span', { role: 'status' }, text)); };
+      const done = (text) => { put(row, el('span', { role: 'status' }, text)); };
       const vote = (helpful) => () => { done(helpful ? T.notedYes : T.noted); api('rate', { chat: state.chat, id, helpful }).catch(() => {}); if (!helpful) watch(); };
       const row = el('div', { class: 'rate' }, el('span', null, T.helpful), el('button', { type: 'button', onclick: vote(true) }, T.yes), el('button', { type: 'button', onclick: vote(false) }, T.no));
       log.append(row); down();
     };
     const askEmail = () => {
-      log.querySelector('.mail')?.remove();
+      gone('.mail');
       const field = el('input', { type: 'email', id: 'mail', autocomplete: 'email', required: true, placeholder: T.contactLabel });
       const note = el('p', { class: 'err', role: 'alert', hidden: true });
       const form = el('form', {
         class: 'mail', novalidate: true, onsubmit: async (e) => {
           e.preventDefault(); note.hidden = true;
-          try { await api('contact', { chat: state.chat, email: field.value }); form.replaceChildren(el('span', { role: 'status' }, T.contactThanks)); input.focus({ preventScroll: !!inline }); }
+          try { await api('contact', { chat: state.chat, email: field.value }); put(form, el('span', { role: 'status' }, T.contactThanks)); input.focus({ preventScroll: !!inline }); }
           catch (x) { note.textContent = x.status === 422 ? T.contactBad : T.error; note.hidden = false; }
         },
       }, el('label', { for: 'mail' }, T.contactAsk), el('div', { class: 'line' }, field, el('button', { class: 'go', type: 'submit' }, T.contactSend)), note);
@@ -233,7 +236,7 @@ button{cursor:pointer}
       const q = text.trim();
       if (!q || busy) return;
       busy = true; send.disabled = true; err.hidden = true; input.value = '';
-      log.querySelector('.sug')?.remove();
+      gone('.sug');
       const mine = bubble('me', q);
       const dots = bubble('', '');
       dots.append(el('span', { class: 'dots', role: 'status' }, el('i'), el('i'), el('i'), el('span', { class: 'sr' }, T.thinking)));
