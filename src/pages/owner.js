@@ -167,7 +167,7 @@ ${all.length ? html`<ul class="items">${all.map((f) => html`<li id="f${f.id}"><h
   router.get('/app/s/:shop/facts/:id', (ctx) => { const shop = own(ctx); return editFact(ctx, shop, row('facts', ctx.params.id, shop.id)); });
   router.post('/app/s/:shop/facts/:id', async (ctx) => {
     const shop = own(ctx), old = row('facts', ctx.params.id, shop.id), f = await ctx.form(), v = { id: old.id, topic: text(f, 'topic', 120), body: text(f, 'body', 1500) };
-    const error = !v.topic || !v.body ? 'Please write a subject and a fact.' : roomFor(ctx, shop, v.topic, v.body, old) || (v.topic.length + v.body.length > old.topic.length + old.body.length ? await tooLong(shop, [[v.topic, v.body]], old.id) : '');
+    const error = !v.topic || !v.body ? 'Please write a subject and a fact.' : roomFor(ctx, shop, v.topic, v.body, old) || (Buffer.byteLength(v.topic + v.body) > Buffer.byteLength(old.topic + old.body) ? await tooLong(shop, [[v.topic, v.body]], old.id) : '');
     if (error) return editFact(ctx, shop, v, error, 422);
     db.run('UPDATE facts SET topic=?, body=?, updated_at=? WHERE id=?', v.topic, v.body, app.now(), old.id);
     return back(shop, 'facts', 'saved');
@@ -529,7 +529,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     await billing.endNow(a);
     const shops = db.all('SELECT id FROM shops WHERE account_id=?', a.id);
     for (const s of shops) await app.bots.disconnect(s);
-    db.tx(() => { db.run('DELETE FROM outbox WHERE to_addr=?', a.email); db.run('DELETE FROM accounts WHERE id=?', a.id); });
+    db.tx(() => { if (a.paused_at) auth.rememberPause(a.email); db.run('DELETE FROM outbox WHERE to_addr=?', a.email); db.run('DELETE FROM accounts WHERE id=?', a.id); });
     for (const s of shops) posts.dropShopPhotos(s.id);
     return redirect('/login?ok=closed', { 'set-cookie': auth.cookie('', 0) });
   });

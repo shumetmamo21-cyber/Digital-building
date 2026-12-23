@@ -171,7 +171,10 @@ export function billing(app) {
       try { e = JSON.parse(body.toString('utf8')); } catch { throw new HttpError(400, 'Invalid payload'); }
       const external = e?.type === 'customer.state_changed' ? e.data?.external_id : e?.data?.customer?.external_id;
       const known = EVENTS.includes(e?.type) && typeof external === 'string';
-      const isNew = db.run('INSERT OR IGNORE INTO events(id,type,external_id,status,next_at,created_at) VALUES(?,?,?,?,?,?)', String(headers['webhook-id']).slice(0, 200), String(e?.type).slice(0, 100), known ? external : null, known ? 'waiting' : 'ignored', app.now(), app.now()).changes;
+      // A subscription with no account number at all, for example from a payment link made in Polar itself.
+      const lost = ['subscription.created', 'subscription.active'].includes(e?.type) && typeof external !== 'string';
+      const isNew = db.run('INSERT OR IGNORE INTO events(id,type,external_id,status,next_at,created_at) VALUES(?,?,?,?,?,?)', String(headers['webhook-id']).slice(0, 200), String(e?.type).slice(0, 100), known ? external : null, known ? 'waiting' : lost ? 'lost' : 'ignored', app.now(), app.now()).changes;
+      if (isNew && lost) app.alerts?.raise('payment_lost');
       if (isNew && known) setImmediate(() => { if (!app.closed) self.work().catch((err) => app.log('error', { error: String(err) })); });
     },
     async work() {

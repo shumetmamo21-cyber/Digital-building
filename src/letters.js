@@ -18,7 +18,10 @@ export function letters(app) {
     daily: () => app.setup.get().mailDaily || 100,
     get: (id) => (/^\d{1,15}$/.test(String(id)) ? db.get('SELECT * FROM letters WHERE id=?', Number(id)) : null),
     all: () => db.all('SELECT * FROM letters ORDER BY id DESC LIMIT 20'),
-    counts: (id) => ({ ...db.get('SELECT count(*) total, count(queued_at) queued FROM letter_to WHERE letter_id=?', id), ...db.get("SELECT coalesce(sum(status='sent'),0) sent, coalesce(sum(status='failed'),0) failed FROM outbox WHERE letter_id=?", id) }),
+    counts: (id) => ({
+      total: db.get('SELECT total n FROM letters WHERE id=?', id).n, left: db.get('SELECT count(*) n FROM letter_to WHERE letter_id=? AND queued_at IS NULL', id).n,
+      ...db.get("SELECT coalesce(sum(status='sent'),0) sent, coalesce(sum(status='failed'),0) failed, coalesce(sum(status='waiting'),0) going, coalesce(sum(status='stopped'),0) stopped FROM outbox WHERE letter_id=?", id),
+    }),
     days: (n) => Math.ceil(n / Math.max(1, Math.floor(self.daily() * SHARE))),
     write: (subject, body) => Number(db.run('INSERT INTO letters(subject,body,created_at) VALUES(?,?,?)', subject, body, app.now()).lastInsertRowid),
     // A changed text has to be tested again.
@@ -36,14 +39,19 @@ export function letters(app) {
         if (!fresh.tested_at) throw new HttpError(422, 'Send yourself a test first.');
         if (Number(typed) !== all.length) return false;
         for (const p of all) db.run('INSERT OR IGNORE INTO letter_to(letter_id,account_id) VALUES(?,?)', l.id, p.id);
-        db.run('UPDATE letters SET confirmed_at=? WHERE id=?', app.now(), l.id);
+        db.run('UPDATE letters SET confirmed_at=?, total=? WHERE id=?', app.now(), all.length, l.id);
         return true;
       });
     },
-    stop: (l) => db.run('UPDATE letters SET stopped_at=? WHERE id=? AND confirmed_at IS NOT NULL AND stopped_at IS NULL', app.now(), l.id),
+    // What stands in the email waiting list stops too, unless it is on its way right now or may have arrived.
+    stop: (l) => db.tx(() => {
+      db.run('UPDATE letters SET stopped_at=? WHERE id=? AND confirmed_at IS NOT NULL AND stopped_at IS NULL', app.now(), l.id);
+      db.run("UPDATE outbox SET status='stopped', body=NULL WHERE letter_id=? AND status='waiting' AND tried_at IS NULL", l.id);
+    }),
     // Once a minute, a few more go into the email waiting list. What was sent today counts, whatever it was.
     work() {
-      if (config.email.provider === 'none') return;
+      // While the email service refuses everything, nobody else is put in the waiting list.
+      if (config.email.provider === 'none' || app.alerts.open().some((a) => a.kind === 'mail_stuck')) return;
       const from = Date.parse(`${dayKey(app.now())}T00:00:00Z`);
       let room = Math.min(PER_MINUTE, Math.floor(self.daily() * SHARE) - db.get("SELECT count(*) n FROM outbox WHERE sent_at>=? OR status='waiting'", from).n);
       for (const l of db.all('SELECT * FROM letters WHERE confirmed_at IS NOT NULL AND stopped_at IS NULL ORDER BY id')) {

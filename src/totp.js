@@ -21,6 +21,7 @@ export function twoStep(app) {
     on: (a) => !!a?.totp_enc,
     newSecret: () => base32(crypto.randomBytes(20)),
     link: (a, secret) => `otpauth://totp/${encodeURIComponent(config.appName)}:${encodeURIComponent(a.email)}?secret=${secret}&issuer=${encodeURIComponent(config.appName)}`,
+    isRecovery: (typed) => plain(typed).length === 12,
     // True once for each code. A recovery code works once too.
     check(accountId, typed) {
       const code = plain(typed);
@@ -32,7 +33,7 @@ export function twoStep(app) {
           if (step) db.run('UPDATE accounts SET totp_last=? WHERE id=?', step, a.id);
           return !!step;
         }
-        return code.length === 12 && db.run('UPDATE recovery SET used_at=? WHERE account_id=? AND hash=? AND used_at IS NULL', app.now(), a.id, hash(a.id, code)).changes === 1;
+        return self.isRecovery(code) && db.run('UPDATE recovery SET used_at=? WHERE account_id=? AND hash=? AND used_at IS NULL', app.now(), a.id, hash(a.id, code)).changes === 1;
       });
     },
     left: (a) => db.get('SELECT count(*) n FROM recovery WHERE account_id=? AND used_at IS NULL', a.id).n,

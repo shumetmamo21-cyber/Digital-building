@@ -106,11 +106,17 @@ ALTER TABLE accounts ADD COLUMN totp_enc TEXT;
 ALTER TABLE accounts ADD COLUMN totp_last INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE recovery(account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, hash TEXT NOT NULL, used_at INTEGER, PRIMARY KEY(account_id, hash));
 -- Important news to all account holders. letter_to holds each person once, so nobody can get the same one twice.
-CREATE TABLE letters(id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, tested_at INTEGER, confirmed_at INTEGER, stopped_at INTEGER);
+CREATE TABLE letters(id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, tested_at INTEGER, confirmed_at INTEGER, stopped_at INTEGER, total INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE letter_to(letter_id INTEGER NOT NULL REFERENCES letters(id) ON DELETE CASCADE, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, queued_at INTEGER, PRIMARY KEY(letter_id, account_id));
 ALTER TABLE outbox ADD COLUMN letter_id INTEGER;
 ALTER TABLE outbox ADD COLUMN tried_at INTEGER;
 ALTER TABLE outbox ADD COLUMN sent_at INTEGER;
+-- Set for an alert to the app's owner, with its kind.
+ALTER TABLE outbox ADD COLUMN alert TEXT;
+-- What trials and the demo cost in one day. It stays when a trial is deleted, so deleting doesn't make room for more.
+ALTER TABLE spend ADD COLUMN free_micro INTEGER NOT NULL DEFAULT 0;
+-- Set when a paused account was deleted, so a new one with the same address starts paused.
+ALTER TABLE trials ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;
 `];
 
 export const VERSION = MIGRATIONS.length;

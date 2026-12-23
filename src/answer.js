@@ -97,13 +97,14 @@ export async function decide(app, shop, question, history, uiLang) {
       try {
         const c = await within(until - Date.now(), ai.check({ ...input, answer: result.text }), late);
         cost += c.cost;
+        app.alerts?.ai(null, 'check');
         if (c.data.supported !== true) return pass('checked', lang, String(c.data.reason || 'the second check did not agree').slice(0, 200));
       } catch (e) {
         cost += e.cost || 0;
         giveBack(db, account.id, 'answers', now);
         if (e.tooLong) return pass('too_long', lang);
         failed = true;
-        app.alerts?.ai(e);
+        app.alerts?.ai(e, 'check');
         app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
         return pass('ai_down', lang, 'the second check did not run');
       }

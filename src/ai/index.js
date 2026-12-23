@@ -8,7 +8,8 @@ export class AiError extends Error {}
 // Claude Haiku 5.5 costs five times as much, for the whole request, when everything sent to it is over 100,000 tokens. Read on 23 December 2026:
 // https://platform.claude.com/docs/en/about-claude/pricing
 export const LINE = 100000, OVER = 5;
-export const hasLine = (model) => /^claude-haiku-5-5(?:-|$)/.test(model);
+// Other services put their own name in front, such as anthropic/claude-haiku-5.5.
+export const hasLine = (model) => /(?:^|[/.:])claude-haiku-5[-.]5(?![0-9])/i.test(model);
 export function costOf(usage, cfg) {
   const u = usage || {}, plain = u.input_tokens || 0, saved = u.cache_creation_input_tokens || 0, read = u.cache_read_input_tokens || 0;
   const times = hasLine(cfg.model) && plain + saved + read > LINE ? OVER : 1;

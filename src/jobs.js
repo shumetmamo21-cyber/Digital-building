@@ -79,7 +79,9 @@ export function jobs(app) {
       db.run("DELETE FROM questions WHERE status!='open' AND closed_at<?", now - config.chatRetentionDays * DAY);
       // An open question goes with the last chat that asked it.
       db.run('DELETE FROM questions WHERE created_at<? AND NOT EXISTS(SELECT 1 FROM askers WHERE question_id=questions.id)', now - config.chatRetentionDays * DAY);
-      db.run("DELETE FROM outbox WHERE status!='waiting' AND created_at<?", now - 30 * DAY);
+      db.run("DELETE FROM outbox WHERE status!='waiting' AND letter_id IS NULL AND created_at<?", now - 30 * DAY);
+      // How many got a letter is kept, but not who.
+      db.run("UPDATE outbox SET to_addr='' WHERE status!='waiting' AND letter_id IS NOT NULL AND to_addr!='' AND created_at<?", now - 30 * DAY);
       db.run("DELETE FROM events WHERE status!='waiting' AND created_at<?", now - 60 * DAY);
       db.run('DELETE FROM accounts WHERE verified_at IS NULL AND is_system=0 AND created_at<?', now - 14 * DAY);
       for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 90 * DAY)) {

@@ -5,6 +5,7 @@ import { randomToken } from './crypto.js';
 // Tries for about three days, since a daily limit at the email service can take a whole day to reset.
 const WAITS = [1, 5, 20, 60, 240, 480, 720, 720, 1440].map((m) => m * 60000);
 
+// A letter goes out again only while the email service still remembers it, or when it was clearly refused.
 const LETTER_MS = 23 * 3600000;
 export function mailer(app) {
   const { db, config } = app;
@@ -23,7 +24,7 @@ export function mailer(app) {
     if (res.ok) return;
     const detail = (await res.text().catch(() => '')).slice(0, 200);
     // A refused address or a wrong key won't get better by itself, but 401 and 403 may once the owner fixes the setting.
-    throw Object.assign(new Error(`Email service answered ${res.status} ${detail}`), { final: res.status === 422 || res.status === 400 });
+    throw Object.assign(new Error(`Email service answered ${res.status} ${detail}`), { final: res.status === 422 || res.status === 400, refused: res.status >= 400 && res.status < 500 && ![408, 409].includes(res.status) });
   }
   let busy = null, inRow = 0;
   const work = async () => {
@@ -43,11 +44,13 @@ export function mailer(app) {
         inRow = 0; app.alerts?.close('mail_stuck');
         if (m.target_id) app.posts.reminded(m.target_id, true);
       } catch (e) {
-        const n = m.attempts + 1, wait = WAITS[m.attempts];
-        const dead = e.final || wait === undefined || (m.letter_id && now + wait - (m.tried_at || now) > LETTER_MS);
-        db.run('UPDATE outbox SET attempts=?, error=?, status=?, next_at=?, body=CASE WHEN ? THEN NULL ELSE body END WHERE id=?', n, String(e.message).slice(0, 300), dead ? 'failed' : 'waiting', app.now() + (wait || 0), dead ? 1 : 0, m.id);
+        // tried_at stays only when an email may have gone out without us hearing of it. News that was clearly refused waits as long as it takes.
+        const n = m.attempts + 1, tried = m.tried_at || (e.refused ? null : now), wait = WAITS[m.attempts] ?? (m.letter_id ? WAITS.at(-1) : undefined);
+        const dead = e.final || wait === undefined || (m.letter_id && tried && now + wait - tried > LETTER_MS);
+        db.run('UPDATE outbox SET attempts=?, error=?, status=?, next_at=?, tried_at=?, body=CASE WHEN ? THEN NULL ELSE body END WHERE id=?', n, String(e.message).slice(0, 300), dead ? 'failed' : 'waiting', app.now() + (wait || 0), tried, dead ? 1 : 0, m.id);
         if (dead && m.target_id) app.posts.reminded(m.target_id, false);
-        if (dead) app.alerts?.raise('mail', String(e.message).slice(0, 200));
+        // An alert that can't be sent is no reason for another one.
+        if (dead && !m.alert) app.alerts?.raise('mail', String(e.message).slice(0, 200));
         // A refused address is one person's mistake. Anything else, five times in a row, is a problem with the email service.
         if (!e.final && ++inRow >= 5) app.alerts?.raise('mail_stuck', String(e.message).slice(0, 200));
         app.log('email_failed', { id: m.id, attempt: n, error: String(e.message).slice(0, 300) });
@@ -55,15 +58,16 @@ export function mailer(app) {
     }
   };
   return {
-    queue({ to, subject, body, replyTo = null, targetId = null, letterId = null, idem = randomToken(16) }) {
+    queue({ to, subject, body, replyTo = null, targetId = null, letterId = null, alert = null, idem = randomToken(16) }) {
       const now = app.now();
-      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id,letter_id) VALUES(?,?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, idem, now, targetId, letterId);
+      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id,letter_id,alert) VALUES(?,?,?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, idem, now, targetId, letterId, alert);
       setImmediate(() => { if (!app.closed) this.flush().catch((e) => app.log('error', { error: String(e) })); });
     },
     // Tries new settings with one real email, before they are saved. Returns the problem in plain words, or ''.
     async tryOut(use, to) {
       try {
         await deliver({ to_addr: to, subject: `${config.appName}: email works`, body: `This is the test email from ${config.appName}. Your email is connected.`, idem: randomToken(16) }, { ...cfg, ...use });
+        inRow = 0; app.alerts?.close('mail_stuck');
         return '';
       } catch (e) {
         if (/ 40[13] /.test(e.message)) return /domain|verif/i.test(e.message) ? 'Resend has not confirmed your web address yet. Finish the records it shows under Domains, wait until it says Verified, then try again. The sending address must end in that same web address.' : 'Resend does not accept this key. Copy it again, or make a new one.';

@@ -83,6 +83,9 @@ export function afterRestore(app) {
     db.run('DELETE FROM bot_out');
     // What was broken there says nothing about this server.
     db.run('DELETE FROM alerts');
+    // The old server, or its copies, may still be needed. So this app never writes into the same folder, and waits until the owner says it is the real one.
+    const { outside } = app.setup.get();
+    if (outside) { app.setup.save({ outside: { ...outside, wait: true } }); db.run("DELETE FROM settings WHERE name IN ('outside_day','outside_at')"); app.alerts.raise('copy_wait'); }
     db.run('UPDATE bot_seen SET body=NULL');
     // Each bot is connected again within a minute, since its secret may have changed.
     db.run("UPDATE bots SET hook_url=''");

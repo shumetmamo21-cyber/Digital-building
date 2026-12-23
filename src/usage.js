@@ -19,9 +19,10 @@ export function giveBack(db, accountId, what, now) {
   if (what === 'answers') db.run('UPDATE days SET answers=max(0,answers-1) WHERE account_id=? AND day=?', accountId, dayKey(now));
 }
 export function addCost(db, accountId, micro, now, failed = false) {
-  db.run('INSERT INTO spend(day,cost_micro,calls,failures) VALUES(?,?,1,?) ON CONFLICT(day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro, calls=calls+1, failures=failures+excluded.failures', dayKey(now), micro, failed ? 1 : 0);
   // The account can be deleted while the AI is still writing.
-  if (!db.get('SELECT 1 FROM accounts WHERE id=?', accountId)) return;
+  const a = db.get('SELECT is_system, free, plan_status FROM accounts WHERE id=?', accountId), unpaid = !a || !!a.is_system || (!a.free && a.plan_status === 'none');
+  db.run('INSERT INTO spend(day,cost_micro,calls,failures,free_micro) VALUES(?,?,1,?,?) ON CONFLICT(day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro, calls=calls+1, failures=failures+excluded.failures, free_micro=free_micro+excluded.free_micro', dayKey(now), micro, failed ? 1 : 0, unpaid ? micro : 0);
+  if (!a) return;
   db.run('INSERT INTO usage(account_id,month,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,month) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, monthKey(now), micro);
   db.run('INSERT INTO days(account_id,day,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, dayKey(now), micro);
 }
@@ -38,9 +39,6 @@ export function stopToday(db, config, account, now) {
   if (spent >= limit) return 'budget';
   if (used >= plan.day) return 'day';
   if (used >= plan.sure && spent >= limit * 0.7) return 'kept';
-  if (['trial', 'system'].includes(plan.key) && spent >= limit * 0.1) {
-    const free = db.get("SELECT coalesce(sum(d.cost_micro),0) n FROM days d JOIN accounts a ON a.id=d.account_id WHERE d.day=? AND a.free=0 AND (a.is_system=1 OR a.plan_status='none')", dayKey(now)).n;
-    if (free >= limit * 0.4) return 'kept';
-  }
+  if (['trial', 'system'].includes(plan.key) && (db.get('SELECT free_micro n FROM spend WHERE day=?', dayKey(now))?.n || 0) >= limit * 0.4) return 'kept';
   return '';
 }

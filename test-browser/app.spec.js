@@ -266,6 +266,7 @@ test('the owner’s safety pages fit the screen and are accessible', async ({ pa
   // An outside storage.
   await page.goto(s.base + '/admin/outside');
   for (const [label, k] of [['Address of the storage', 'endpoint'], ['Region', 'region'], ['Name of the bucket', 'bucket'], ['Access key ID', 'keyId'], ['Secret access key', 'secretKey']]) await page.getByLabel(label, { exact: label === 'Access key ID' || label === 'Secret access key' }).fill(store.form[k]);
+  await page.getByLabel('Your password').fill(PW);
   await page.getByRole('button', { name: 'Try it and save' }).click();
   await expect(page.getByText('Save this backup key now')).toBeVisible();
   await fits(page, 'backup key'); await accessible(page, 'backup key'); await shot(page, 'outside-key');

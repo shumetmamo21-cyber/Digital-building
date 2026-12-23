@@ -97,7 +97,7 @@ export function siteRoutes(app, router) {
 
   // Only our own owner and admin pages, so a link can't send anyone elsewhere.
   const nextOf = (v) => (/^\/(?:app|admin)(?:\/[\w/-]*)?$/.test(v || '') ? v : '');
-  const loginForm = (ctx, { email = '', error = '', next = '' } = {}, status) => send(ctx, sheet('Sign in', html`${note('bad', error)}${ctx.query.get('ok') === 'closed' ? note('good', 'Your account and everything in it is deleted.') : ctx.query.get('ok') === 'reset' ? note('good', 'Your password is changed. Sign in with it now.') : ''}<form method="post" action="/login">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required value="${email}"></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Sign in</button></form><p class="small"><a href="/forgot">Forgot your password?</a></p><p class="small">New here? <a href="/signup">Start free</a></p>`), status);
+  const loginForm = (ctx, { email = '', error = '', next = '' } = {}, status) => send(ctx, sheet('Sign in', html`${note('bad', error)}${ctx.query.get('ok') === 'closed' ? note('good', 'Your account and everything in it is deleted.') : ''}<form method="post" action="/login">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required value="${email}"></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Sign in</button></form><p class="small"><a href="/forgot">Forgot your password?</a></p><p class="small">New here? <a href="/signup">Start free</a></p>`), status);
   router.get('/login', (ctx) => (ctx.account ? redirect(nextOf(ctx.query.get('next')) || '/app') : loginForm(ctx, { next: nextOf(ctx.query.get('next')) })));
   router.post('/login', async (ctx) => {
     const f = await ctx.form(), email = emailOf(f), next = nextOf(f.get('next'));
@@ -109,7 +109,7 @@ export function siteRoutes(app, router) {
     if (!r.ok) return loginForm(ctx, { email, next, error: 'That email address and password do not match.' }, 401);
     return redirect(next || '/app', { 'set-cookie': auth.cookie(r.token) });
   });
-  const codeForm = (ctx, { token, next = '', error = '' }, status) => send(ctx, sheet('One more step', html`${note('bad', error)}<form method="post" action="/login/code"><input type="hidden" name="token" value="${token}">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="code">Code from your authenticator app <span class="hint">Or one of your recovery codes</span></label><input id="code" name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20"></div><button class="go">Sign in</button></form><details><summary class="small">I lost my phone and my recovery codes</summary><p class="small">Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then sign in, turn two-step sign-in on again, and remove that setting.</p></details>`), status);
+  const codeForm = (ctx, { token, next = '', error = '', good = '' }, status) => send(ctx, sheet('One more step', html`${note('bad', error)}${note('good', good)}<form method="post" action="/login/code"><input type="hidden" name="token" value="${token}">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="code">Code from your authenticator app <span class="hint">Or one of your recovery codes</span></label><input id="code" name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20"></div><button class="go">Sign in</button></form><details><summary class="small">I lost my phone and my recovery codes</summary><p class="small">Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then sign in, turn two-step sign-in on again, and remove that setting.</p></details>`), status);
   router.post('/login/code', async (ctx) => {
     const f = await ctx.form(), token = f.get('token') || '', next = nextOf(f.get('next'));
     slow(ctx, 'login', 30, HOUR / 4);
@@ -134,8 +134,8 @@ export function siteRoutes(app, router) {
     const f = await ctx.form(), token = f.get('token') || '', password = f.get('password') || '';
     const error = passwordProblem(password);
     if (error) return resetForm(ctx, token, error, 422);
-    const session = await auth.reset(token, password);
-    return session ? redirect('/app?ok=password', { 'set-cookie': auth.cookie(session) }) : redirect('/login?ok=reset');
+    const r = await auth.reset(token, password);
+    return r.second ? codeForm(ctx, { token: r.second, good: 'Your password is changed.' }) : redirect('/app?ok=password', { 'set-cookie': auth.cookie(r.token) });
   });
   router.post('/logout', async (ctx) => {
     ctx.need();

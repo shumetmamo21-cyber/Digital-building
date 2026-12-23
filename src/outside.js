@@ -75,6 +75,7 @@ export function readForm(v, production = true) {
   if (!v.keyId || !v.secretKey) return { bad: 'Please paste both keys of the storage.' };
   return { cfg: { endpoint: endpoint.href.replace(/\/$/, ''), region: v.region, bucket: v.bucket, keyId: v.keyId, secretKey: v.secretKey } };
 }
+const newFolder = () => `shop-app-${randomToken(6).replace(/[-_]/g, 'x').toLowerCase()}`;
 const plain = (e) => (!(e instanceof StorageError) ? 'Something went wrong.' : e.status === 403 || e.status === 401 ? 'The storage does not accept these keys, or they may not read, write and delete in this bucket.' : e.status === 404 ? 'There is no bucket with this name at this address.' : e.message);
 
 export function outside(app) {
@@ -101,11 +102,14 @@ export function outside(app) {
     // The folder belongs to this app alone, so another app in the same bucket is never touched.
     save(cfg) {
       const old = self.settings();
-      app.setup.save({ outside: { ...cfg, key: old?.key || newKey(), folder: old?.folder || `shop-app-${randomToken(6).replace(/[-_]/g, 'x').toLowerCase()}`, since: app.now() } });
+      app.setup.save({ outside: { ...cfg, key: old?.key || newKey(), folder: old && !old.wait ? old.folder : newFolder(), since: app.now() } });
+      app.alerts.close('copy_wait');
       db.run("DELETE FROM settings WHERE name IN ('outside_day','outside_at')");
       retryAt = 0;
     },
-    stop() { app.setup.save({ outside: null }); db.run("DELETE FROM settings WHERE name IN ('outside_day','outside_at')"); app.alerts.close('copy'); app.alerts.close('copy_old'); },
+    // After a restore, the owner says that this is the real app now. It gets a folder of its own.
+    go() { const o = self.settings(); if (o?.wait) self.save({ endpoint: o.endpoint, region: o.region, bucket: o.bucket, keyId: o.keyId, secretKey: o.secretKey }); },
+    stop() { app.setup.save({ outside: null }); app.alerts.close('copy_wait'); db.run("DELETE FROM settings WHERE name IN ('outside_day','outside_at')"); app.alerts.close('copy'); app.alerts.close('copy_old'); },
 
     // Once a day. Photos go first, so that the newest copy of the data always finds its photos.
     async copy() {
@@ -124,9 +128,11 @@ export function outside(app) {
       await s.put(name, seal(o.key, `data/${day}`, data));
       // Read back and compared, so "copied" is only said when it is true.
       if (!unseal(o.key, `data/${day}`, await s.get(name)).equals(data)) throw new StorageError('The storage did not give the copy back as it was.');
+      // The owner may have changed or stopped it while this one ran.
+      if (self.settings()?.since !== o.since) return false;
       put('outside_at', app.now()); put('outside_day', day);
       // What was deleted here goes there too, and the seven newest days stay.
-      const keep = new Set(photosHere().map((p) => `${o.folder}/photos/${p}`));
+      const keep = new Set([...photosHere(), ...db.all('SELECT shop_id, photo FROM posts WHERE photo IS NOT NULL').map((p) => `${p.shop_id}/${p.photo}`)].map((p) => `${o.folder}/photos/${p}`));
       for (const key of there) if (!keep.has(key)) await s.del(key);
       const days = (await s.list(`${o.folder}/data/`)).filter((k) => /\/data\/\d{4}-\d\d-\d\d$/.test(k)).sort();
       for (const key of days.slice(0, -KEEP)) await s.del(key);
@@ -135,11 +141,11 @@ export function outside(app) {
     // Called every minute or so. Copies once a day, tries again an hour after a problem, and never runs twice at once.
     work() {
       const o = self.settings(), now = app.now();
-      if (!o || self.running) return self.running;
+      if (!o || o.wait || self.running) return self.running;
       if (now - Math.max(self.lastAt(), o.since) > 7 * DAY) app.alerts.keep('copy_old', self.lastAt() ? `The last one is from ${dayKey(self.lastAt())}.` : 'None was made yet.'); else app.alerts.close('copy_old');
       if (setting('outside_day') === dayKey(now) || now < retryAt) return undefined;
       return (self.running = self.copy().then(() => { if (!app.closed) { retryAt = 0; app.alerts.close('copy'); app.alerts.close('copy_old'); } }, (e) => {
-        if (app.closed) return;
+        if (app.closed || self.settings()?.since !== o.since) return;
         retryAt = app.now() + 3600000;
         app.log('outside_copy_failed', { error: e.message });
         app.alerts.raise('copy', plain(e));
@@ -159,16 +165,19 @@ export function outside(app) {
           for (const k of all) { try { data = unseal(key, k.split('/').slice(1).join('/'), await s.get(k)); from = k; break; } catch (e) { if (e instanceof StorageError) throw e; } }
           if (!data) throw new StorageError('The backup key does not fit these copies. Type it exactly as it was shown to you.');
           const folder = from.split('/')[0], photos = (await s.list(`${folder}/photos/`)).map((k) => k.slice(folder.length + 8)).filter((p) => /^\d{1,15}\//.test(p) && PHOTO.test(p.split('/')[1]) && p.split('/').length === 2);
-          let n = 0;
+          let n = 0, broken = 0;
           for (const p of photos) {
             st.text = `Bringing back photo ${++n} of ${photos.length}…`;
-            const file = path.join(root, p), body = unseal(key, `photos/${p}`, await s.get(`${folder}/photos/${p}`));
+            const file = path.join(root, p), box = await s.get(`${folder}/photos/${p}`).catch((e) => { if (e.status === 404) return null; throw e; });
+            // One damaged photo must not hold back everything else.
+            let body;
+            try { body = unseal(key, `photos/${p}`, box); } catch { broken++; continue; }
             fs.mkdirSync(path.dirname(file), { recursive: true });
             fs.writeFileSync(file, body, { mode: 0o600 });
           }
           const bad = await takeBackup(app, [data], base);
           if (bad) throw new StorageError(bad);
-          st.done = true; st.text = `The copy of ${from.slice(-10)} is in place, with ${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}. The app starts again now. Open this page again in a minute, then sign in.`;
+          st.done = true; st.text = `The copy of ${from.slice(-10)} is in place, with ${photos.length - broken} ${photos.length - broken === 1 ? 'photo' : 'photos'}.${broken ? ` ${broken} more could not be read.` : ''} The app starts again now. Open this page again in a minute, then sign in.`;
           app.log('restore', { note: 'A copy from outside was put in place. The app starts again now.' });
           setTimeout(() => app.restart?.(), 3000).unref?.();
         } catch (e) { st.error = plain(e); if (!(e instanceof StorageError)) app.log('error', { where: 'restore', error: String(e.message) }); }

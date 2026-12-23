@@ -17,12 +17,15 @@ export const KINDS = {
   payment_odd: { title: 'A customer pays for a product this app does not know', text: 'They have no plan here, although they pay. Move them to one of your three plans in Polar.' },
   backup: { title: 'The daily backup failed', self: true, text: 'The app tries again every hour. The disk of your server may be full. Look at the size of your volume in Railway.' },
   copy: { title: 'The copy to your outside storage failed', self: true, text: 'The app tries again every hour. Open "Backups away from the server" on Admin, and check that the storage still accepts your key.' },
+  copy_wait: { title: 'Backups away from the server wait for you', self: true, text: 'This app was brought back from a copy. Open "Backups away from the server" on Admin and start them again, if this is now your real app.' },
   copy_old: { title: 'Your last outside copy is older than 7 days', self: true, text: 'If the server is lost now, everything since that copy is lost too. Open "Backups away from the server" on Admin.' },
 };
 
 export function alerts(app) {
   const { db, config } = app;
-  let fails = 0, since = 0;
+  // The two calls for one answer are counted apart. If only the second check fails, nobody gets an answer either.
+  const failing = {};
+  let telegramAt = 0;
   const get = (kind) => db.get('SELECT * FROM alerts WHERE kind=?', kind);
   const admins = () => config.adminEmails.filter((e) => db.get('SELECT 1 FROM accounts WHERE email=? AND verified_at IS NOT NULL', e));
   const quiet = (at, now) => at && now - at < QUIET;
@@ -46,17 +49,20 @@ export function alerts(app) {
       const body = `${k.text}${a.detail ? `\n\nWhat the app saw: ${a.detail}` : ''}`;
       if (!quiet(a.mailed_at, now) && !(a.mailed_at >= a.last_at)) {
         const to = admins();
-        if (to.length) {
+        // One that still waits for the email service is enough. Otherwise they would all arrive together.
+        if (db.get("SELECT 1 FROM outbox WHERE alert=? AND status='waiting'", kind)) db.run('UPDATE alerts SET mailed_at=? WHERE kind=?', now, kind);
+        else if (to.length) {
           db.run('UPDATE alerts SET mailed_at=? WHERE kind=?', now, kind);
-          for (const e of to) app.mail({ to: e, subject: `${config.appName}: ${k.title}`, body: `${body}\n\nOpen Admin: ${config.baseUrl}/admin\n\nYou get at most one email in 6 hours about this.` });
+          for (const e of to) app.mail({ to: e, subject: `${config.appName}: ${k.title}`, body: `${body}\n\nOpen Admin: ${config.baseUrl}/admin\n\nYou get at most one email in 6 hours about this.`, alert: kind });
         }
       }
       const t = app.setup.get().alertBot;
-      if (t?.chat && !quiet(a.told_at, now) && !(a.told_at >= a.last_at)) {
+      if (t?.chat && now >= telegramAt && !quiet(a.told_at, now) && !(a.told_at >= a.last_at)) {
         db.run('UPDATE alerts SET told_at=? WHERE kind=?', now, kind);
         self.send(t, `${k.title}\n\n${body}\n\n${config.baseUrl}/admin`).then((bad) => {
           if (app.closed) return;
-          // Telegram may be back in a minute. The emails go their own way.
+          // Tried again after 15 minutes. The emails go their own way.
+          if (bad) telegramAt = app.now() + 15 * MINUTE;
           if (bad) db.run('UPDATE alerts SET told_at=NULL WHERE kind=? AND told_at=?', kind, now);
           if (bad !== self.telegramProblem) { self.telegramProblem = bad; if (bad) app.log('alert_telegram_failed', { error: bad }); }
         });
@@ -71,17 +77,16 @@ export function alerts(app) {
     idle: () => self.sending,
 
     // Called after each try of the AI, with the error if it failed. One slow answer is no reason to wake anyone.
-    ai(error) {
+    ai(error, part = 'answer') {
       if (!error) {
-        if (fails || !self.aiFine) { self.aiFine = true; self.close('ai'); }
-        fails = 0;
+        delete failing[part];
+        if (!Object.keys(failing).length) self.close('ai');
         return;
       }
       if (app.ai.name === 'none') return;
-      self.aiFine = false;
-      const now = app.now();
-      if (!fails++) since = now;
-      if (fails >= 5 || (fails >= 3 && now - since >= 2 * MINUTE)) self.raise('ai', error.message || error);
+      const now = app.now(), f = (failing[part] ||= { times: 0, since: now });
+      f.times++;
+      if (f.times >= 5 || (f.times >= 3 && now - f.since >= 2 * MINUTE)) self.raise('ai', error.message || error);
     },
     // Called once a minute: what has to be looked up, and what could not be told before.
     check() {

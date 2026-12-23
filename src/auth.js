@@ -80,6 +80,8 @@ export function auth(app) {
         if (!fresh.verified_at) {
           const isNew = db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(a.email), now).changes;
           db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, isNew ? now + TRIAL_DAYS * DAY : now, a.id);
+          // Deleting a paused account and signing up again doesn't end the pause.
+          if (db.get('SELECT 1 FROM trials WHERE hash=? AND paused=1', trialKey(a.email))) db.run("UPDATE accounts SET paused_at=?, paused_reason='An earlier account with this email address was paused.' WHERE id=?", now, a.id);
         }
         db.run('DELETE FROM tokens WHERE hash=?', a.hash);
         return self.start(a.id);
@@ -99,8 +101,14 @@ export function auth(app) {
     async secondStep(token, code) {
       const a = findToken(token, 'second');
       if (!a) throw new HttpError(410, 'That took too long. Please sign in again.');
-      if (app.limiter.used(`second:${a.id}`) >= 10) throw new HttpError(429, 'Too many wrong codes. Please wait 15 minutes.');
-      if (!app.twoStep.check(a.id, code)) { app.limiter.ok(`second:${a.id}`, 10, DAY / 96); return null; }
+      // Six numbers can be guessed, so tries are limited. A recovery code is far too long for that, and always works.
+      const short = !app.twoStep.isRecovery(code);
+      if (short && app.limiter.used(`second:${a.id}`) >= 10) throw new HttpError(429, 'Too many wrong codes. Please wait 15 minutes, or use a recovery code.');
+      if (!app.twoStep.check(a.id, code)) {
+        if (short) app.limiter.ok(`second:${a.id}`, 10, DAY / 96);
+        if (short && app.limiter.used(`second:${a.id}`) >= 10 && app.limiter.ok(`second-mail:${a.id}`, 1, DAY / 4)) app.mail({ to: a.email, subject: `${config.appName}: many wrong sign-in codes`, body: `Someone typed your right password, and then ten wrong codes. They did not get in.\n\nIf this wasn't you, somebody knows your password. Choose a new one now:\n${config.baseUrl}/forgot` });
+        return null;
+      }
       db.run('DELETE FROM tokens WHERE hash=?', a.hash);
       return self.start(a.id);
     },
@@ -120,8 +128,8 @@ export function auth(app) {
         db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, a.id);
         db.run('DELETE FROM tokens WHERE account_id=?', a.id);
         db.run('DELETE FROM sessions WHERE account_id=?', a.id);
-        // An email alone is not enough for an account with two-step sign-in.
-        return a.totp_enc ? null : self.start(a.id);
+        // An email alone is not enough for an account with two-step sign-in. The code comes next.
+        return a.totp_enc ? { second: makeToken(a.id, 'second', DAY / 144) } : { token: self.start(a.id) };
       });
     },
     async changePassword(account, oldOne, newOne) {
@@ -134,6 +142,8 @@ export function auth(app) {
       });
       return self.start(account.id);
     },
+    rememberPause: (email) => db.run('INSERT INTO trials(hash,at,paused) VALUES(?,?,1) ON CONFLICT(hash) DO UPDATE SET paused=1', trialKey(email), app.now()),
+    forgetPause: (email) => db.run('UPDATE trials SET paused=0 WHERE hash=?', trialKey(email)),
     checkPassword: (account, p) => checkPassword(String(p || ''), account.pass_hash),
   };
   return self;
