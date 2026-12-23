@@ -140,6 +140,11 @@ ALTER TABLE messages ADD COLUMN why TEXT;
 `, `
 -- The look of the chat box: light, dark, or auto, which follows the visitor's phone. Shops from before stay light.
 ALTER TABLE shops ADD COLUMN look TEXT NOT NULL DEFAULT 'light';
+`, `
+-- The language of an owner's pages and emails: en, am or om. Empty until they sign in the next time.
+ALTER TABLE accounts ADD COLUMN lang TEXT;
+-- Better words that readers suggest for a translation. Nothing says who sent them.
+CREATE TABLE wordings(id INTEGER PRIMARY KEY AUTOINCREMENT, lang TEXT NOT NULL, page TEXT NOT NULL, wrong TEXT NOT NULL, better TEXT NOT NULL, at INTEGER NOT NULL);
 `];
 
 export const VERSION = MIGRATIONS.length;

@@ -4,6 +4,7 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import { T } from './i18n.js';
 
 const MAX_BYTES = 2e6, MAX_TEXT = 30000;
 // Home networks, this machine, cloud control addresses and everything else that is not the open internet.
@@ -28,15 +29,15 @@ const get = (url) => new Promise((resolve, reject) => {
   const lib = url.protocol === 'https:' ? https : http;
   const req = lib.get(url, { lookup, agent: false, headers: { 'user-agent': 'Mozilla/5.0 (compatible; ShopFactsReader/1.0)', accept: 'text/html,text/plain', 'accept-encoding': 'identity' } }, (res) => {
     if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.destroy(); return resolve({ to: res.headers.location }); }
-    if (res.statusCode !== 200) { res.destroy(); return reject(new PageError(`Your website answered with an error (${res.statusCode}).`)); }
+    if (res.statusCode !== 200) { res.destroy(); return reject(new PageError(T`Your website answered with an error (${res.statusCode}).`)); }
     const type = String(res.headers['content-type'] || '');
-    if (!/^text\/(html|plain)/i.test(type)) { res.destroy(); return reject(new PageError('That address is not a normal web page.')); }
+    if (!/^text\/(html|plain)/i.test(type)) { res.destroy(); return reject(new PageError(T('That address is not a normal web page.'))); }
     const parts = []; let size = 0;
-    res.on('data', (c) => { size += c.length; if (size > MAX_BYTES) { res.destroy(); reject(new PageError('That page is too large to read. Paste its text instead.')); } else parts.push(c); });
+    res.on('data', (c) => { size += c.length; if (size > MAX_BYTES) { res.destroy(); reject(new PageError(T('That page is too large to read. Paste its text instead.'))); } else parts.push(c); });
     res.on('end', () => resolve({ body: Buffer.concat(parts), type }));
     res.on('error', reject);
   });
-  const timer = setTimeout(() => req.destroy(new PageError('Your website took too long to answer.')), 12000);
+  const timer = setTimeout(() => req.destroy(new PageError(T('Your website took too long to answer.'))), 12000);
   req.on('close', () => clearTimeout(timer));
   req.on('error', reject);
 });
@@ -72,22 +73,22 @@ export function htmlToText(source) {
 }
 export async function readPage(address, hosts, fetchOne = get) {
   let url;
-  try { url = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`); } catch { throw new PageError('Please check the address of the page.'); }
+  try { url = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`); } catch { throw new PageError(T('Please check the address of the page.')); }
   for (let i = 0; i < 5; i++) {
     const host = url.hostname.toLowerCase().replace(/^www\./, '');
-    if (!/^https?:$/.test(url.protocol) || url.port || url.username || url.password || !hosts.includes(host)) throw new PageError(i ? 'That page sends visitors to another website. Paste its text instead.' : 'That page is not on your own website. Add the website in Settings first, or paste the text instead.');
+    if (!/^https?:$/.test(url.protocol) || url.port || url.username || url.password || !hosts.includes(host)) throw new PageError(i ? T('That page sends visitors to another website. Paste its text instead.') : T('That page is not on your own website. Add the website in Settings first, or paste the text instead.'));
     let r;
     try { r = await fetchOne(url); } catch (e) {
       if (e instanceof PageError) throw e;
-      throw new PageError(e.code === 'EPRIVATE' ? 'That address is not a public website.' : 'Your website could not be reached. Check the address, or paste the text instead.');
+      throw new PageError(e.code === 'EPRIVATE' ? T('That address is not a public website.') : T('Your website could not be reached. Check the address, or paste the text instead.'));
     }
-    if (r.to) { try { url = new URL(r.to, url); } catch { throw new PageError('That page sends visitors to an address that does not work.'); } continue; }
+    if (r.to) { try { url = new URL(r.to, url); } catch { throw new PageError(T('That page sends visitors to an address that does not work.')); } continue; }
     const named = /charset=["']?([\w-]+)/i.exec(r.type)?.[1] || /<meta[^>]+charset=["']?([\w-]+)/i.exec(r.body.subarray(0, 2048).toString('latin1'))?.[1] || 'utf-8';
     let decoder;
     try { decoder = new TextDecoder(named); } catch { decoder = new TextDecoder(); }
     const text = /^text\/plain/i.test(r.type) ? decoder.decode(r.body).slice(0, MAX_TEXT) : htmlToText(decoder.decode(r.body));
-    if (text.length < 80) throw new PageError('There is almost no text on that page. Some websites only show their text to a browser. Copy the text and paste it instead.');
+    if (text.length < 80) throw new PageError(T('There is almost no text on that page. Some websites only show their text to a browser. Copy the text and paste it instead.'));
     return text;
   }
-  throw new PageError('That page keeps sending visitors on. Paste its text instead.');
+  throw new PageError(T('That page keeps sending visitors on. Paste its text instead.'));
 }

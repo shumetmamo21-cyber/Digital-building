@@ -2,14 +2,15 @@
 import { HttpError } from './http.js';
 import { checkPassword, hashPassword, hmac, randomToken, sha256 } from './crypto.js';
 import { TRIAL_DAYS } from './plans.js';
+import { T, pageLang, withLang } from './i18n.js';
 
 const DAY = 86400000, SESSION = 30 * DAY;
 export const validEmail = (s) => typeof s === 'string' && s.length <= 200 && /^[^\s@<>"',;:()[\]\\]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i.test(s);
 export function passwordProblem(p, email = '') {
-  if (typeof p !== 'string' || [...p].length < 10) return 'Use at least 10 characters for the password.';
-  if (p.length > 200) return 'That password is too long.';
-  if (new Set(p.toLowerCase()).size < 5) return 'Use a password that is harder to guess.';
-  if (email && p.toLowerCase() === email.toLowerCase()) return 'The password must not be your email address.';
+  if (typeof p !== 'string' || [...p].length < 10) return T('Use at least 10 characters for the password.');
+  if (p.length > 200) return T('That password is too long.');
+  if (new Set(p.toLowerCase()).size < 5) return T('Use a password that is harder to guess.');
+  if (email && p.toLowerCase() === email.toLowerCase()) return T('The password must not be your email address.');
   return '';
 }
 
@@ -37,6 +38,8 @@ export function auth(app) {
     start(accountId) {
       const token = randomToken();
       db.run('INSERT INTO sessions(hash,account_id,created_at,expires_at) VALUES(?,?,?,?)', sha256(token), accountId, app.now(), app.now() + SESSION);
+      // The language somebody signs in with is theirs, for their pages and emails, until they pick another one.
+      db.run('UPDATE accounts SET lang=? WHERE id=? AND lang IS NULL', pageLang(), accountId);
       return token;
     },
     read: (token) => (token ? db.get('SELECT a.* FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.hash=? AND s.expires_at>?', sha256(token), app.now()) : null),
@@ -48,7 +51,7 @@ export function auth(app) {
       const old = db.get('SELECT * FROM accounts WHERE email=?', email);
       const hash = await hashPassword(password);
       if (old?.verified_at) {
-        app.mail({ to: email, subject: `You already have a ${config.appName} account`, body: `Someone, probably you, tried to sign up with this address. You already have an account.\n\nSign in: ${config.baseUrl}/login\nForgot the password: ${config.baseUrl}/forgot\n\nIf this wasn't you, you can ignore this email.` });
+        app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone, probably you, tried to sign up with this address. You already have an account.\n\nSign in: ${config.baseUrl}/login\nForgot the password: ${config.baseUrl}/forgot\n\nIf this wasn't you, you can ignore this email.` });
         return;
       }
       const now = app.now();
@@ -70,7 +73,7 @@ export function auth(app) {
     },
     sendConfirm({ id, email }) {
       const t = makeToken(id, 'confirm', 2 * DAY);
-      app.mail({ to: email, subject: `Confirm your email for ${config.appName}`, body: `Welcome to ${config.appName}.\n\nOpen this link and enter the password you chose:\n${config.baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. If you didn't sign up, you can ignore this email.` });
+      app.mail({ to: email, subject: T`Confirm your email for ${config.appName}`, body: T`Welcome to ${config.appName}.\n\nOpen this link and enter the password you chose:\n${config.baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. If you didn't sign up, you can ignore this email.` });
     },
     async confirm(token, password) {
       const a = findToken(token, 'confirm');
@@ -109,7 +112,7 @@ export function auth(app) {
       if (short && app.limiter.used(`second:${a.id}`) >= 10) throw new HttpError(429, 'Too many wrong codes. Please wait 15 minutes, or use a recovery code.');
       if (!app.twoStep.check(a.id, code)) {
         if (short) app.limiter.ok(`second:${a.id}`, 10, DAY / 96);
-        if (short && app.limiter.used(`second:${a.id}`) >= 10 && app.limiter.ok(`second-mail:${a.id}`, 1, DAY / 4)) app.mail({ to: a.email, subject: `${config.appName}: many wrong sign-in codes`, body: `Someone typed your right password, and then ten wrong codes. They did not get in.\n\nIf this wasn't you, somebody knows your password. Choose a new one now:\n${config.baseUrl}/forgot` });
+        if (short && app.limiter.used(`second:${a.id}`) >= 10 && app.limiter.ok(`second-mail:${a.id}`, 1, DAY / 4)) withLang(a.lang, () => app.mail({ to: a.email, subject: T`${config.appName}: many wrong sign-in codes`, body: T`Someone typed your right password, and then ten wrong codes. They did not get in.\n\nIf this wasn't you, somebody knows your password. Choose a new one now:\n${config.baseUrl}/forgot` }));
         return null;
       }
       db.run('DELETE FROM tokens WHERE hash=?', a.hash);
@@ -119,7 +122,7 @@ export function auth(app) {
       const a = db.get('SELECT * FROM accounts WHERE email=? AND verified_at IS NOT NULL AND is_system=0', email);
       if (!a) return;
       const t = makeToken(a.id, 'reset', DAY / 24);
-      app.mail({ to: email, subject: `Reset your ${config.appName} password`, body: `Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` });
+      app.mail({ to: email, subject: T`Reset your ${config.appName} password`, body: T`Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` });
     },
     canReset: (token) => !!findToken(token, 'reset'),
     async reset(token, password) {

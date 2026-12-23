@@ -7,10 +7,12 @@ import { REASONS, ask, isPaused, replyToQuestion } from './answer.js';
 import { LANGS, STRINGS, pickLang } from './lang.js';
 import { TelegramError } from './telegram.js';
 import { entitlement } from './plans.js';
+import { plainWhy } from './why.js';
+import { T, later, withLang } from './i18n.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
 export const REPLY_MAX = 1500;
-const BAD_TOKEN = 'Telegram does not accept the token of this bot any more, so it no longer answers. Get the token from @BotFather again, and connect the bot below.';
+const BAD_TOKEN = later('Telegram does not accept the token of this bot any more, so it no longer answers. Get the token from @BotFather again, and connect the bot below.');
 const dead = (e) => e instanceof TelegramError && [401, 404].includes(e.code);
 // How long a reply to a customer waits before it is tried again. It gives up after about a day.
 const WAITS = [1, 5, 20, 60, 240, 480, 720].map((m) => m * MINUTE);
@@ -55,6 +57,8 @@ export function bots(app) {
   const oneByOne = (key, fn) => { const p = (turns.get(key) || Promise.resolve()).catch(() => {}).then(fn); turns.set(key, p); p.catch(() => {}).finally(() => { if (turns.get(key) === p) turns.delete(key); }); return p; };
   const moves = new Map();
   const get = (shopId) => db.get('SELECT * FROM bots WHERE shop_id=?', shopId);
+  // What the owner reads in Telegram is in the language of their pages. Customers get the shop's language.
+  const langOf = (shopId) => db.get('SELECT a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.id=?', shopId)?.lang;
   const urlOf = (shop) => `${config.baseUrl}/tg/${shop.key}`;
 
   const self = {
@@ -65,8 +69,8 @@ export function bots(app) {
     connect: (shop, token) => oneByOne(token.split(':')[0], () => self.join(shop, token)),
     async join(shop, token) {
       const me = await app.telegram.me(token), other = db.get('SELECT shop_id FROM bots WHERE bot_id=?', String(me.id));
-      if (!me.username) throw new TelegramError('Telegram did not say what this bot is called. Please try again.');
-      if (other && other.shop_id !== shop.id) throw new TelegramError('This bot already answers for another shop. Make a new bot for this one.');
+      if (!me.username) throw new TelegramError(T('Telegram did not say what this bot is called. Please try again.'));
+      if (other && other.shop_id !== shop.id) throw new TelegramError(T('This bot already answers for another shop. Make a new bot for this one.'));
       const secret = randomToken(24), old = get(shop.id), url = urlOf(shop);
       await app.telegram.listen(token, url, secret, old?.bot_id !== String(me.id));
       if (old && old.bot_id !== String(me.id)) await app.telegram.stopListening(tokenOf(old)).catch(() => {});
@@ -106,7 +110,7 @@ export function bots(app) {
         if (app.closing) return;
         let done = false;
         // A message that breaks something is wiped too, so it is not tried for ever. One that was cut off by a stop is kept.
-        try { await (q ? self.pressed(shopId, q) : self.message(shopId, m)); done = true; } finally { if (!app.closed && (done || !app.closing)) db.run('UPDATE bot_seen SET body=NULL WHERE shop_id=? AND update_id=?', shopId, updateId); }
+        try { await withLang(langOf(shopId), () => (q ? self.pressed(shopId, q) : self.message(shopId, m))); done = true; } finally { if (!app.closed && (done || !app.closing)) db.run('UPDATE bot_seen SET body=NULL WHERE shop_id=? AND update_id=?', shopId, updateId); }
       });
     },
     // Picks up what was waiting when the app stopped.
@@ -118,28 +122,28 @@ export function bots(app) {
     async message(shopId, m) {
       const shop = db.get('SELECT * FROM shops WHERE id=?', shopId), b = get(shopId);
       if (!shop || !b) return;
-      const chat = String(m.chat.id), isOwner = b.owner_chat === chat, lang = pickLang(shop.language === 'auto' ? m.from?.language_code : shop.language), T = STRINGS[lang];
+      const chat = String(m.chat.id), isOwner = b.owner_chat === chat, lang = pickLang(shop.language === 'auto' ? m.from?.language_code : shop.language), C = STRINGS[lang];
       const text = typeof m.text === 'string' ? m.text.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
       if (!app.limiter.ok(`tg-any:${shopId}:${chat}`, 30, MINUTE)) return;
-      if (isPaused(db, shop)) { await say(b, chat, T.off); return; }
+      if (isPaused(db, shop)) { await say(b, chat, C.off); return; }
       const link = /^\/start owner_([\w-]{8,40})$/.exec(text);
       if (link) {
-        if (!safeEqual(link[1], b.link_code)) { await say(b, chat, 'This link was already used or is out of date. Open the Telegram page of your shop and use the newest one.'); return; }
+        if (!safeEqual(link[1], b.link_code)) { await say(b, chat, T('This link was already used or is out of date. Open the Telegram page of your shop and use the newest one.')); return; }
         // The code works once, so a link that leaks later is worth nothing.
         db.run('UPDATE bots SET owner_chat=?, owner_name=?, link_code=? WHERE shop_id=?', chat, String(m.from?.first_name || '').slice(0, 60), randomToken(12), shopId);
-        await say(b, chat, `You are connected to ${shop.name}.\n\nWhen a customer asks something the chat can't answer, you get it here. Reply to that message, and your answer goes to the customer.\n\nYou can also ask me anything a customer would ask, to try it out.`);
+        await say(b, chat, `${T`You are connected to ${shop.name}.`}\n\n${T("When a customer asks something the chat can't answer, you get it here. Reply to that message, and your answer goes to the customer.")}\n\n${T('You can also ask me anything a customer would ask, to try it out.')}`);
         return;
       }
       if (isOwner && m.reply_to_message) { await self.ownerReply(shop, b, m, text); return; }
-      if (!shop.chat_on) { await say(b, chat, T.off); return; }
+      if (!shop.chat_on) { await say(b, chat, C.off); return; }
       if (/^\/(start|help)\b/.test(text)) {
         const tips = JSON.parse(shop.suggestions);
-        await say(b, chat, `${shop.name}\n\n${shop.welcome || T.welcome}\n\n${T.ai}`, tips.length ? { reply_markup: { keyboard: tips.map((x) => [{ text: x }]), resize_keyboard: true, one_time_keyboard: true } } : {});
+        await say(b, chat, `${shop.name}\n\n${shop.welcome || C.welcome}\n\n${C.ai}`, tips.length ? { reply_markup: { keyboard: tips.map((x) => [{ text: x }]), resize_keyboard: true, one_time_keyboard: true } } : {});
         return;
       }
-      if (!text || text.startsWith('/')) { await say(b, chat, T.placeholder); return; }
-      if ([...text].length > 500) { await say(b, chat, T.long); return; }
-      if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, T.slow); return; }
+      if (!text || text.startsWith('/')) { await say(b, chat, C.placeholder); return; }
+      if ([...text].length > 500) { await say(b, chat, C.long); return; }
+      if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, C.slow); return; }
       app.telegram.call(tokenOf(b), 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
       // The owner's own tries are kept apart from customers' questions.
       const key = sha256(`tg:${shopId}:${chat}:${isOwner ? 'try' : ''}`), now = app.now();
@@ -150,18 +154,18 @@ export function bots(app) {
         if (!isOwner && !shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shopId);
       }
       const r = await ask(app, shop, row, text, lang);
-      await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(Only you see this: ${REASONS[r.reason]}${r.why ? `, ${r.why}` : ''}. A customer's question would now come to you.)` : ''), { keep: true });
+      await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(${T('Only you see this.')} ${plainWhy(r.reason, r.why) || `${T(REASONS[r.reason])}.`} ${T("A customer's question would now come to you.")})` : ''), { keep: true });
     },
 
     async ownerReply(shop, b, m, text) {
       const chat = String(m.chat.id), n = db.get('SELECT q.* FROM bot_notes n JOIN questions q ON q.id=n.question_id WHERE n.shop_id=? AND n.message_id=? AND q.shop_id=?', shop.id, m.reply_to_message.message_id, shop.id);
-      if (!n) { await say(b, chat, 'I can only pass on a reply to one of my question messages.'); return; }
-      if (!text) { await say(b, chat, 'Please reply with text. I can\'t pass on pictures or voice messages yet.'); return; }
-      if (n.status !== 'open') { await say(b, chat, 'That question was already answered or removed.'); return; }
+      if (!n) { await say(b, chat, T('I can only pass on a reply to one of my question messages.')); return; }
+      if (!text) { await say(b, chat, T('Please reply with text. I can\'t pass on pictures or voice messages yet.')); return; }
+      if (n.status !== 'open') { await say(b, chat, T('That question was already answered or removed.')); return; }
       const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), full = (typeof m.text === 'string' ? m.text : text).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
-      if (full.length > REPLY_MAX) { await say(b, chat, `That answer is ${full.length - REPLY_MAX} characters too long, so it was not sent. Please reply again with a shorter one. The most is 1,500.`); return; }
+      if (full.length > REPLY_MAX) { await say(b, chat, T`That answer is ${full.length - REPLY_MAX} characters too long, so it was not sent. Please reply again with a shorter one. The most is 1,500.`); return; }
       const { held } = replyToQuestion(app, shop, account, n, full, { topic: '', learn: false });
-      await say(b, chat, `Sent.${held ? ' Some emails did not go out, because today\'s limit is reached.' : ''}${n.reason === 'wrong' ? ' If the chat gave a wrong answer, please fix the fact too.' : ' Should I remember this answer for next time?'}`, n.reason === 'wrong' ? {} : { reply_markup: { inline_keyboard: [[{ text: 'Yes, save it as a fact', callback_data: `learn:${n.id}` }, { text: 'No', callback_data: 'no' }]] } });
+      await say(b, chat, [T('Sent.'), held && T("Some emails did not go out, because today's limit is reached."), n.reason === 'wrong' ? T('If the chat gave a wrong answer, please fix the fact too.') : T('Should I remember this answer for next time?')].filter(Boolean).join(' '), n.reason === 'wrong' ? {} : { reply_markup: { inline_keyboard: [[{ text: T('Yes, save it as a fact'), callback_data: `learn:${n.id}` }, { text: T('No'), callback_data: 'no' }]] } });
     },
 
     async pressed(shopId, q) {
@@ -171,18 +175,18 @@ export function bots(app) {
       app.telegram.call(tokenOf(b), 'answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
       if (b.owner_chat !== chat || isPaused(db, shop)) return;
       const id = /^learn:(\d{1,15})$/.exec(q.data || '')?.[1];
-      if (!id) { await done('Sent.'); return; }
+      if (!id) { await done(T('Sent.')); return; }
       const x = db.get("SELECT * FROM questions WHERE id=? AND shop_id=? AND status='answered'", Number(id), shopId);
-      if (!x) { await done('Sent. That question is no longer here, so nothing was saved.'); return; }
+      if (!x) { await done(T('Sent. That question is no longer here, so nothing was saved.')); return; }
       const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=?', shop.id), { id: 1e9, topic: x.body.slice(0, 120), body: x.reply }];
-      if (!(await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true))) { await done('Sent. The AI can\'t read more facts in one go, so it was not saved. Shorten or delete a few first.'); return; }
-      await done(self.learn(shop, x) || 'Sent, and saved as a fact. I can answer this next time.');
+      if (!(await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true))) { await done(T('Sent. The AI can\'t read more facts in one go, so it was not saved. Shorten or delete a few first.')); return; }
+      await done(self.learn(shop, x) || T('Sent, and saved as a fact. I can answer this next time.'));
     },
     // Saves an answered question as a fact. Returns the problem, or ''.
     learn(shop, x) {
       const p = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()), topic = x.body.slice(0, 120), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=?', shop.id);
       if (db.get('SELECT 1 FROM facts WHERE shop_id=? AND topic=? AND body=?', shop.id, topic, x.reply)) return '';
-      if (s.n + 1 > p.facts || s.c + topic.length + x.reply.length > p.factChars) return 'Sent. Your facts are full, so it was not saved. Shorten or delete a few first.';
+      if (s.n + 1 > p.facts || s.c + topic.length + x.reply.length > p.factChars) return T('Sent. Your facts are full, so it was not saved. Shorten or delete a few first.');
       addFact(db, shop, topic, x.reply, app.now());
       return '';
     },
@@ -191,12 +195,12 @@ export function bots(app) {
     notify(shopId, questionId) {
       const b = get(shopId);
       if (!b?.owner_chat || app.closing || !app.limiter.ok(`tg-note:${shopId}`, 40, HOUR)) return;
-      inOrder(`${shopId}:${b.owner_chat}`, async () => {
+      inOrder(`${shopId}:${b.owner_chat}`, () => withLang(langOf(shopId), async () => {
         const q = db.get("SELECT * FROM questions WHERE id=? AND status='open'", questionId);
         if (!q) return;
-        const sent = await say(b, b.owner_chat, `New question:\n\n${q.body}\n\n${REASONS[q.reason] || q.reason}.${q.wrong_answer ? ` The chat said: "${q.wrong_answer.slice(0, 600)}"` : ''}\n\nReply to this message to answer.`, { reply_markup: { force_reply: true, input_field_placeholder: 'Your answer' } });
+        const sent = await say(b, b.owner_chat, `${T('New question:')}\n\n${q.body}\n\n${T(REASONS[q.reason] || q.reason)}.${q.wrong_answer ? ` ${T`The chat said: "${q.wrong_answer.slice(0, 600)}"`}` : ''}\n\n${T('Reply to this message to answer.')}`, { reply_markup: { force_reply: true, input_field_placeholder: T('Your answer') } });
         if (sent && db.get('SELECT 1 FROM questions WHERE id=?', questionId) && get(shopId)) db.run('INSERT OR REPLACE INTO bot_notes(shop_id,message_id,question_id) VALUES(?,?,?)', shopId, sent.message_id, questionId);
-      });
+      }));
     },
     toCustomer(shopId, chat, text, lang, question = '') {
       db.run('INSERT INTO bot_out(shop_id,chat,text,question,next_at,created_at) VALUES(?,?,?,?,?,?)', shopId, chat, `${STRINGS[LANGS.includes(lang) ? lang : 'en'].reply}:\n${text}`, question, app.now(), app.now());
@@ -209,7 +213,7 @@ export function bots(app) {
         do {
           self.more = false;
           const shops = new Map();
-          for (const x of db.all('SELECT o.*, s.name shop_name, a.email FROM bot_out o JOIN shops s ON s.id=o.shop_id JOIN accounts a ON a.id=s.account_id WHERE o.next_at<=? ORDER BY o.id LIMIT 100', app.now())) shops.set(x.shop_id, [...(shops.get(x.shop_id) || []), x]);
+          for (const x of db.all('SELECT o.*, s.name shop_name, a.email, a.lang FROM bot_out o JOIN shops s ON s.id=o.shop_id JOIN accounts a ON a.id=s.account_id WHERE o.next_at<=? ORDER BY o.id LIMIT 100', app.now())) shops.set(x.shop_id, [...(shops.get(x.shop_id) || []), x]);
           await Promise.all([...shops.values()].map(async (rows) => { for (const x of rows) if (app.closing || !(await self.deliver(x))) return; }));
         } while (self.more && !app.closing);
       })().catch((e) => { if (!app.closed) app.log('bot_failed', { error: String(e.message || e).slice(0, 200) }); }).finally(() => { self.sending = null; working.delete(p); }));
@@ -217,20 +221,22 @@ export function bots(app) {
       return p;
     },
     // Returns false when Telegram has a problem, so the rest of this shop's messages wait too.
-    async deliver(x) {
+    deliver: (x) => withLang(x.lang, () => self.bring(x)),
+    async bring(x) {
       const b = get(x.shop_id);
-      let why = 'The bot is no longer connected.';
+      let why = T('The bot is no longer connected.'), maybe = false;
       if (b) try { await sendOne(b, x.chat, x.text); why = ''; } catch (e) {
         if (app.closed) return false;
         if (!(e instanceof TelegramError)) throw e;
         // Without a clear answer it may have arrived, so it is tried once more and not again and again. A blocked bot stays blocked.
         const wait = (e.temporary && (e.sure || x.attempts < 1)) || dead(e) ? WAITS[x.attempts] : 0;
         if (wait) { db.run('UPDATE bot_out SET attempts=attempts+1, next_at=? WHERE id=?', app.now() + Math.max(wait, e.retryAfter * 1000), x.id); return false; }
-        why = !e.sure ? 'Telegram did not say whether it arrived, so it may be there or not.' : e.code === 403 ? 'This person has blocked your bot, or deleted their Telegram.' : dead(e) ? 'The token of your bot no longer works. Connect the bot again on the Telegram page.' : e.temporary ? 'Telegram could not be reached for a day.' : 'Telegram does not let your bot write to this person. They may not have started the bot you use now.';
+        maybe = !e.sure;
+        why = maybe ? T('Telegram did not say whether it arrived, so it may be there or not.') : e.code === 403 ? T('This person has blocked your bot, or deleted their Telegram.') : dead(e) ? T('The token of your bot no longer works. Connect the bot again on the Telegram page.') : e.temporary ? T('Telegram could not be reached for a day.') : T('Telegram does not let your bot write to this person. They may not have started the bot you use now.');
       }
       if (app.closed) return false;
       db.run('DELETE FROM bot_out WHERE id=?', x.id);
-      if (why && x.kind === 'reply') app.mail({ to: x.email, subject: `${x.shop_name}: a reply may not have arrived`, body: `Your reply to a customer in Telegram ${why.startsWith('Telegram did not say') ? 'may not have arrived' : 'could not be delivered'}. ${why}\n\nThey asked:\n${x.question.slice(0, 300)}\n\nYour reply:\n${x.text.split('\n').slice(1).join('\n')}` });
+      if (why && x.kind === 'reply') app.mail({ to: x.email, subject: T`${x.shop_name}: a reply may not have arrived`, body: `${maybe ? T('Your reply to a customer in Telegram may not have arrived.') : T('Your reply to a customer in Telegram could not be delivered.')} ${why}\n\n${T('They asked:')}\n${x.question.slice(0, 300)}\n\n${T('Your reply:')}\n${x.text.split('\n').slice(1).join('\n')}` });
       return true;
     },
     // After the app moves to a new web address, each bot is pointed at it again.

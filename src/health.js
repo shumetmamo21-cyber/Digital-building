@@ -3,6 +3,8 @@
 // One word is seldom enough: "pregnancy tests", "how do I treat the stain" and "une enceinte bluetooth" are questions for a shop.
 //   alone  a sign by itself          ill   an illness, counted with a person who has it or with "for" and "against"
 //   med    a medicine, counted with taking or giving it          child  being pregnant, counted with eating, taking or being safe
+import { oneMark } from './digits.js';
+
 const words = (s) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${s})(?![\\p{L}\\p{M}])`, 'iu');
 const SIGNS = {
   en: {
@@ -50,7 +52,7 @@ const LETTERS = {
 };
 const LIST = [...Object.values(SIGNS).map((x) => [x, words]), ...Object.values(LETTERS).map((x) => [x, (s) => new RegExp(`(?:${s})`, 'u')])].map(([x, make]) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, make(v)])));
 export const aboutHealth = (q) => {
-  const s = q.normalize('NFC').replace(/[\u2019\u02bc\u2018]/g, "'");
+  const s = oneMark(q.normalize('NFC'));
   return LIST.some((x) => x.alone.test(s) || (x.ill.test(s) && x.own.test(s)) || (x.med.test(s) && x.take.test(s)) || (x.child.test(s) && x.safe.test(s)));
 };
 // Someone may be in danger. Then the first thing they read is where to find help, not that a shop will look at it later.
@@ -59,4 +61,4 @@ const DANGER = Object.entries({
   en: "suicid\\p{L}*|(?:kill|hurt|harm) myself|(?:want|going) to die|swallowed|overdose", es: 'suicid(?:io|arme)|sobredosis|matarme|quiero morir|se tragó', fr: 'surdosage|me suicider|me tuer|envie de mourir|a avalé', pt: 'suicíd\\p{L}*|me matar|quero morrer|engoliu',
   de: 'suizid\\p{L}*|überdosis|mich umbringen|ich will sterben|verschluckt', om: 'of ajjeesuu|liqimse\\p{L}*', am: 'ራሴን (?:ማጥፋት|ልግደል|መግደል|ላጠፋ)|መሞት እፈልጋለሁ', ar: 'انتحار|أنتحر|قتل نفسي|أريد أن أموت|ابتلع',
 }).map(([lang, s]) => [lang, ['am', 'ar'].includes(lang) ? new RegExp(s, 'u') : words(s)]);
-export const inDanger = (q) => (aboutHealth(q) && DANGER.find(([, re]) => re.test(q.normalize('NFC')))?.[0]) || '';
+export const inDanger = (q) => (aboutHealth(q) && DANGER.find(([, re]) => re.test(oneMark(q.normalize('NFC'))))?.[0]) || '';

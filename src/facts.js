@@ -1,4 +1,5 @@
 // Saving facts, and finding the ones that need the owner's eye: a time that is not clear, two that disagree, one that is out of date.
+import { oneMark } from './digits.js';
 import { choices, clearFact, keep, withClock } from './clear.js';
 import { dayNumber, readDate, readDates } from './calendar.js';
 import { even, readTimes } from './clock.js';
@@ -70,8 +71,8 @@ export function disagree(f, g, onlySure = false) {
   const topical = [...a.about].filter((w) => b.about.has(w)).length > 0 || norm(f.topic) === norm(g.topic);
   return topical && [[f, g], [g, f]].some(([x, y]) => opens(x) && shuts(y) && (day || (ALL_DAYS.test(x.body) && y.dayNames.size > 0 && !y.parts.said.d.size))) ? 'maybe' : '';
 }
-const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
-const NOW_ONLY = [[/\b(?:today|tonight|tomorrow)\b|ዛሬ|ነገ |har'a|harʼa|\bboru\b|\bhoy\b|aujourd'hui|\bhoje\b|\bheute\b|اليوم/iu, 2], [/\bthis (?:week|weekend)\b|በዚህ ሳምንት|torban kana|esta semana|cette semaine|diese woche|هذا الأسبوع/iu, 7], [/\bthis month\b|በዚህ ወር|ji'a kana|este mes|ce mois|este mês|diesen monat|هذا الشهر/iu, 31]];
+const norm = (s) => oneMark(s).toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+const NOW_ONLY = [[/\b(?:today|tonight|tomorrow)\b|ዛሬ|ነገ |har'a|\bboru\b|\bhoy\b|aujourd'hui|\bhoje\b|\bheute\b|اليوم/iu, 2], [/\bthis (?:week|weekend)\b|በዚህ ሳምንት|torban kana|esta semana|cette semaine|diese woche|هذا الأسبوع/iu, 7], [/\bthis month\b|በዚህ ወር|ji'a kana|este mes|ce mois|este mês|diesen monat|هذا الشهر/iu, 31]];
 
 // Reading a fact takes a moment, and this is asked before every answer. So each fact is read once, until it changes.
 const seenFacts = new WeakMap();
@@ -88,7 +89,7 @@ export function lookAt(db, shop, now) {
     const c = clearFact(f, shop), read = readOnce(f, c);
     if (c.open) out.unclear.push({ fact: f, choices: choices(f, shop) });
     const last = c.days.flatMap((d) => d || []).map((d) => dayNumber(readDate(d))), end = last.length ? Math.max(...last) : null, seen = Math.max(f.updated_at, f.checked_at || 0);
-    const age = (now - seen) / DAY, now1 = NOW_ONLY.find(([re, n]) => re.test(f.body) && age > n);
+    const age = (now - seen) / DAY, now1 = NOW_ONLY.find(([re, n]) => re.test(oneMark(f.body)) && age > n);
     if (end !== null && end < today && !((f.checked_at || 0) / DAY > end - 2440588 + 1)) out.old.push({ fact: f, why: 'date' }); else if (now1) out.old.push({ fact: f, why: 'words' });
     return { ...f, ...read };
   });

@@ -1,3 +1,4 @@
+import { N, T, pageLang } from './i18n.js';
 // Turns a shop's local date and time into an exact moment, and back, in any time zone.
 const cache = new Map();
 const fmt = (tz) => {
@@ -46,15 +47,29 @@ export function nextWeekly(slot, after, tz) {
   return null;
 }
 export const slotOf = (ms, tz) => { const p = localParts(ms, tz); return `${new Date(p.date + 'T00:00:00Z').getUTCDay()} ${p.time}`; };
-export const showTime = (ms, tz) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
-export const showDay = (ms, tz) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
+// Days and months in the language of the page. The calendar and the clock are the usual international ones, as in the fields for a day and a time.
+const NAMES = {
+  am: { days: 'እሑድ ሰኞ ማክሰኞ ረቡዕ ሐሙስ ዓርብ ቅዳሜ', months: 'ጃንዩወሪ ፌብሩወሪ ማርች ኤፕሪል ሜይ ጁን ጁላይ ኦገስት ሴፕቴምበር ኦክቶበር ኖቬምበር ዲሴምበር' },
+  om: { days: 'Dilbata Wiixata Kibxata Roobii Kamisa Jimaata Sanbata', months: 'Amajjii Guraandhala Bitootessa Ebla Caamsaa Waxabajjii Adoolessa Hagayya Fulbaana Onkoloolessa Sadaasa Muddee' },
+};
+const name = (l, what, i) => NAMES[l][what].split(' ')[i];
+const say = (ms, tz, how) => {
+  const l = pageLang(), p = localParts(ms, tz), d = new Date(`${p.date}T00:00:00Z`);
+  if (!NAMES[l]) return new Intl.DateTimeFormat('en-GB', { timeZone: tz, ...how }).format(ms);
+  const day = `${how.weekday ? `${name(l, 'days', d.getUTCDay())}${how.month ? ', ' : ''}` : ''}${how.month ? `${name(l, 'months', d.getUTCMonth())} ${d.getUTCDate()}` : ''}`;
+  return `${day}${how.year ? `, ${d.getUTCFullYear()}` : ''}${how.hour ? `, ${p.time}` : ''}`;
+};
+export const showTime = (ms, tz) => say(ms, tz, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const showDay = (ms, tz) => say(ms, tz, { day: 'numeric', month: 'short', year: 'numeric' });
+// The same for a date such as 2026-12-23.
+export const shortDay = (date) => say(Date.parse(`${date}T00:00:00Z`), 'UTC', { day: 'numeric', month: 'short' });
+export const shortWeekday = (date) => say(Date.parse(`${date}T00:00:00Z`), 'UTC', { weekday: 'short' });
 export function ago(ms, now) {
-  const m = Math.max(0, Math.round((now - ms) / 60000));
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
-  const h = Math.round(m / 60);
-  if (h < 48) return `${h} hour${h === 1 ? '' : 's'} ago`;
-  return `${Math.round(h / 24)} days ago`;
+  const m = Math.max(0, Math.round((now - ms) / 60000)), h = Math.round(m / 60);
+  if (m < 1) return T('just now');
+  if (m < 60) return N(m, '{1} minute ago', '{1} minutes ago');
+  if (h < 48) return N(h, '{1} hour ago', '{1} hours ago');
+  return N(Math.round(h / 24), '{1} day ago', '{1} days ago');
 }
 // ISO week label in the shop's own time zone, such as 2026-W52.
 export function weekKey(ms, tz) {

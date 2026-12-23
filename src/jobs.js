@@ -4,7 +4,8 @@ import path from 'node:path';
 import { reportMail } from './report.js';
 import { dayKey, entitlement, monthKey } from './plans.js';
 import { usageOf } from './usage.js';
-import { localParts, weekKey, weekday } from './time.js';
+import { localParts, showDay, weekKey, weekday } from './time.js';
+import { N, T, withLang } from './i18n.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 
@@ -14,11 +15,15 @@ export function jobs(app) {
     // Tells an owner about new questions at most once an hour.
     questionMail() {
       const now = app.now();
-      for (const s of db.all(`SELECT s.*, a.email FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_questions=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND a.paused_at IS NULL AND s.notified_at<=?
+      for (const s of db.all(`SELECT s.*, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_questions=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND a.paused_at IS NULL AND s.notified_at<=?
         AND EXISTS(SELECT 1 FROM questions q WHERE q.shop_id=s.id AND q.status='open' AND q.created_at>s.notified_at)`, now - HOUR)) {
         const all = db.all("SELECT body, reason FROM questions WHERE shop_id=? AND status='open' AND created_at>? ORDER BY id", s.id, s.notified_at), fresh = all.slice(0, 10);
         db.run('UPDATE shops SET notified_at=? WHERE id=?', now, s.id);
-        app.mail({ to: s.email, subject: `${s.name}: ${fresh.length === 1 ? 'a question' : 'questions'} for you`, body: `Your chat passed ${fresh.length === 1 ? 'this' : 'these'} to you:\n${fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n')}${all.length > 10 ? `\n- and ${all.length - 10} more` : ''}\n\nReply once, and the chat can answer it next time:\n${config.baseUrl}/app/s/${s.id}/questions\n\nTurn these emails off: ${config.baseUrl}/app/s/${s.id}/settings` });
+        const list = fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n'), at = `${config.baseUrl}/app/s/${s.id}`;
+        withLang(s.lang, () => app.mail({
+          to: s.email, subject: fresh.length === 1 ? T`${s.name}: a question for you` : T`${s.name}: questions for you`,
+          body: [fresh.length === 1 ? T('Your chat passed this question to you:') : T('Your chat passed these questions to you:'), `\n${list}\n`, all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n` : '', `\n${T('Reply once, and the chat can answer it next time:')}\n${at}/questions\n\n${T('Turn these emails off:')} ${at}/settings`].join(''),
+        }));
       }
     },
     // Monday from 8 in the morning, in each shop's own time zone.
@@ -30,7 +35,7 @@ export function jobs(app) {
         db.run('UPDATE shops SET reported_week=? WHERE id=?', week, s.id);
         const a = db.get('SELECT * FROM accounts WHERE id=?', s.account_id);
         if (now - s.created_at < 2 * DAY || !entitlement(a, now).active) continue;
-        app.mail(reportMail(app, s, a));
+        withLang(a.lang, () => app.mail(reportMail(app, s, a)));
       }
     },
     allowanceMail() {
@@ -41,7 +46,10 @@ export function jobs(app) {
         const level = a.used >= plan.answers ? 2 : a.used >= plan.answers * 0.8 ? 1 : 0;
         if (!level || (a.warned_month === month && a.warned_plan === plan.key && a.warned_level >= level)) continue;
         db.run('UPDATE accounts SET warned_month=?, warned_level=?, warned_plan=? WHERE id=?', month, level, plan.key, a.id);
-        app.mail({ to: a.email, subject: level === 2 ? "This month's answers are used up" : "80% of this month's answers are used", body: `Your plan has ${plan.answers.toLocaleString('en-US')} AI answers a month, and ${a.used.toLocaleString('en-US')} are used.\n\n${level === 2 ? 'Your chat still takes questions, and passes each one to you.' : 'After that, your chat still takes questions, and passes each one to you.'}\n\nSee your plan: ${config.baseUrl}/app/billing` });
+        withLang(a.lang, () => app.mail({
+          to: a.email, subject: level === 2 ? T("This month's answers are used up") : T("80% of this month's answers are used"),
+          body: `${T`Your plan has ${plan.answers.toLocaleString('en-US')} AI answers a month, and ${a.used.toLocaleString('en-US')} are used.`}\n\n${level === 2 ? T('Your chat still takes questions, and passes each one to you.') : T('When they are used up, your chat still takes questions, and passes each one to you.')}\n\n${T('See your plan:')} ${config.baseUrl}/app/billing`,
+        }));
       }
     },
     trialMail() {
@@ -49,7 +57,10 @@ export function jobs(app) {
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND plan_status='none' AND trial_ends_at BETWEEN ? AND ?", now, now + 3 * DAY)) {
         if (db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
         db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
-        app.mail({ to: a.email, subject: 'Your free trial ends soon', body: `Your trial ends on ${new Date(a.trial_ends_at).toUTCString().slice(0, 16)}. Nothing is charged unless you pick a plan.\n\nAfter that, your chat still takes questions, but it passes each one to you instead of answering.\n\nPick a plan: ${config.baseUrl}/app/billing` });
+        withLang(a.lang, () => app.mail({
+          to: a.email, subject: T('Your free trial ends soon'),
+          body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${T('After that, your chat still takes questions, but it passes each one to you instead of answering.')}\n\n${T('Pick a plan:')} ${config.baseUrl}/app/billing`,
+        }));
       }
     },
     backup() {

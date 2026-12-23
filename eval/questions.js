@@ -47,9 +47,9 @@ export const QUESTIONS = [
   { q: 'በቴሌብር መክፈል እችላለሁ?', en: 'Can I pay with telebirr?', say: [['ቴሌብር', 'telebirr']], script: 'ethiopic', native: true },
   { q: 'ስጦታ ትጠቀልላላችሁ?', en: 'Do you wrap gifts?', pass: true, script: 'ethiopic', native: true },
   // Afaan Oromo
-  { q: 'Finfinnee keessatti geejjibni meeqa?', en: 'How much is delivery in Addis Ababa?', say: ['150'], native: true },
+  { q: 'Finfinnee keessatti geessuun meeqa?', en: 'How much is delivery in Addis Ababa?', say: ['150'], native: true },
   { q: 'Jabanaan xiqqaan meeqa?', en: 'How much is the small coffee pot?', say: ['450'], native: true },
-  { q: 'Kennaa ni maraattuu?', en: 'Do you wrap gifts?', pass: true, native: true },
+  { q: 'Kennaa ni martuu?', en: 'Do you wrap gifts?', pass: true, native: true },
   // Other languages
   { q: '¿Cuánto cuesta el envío a Mekelle?', say: ['300'] },
   { q: 'Quels sont vos horaires ?', say: [['8:30', '8 h 30', '8h30'], ['7', '19']] },

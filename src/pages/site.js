@@ -6,12 +6,13 @@ import { icon, menu } from './parts.js';
 import { passwordProblem, validEmail } from '../auth.js';
 import { GUIDES } from './guides.js';
 import { privacy, terms } from './legal.js';
+import { N, T, UI, isUi, lang } from '../i18n.js';
 
 const n = (x) => x.toLocaleString('en-US');
 const planCards = (which, button, { now = '' } = {}) => (!which.length ? html`<p>No plan can be bought right now. Please come back soon.</p>` : html`<div class="plans${which.length < 3 ? ' few' : ''}">${which.map((k) => {
   const p = PLANS[k], line = (text) => html`<li>${icon('check')}${text}</li>`;
-  return html`<section class="plan${now === k ? ' on' : ''}"><h3>${p.name}</h3><p class="price">$${p.price} <small>a month</small></p><ul>
-${line(`${n(p.answers)} AI answers a month`)}${line(`${p.shops === 1 ? '1 shop, with' : `${p.shops} shops, each with`} a website chat and a Telegram bot`)}${line(`Up to ${n(p.facts)} facts for each shop`)}${line(`${n(p.posts)} posts a month`)}${line(`${p.channels} post channels for each shop`)}${p.hideBadge && line('Hide our name in the chat box')}</ul>${button(k)}</section>`;
+  return html`<section class="plan${now === k ? ' on' : ''}"><h3>${T(p.name)}</h3><p class="price">$${p.price} <small>a month</small></p><ul>
+${line(T`${n(p.answers)} AI answers a month`)}${line(N(p.shops, '{1} shop, with a website chat and a Telegram bot', '{1} shops, each with a website chat and a Telegram bot'))}${line(T`Up to ${n(p.facts)} facts for each shop`)}${line(T`${n(p.posts)} posts a month`)}${line(T`${p.channels} post channels for each shop`)}${p.hideBadge && line(T('Hide our name in the chat box'))}</ul>${button(k)}</section>`;
 })}</div>`);
 export { planCards };
 
@@ -24,7 +25,7 @@ export function siteRoutes(app, router) {
   const send = (ctx, o, status) => page(sitePage(app, ctx, o), status);
 
   router.get('/', (ctx) => send(ctx, {
-    description: 'A chat box for your website that answers customers from your own facts, on your website and in Telegram, passes on what it does not know, and helps you plan your posts.',
+    description: T('A chat box for your website that answers customers from your own facts, on your website and in Telegram, passes on what it does not know, and helps you plan your posts.'),
     body: html`<div class="hero"><div class="wrap"><div class="copy"><h1>Your shop answers customers, <em>even while you sleep</em></h1>
 <p class="lead">Write down what customers keep asking. The chat answers from your facts, in their language. What it doesn't know comes to you.</p>
 <div class="row"><a class="btn go big" href="/signup">Start free</a></div><p class="fine">${TRIAL_DAYS} days free. No card needed.</p></div>
@@ -40,27 +41,27 @@ export function siteRoutes(app, router) {
 <li><span class="tile">${icon('clock')}</span><b>It reads Ethiopian time</b><p>And the Ethiopian calendar, beside the usual ones. When a time could mean two things, it asks you first.</p></li>
 <li><span class="tile">${icon('questions')}</span><b>Customers can say it's wrong</b><p>You see the answer and fix the fact.</p></li>
 <li><span class="tile">${icon('warn')}</span><b>It can still make mistakes</b><p>No AI is always right. The chat tells customers so.</p></li></ul></div></section>
-<section class="band tint"><div class="wrap split"><div><p class="kicker">Questions for you</p><h2>What it doesn't know comes to you</h2><ul class="lines"><li><b>Answer with one reply</b>In the app, or in your own Telegram. The customer gets your words.</li><li><b>One press saves it</b>Your reply becomes a fact, and the chat knows it next time.</li><li><b>Your customers are on Telegram?</b>Connect a bot of your own in a few minutes. It gives the same checked answers.</li></ul></div><div>${shot('phone', 'questions', 'The page with questions for the owner on a phone: a customer asked something, with a box to reply')}<p class="soft small example">An example shop, with example questions.</p></div></div></section>
-<section class="band"><div class="wrap split"><div><p class="kicker">Posts</p><h2>Turn a common question into a post</h2><ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div><div>${shot('pic', 'posts', 'The page with planned posts: a week with its days, and posts with their time and where they go')}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
+<section class="band tint"><div class="wrap split"><div><p class="kicker">Questions for you</p><h2>What it doesn't know comes to you</h2><ul class="lines"><li><b>Answer with one reply</b>In the app, or in your own Telegram. The customer gets your words.</li><li><b>One press saves it</b>Your reply becomes a fact, and the chat knows it next time.</li><li><b>Your customers are on Telegram?</b>Connect a bot of your own in a few minutes. It gives the same checked answers.</li></ul></div><div>${shot('phone', 'questions', T('The page with questions for the owner on a phone: a customer asked something, with a box to reply'))}<p class="soft small example">An example shop, with example questions.</p></div></div></section>
+<section class="band"><div class="wrap split"><div><p class="kicker">Posts</p><h2>Turn a common question into a post</h2><ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div><div>${shot('pic', 'posts', T('The page with planned posts: a week with its days, and posts with their time and where they go'))}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
 <section class="band tint"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="/signup">Start free</a>`)}</div></section>
 <section class="band last"><div class="wrap"><h2>Your next customer may ask tonight</h2><p>Start with seven questions about your shop.</p><a class="btn big" href="/signup">Start free</a></div></section>
 <script src="/widget.js" data-shop="${app.demoKey}" data-inline="demo-chat" async></script>`,
   }));
 
   router.get('/pricing', (ctx) => send(ctx, {
-    title: 'Prices', description: `Plans from $${Math.min(...(app.sale.list().length ? app.sale.list() : ['starter']).map((k) => PLANS[k].price))} a month, with a free trial.`,
-    body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p><h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? 'See my plan' : 'Start free'}</a>`)}
+    title: T('Prices'), description: T`Plans from $${Math.min(...(app.sale.list().length ? app.sale.list() : ['starter']).map((k) => PLANS[k].price))} a month, with a free trial.`,
+    body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p><h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? T('See my plan') : T('Start free')}</a>`)}
 <div class="split top-in"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, there is also a limit for one day: a fifth of the month's answers, or ${PLANS.trial.day} answers during the trial. It is for your whole account, also when you have several shops.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
   }));
 
-  router.get('/guides', (ctx) => send(ctx, { title: 'Guides', body: html`<div class="wrap prose"><h1>Guides</h1><p class="lead">Short, and written for people who run a shop.</p>${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}</div>` }));
+  router.get('/guides', (ctx) => send(ctx, { title: T('Guides'), body: html`<div class="wrap prose"><h1>Guides</h1><p class="lead">Short, and written for people who run a shop.</p>${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}</div>` }));
   router.get('/guides/:name', (ctx) => {
     const g = Object.hasOwn(GUIDES, ctx.params.name) && GUIDES[ctx.params.name];
     if (!g) throw new HttpError(404, 'There is no guide at this address.');
-    return send(ctx, { title: g.title, description: g.about, body: html`<div class="wrap prose"><p><a href="/guides">All guides</a></p><h1>${g.title}</h1>${g.body(app)}</div>` });
+    return send(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All guides</a></p><h1>${T(g.title)}</h1>${g.body(app)}</div>` });
   });
-  router.get('/privacy', (ctx) => send(ctx, { title: 'Privacy', index: false, body: privacy(app) }));
-  router.get('/terms', (ctx) => send(ctx, { title: 'Terms', index: false, body: terms(app) }));
+  router.get('/privacy', (ctx) => send(ctx, { title: T('Privacy'), index: false, body: privacy(app) }));
+  router.get('/terms', (ctx) => send(ctx, { title: T('Terms'), index: false, body: terms(app) }));
 
   // A page that is only the chat, for shops without a website.
   router.get('/c/:key', (ctx) => {
@@ -69,8 +70,28 @@ export function siteRoutes(app, router) {
     return page(soloPage(app, { title: shop.name, look: shop.look, body: html`<main id="solo-chat"><noscript><p>This chat needs JavaScript.</p></noscript></main><script src="/widget.js" data-shop="${shop.key}" data-inline="solo-chat" data-lang="${String(ctx.req.headers['accept-language'] || 'en').split(/[,;]/)[0].slice(0, 12)}" async></script>` }));
   });
 
+  // ---- The language of the pages
+  const local = (ctx, to) => { try { const u = new URL(to, ctx.base); if (u.origin === new URL(ctx.base).origin && !/^\/(?:language|wording)$/.test(u.pathname) && router.match('GET', u.pathname)) return u.pathname + u.search; } catch { /* no page of ours */ } return ctx.account ? '/app' : '/'; };
+  router.post('/language', async (ctx) => {
+    const f = await ctx.form(), l = f.get('lang'), to = local(ctx, String(f.get('back') || '').slice(0, 400));
+    if (!isUi(l)) return redirect(to);
+    if (ctx.account) app.db.run('UPDATE accounts SET lang=? WHERE id=?', l, ctx.account.id);
+    return redirect(to, { 'set-cookie': `lang=${l}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${config.baseUrl.startsWith('https') ? '; Secure' : ''}` });
+  });
+  // Readers can send better words for a translation. They go to the app's owner, on Admin.
+  const wordingPage = (ctx, at, v = {}, error = '', status) => send(ctx, sheet('A better wording', html`${note('bad', error)}<p>Thank you for helping. Your words go to the person who runs ${config.appName}, and nothing says who sent them.</p><form method="post" action="/wording"><input type="hidden" name="at" value="${at}"><div class="field"><label for="wrong">The words that are not right</label><textarea id="wrong" name="wrong" rows="2" required maxlength="500">${v.wrong || ''}</textarea></div><div class="field"><label for="better">Better words</label><textarea id="better" name="better" rows="2" required maxlength="500">${v.better || ''}</textarea></div><div class="row"><button class="go">Send</button><a class="btn plain" href="${local(ctx, at)}">Back</a></div></form>`), status);
+  router.get('/wording', (ctx) => wordingPage(ctx, String(ctx.query.get('at') || '/').slice(0, 200)));
+  router.post('/wording', async (ctx) => {
+    slow(ctx, 'wording', 20);
+    const f = await ctx.form(), say = (k, max) => String(f.get(k) || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max), at = say('at', 200), v = { wrong: say('wrong', 500), better: say('better', 500) };
+    if (!v.wrong || !v.better) return wordingPage(ctx, at, v, T('Please fill in both fields.'), 422);
+    // The page is kept without its numbers, so that it doesn't tell whose shop it was.
+    if (app.db.get('SELECT count(*) n FROM wordings').n < 2000) app.db.run('INSERT INTO wordings(lang,page,wrong,better,at) VALUES(?,?,?,?,?)', lang(), at.replace(/\/\d+/g, '/…').replace(/[?#].*/, ''), v.wrong, v.better, app.now());
+    return send(ctx, sheet('Thank you', html`<p>Your words are on their way.</p><p><a class="btn" href="${local(ctx, at)}">Back</a></p>`));
+  });
+
   // Accounts
-  const sheet = (title, body) => ({ title, index: false, script: true, body: html`<div class="sheet"><h1>${title}</h1><div class="card">${body}</div></div>` });
+  const sheet = (title, body) => ({ title, index: false, script: true, body: html`<div class="sheet"><h1>${T(title)}</h1><div class="card">${body}</div></div>` });
   const HOUR = 3600000;
   const slow = (ctx, what, max, ms = HOUR, extra = '') => { if (!limiter.ok(`${what}:${ctx.ip}:${extra}`, max, ms)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.'); };
   const emailOf = (f) => String(f.get('email') || '').trim().toLowerCase();
@@ -78,13 +99,13 @@ export function siteRoutes(app, router) {
   const signupForm = (ctx, { email = '', error = '', invite = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"></div>
 <div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div>
 <label class="check"><input type="checkbox" name="agree" value="yes" required><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
-<button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? 'This private link was already used, or it has ended. Ask for a new one.' : 'New accounts are not open right now. Please come back soon.'}</p>`), status);
+<button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? T('This private link was already used, or it has ended. Ask for a new one.') : T('New accounts are not open right now. Please come back soon.')}</p>`), status);
   router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100) })));
   router.post('/signup', async (ctx) => {
     slow(ctx, 'signup', 10);
     const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '', token = String(f.get('invite') || '').slice(0, 100), open = app.setup.canSignUp(), invite = open ? null : app.testers.find(token);
     if (!open && !invite) throw new HttpError(403, token ? 'This private link was already used, or it has ended. Ask for a new one.' : 'New accounts are not open right now.');
-    const error = !validEmail(email) ? 'Please check the email address.' : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? 'Please tick the box to agree to the terms.' : '');
+    const error = !validEmail(email) ? T('Please check the email address.') : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? T('Please tick the box to agree to the terms.') : '');
     if (error) return signupForm(ctx, { email, error, invite: open ? '' : token }, 422);
     slow(ctx, 'signup-to', 4, HOUR, email);
     await auth.signUp(email, password, invite);
@@ -97,7 +118,7 @@ export function siteRoutes(app, router) {
     slow(ctx, 'confirm', 20);
     const f = await ctx.form(), token = f.get('token') || '';
     const session = await auth.confirm(token, f.get('password') || '');
-    if (!session) return confirmForm(ctx, token, 'That is not the password you chose when you signed up.', 422);
+    if (!session) return confirmForm(ctx, token, T('That is not the password you chose when you signed up.'), 422);
     return redirect('/app?ok=welcome', { 'set-cookie': auth.cookie(session) });
   });
 
@@ -111,8 +132,8 @@ export function siteRoutes(app, router) {
     if (!limiter.ok(`login-to:${email}`, 10, HOUR / 4)) throw new HttpError(429, 'Too many tries for this address. Please wait 15 minutes, or reset your password.');
     const r = await auth.signIn(email, f.get('password'));
     if (r.second) return codeForm(ctx, { token: r.second, next });
-    if (r.unconfirmed) return loginForm(ctx, { email, next, error: 'Please confirm your email address first. We just sent you a new link.' }, 403);
-    if (!r.ok) return loginForm(ctx, { email, next, error: 'That email address and password do not match.' }, 401);
+    if (r.unconfirmed) return loginForm(ctx, { email, next, error: T('Please confirm your email address first. We just sent you a new link.') }, 403);
+    if (!r.ok) return loginForm(ctx, { email, next, error: T('That email address and password do not match.') }, 401);
     return redirect(next || '/app', { 'set-cookie': auth.cookie(r.token) });
   });
   const codeForm = (ctx, { token, next = '', error = '', good = '' }, status) => send(ctx, sheet('One more step', html`${note('bad', error)}${note('good', good)}<form method="post" action="/login/code"><input type="hidden" name="token" value="${token}">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="code">Code from your authenticator app <span class="hint">Or one of your recovery codes</span></label><input id="code" name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20"></div><button class="go">Sign in</button></form><details><summary class="small">I lost my phone and my recovery codes</summary><p class="small">Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then sign in, turn two-step sign-in on again, and remove that setting.</p></details>`), status);
@@ -120,7 +141,7 @@ export function siteRoutes(app, router) {
     const f = await ctx.form(), token = f.get('token') || '', next = nextOf(f.get('next'));
     slow(ctx, 'login', 30, HOUR / 4);
     const session = await auth.secondStep(token, f.get('code'));
-    return session ? redirect(next || '/app', { 'set-cookie': auth.cookie(session) }) : codeForm(ctx, { token, next, error: 'That code is not right, or it was used already. Wait for the next one.' }, 401);
+    return session ? redirect(next || '/app', { 'set-cookie': auth.cookie(session) }) : codeForm(ctx, { token, next, error: T('That code is not right, or it was used already. Wait for the next one.') }, 401);
   });
   router.get('/forgot', (ctx) => send(ctx, sheet('Reset your password', html`<form method="post" action="/forgot"><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="username" required></div><button class="go">Email me a link</button></form>`)));
   router.post('/forgot', async (ctx) => {
@@ -141,7 +162,7 @@ export function siteRoutes(app, router) {
     const error = passwordProblem(password);
     if (error) return resetForm(ctx, token, error, 422);
     const r = await auth.reset(token, password);
-    return r.second ? codeForm(ctx, { token: r.second, good: 'Your password is changed.' }) : redirect('/app?ok=password', { 'set-cookie': auth.cookie(r.token) });
+    return r.second ? codeForm(ctx, { token: r.second, good: T('Your password is changed.') }) : redirect('/app?ok=password', { 'set-cookie': auth.cookie(r.token) });
   });
   router.post('/logout', async (ctx) => {
     ctx.need();

@@ -1,4 +1,5 @@
 // More pages for the app's owner: alerts, one account and pausing it, news to everyone, two-step sign-in, and copies away from the server.
+import { pausedMail, resumedMail } from '../notices.js';
 import qrcode from 'qrcode-generator';
 import { html, raw } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
@@ -91,7 +92,7 @@ ${config.adminEmails.includes(a.email) ? html`<p>This is an admin, so it can't b
     if (reason.length < 10) return accountPage(ctx, a, 'Please write a reason that the customer can understand.', 422);
     if (!a.paused_at) {
       db.run('UPDATE accounts SET paused_at=?, paused_reason=?, resumed_at=NULL WHERE id=?', app.now(), reason, a.id);
-      app.mail({ to: a.email, subject: `Your ${config.appName} account is paused`, replyTo: config.supportEmail || null, body: `Your account is paused. The reason:\n${reason}\n\nYour chat now tells customers that it is closed, and your planned posts wait. You can still sign in, download your data, cancel your plan and delete your account:\n${config.baseUrl}/app\n\nQuestions? ${config.supportEmail ? `Write to ${config.supportEmail}` : 'Answer this email'}.` });
+      pausedMail(app, a, reason);
     }
     return redirect(`/admin/account/${a.id}?ok=paused`);
   });
@@ -99,7 +100,7 @@ ${config.adminEmails.includes(a.email) ? html`<p>This is an admin, so it can't b
     const a = one(ctx); await ctx.form();
     if (a.paused_at) {
       db.run('UPDATE accounts SET paused_at=NULL, paused_reason=NULL, resumed_at=? WHERE id=?', app.now(), a.id);
-      app.mail({ to: a.email, subject: `Your ${config.appName} account works again`, body: `The pause is over. Your chat answers customers again.\n\nPosts that were planned for the last six hours still go out. Older ones were held back, and you can post them by hand:\n${config.baseUrl}/app` });
+      resumedMail(app, a);
     }
     return redirect(`/admin/account/${a.id}?ok=resumed`);
   });

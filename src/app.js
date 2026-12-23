@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { HttpError, Router, cookies, page, readBody, redirect, serve } from './http.js';
 import { html } from './html.js';
+import { T, pickUi, setLang } from './i18n.js';
 import { Limiter } from './limits.js';
 import { createAi } from './ai/index.js';
 import { auth } from './auth.js';
@@ -90,7 +91,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
   // Lets people keep the app on their phone's home screen.
   router.get('/app.webmanifest', () => ({ status: 200, headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=3600' }, body: JSON.stringify({ name: config.appName, short_name: config.appName.slice(0, 12), start_url: '/app', scope: '/', display: 'standalone', background_color: '#f7f4ee', theme_color: '#f7f4ee', icons: [...[192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })), { src: '/icon-mask-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }) }));
-  router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/guides', ...Object.keys(GUIDES).map((k) => `/guides/${k}`)].map((p) => `<url><loc>${config.baseUrl}${p}</loc></url>`).join('')}</urlset>` }));
+  router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/guides', ...Object.keys(GUIDES).map((k) => `/guides/${k}`)].flatMap((p) => ['', '?lang=am', '?lang=om'].map((l) => `<url><loc>${config.baseUrl}${p}${l}</loc></url>`)).join('')}</urlset>` }));
   router.post('/webhooks/polar', async (ctx) => {
     app.billing.receive(await readBody(ctx.req, 1e6), ctx.req.headers);
     return { status: 202, headers: {}, body: '' };
@@ -131,6 +132,9 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     // Pages travel packed. The token looks different on each page, so its length after packing tells nobody what it is.
     const mark = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
     ctx.csrf = mark && masked(mark);
+    // Admin and setup are for the app's owner, and stay in English.
+    ctx.lang = pickUi({ asked: method === 'GET' && ctx.query.get('lang'), account: ctx.account?.lang, cookie: cookies(req).lang, browser: req.headers['accept-language'] });
+    setLang(/^\/(?:admin|setup)(?:\/|$)/.test(p) ? 'en' : ctx.lang);
     ctx.isAdmin = !!ctx.account && config.adminEmails.includes(ctx.account.email);
     ctx.need = () => {
       if (!ctx.account) throw method === 'GET' ? new SignIn() : new HttpError(401, 'Please sign in again.');
@@ -146,18 +150,18 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       if (!/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'That form could not be read.');
       const f = new URLSearchParams((await readBody(req, 400000)).toString('utf8'));
       // These pages also work for people who are not signed in, so they carry no code. The check above still holds.
-      if (ctx.account && !['/login', '/login/code', '/setup/outside', '/signup', '/confirm', '/forgot', '/reset'].includes(p)) ctx.checkCsrf(f.get('_csrf'));
+      if (ctx.account && !['/login', '/login/code', '/setup/outside', '/signup', '/confirm', '/forgot', '/reset', '/language', '/wording'].includes(p)) ctx.checkCsrf(f.get('_csrf'));
       return f;
     };
     // A paused account can still look, download, cancel and delete. It can change nothing else.
-    if (method === 'POST' && ctx.account?.paused_at && p.startsWith('/app/') && !/^\/app\/(?:account\/(?:password|delete)|billing\/portal|s\/\d+\/(?:delete|telegram\/stop))$/.test(p)) throw new HttpError(403, `Your account is paused, so this is not possible right now. The reason: ${ctx.account.paused_reason}`);
+    if (method === 'POST' && ctx.account?.paused_at && p.startsWith('/app/') && !/^\/app\/(?:account\/(?:password|delete)|billing\/portal|s\/\d+\/(?:delete|telegram\/stop))$/.test(p)) throw new HttpError(403, T`Your account is paused, so this is not possible right now. The reason: ${ctx.account.paused_reason}`);
     // Until the owner has set the app up, every page leads to the setup page.
     if (method === 'GET' && p !== '/setup' && !p.startsWith('/c/') && app.setup.first()) return redirect('/setup');
     return null;
   };
   class SignIn extends HttpError { constructor() { super(303, 'Sign in'); } }
   // After signing in, people land on the page they wanted, such as the post in an email.
-  const errorPage = (status, message, ctx) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? 'Not found' : 'Something is wrong', index: false, body: html`<div class="lost"><div class="hem"></div><h1>${status === 404 ? 'Not found' : status === 429 ? 'Please wait' : status >= 500 ? 'Something went wrong' : "That didn't work"}</h1><p class="lead">${message}</p><p><a class="btn go" href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? 'Back to my shop' : 'Go to the front page'}</a></p></div>` }), status));
+  const errorPage = (status, message, ctx) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? T('Not found') : T('Something is wrong'), index: false, body: html`<div class="lost"><div class="hem"></div><h1>${status === 404 ? T('Not found') : status === 429 ? T('Please wait') : status >= 500 ? T('Something went wrong') : T("That didn't work")}</h1><p class="lead">${T(message)}</p><p><a class="btn go" href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? T('Back to my shop') : T('Go to the front page')}</a></p></div>` }), status));
 
   app.server = serve({ config, router, before, errorPage, log: app.log });
   app.close = async () => {

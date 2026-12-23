@@ -2,26 +2,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { decrypt, randomToken } from './crypto.js';
-import { TelegramError } from './telegram.js';
+import { TelegramError, whatWentWrong } from './telegram.js';
 import { take, giveBack } from './usage.js';
 import { nextWeekly, slotOf } from './time.js';
 import { entitlement } from './plans.js';
+import { T, later, withLang } from './i18n.js';
 
 export const TEXT_MAX = 4096, CAPTION_MAX = 1024;
 export const LATE = 6 * 3600000;
 // Telegram counts a character outside the basic plane, such as most emoji, as two.
 export const lengthOf = (s) => s.length;
-export const NETWORKS = {
+export const NETWORKS = later({
   facebook: { name: 'Facebook', why: 'Facebook has to review an app before it may post for other people.' },
   instagram: { name: 'Instagram', why: 'Instagram needs the same review as Facebook, and a business account.' },
   linkedin: { name: 'LinkedIn', why: 'LinkedIn has to approve an app before it may post to company pages.' },
   tiktok: { name: 'TikTok', why: 'TikTok has to audit an app before its posts can be public.' },
   x: { name: 'X', why: 'X charges for each post an app makes.' },
   whatsapp: { name: 'WhatsApp', why: 'WhatsApp has no official way to post to a status or channel for you.' },
-};
-export const STATUS = {
+});
+export const STATUS = later({
   draft: 'Draft', planned: 'Planned', sending: 'Sending', mailing: 'Emailing the reminder', sent: 'Posted', reminded: 'Reminder emailed', mixed: 'Posted, and reminder emailed', partly: 'Partly posted', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed',
-};
+});
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 export function photoType(buf) {
   if (buf.length > 12 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
@@ -59,7 +60,11 @@ export function planner(app) {
     if (status !== 'planned') again(postId);
     return status;
   };
-  const tell = (to, t, status, error) => app.mail({ to, subject: `${t.shop_name}: a post needs you`, body: `Your post to ${t.title} ${status === 'unsure' ? 'may or may not have gone out' : 'did not go out'}.\n\n${error}\n\nThe post:\n${t.body.slice(0, 300)}\n\nOpen it: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}` });
+  // What went wrong is kept in English and put into the owner's language when it is shown.
+  const tell = (a, t, status, error) => withLang(a.lang, () => app.mail({
+    to: a.email, subject: T`${t.shop_name}: a post needs you`,
+    body: `${status === 'unsure' ? T`Your post to ${t.title} may or may not have gone out.` : T`Your post to ${t.title} did not go out.`}\n\n${whatWentWrong(error)}\n\n${T('The post:')}\n${t.body.slice(0, 300)}\n\n${T('Open it:')} ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}`,
+  }));
   const self = {
     photoBytes(shopId) {
       const d = dir(shopId);
@@ -94,14 +99,14 @@ export function planner(app) {
 
     problems({ text, photo, channels, due }) {
       const out = [];
-      if (!text && !photo) out.push('Write some text or add a photo.');
+      if (!text && !photo) out.push(T('Write some text or add a photo.'));
       const max = photo ? CAPTION_MAX : TEXT_MAX;
-      if (lengthOf(text) > max) out.push(`The text is ${lengthOf(text) - max} characters too long. ${photo ? 'With a photo, Telegram allows 1,024' : 'Telegram allows 4,096'}.`);
+      if (lengthOf(text) > max) out.push(photo ? T`The text is ${lengthOf(text) - max} characters too long. With a photo, Telegram allows 1,024.` : T`The text is ${lengthOf(text) - max} characters too long. Telegram allows 4,096.`);
       if (due !== undefined) {
-        if (due === null) out.push('That day or time does not exist. Please pick another.');
-        else if (due < app.now() - 60000) out.push('That time has passed. Pick a later one.');
-        else if (due > app.now() + 366 * 86400000) out.push('Pick a time within the next year.');
-        if (!channels.length) out.push('Pick at least one place to post.');
+        if (due === null) out.push(T('That day or time does not exist. Please pick another.'));
+        else if (due < app.now() - 60000) out.push(T('That time has passed. Pick a later one.'));
+        else if (due > app.now() + 366 * 86400000) out.push(T('Pick a time within the next year.'));
+        if (!channels.length) out.push(T('Pick at least one place to post.'));
       }
       return out;
     },
@@ -164,25 +169,29 @@ export function planner(app) {
           db.run('UPDATE targets SET status=?, error=?, remote_id=?, done_at=? WHERE id=?', status, error, remote, app.now(), t.id);
           settle(t.post_id);
         });
-        if (['failed', 'unsure', 'missed'].includes(status)) tell(account.email, t, status, error);
+        if (['failed', 'unsure', 'missed'].includes(status)) tell(account, t, status, error);
       };
-      if (now - t.due_at > LATE) return end('missed', `${account.resumed_at > t.due_at ? 'Your account was paused at the planned time' : 'The app was not running at the planned time'}, so this post was held back. Post it now if it still makes sense.`);
-      if (!take(db, account, 'posts', now)) return end('failed', entitlement(account, now).active ? 'Your plan has no posts left this month. See Plan and payments.' : `Your plan has ended. See Plan and payments.${t.repeats ? ' The weekly repeat has stopped too. It goes on when you press Try again after picking a plan.' : ''}`);
+      if (now - t.due_at > LATE) return end('missed', account.resumed_at > t.due_at ? later('Your account was paused at the planned time, so this post was held back. Post it now if it still makes sense.') : later('The app was not running at the planned time, so this post was held back. Post it now if it still makes sense.'));
+      if (!take(db, account, 'posts', now)) return end('failed', entitlement(account, now).active ? later('Your plan has no posts left this month. See Plan and payments.') : t.repeats ? later('Your plan has ended. See Plan and payments. The weekly repeat has stopped too. It goes on when you press Try again after picking a plan.') : later('Your plan has ended. See Plan and payments.'));
       if (t.kind === 'reminder') {
         const net = NETWORKS[t.chat_id]?.name || t.title;
-        app.mail({ to: account.email, subject: `Time to post on ${net}: ${t.shop_name}`, body: `This is the post you planned for ${net}. ${config.appName} can't post there for you yet, so please post it by hand.\n\n${t.body}\n\n${t.photo ? `The photo and the text are here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n` : `Copy it from here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n`}`, targetId: t.id });
+        const at = `${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}`;
+        withLang(account.lang, () => app.mail({
+          to: account.email, subject: T`Time to post on ${net}: ${t.shop_name}`, targetId: t.id,
+          body: `${T`This is the post you planned for ${net}. ${config.appName} can't post there for you yet, so please post it by hand.`}\n\n${t.body}\n\n${t.photo ? T('The photo and the text are here:') : T('Copy it from here:')} ${at}\n`,
+        }));
         // It only counts as sent once the email service took it. See reminded() below.
         return db.tx(() => { db.run("UPDATE targets SET status='mailing' WHERE id=?", t.id); settle(t.post_id); });
       }
       try {
         const photo = t.photo ? self.readPhoto(t.shop_id, t.photo) : null;
-        if (t.photo && !photo) throw new TelegramError('The photo is missing. Add it again.');
+        if (t.photo && !photo) throw new TelegramError(later('The photo is missing. Add it again.'));
         const remote = await app.telegram.post(decrypt(config.secret, t.token_enc), t.chat_id, t.body, photo);
         end('sent', null, remote);
       } catch (e) {
         giveBack(db, account.id, 'posts', now);
-        if (!(e instanceof TelegramError)) { app.log('error', { where: 'post', error: String(e.message) }); return end('failed', 'Something went wrong on our side. Please try again.'); }
-        if (!e.sure) return end('unsure', 'Telegram did not answer in time, so the post may or may not be in your channel. Look there first. If it is missing, press Try again.');
+        if (!(e instanceof TelegramError)) { app.log('error', { where: 'post', error: String(e.message) }); return end('failed', later('Something went wrong on our side. Please try again.')); }
+        if (!e.sure) return end('unsure', later('Telegram did not answer in time, so the post may or may not be in your channel. Look there first. If it is missing, press Try again.'));
         // This was try number attempts + 1. After the fifth, it gives up.
         if (e.temporary && t.attempts < 4) {
           const wait = e.retryAfter ? (e.retryAfter + 1) * 1000 : 60000 * 2 ** t.attempts;
@@ -195,16 +204,16 @@ export function planner(app) {
     reminded(targetId, ok) {
       const t = db.get(`SELECT t.id, t.post_id, p.body, p.shop_id, c.title, s.name shop_name, s.account_id FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id WHERE t.id=? AND t.status='mailing'`, targetId);
       if (!t) return;
-      db.tx(() => { db.run('UPDATE targets SET status=?, error=?, done_at=? WHERE id=?', ok ? 'reminded' : 'failed', ok ? null : 'The reminder email did not go through.', app.now(), t.id); settle(t.post_id); });
+      db.tx(() => { db.run('UPDATE targets SET status=?, error=?, done_at=? WHERE id=?', ok ? 'reminded' : 'failed', ok ? null : later('The reminder email did not go through.'), app.now(), t.id); settle(t.post_id); });
       if (!ok) giveBack(db, t.account_id, 'posts', app.now());
     },
     // After a crash, a place left as "sending" may have been posted. It is never sent again by itself.
     recover() {
-      for (const t of db.all("SELECT t.id, t.post_id, p.body, p.shop_id, c.title, s.name shop_name, a.email FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id JOIN accounts a ON a.id=s.account_id WHERE t.status='sending'")) {
-        const why = 'The app stopped while sending this. Look in your channel first. If the post is missing, press Try again.';
+      for (const t of db.all("SELECT t.id, t.post_id, p.body, p.shop_id, c.title, s.name shop_name, a.email, a.lang FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id JOIN accounts a ON a.id=s.account_id WHERE t.status='sending'")) {
+        const why = later('The app stopped while sending this. Look in your channel first. If the post is missing, press Try again.');
         db.run("UPDATE targets SET status='unsure', error=?, done_at=? WHERE id=?", why, app.now(), t.id);
         settle(t.post_id);
-        tell(t.email, t, 'unsure', why);
+        tell(t, t, 'unsure', why);
       }
     },
     settle,

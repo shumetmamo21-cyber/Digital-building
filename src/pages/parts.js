@@ -1,6 +1,7 @@
 // The small parts that every page is made of: icons, the logo, empty places, numbers and little charts.
 // The private page /admin/design shows them all. Pages use these and the classes in public/app.css, and nothing of their own.
 import { html, raw } from '../html.js';
+import { T } from '../i18n.js';
 
 // One set of icons, drawn for this app on a grid of 24, with lines of the same width.
 const ICONS = {
@@ -16,17 +17,17 @@ export const mark = () => raw('<svg class="mark" viewBox="0 0 32 32" aria-hidden
 export const num = (x) => Number(x).toLocaleString('en-US');
 
 // The top of a page: what it is, one line on what it is for, and what you can do here.
-export const head = (title, about = '', actions = '') => html`<div class="head"><div><h1>${title}</h1>${about && html`<p class="lead">${about}</p>`}</div>${actions && html`<div class="row">${actions}</div>`}</div>`;
+export const head = (title, about = '', actions = '') => html`<div class="head"><div><h1>${T(title)}</h1>${about && html`<p class="lead">${T(about)}</p>`}</div>${actions && html`<div class="row">${actions}</div>`}</div>`;
 // A place with nothing in it yet says what will come here, and what to do first.
-export const empty = (pic, title, about, action = '') => html`<div class="empty"><span class="tile">${icon(pic)}</span><h2>${title}</h2><p>${about}</p>${action}</div>`;
-export const stat = (value, label, more = '') => html`<div class="stat"><b>${typeof value === 'number' ? num(value) : value}</b>${label}${more && html`<small>${more}</small>`}</div>`;
+export const empty = (pic, title, about, action = '') => html`<div class="empty"><span class="tile">${icon(pic)}</span><h2>${T(title)}</h2><p>${T(about)}</p>${action}</div>`;
+export const stat = (value, label, more = '') => html`<div class="stat"><b>${typeof value === 'number' ? num(value) : value}</b>${T(label)}${more && html`<small>${more}</small>`}</div>`;
 // One thing to do, with the button that does it.
-export const task = ({ pic, title, about, href, button, kind = '' }) => html`<li class="task ${kind}"><span class="tile">${icon(pic)}</span><div><b>${title}</b>${about && html`<p>${about}</p>`}</div><a class="btn${kind === 'first' ? ' go' : ''}" href="${href}">${button}</a></li>`;
+export const task = ({ pic, title, about, href, button, kind = '' }) => html`<li class="task ${kind}"><span class="tile">${icon(pic)}</span><div><b>${T(title)}</b>${about && html`<p>${T(about)}</p>`}</div><a class="btn${kind === 'first' ? ' go' : ''}" href="${href}">${T(button)}</a></li>`;
 // A list of pages to open.
-export const menu = (items) => html`<ul class="menu">${items.map(([href, label, about, pic]) => html`<li><a href="${href}">${pic && icon(pic)}<span><b>${label}</b>${about && html`<small>${about}</small>`}</span>${icon('arrow')}</a></li>`)}</ul>`;
-export const meter = (used, all, label) => { const share = all ? Math.min(100, Math.round((used / all) * 100)) : 0; return html`<div class="meter${share >= 90 ? ' high' : ''}"><div><span>${label}</span><b>${num(used)} <small>of ${num(all)}</small></b></div><progress max="100" value="${share}" aria-label="${label}"></progress></div>`; };
+export const menu = (items) => html`<ul class="menu">${items.map(([href, label, about, pic]) => html`<li><a href="${href}">${pic && icon(pic)}<span><b>${T(label)}</b>${about && html`<small>${T(about)}</small>`}</span>${icon('arrow')}</a></li>`)}</ul>`;
+export const meter = (used, all, label) => { const share = all ? Math.min(100, Math.round((used / all) * 100)) : 0; return html`<div class="meter${share >= 90 ? ' high' : ''}"><div><span>${T(label)}</span><b>${num(used)} <small>of ${num(all)}</small></b></div><progress max="100" value="${share}" aria-label="${T(label)}"></progress></div>`; };
 // Two weeks of questions as bars: answered below, passed on top. The same numbers stand in words for screen readers.
 export function bars(days) {
   const max = Math.max(4, ...days.map((d) => d.answered + d.passed)), W = 100 / days.length, H = 46;
-  return html`<figure class="chart"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" role="img" aria-label="${days.map((d) => `${d.label}: ${d.answered} answered, ${d.passed} passed on`).join('. ')}">${days.map((d, i) => { const a = (d.answered / max) * (H - 2), p = (d.passed / max) * (H - 2), gap = a && p ? Math.min(0.9, p / 3) : 0, x = i * W + W * 0.18, w = W * 0.64; return html`${a + p === 0 && html`<rect class="none" x="${x.toFixed(2)}" y="${H - 0.8}" width="${w.toFixed(2)}" height=".8"/>`}${a > 0 && html`<rect class="yes" x="${x.toFixed(2)}" y="${(H - a).toFixed(2)}" width="${w.toFixed(2)}" height="${a.toFixed(2)}"/>`}${p > 0 && html`<rect class="ask" x="${x.toFixed(2)}" y="${(H - a - p).toFixed(2)}" width="${w.toFixed(2)}" height="${(p - gap).toFixed(2)}"/>`}`; })}</svg><figcaption><span>${days[0].label}</span><span class="key"><i class="yes"></i>Answered ${num(days.reduce((n, d) => n + d.answered, 0))} <i class="ask"></i>Passed to you ${num(days.reduce((n, d) => n + d.passed, 0))}</span><span>${days.at(-1).label}</span></figcaption></figure>`;
+  return html`<figure class="chart"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" role="img" aria-label="${days.map((d) => T`${d.label}: ${d.answered} answered, ${d.passed} passed on`).join('. ')}">${days.map((d, i) => { const a = (d.answered / max) * (H - 2), p = (d.passed / max) * (H - 2), gap = a && p ? Math.min(0.9, p / 3) : 0, x = i * W + W * 0.18, w = W * 0.64; return html`${a + p === 0 && html`<rect class="none" x="${x.toFixed(2)}" y="${H - 0.8}" width="${w.toFixed(2)}" height=".8"/>`}${a > 0 && html`<rect class="yes" x="${x.toFixed(2)}" y="${(H - a).toFixed(2)}" width="${w.toFixed(2)}" height="${a.toFixed(2)}"/>`}${p > 0 && html`<rect class="ask" x="${x.toFixed(2)}" y="${(H - a - p).toFixed(2)}" width="${w.toFixed(2)}" height="${(p - gap).toFixed(2)}"/>`}`; })}</svg><figcaption><span>${days[0].label}</span><span class="key">${raw('<i class="yes"></i>')}${T`Answered ${num(days.reduce((n, d) => n + d.answered, 0))}`} ${raw('<i class="ask"></i>')}${T`Passed to you ${num(days.reduce((n, d) => n + d.passed, 0))}`}</span><span>${days.at(-1).label}</span></figcaption></figure>`;
 }

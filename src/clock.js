@@ -1,7 +1,7 @@
 // Times of day in facts and answers. Many people in Ethiopia count the hours from 6 AM, so 2:30 in the morning is 8:30 AM.
 // This is plain code, so the AI never has to turn one clock into the other. A time is kept in minutes after midnight.
 import { readDates } from './calendar.js';
-import { plainDigits } from './digits.js';
+import { oneMark, plainDigits } from './digits.js';
 
 const DAY = 1440, HOUR = 60;
 export const showMinutes = (m) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m % DAY < 720 ? 'AM' : 'PM'}`;
@@ -35,7 +35,7 @@ const LOCAL_TIME = /local time|habesha|ethiopian (?:time|clock)|\bLT\b|በኢት
 
 // Makes one way of writing out of many: "2፡30", "ሁለት ሰዓት ተኩል" and "sa'aatii lama fi walakkaa" all become "2:30".
 export function even(text) {
-  return inWords(plainDigits(text)).replace(/(\d{1,2}) +[:፡፥] +(\d{2})(?!\d)/g, '$1:$2').replace(/[\u2019\u02bc\u2018\u00b4`]/g, "'")
+  return oneMark(inWords(plainDigits(text)).replace(/(\d{1,2}) +[:፡፥] +(\d{2})(?!\d)/g, '$1:$2'))
     // Oromo hangs its endings on the number: "3tti", "8:30 AMtti".
     .replace(/(\d|[AP]M)(tti|itti|irraa|rraa|ttis|tiin)(?![\p{L}'])/gu, '$1 $2')
     .replace(/(\d)\s?[፡፥፦]\s?(\d{2})(?!\d)/g, '$1:$2')

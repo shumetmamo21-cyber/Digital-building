@@ -1,9 +1,10 @@
 import { html } from '../html.js';
 import { NETWORKS } from '../posts.js';
 import { PLANS, TRIAL_DAYS } from '../plans.js';
+import { T, later } from '../i18n.js';
 
 const snippet = (app) => `<script src="${app.config.baseUrl}/widget.js" data-shop="YOUR-KEY" async></script>`;
-export const GUIDES = {
+export const GUIDES = later({
   start: {
     title: 'Get started', about: 'From a new account to a working chat, in five steps.',
     body: () => html`<ol><li><b>Add your shop.</b> Give its name, website and time zone.</li><li><b>Answer seven quick questions.</b> Opening hours, delivery, prices and so on. Each answer becomes a fact, and you can skip any of them.</li><li><b>Open Try it</b> and ask what a customer would ask. You see which facts each answer used.</li><li><b>Open Share the chat.</b> Paste one line into your site, share your chat link, or print a poster with a code to scan. You can also let your own Telegram bot answer.</li><li><b>Check Questions</b> each day. Reply once, and keep the reply as a fact.</li></ol>`,
@@ -47,7 +48,7 @@ export const GUIDES = {
     title: 'Plan your posts', about: 'What posts by itself, what does not, and what each status means.',
     body: () => html`<h2>Posts by itself</h2><p>Telegram channels and groups. Pick a day and time in your shop's time zone, and the post goes out within about a minute of it.</p>
 <h2>Less to write</h2><ul><li><b>Let AI write it for you:</b> give your idea in a few words. It uses only your idea and your facts.</li><li><b>Give me 3 ideas:</b> three drafts from the facts customers ask about most, with a day for each. Nothing goes out until you press <b>Plan it for then</b>.</li><li><b>Repeat every week:</b> tick this for a post such as your weekend hours. It goes out at the same time each week until you untick it or delete the next one.</li></ul>
-<h2>Not automatic yet</h2><ul>${Object.values(NETWORKS).map((n) => html`<li><b>${n.name}:</b> ${n.why}</li>`)}</ul><p>For these you can add a reminder. We email you the text when it is time, and you post it by hand. We never mark such a post as posted.</p>
+<h2>Not automatic yet</h2><ul>${Object.values(NETWORKS).map((n) => html`<li><b>${n.name}:</b> ${T(n.why)}</li>`)}</ul><p>For these you can add a reminder. We email you the text when it is time, and you post it by hand. We never mark such a post as posted.</p>
 <h2>What each status means</h2><ul><li><b>Posted:</b> Telegram confirmed it.</li><li><b>Not posted:</b> it was refused. You see why, and can try again.</li><li><b>Check this one:</b> Telegram didn't answer in time or had a fault, so the post may or may not be there. Look in your channel before you try again.</li><li><b>Missed:</b> our service was down for more than six hours after the planned time, so we held the post back.</li></ul>
 <h2>Limits</h2><p>Text can be 4,096 characters, or 1,024 with a photo. Photos can be JPG, PNG or WebP, up to 8 MB.</p>`,
   },
@@ -58,4 +59,4 @@ export const GUIDES = {
 <h2>Cancel</h2><p>Open <b>Plan</b>, then <b>Cancel, invoices and card</b>. The plan runs until the end of the month you paid for.</p>
 <h2>If a payment fails</h2><p>Your plan keeps working for 7 days while you update your card. After that, your chat passes every question to you until the payment goes through.</p>`,
   },
-};
+});

@@ -2,6 +2,7 @@
 import http from 'node:http';
 import zlib from 'node:zlib';
 import { esc } from './html.js';
+import { T, inBox } from './i18n.js';
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -86,7 +87,7 @@ export function pack(accept, type, body, file) {
 }
 
 export function serve({ config, router, before, errorPage, log }) {
-  const server = http.createServer(async (req, res) => {
+  const server = http.createServer((req, res) => inBox(async () => {
     let out;
     const method = req.method === 'HEAD' ? 'GET' : req.method;
     let url, ctx;
@@ -106,7 +107,7 @@ export function serve({ config, router, before, errorPage, log }) {
       // The log keeps the path and the error, never what a visitor wrote.
       if (status === 500) log('error', { path: url?.pathname, error: e.stack || String(e) });
       const message = status === 500 ? 'Something went wrong on our side. Please try again.' : e.message;
-      out = url?.pathname.startsWith('/w/') || /json/.test(req.headers.accept || '') ? json({ error: message }, status) : errorPage(status, message, ctx);
+      out = url?.pathname.startsWith('/w/') || /json/.test(req.headers.accept || '') ? json({ error: T(message) }, status) : errorPage(status, message, ctx);
       Object.assign(out.headers, ctx?.extraHeaders);
     }
     const headers = {
@@ -123,7 +124,7 @@ export function serve({ config, router, before, errorPage, log }) {
     if (!req.complete) { headers.connection = 'close'; }
     res.writeHead(out.status, headers);
     res.end(req.method === 'HEAD' ? undefined : body);
-  });
+  }));
   // Long enough for a photo or a backup over a slow connection.
   server.requestTimeout = 900000;
   server.headersTimeout = 15000;

@@ -40,7 +40,7 @@ test('answers in Amharic and Afaan Oromo, and in the visitor’s own language wh
   const o = await s.owner('o@example.com', { facts: [['ማድረስ', 'በአዲስ አበባ ውስጥ በ150 ብር እናደርሳለን።'], ['Geejjiba', 'Finfinnee keessatti qarshii 150n ni geessina.']] }), shop = o.shop();
   assert.match((await s.widget(shop, 'ask', { question: 'ማድረስ ስንት ብር ነው?' })).data.answer, /150 ብር/);
   assert.match((await s.widget(shop, 'ask', { question: 'Geejjibni meeqa?' })).data.answer, /qarshii 150n/);
-  for (const [q, l] of [['ስጦታ ትጠቀልላላችሁ?', 'am'], ['Kennaa ni maraattuu?', 'om'], ['¿Tienen bicicletas?', 'es'], ['Vous avez des vélos ?', 'fr'], ['هل لديكم دراجات؟', 'ar'], ['ሰላም', 'am']]) {
+  for (const [q, l] of [['ስጦታ ትጠቀልላላችሁ?', 'am'], ['Kennaa ni martuu?', 'om'], ['¿Tienen bicicletas?', 'es'], ['Vous avez des vélos ?', 'fr'], ['هل لديكم دراجات؟', 'ar'], ['ሰላም', 'am']]) {
     const r = await s.widget(shop, 'ask', { question: q });
     assert.equal(r.data.lang, l, q); assert.equal(r.data.answer, STRINGS[l][q === 'ሰላም' ? 'greeting' : 'passed']); assert.equal(r.data.rtl, l === 'ar');
   }

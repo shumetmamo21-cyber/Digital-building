@@ -22,3 +22,5 @@ export function plainDigits(s) {
     })
     .replace(/٫/g, '.').replace(/٬/g, ',').replace(/٪/g, '%');
 }
+// People type the apostrophe of a word such as "danda'a" in many ways, as their keyboard gives it. All of them count as the same one.
+export const oneMark = (s) => s.replace(/[\u2019\u02bc\u2018\u02bb\u02b9\u02c8\u2032\u00b4\u0060\uff07\ua78c]/g, "'");

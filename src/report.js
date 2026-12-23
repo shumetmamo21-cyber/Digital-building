@@ -1,4 +1,5 @@
-import { localParts } from './time.js';
+import { localParts, shortDay } from './time.js';
+import { N, T } from './i18n.js';
 import { usageOf } from './usage.js';
 const WEEK = 7 * 86400000;
 
@@ -31,18 +32,17 @@ export function report(db, shop, now) {
 }
 export function reportMail(app, shop, account) {
   const r = report(app.db, shop, app.now()), n = r.now;
-  const s = (x, one, many) => `${x} ${x === 1 ? one : many}`;
+  const at = `${app.config.baseUrl}/app/s/${shop.id}`;
   const lines = [n.asked
-    ? `Visitors asked ${s(n.asked, 'question', 'questions')} this week. ${n.answered} ${n.answered === 1 ? 'was' : 'were'} answered from your facts and ${n.passed} ${n.passed === 1 ? 'was' : 'were'} passed to you.`
-    : 'Nobody asked a question this week. Check that the chat box shows on your website.'];
-  if (r.before.asked) lines.push(`The week before, there were ${s(r.before.asked, 'question', 'questions')}.`);
-  if (n.wrong) lines.push(`Visitors marked ${s(n.wrong, 'answer', 'answers')} as wrong. Please check ${n.wrong === 1 ? 'it' : 'them'}.`);
-  if (r.openCount) lines.push(`${s(r.openCount, 'question is', 'questions are')} waiting for your reply:\n${r.open.map((q) => `- ${q.body.slice(0, 140)}`).join('\n')}`);
-  if (r.top.length) lines.push(`Asked about most:\n${r.top.map((x) => `- ${x.fact.topic}: ${x.times}`).join('\n')}\nA common question can make a good post.`);
-  if (n.posts) lines.push(`${s(n.posts, 'post', 'posts')} went out.`);
-  const u = usageOf(app.db, account.id, app.now());
-  lines.push(`AI answers used this month: ${u.answers}.`, `See the full report: ${app.config.baseUrl}/app/s/${shop.id}/report\nTurn this email off: ${app.config.baseUrl}/app/s/${shop.id}/settings`);
-  return { to: account.email, subject: `${shop.name}: your week in questions`, body: lines.join('\n\n') };
+    ? [N(n.asked, 'Visitors asked one question this week.', 'Visitors asked {1} questions this week.'), N(n.answered, 'The chat answered one from your facts.', 'The chat answered {1} from your facts.'), N(n.passed, 'It passed one to you.', 'It passed {1} to you.')].join(' ')
+    : T('Nobody asked a question this week. Check that the chat box shows on your website.')];
+  if (r.before.asked) lines.push(N(r.before.asked, 'The week before, there was one question.', 'The week before, there were {1} questions.'));
+  if (n.wrong) lines.push(N(n.wrong, 'Visitors marked one answer as wrong. Please check it.', 'Visitors marked {1} answers as wrong. Please check them.'));
+  if (r.openCount) lines.push(`${N(r.openCount, 'One question is waiting for your reply:', '{1} questions are waiting for your reply:')}\n${r.open.map((q) => `- ${q.body.slice(0, 140)}`).join('\n')}`);
+  if (r.top.length) lines.push(`${T('Asked about most:')}\n${r.top.map((x) => `- ${x.fact.topic}: ${x.times}`).join('\n')}\n${T('A common question can make a good post.')}`);
+  if (n.posts) lines.push(N(n.posts, 'One post went out.', '{1} posts went out.'));
+  lines.push(T`AI answers used this month: ${usageOf(app.db, account.id, app.now()).answers}.`, `${T('See the full report:')} ${at}/report\n${T('Turn this email off:')} ${at}/settings`);
+  return { to: account.email, subject: T`${shop.name}: your week in questions`, body: lines.join('\n\n') };
 }
 
 // Two weeks, day by day on the shop's own clock: how many questions the chat answered, and how many went to the owner.
@@ -51,5 +51,5 @@ export function daily(db, shop, now, many = 14) {
   for (const m of db.all("SELECT m.created_at/900000*900000 at, m.status, count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.status IN ('answered','partial','passed') AND m.created_at>=? GROUP BY 1, 2", shop.id, now - (many + 1) * 86400000)) {
     const d = sum.get(localParts(m.at, shop.timezone).date); if (d) d[m.status === 'passed' ? 'passed' : 'answered'] += m.n;
   }
-  return days.map((d) => ({ ...sum.get(d), label: new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }));
+  return days.map((d) => ({ ...sum.get(d), label: shortDay(d) }));
 }

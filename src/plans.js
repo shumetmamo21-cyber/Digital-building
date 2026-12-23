@@ -1,12 +1,13 @@
+import { later } from './i18n.js';
 // What each plan costs and allows. The admin page creates matching products in Polar from this file.
-export const PLANS = {
+export const PLANS = later({
   // day: the most answers in one day, a fifth of the month for paid plans. So a plan can be used up in five busy days.
   // sure: this many a day are kept for each account, also when the AI's daily limit is nearly used up. Over a month that is more than the plan holds.
   trial: { name: 'Free trial', price: 0, shops: 1, answers: 100, day: 30, sure: 10, factChars: 20000, facts: 150, channels: 2, posts: 10, hideBadge: false },
   starter: { name: 'Starter', price: 19, shops: 1, answers: 1000, day: 200, sure: 50, factChars: 20000, facts: 300, channels: 3, posts: 60, hideBadge: false },
   growth: { name: 'Growth', price: 39, shops: 3, answers: 4000, day: 800, sure: 200, factChars: 30000, facts: 500, channels: 6, posts: 300, hideBadge: true },
   pro: { name: 'Pro', price: 99, shops: 10, answers: 15000, day: 3000, sure: 750, factChars: 40000, facts: 800, channels: 10, posts: 1000, hideBadge: true },
-};
+});
 export const PAID = ['starter', 'growth', 'pro'];
 export const TRIAL_DAYS = 14;
 export const GRACE_DAYS = 7;

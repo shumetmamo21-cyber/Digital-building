@@ -1,4 +1,5 @@
 // Answers one visitor question from the shop's facts, or passes it to the shop's owner.
+import { oneMark } from './digits.js';
 import { askedTimes, forAi } from './clear.js';
 import { addFact, clearAll, clash, notePair } from './facts.js';
 import { checkAnswer, clean } from './guard.js';
@@ -7,12 +8,13 @@ import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
 import { localParts, weekday } from './time.js';
 import { entitlement } from './plans.js';
+import { T, isUi, later, withLang } from './i18n.js';
 
-export const REASONS = {
+export const REASONS = later({
   unknown: 'Not in your facts', health: 'About someone\'s health, so it always goes to you', disagree: 'Two of your facts say different things about it', checked: 'An answer was written, but it failed the accuracy check', no_facts: 'You have no facts yet', allowance: "This month's answers are used up",
   ended: 'Your trial or plan has ended', unverified: 'Your email address is not confirmed', ai_down: 'The AI did not respond', budget: 'The daily AI limit was reached', day: 'Your account reached its limit for one day', kept: 'The AI was nearly used up for today, so the rest was kept for shops that had asked less', too_long: 'Your facts are too long for the AI to read in one go. Shorten a few', wrong: 'A visitor said the answer was wrong', partial: 'Only part of the question was in your facts', busy: 'Too many questions at once',
-};
-const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 300);
+});
+const norm = (s) => oneMark(s).toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 300);
 
 export const isDemo = (db, shop) => !!db.get('SELECT is_system FROM accounts WHERE id=?', shop.account_id)?.is_system;
 export const isPaused = (db, shop) => !!db.get('SELECT 1 FROM accounts WHERE id=? AND paused_at IS NOT NULL', shop.account_id);
@@ -204,7 +206,7 @@ export function replyToQuestion(app, shop, account, question, text, { topic, lea
       else if (c.contact && !app.limiter.ok(`reply-mail:${account.id}`, trial ? REPLY_MAILS.trial : REPLY_MAILS.paid, 86400000)) held++;
       else if (c.contact) {
         sent++;
-        app.mail({ to: c.contact, replyTo: account.email, subject: `${shop.name}: reply to your question`, body: `You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${mailed}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` });
+        withLang(isUi(c.language) ? c.language : 'en', () => app.mail({ to: c.contact, replyTo: account.email, subject: T`${shop.name}: reply to your question`, body: T`You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${mailed}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` }));
       }
     }
     if (learn) addFact(db, shop, topic, text, now);

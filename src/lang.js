@@ -1,4 +1,5 @@
 // The chat box's own words, and a careful guess at which language a visitor writes in.
+import { oneMark } from './digits.js';
 // The AI writes answers in any language. These set lines exist in eight, and English covers the rest.
 // Amharic (am) and Afaan Oromo (om) still need a check by a native speaker.
 export const STRINGS = {
@@ -12,22 +13,22 @@ export const STRINGS = {
     ai: "Automatic answers from the shop's own information. They can be wrong.", thinking: 'Looking it up',
   },
   am: {
-    name: 'አማርኛ', open: 'ጥያቄ ይጠይቁ', close: 'ውይይቱን ዝጋ', placeholder: 'ጥያቄዎን ይጻፉ', send: 'ላክ', welcome: 'ሰላም። ምን ማወቅ ይፈልጋሉ?',
-    passed: 'ይህን አላውቅም፤ ስለዚህ ጥያቄዎን ለሱቁ አስተላልፌአለሁ።', partial: 'የቀረውን ጥያቄዎን ለሱቁ አስተላልፌአለሁ።', danger: 'እኔ የሱቅ ውይይት ብቻ ስለሆንኩ በዚህ ልረዳዎት አልችልም፤ ሊረዳዎት የሚችል ሰው ግን አለ። እባክዎ አሁኑኑ ወደ አገርዎ የድንገተኛ አደጋ ቁጥር ይደውሉ፣ ወይም በአቅራቢያዎ ያለን ሰው ያነጋግሩ። ነፃ የእርዳታ መስመሮች findahelpline.com ላይ ይገኛሉ።',
-    contactAsk: 'መልሱን በኢሜይል ይፈልጋሉ?', contactLabel: 'የኢሜይል አድራሻዎ', contactSend: 'አስቀምጥ', contactThanks: 'እናመሰግናለን። ሱቁ መልሱን በኢሜይል ሊልክልዎ ይችላል።', contactBad: 'እባክዎ የኢሜይል አድራሻውን ያረጋግጡ።',
+    name: 'አማርኛ', open: 'ጥያቄ ይጠይቁ', close: 'ውይይቱን ይዝጉ', placeholder: 'ጥያቄዎን ይጻፉ', send: 'ይላኩ', welcome: 'ሰላም። ምን ማወቅ ይፈልጋሉ?',
+    passed: 'ይህን አላውቅም፤ ስለዚህ ጥያቄዎን ለሱቁ አስተላልፌያለሁ።', partial: 'የቀረውን የጥያቄዎን ክፍል ለሱቁ አስተላልፌያለሁ።', danger: 'እኔ የሱቅ ውይይት ብቻ ስለሆንኩ በዚህ ልረዳዎት አልችልም፤ ሊረዳዎት የሚችል ሰው ግን አለ። እባክዎ አሁኑኑ ወደ አገርዎ የድንገተኛ አደጋ ቁጥር ይደውሉ፣ ወይም በአቅራቢያዎ ያለን ሰው ያነጋግሩ። ነፃ የእርዳታ መስመሮች findahelpline.com ላይ ይገኛሉ።',
+    contactAsk: 'መልሱን በኢሜይል ይፈልጋሉ?', contactLabel: 'የኢሜይል አድራሻዎ', contactSend: 'ያስቀምጡ', contactThanks: 'እናመሰግናለን። ሱቁ መልሱን በኢሜይል ሊልክልዎ ይችላል።', contactBad: 'እባክዎ የኢሜይል አድራሻውን ያረጋግጡ።',
     reply: 'ከሱቁ የተሰጠ መልስ', greeting: 'ሰላም። ስለ ሱቁ ማንኛውንም ነገር ይጠይቁኝ።', thanks: 'ምንም አይደለም።',
-    helpful: 'ይህ ትክክል ነበር?', yes: 'አዎ', no: 'አይ', noted: 'እናመሰግናለን። ሱቁ እንዲያረጋግጠው ነግሬአለሁ።', notedYes: 'እናመሰግናለን።',
+    helpful: 'ይህ ትክክል ነበር?', yes: 'አዎ', no: 'አይ', noted: 'እናመሰግናለን። እንዲያረጋግጠው ለሱቁ ነግሬያለሁ።', notedYes: 'እናመሰግናለን።',
     error: 'አልተላከም። እባክዎ እንደገና ይሞክሩ።', slow: 'እባክዎ አንድ ደቂቃ ይጠብቁና እንደገና ይጠይቁ።', long: 'እባክዎ ጥያቄዎን ያሳጥሩ።', off: 'ይህ ውይይት አሁን ዝግ ነው።',
-    ai: 'ከሱቁ መረጃ የሚሰጡ አውቶማቲክ መልሶች ናቸው። ሊሳሳቱ ይችላሉ።', thinking: 'በመፈለግ ላይ',
+    ai: 'መልሶቹ ከሱቁ መረጃ በራስ-ሰር የተዘጋጁ ናቸው። ሊሳሳቱ ይችላሉ።', thinking: 'በመፈለግ ላይ',
   },
   om: {
-    name: 'Afaan Oromoo', open: 'Gaaffii gaafadhaa', close: 'Haasaa cufi', placeholder: 'Gaaffii keessan barreessaa', send: 'Ergi', welcome: 'Akkam. Maal beekuu barbaaddu?',
-    passed: "Kana hin beeku, kanaaf gaaffii keessan suuqichaaf dabarseera.", partial: 'Gaaffii keessan isa hafe suuqichaaf dabarseera.', danger: "Ani haasaa suuqii qofa, kanaaf kana irratti isin gargaaruu hin danda'u. Namni isin gargaaru garuu jira. Maaloo amma lakkoofsa balaa tasaa biyya keessanii bilbilaa, yookaan nama isinitti dhihoo jiru haasofsiisaa. Sarara gargaarsaa bilisaa findahelpline.com irratti argattu.",
-    contactAsk: 'Deebii imeeliin barbaadduu?', contactLabel: 'Teessoo imeelii keessan', contactSend: "Olkaa'i", contactThanks: 'Galatoomaa. Suuqichi deebii imeeliin isiniif erguu dandaʼa.', contactBad: 'Maaloo teessoo imeelii mirkaneessaa.',
-    reply: 'Deebii suuqichaa', greeting: 'Akkam. Waaʼee suuqichaa waan barbaaddan na gaafadhaa.', thanks: 'Rakkoo hin qabu.',
+    name: 'Afaan Oromoo', open: 'Gaaffii gaafadhaa', close: 'Haasaa cufaa', placeholder: 'Gaaffii keessan barreessaa', send: 'Ergaa', welcome: 'Akkam. Maal beekuu barbaaddu?',
+    passed: "Kana hin beeku, kanaaf gaaffii keessan suuqichaaf dabarseera.", partial: 'Kutaa gaaffii keessanii hafe suuqichaaf dabarseera.', danger: "Ani haasaa suuqii qofa, kanaaf kana irratti isin gargaaruu hin danda'u. Namni isin gargaaru garuu jira. Maaloo amma lakkoofsa balaa tasaa biyya keessanii bilbilaa, yookaan nama isinitti dhihoo jiru haasofsiisaa. Sarara gargaarsaa bilisaa findahelpline.com irratti argattu.",
+    contactAsk: 'Deebii imeeliin barbaadduu?', contactLabel: 'Teessoo imeelii keessan', contactSend: "Olkaa'aa", contactThanks: "Galatoomaa. Suuqichi deebii imeeliin isiniif erguu danda'a.", contactBad: 'Maaloo teessoo imeelii mirkaneessaa.',
+    reply: 'Deebii suuqichaa', greeting: "Akkam. Waa'ee suuqichaa waan barbaaddan na gaafadhaa.", thanks: 'Rakkoo hin qabu.',
     helpful: 'Kun sirriidhaa?', yes: 'Eeyyee', no: 'Lakki', noted: 'Galatoomaa. Akka mirkaneessuuf suuqichatti himeera.', notedYes: 'Galatoomaa.',
-    error: 'Hin ergamne. Maaloo irra deebiʼaa yaalaa.', slow: 'Maaloo daqiiqaa tokko eegaatii irra deebiʼaa gaafadhaa.', long: 'Maaloo gaaffii keessan gabaabsaa.', off: 'Haasaan kun amma cufaadha.',
-    ai: "Deebiiwwan ofumaan odeeffannoo suuqichaa irraa kennaman. Dogoggora qabaachuu dandaʼu.", thinking: 'Barbaadaa jira',
+    error: "Hin ergamne. Maaloo irra deebi'aa yaalaa.", slow: "Maaloo daqiiqaa tokko eegaatii irra deebi'aa gaafadhaa.", long: 'Maaloo gaaffii keessan gabaabsaa.', off: 'Haasaan kun amma cufaadha.',
+    ai: "Deebiiwwan ofumaan odeeffannoo suuqichaa irraa kennaman. Dogoggora qabaachuu danda'u.", thinking: 'Barbaadaa jira',
   },
   es: {
     name: 'Español', open: 'Haz una pregunta', close: 'Cerrar el chat', placeholder: 'Escribe tu pregunta', send: 'Enviar', welcome: 'Hola. ¿Qué te gustaría saber?',
@@ -86,7 +87,7 @@ export const pickLang = (...wants) => {
 export const t = (lang, key) => (STRINGS[lang] || STRINGS.en)[key];
 
 const HINTS = {
-  om: 'akkam meeqa meeshaa maaloo galatoomaa geejjiba geejjibni eessa yoom maali maal qabdu qabduu suuqii kaffaltii dandaa dandaʼa kennaa jirtu jirtuu saʼaatii gatii gatiin nan ni fi keessan keessa hojii deebisuu naaf isin',
+  om: "akkam meeqa meeshaa maaloo galatoomaa geejjiba geejjibni geessuun geessitu martuu eessa yoom maali maal qabdu qabduu suuqii kaffaltii dandaa danda'a kennaa jirtu jirtuu sa'aatii gatii gatiin nan ni fi keessan keessa hojii deebisuu naaf isin",
   es: 'hola cuánto cuanto cuesta dónde donde qué cómo puedo tienen envío envio gracias horario abren está están una para los las devolver precio hacen usted',
   fr: 'bonjour combien où quand est-ce livraison vous avez puis-je merci quels quelle sont les des une pour horaires ouvert retour prix livrez avez',
   pt: 'olá ola quanto custa onde vocês voces têm posso entrega obrigado obrigada horário uma para não são fazem devolver preço abrem',
@@ -99,10 +100,10 @@ export function guessLang(text) {
   const count = (re) => (text.match(re) || []).length;
   if (count(/\p{Script=Ethiopic}/gu) >= 2) return 'am';
   if (count(/\p{Script=Arabic}/gu) >= 2) return 'ar';
-  const words = text.toLowerCase().replace(/[’']/g, 'ʼ').match(/[\p{L}\p{M}ʼ-]+/gu) || [];
+  const words = oneMark(text.toLowerCase()).match(/[\p{L}\p{M}'-]+/gu) || [];
   let best = '', top = 0, tie = false;
   for (const [lang, set] of Object.entries(sets)) {
-    const n = words.filter((w) => set.has(w) || set.has(w.replace(/ʼ/g, ''))).length;
+    const n = words.filter((w) => set.has(w) || set.has(w.replace(/'/g, ''))).length;
     if (n > top) { best = lang; top = n; tie = false; } else if (n === top) tie = true;
   }
   return top >= 1 && !tie ? best : '';

@@ -6,9 +6,9 @@ import { removeAccount } from '../remove.js';
 import { usageOf } from '../usage.js';
 import { REASONS, ask, replyToQuestion } from '../answer.js';
 import { LANGS, STRINGS, pickLang } from '../lang.js';
-import { ago, localParts, localToUtc, showDay, showTime, validZone, zoneName, zones } from '../time.js';
+import { ago, localParts, localToUtc, shortWeekday, showDay, showTime, validZone, zoneName, zones } from '../time.js';
 import { NETWORKS, STATUS } from '../posts.js';
-import { TelegramError } from '../telegram.js';
+import { TelegramError, whatWentWrong } from '../telegram.js';
 import { choices, clearFact, factSays } from '../clear.js';
 import { addFact, changeFact, chooseReading, lookAt } from '../facts.js';
 import { checkPost } from '../guard.js';
@@ -20,11 +20,11 @@ import { bars, empty, head, icon, meter, stat, task } from './parts.js';
 import { planCards } from './site.js';
 import { passwordProblem } from '../auth.js';
 import { extraRoutes } from './extras.js';
+import { N, T, UI, later, pageLang } from '../i18n.js';
 
 // Space for photos in each shop, in bytes.
 const PHOTO_ROOM = { trial: 50e6, paid: 200e6 };
 const n = (x) => Number(x).toLocaleString('en-US');
-const one = (x, a, b) => `${n(x)} ${x === 1 ? a : b}`;
 const text = (f, name, max) => String(f.get(name) ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
 
 // "https://www.Example.com/shop" becomes "example.com".
@@ -59,7 +59,7 @@ export function ownerRoutes(app, router) {
     const p = plan(ctx), u = usageOf(db, ctx.account.id, app.now());
     if (p.pastDue) return html`<div class="note bad" role="alert"><p>Your last payment did not go through. Your plan works until ${showDay(p.graceEnds, 'UTC')}. <a href="/app/billing">Update your card</a></p></div>`;
     if (p.ended && ctx.account.plan_status === 'past_due') return html`<div class="note bad" role="alert"><p>Your plan is paused, because your payment did not go through. The chat passes every question to you. <a href="/app/billing">Update your card</a></p></div>`;
-    if (p.ended) return html`<div class="note warn"><p>Your ${PAID.includes(ctx.account.plan) ? 'plan' : 'free trial'} has ended, so the chat passes every question to you. <a href="/app/billing">Pick a plan</a></p></div>`;
+    if (p.ended) return html`<div class="note warn"><p>${PAID.includes(ctx.account.plan) ? T('Your plan has ended, so the chat passes every question to you.') : T('Your free trial has ended, so the chat passes every question to you.')} <a href="/app/billing">Pick a plan</a></p></div>`;
     if (todayOf(db, ctx.account.id, app.now()).answers >= p.day && u.answers < p.answers) return html`<div class="note warn"><p>Today's ${n(p.day)} AI answers are used, so the chat passes every question to you. It answers again after midnight UTC, and your month still has ${n(p.answers - u.answers)}.</p></div>`;
     if (u.answers >= p.answers) return html`<div class="note warn"><p>This month's AI answers are used up, so the chat passes every question to you. <a href="/app/billing">See your plan</a></p></div>`;
     return '';
@@ -69,7 +69,7 @@ export function ownerRoutes(app, router) {
   const zoneSelect = (value, guess) => html`<select id="timezone" name="timezone"${guess ? raw(' data-guess-zone') : ''}>${zones().map((z) => html`<option value="${z}"${z === value ? raw(' selected') : ''}>${zoneName(z)}</option>`)}</select>`;
   const newShop = (ctx, v = {}, error = '', status) => {
     const has = db.get('SELECT count(*) n FROM shops WHERE account_id=?', ctx.account.id).n;
-    return show(ctx, { title: 'Add a shop', body: html`<h1>${has ? 'Add a shop' : 'Tell us about your shop'}</h1>${note('bad', error)}${has >= plan(ctx).shops ? html`<p>Your plan includes ${one(plan(ctx).shops, 'website', 'websites')}. <a href="/app/billing">See the plans</a></p>` : html`<form class="narrow card" method="post" action="/app/new">${csrf(ctx)}
+    return show(ctx, { title: T('Add a shop'), body: html`<h1>${has ? T('Add a shop') : T('Tell us about your shop')}</h1>${note('bad', error)}${has >= plan(ctx).shops ? html`<p>${N(plan(ctx).shops, 'Your plan includes {1} website.', 'Your plan includes {1} websites.')} <a href="/app/billing">See the plans</a></p>` : html`<form class="narrow card" method="post" action="/app/new">${csrf(ctx)}
 <div class="field"><label for="name">Shop name</label><input id="name" name="name" required maxlength="80" value="${v.name || ''}"></div>
 <div class="field"><label for="website">Website <span class="hint">Leave this empty if you don't have one</span></label><input id="website" name="website" maxlength="200" inputmode="url" placeholder="example.com" value="${v.website || ''}"></div>
 <div class="field"><label for="timezone">Time zone</label>${zoneSelect(v.timezone || 'UTC', !v.timezone)}</div><button class="go">Continue</button></form>`}` }, status);
@@ -78,14 +78,14 @@ export function ownerRoutes(app, router) {
     const a = ctx.need(), shops = db.all('SELECT * FROM shops WHERE account_id=? ORDER BY id', a.id), ok = ctx.query.get('ok');
     if (!shops.length) return redirect(`/app/new${ok ? `?ok=${encodeURIComponent(ok)}` : ''}`);
     if (shops.length === 1) return redirect(`/app/s/${shops[0].id}${ok ? `?ok=${encodeURIComponent(ok)}` : ''}`);
-    return show(ctx, { title: 'Your shops', body: html`${head('Your shops', '', html`<a class="btn" href="/app/new">${icon('plus')}Add a shop</a>`)}${planNote(ctx)}<ul class="items">${shops.map((s) => html`<li><a class="whole" href="/app/s/${s.id}"><span><b>${s.name}</b><br><span class="soft">${one(db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", s.id).n, 'question', 'questions')} waiting for you</span></span>${icon('arrow')}</a></li>`)}</ul>` });
+    return show(ctx, { title: T('Your shops'), body: html`${head('Your shops', '', html`<a class="btn" href="/app/new">${icon('plus')}Add a shop</a>`)}${planNote(ctx)}<ul class="items">${shops.map((s) => html`<li><a class="whole" href="/app/s/${s.id}"><span><b>${s.name}</b><br><span class="soft">${N(db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", s.id).n, '{1} question waiting for you', '{1} questions waiting for you')}</span></span>${icon('arrow')}</a></li>`)}</ul>` });
   });
   router.get('/app/new', (ctx) => { ctx.need(); return newShop(ctx); });
   router.post('/app/new', async (ctx) => {
     const a = ctx.need(), f = await ctx.form();
     const v = { name: text(f, 'name', 80), website: text(f, 'website', 200), timezone: text(f, 'timezone', 60) };
     const domain = v.website ? cleanDomain(v.website) : '';
-    const error = !v.name ? 'Please give your shop a name.' : v.website && !domain ? 'Please check the website address. It should look like example.com.' : !validZone(v.timezone) ? 'Please pick a time zone.' : '';
+    const error = !v.name ? T('Please give your shop a name.') : v.website && !domain ? T('Please check the website address. It should look like example.com.') : !validZone(v.timezone) ? T('Please pick a time zone.') : '';
     if (error) return newShop(ctx, v, error, 422);
     const id = db.tx(() => {
       if (db.get('SELECT count(*) n FROM shops WHERE account_id=?', a.id).n >= plan(ctx).shops) return 0;
@@ -100,29 +100,29 @@ export function ownerRoutes(app, router) {
     const facts = db.get('SELECT count(*) n FROM facts WHERE shop_id=?', shop.id).n, open = db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", shop.id).n;
     const tried = shop.tried_at, u = usageOf(db, ctx.account.id, now), p = plan(ctx);
     const live = shop.live_at, eye = lookAt(db, shop, now).n;
-    const step = (ok, label, body) => html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><b>${label}</b>${ok ? html`<span class="soft"> Done</span>` : html`<br>${body}`}</div></li>`;
+    const step = (ok, label, body) => html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><b>${T(label)}</b>${ok ? html`<span class="soft"> Done</span>` : html`<br>${body}`}</div></li>`;
     const shared = shop.seen_at || live || app.bots.get(shop.id), setup = facts >= 3 && tried && shared, at = `/app/s/${shop.id}`;
     const stuck = db.get("SELECT count(DISTINCT p.id) n FROM posts p JOIN targets t ON t.post_id=p.id WHERE p.shop_id=? AND t.status IN ('failed','unsure','missed') AND t.done_at>?", shop.id, now - 14 * 86400000).n;
     // What needs the owner now, the most pressing first.
     const plain = planNote(ctx), todo = [
-      !shop.chat_on && { pic: 'warn', kind: 'bad', title: 'Your chat is switched off.', about: 'Customers do not see it.', href: `${at}/settings`, button: 'Open settings' },
-      open > 0 && { pic: 'questions', kind: 'first', title: `${one(open, 'question is', 'questions are')} waiting for you.`, about: 'Reply once, and the chat can know it next time.', href: `${at}/questions`, button: 'Reply' },
-      eye > 0 && { pic: 'warn', kind: 'wait', title: `${eye === 1 ? 'One of your facts needs' : `${n(eye)} of your facts need`} a look from you.`, about: 'A time that is not clear, two facts that disagree, or a date that has passed.', href: `${at}/facts`, button: 'Open facts' },
-      stuck > 0 && { pic: 'posts', kind: 'bad', title: `${one(stuck, 'post', 'posts')} did not go out everywhere.`, about: 'See what happened, and try again.', href: `${at}/posts`, button: 'Open posts' },
+      !shop.chat_on && { pic: 'warn', kind: 'bad', title: T('Your chat is switched off.'), about: T('Customers do not see it.'), href: `${at}/settings`, button: T('Open settings') },
+      open > 0 && { pic: 'questions', kind: 'first', title: N(open, '{1} question is waiting for you.', '{1} questions are waiting for you.'), about: T('Reply once, and the chat can know it next time.'), href: `${at}/questions`, button: T('Reply') },
+      eye > 0 && { pic: 'warn', kind: 'wait', title: N(eye, 'One of your facts needs a look from you.', '{1} of your facts need a look from you.'), about: T('A time that is not clear, two facts that disagree, or a date that has passed.'), href: `${at}/facts`, button: T('Open facts') },
+      stuck > 0 && { pic: 'posts', kind: 'bad', title: N(stuck, '{1} post did not go out everywhere.', '{1} posts did not go out everywhere.'), about: T('See what happened, and try again.'), href: `${at}/posts`, button: T('Open posts') },
     ].filter(Boolean);
     // One good next step for a shop that is already running.
     const days = daily(db, shop, now), busy = days.some((d) => d.answered + d.passed);
-    const next = !setup ? null : !app.bots.get(shop.id) ? { pic: 'telegram', title: 'Answer customers on Telegram too', about: 'Connect a bot of your own. It takes a few minutes.', href: `${at}/telegram`, button: 'Connect a bot' }
-      : facts < 10 ? { pic: 'facts', title: 'Teach it a few more facts', about: `It knows ${n(facts)} now. Customers may ask about prices, delivery, opening hours and how to pay.`, href: `${at}/facts`, button: 'Add facts' }
-      : !shop.seen_at ? { pic: 'print', title: 'Put a poster on your counter', about: 'Customers scan the code with their phone and ask right away.', href: `${at}/poster`, button: 'Open the poster' }
-      : busy && !week.posts ? { pic: 'posts', title: 'Turn a common question into a post', about: 'See what customers asked about most, and tell everybody.', href: `${at}/report`, button: 'See the report' } : null;
-    return show(ctx, { title: 'Home', shop, tab: '', body: html`<h1>${setup ? 'Home' : 'Welcome'}</h1>${plain}
+    const next = !setup ? null : !app.bots.get(shop.id) ? { pic: 'telegram', title: T('Answer customers on Telegram too'), about: T('Connect a bot of your own. It takes a few minutes.'), href: `${at}/telegram`, button: T('Connect a bot') }
+      : facts < 10 ? { pic: 'facts', title: T('Teach it a few more facts'), about: T`It knows ${n(facts)} now. Customers may ask about prices, delivery, opening hours and how to pay.`, href: `${at}/facts`, button: T('Add facts') }
+      : !shop.seen_at ? { pic: 'print', title: T('Put a poster on your counter'), about: T('Customers scan the code with their phone and ask right away.'), href: `${at}/poster`, button: T('Open the poster') }
+      : busy && !week.posts ? { pic: 'posts', title: T('Turn a common question into a post'), about: T('See what customers asked about most, and tell everybody.'), href: `${at}/report`, button: T('See the report') } : null;
+    return show(ctx, { title: T('Home'), shop, tab: '', body: html`<h1>${setup ? T('Home') : T('Welcome')}</h1>${plain}
 ${!setup && html`<h2>Finish setting up</h2><ul class="steplist">${step(facts >= 3, 'Write at least three facts', html`<a href="${at}/facts/start">Answer 7 quick questions</a>`)}${step(tried, 'Ask it a few questions yourself', html`<a href="${at}/try">Try it</a>`)}${step(shared, 'Put the chat on your website, on Telegram, or share its link', html`<a href="${at}/install">Share the chat</a>`)}</ul>`}
 ${todo.length > 0 ? html`<h2>Needs you now</h2><ul class="tasks">${todo.map(task)}</ul>` : setup && !plain && !ctx.account.paused_at && html`<div class="calm"><span class="tile">${icon('check')}</span><p><b>Nothing needs you right now.</b> The chat is looking after your customers.</p></div>`}
-<h2>What the chat did in the last 7 days</h2><div class="stats">${stat(week.asked, `${week.asked === 1 ? 'question' : 'questions'} asked`)}${stat(week.answered, 'answered by the chat')}${stat(week.passed, 'passed to you')}${stat(week.posts, `${week.posts === 1 ? 'post' : 'posts'} sent`)}</div>
+<h2>What the chat did in the last 7 days</h2><div class="stats">${stat(week.asked, N(week.asked, 'question asked', 'questions asked'))}${stat(week.answered, 'answered by the chat')}${stat(week.passed, 'passed to you')}${stat(week.posts, N(week.posts, 'post sent', 'posts sent'))}</div>
 ${busy ? html`<div class="card"><h3>Questions in the last two weeks</h3>${bars(days)}</div>` : html`<div class="card"><h3>Questions in the last two weeks</h3><p class="soft">Nobody asked anything in these two weeks. Each day gets a bar here as soon as customers write.</p></div>`}
 ${next && html`<h2>A good next step</h2><ul class="tasks">${task(next)}</ul>`}
-<div class="card">${meter(u.answers, p.answers, 'AI answers used this month')}<p class="soft small">Across all your shops. ${shop.seen_at ? `The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, now)}.` : ''}</p></div>` });
+<div class="card">${meter(u.answers, p.answers, 'AI answers used this month')}<p class="soft small">Across all your shops. ${shop.seen_at ? T`The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, now)}.` : ''}</p></div>` });
   });
 
   // ---- Facts
@@ -131,8 +131,8 @@ ${next && html`<h2>A good next step</h2><ul class="tasks">${task(next)}</ul>`}
     const p = plan(ctx), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=? AND id!=?', shop.id, old?.id || 0);
     // On a smaller plan, a fact can always be corrected or made shorter.
     if (old && topic.length + body.length <= Math.max(200, old.topic.length + old.body.length)) return '';
-    if (!old && s.n + 1 > p.facts) return `Your plan allows ${n(p.facts)} facts for each website.`;
-    if (s.c + topic.length + body.length > p.factChars) return `Your facts are full. Your plan allows ${n(p.factChars)} characters for each website, and you have used ${n(s.c)}. Shorten or delete a few.`;
+    if (!old && s.n + 1 > p.facts) return T`Your plan allows ${n(p.facts)} facts for each website.`;
+    if (s.c + topic.length + body.length > p.factChars) return T`Your facts are full. Your plan allows ${n(p.factChars)} characters for each website, and you have used ${n(s.c)}. Shorten or delete a few.`;
     return '';
   };
   // The AI has to be able to read all facts in one go. Amharic takes far more of its room than English.
@@ -140,30 +140,30 @@ ${next && html`<h2>A good next step</h2><ul class="tasks">${task(next)}</ul>`}
     const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=? AND id!=? ORDER BY id', shop.id, oldId), ...adds.map(([topic, body], i) => ({ id: 1e9 + i, topic, body }))];
     // When it can't be counted just now, it is saved. The check before each answer still holds, and tells the owner.
     const ok = await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true);
-    return ok ? '' : 'The AI can\'t read this many facts in one go. Amharic takes more of its room than English. Shorten or delete a few facts first.';
+    return ok ? '' : T('The AI can\'t read this many facts in one go. Amharic takes more of its room than English. Shorten or delete a few facts first.');
   };
   // What the chat makes of the times and dates in a fact.
-  const reads = (shop, f) => { const s = factSays(f, shop); return s && html`<p class="soft small">The chat says: ${s}. <a href="/app/s/${shop.id}/facts/${f.id}/clear">Not right?</a></p>`; };
+  const reads = (shop, f) => { const s = factSays(f, shop); return s && html`<p class="soft small">${T`The chat says: ${s}.`} <a href="/app/s/${shop.id}/facts/${f.id}/clear">Not right?</a></p>`; };
   const pickForm = (ctx, shop, f, list, again = false) => html`<form method="post" action="/app/s/${shop.id}/facts/${f.id}/clear">${csrf(ctx)}${again && html`<input type="hidden" name="again" value="yes">`}<div class="picks">${list.map((x) => html`<button name="pick" value="${JSON.stringify([x.minutes, x.days])}">${x.says}</button>`)}</div></form><p class="small">None of these? <a href="/app/s/${shop.id}/facts/${f.id}">Change the fact</a>. For a time, write AM or PM after it. For a day, write the month and the year.</p>`;
   // The few facts that need the owner's eye, each with one press that settles it.
-  const lookBox = (ctx, shop, look) => look.n > 0 && html`<section class="look" aria-labelledby="look"><h2 id="look">Please look at ${look.n === 1 ? 'this' : `these ${n(look.n)}`}</h2><ul class="items">
+  const lookBox = (ctx, shop, look) => look.n > 0 && html`<section class="look" aria-labelledby="look"><h2 id="look">${N(look.n, 'Please look at this', 'Please look at these {1}')}</h2><ul class="items">
 ${look.unclear.map(({ fact: f, choices: list }) => html`<li><h3>${f.topic}: which one do you mean?</h3><p class="body">${f.body}</p><p>A customer could read this in more than one way. Pick what the chat should tell them. Until then, it leaves this part out.</p>${pickForm(ctx, shop, f, list)}</li>`)}
-${look.pairs.map((two) => { const [a, b] = two, sure = two.how === 'sure', both = html`<form method="post" action="/app/s/${shop.id}/facts/${a.id}/both">${csrf(ctx)}<input type="hidden" name="other" value="${b.id}"><button${raw(sure ? ' class="plain"' : '')}>Both are right</button></form>`; return html`<li><h3>${sure ? 'These two disagree. Which one is right?' : 'Do these two disagree?'}</h3>${sure && html`<p>Until you choose, questions about this come to you.</p>`}${two.map((f, i) => html`<div class="pick2"><p class="body"><b>${f.topic}</b><br>${f.body}</p>${two.how === 'ai' ? html`<a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}">Change it</a>` : html`<form method="post" action="/app/s/${shop.id}/facts/${f.id}/keep" data-confirm="Keep this one and delete the other?">${csrf(ctx)}<input type="hidden" name="other" value="${two[1 - i].id}"><button${raw(sure ? '' : ' class="plain"')}>Keep this, delete the other</button></form>`}</div>`)}${both}</li>`; })}
-${look.old.map(({ fact: f, why }) => html`<li><h3>${why === 'date' ? 'The date in this fact has passed' : 'Is this still right?'}</h3><p class="body"><b>${f.topic}</b><br>${f.body}</p><div class="row"><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete">${csrf(ctx)}<button>Delete it</button></form><a class="btn" href="/app/s/${shop.id}/facts/${f.id}">Change it</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/still">${csrf(ctx)}<button class="plain">It is still right</button></form></div></li>`)}</ul></section>`;
+${look.pairs.map((two) => { const [a, b] = two, sure = two.how === 'sure', both = html`<form method="post" action="/app/s/${shop.id}/facts/${a.id}/both">${csrf(ctx)}<input type="hidden" name="other" value="${b.id}"><button${raw(sure ? ' class="plain"' : '')}>Both are right</button></form>`; return html`<li><h3>${sure ? T('These two disagree. Which one is right?') : T('Do these two disagree?')}</h3>${sure && html`<p>Until you choose, questions about this come to you.</p>`}${two.map((f, i) => html`<div class="pick2"><p class="body"><b>${f.topic}</b><br>${f.body}</p>${two.how === 'ai' ? html`<a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}">Change it</a>` : html`<form method="post" action="/app/s/${shop.id}/facts/${f.id}/keep" data-confirm="Keep this one and delete the other?">${csrf(ctx)}<input type="hidden" name="other" value="${two[1 - i].id}"><button${raw(sure ? '' : ' class="plain"')}>Keep this, delete the other</button></form>`}</div>`)}${both}</li>`; })}
+${look.old.map(({ fact: f, why }) => html`<li><h3>${why === 'date' ? T('The date in this fact has passed') : T('Is this still right?')}</h3><p class="body"><b>${f.topic}</b><br>${f.body}</p><div class="row"><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete">${csrf(ctx)}<button>Delete it</button></form><a class="btn" href="/app/s/${shop.id}/facts/${f.id}">Change it</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/still">${csrf(ctx)}<button class="plain">It is still right</button></form></div></li>`)}</ul></section>`;
   const factsPage = (ctx, shop, { error = '', draft = {}, bulk = '' } = {}, status) => {
     const all = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY topic COLLATE NOCASE, id', shop.id), used = all.reduce((s, f) => s + f.topic.length + f.body.length, 0);
     const have = all.map((f) => f.topic.toLowerCase()).join(' '), look = lookAt(db, shop, app.now());
-    const ideas = [['Opening hours', 'hour'], ['Delivery', 'deliver'], ['Returns', 'return'], ['Ways to pay', 'pay'], ['Where we are', 'where'], ['How to reach us', 'reach'], ['Main prices', 'price']].filter(([, w]) => !have.includes(w));
-    return show(ctx, { title: 'Facts', shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Answer 7 quick questions</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${lookBox(ctx, shop, look)}<div class="two"><div>
+    const ideas = later([['Opening hours', 'hour'], ['Delivery', 'deliver'], ['Returns', 'return'], ['Ways to pay', 'pay'], ['Where we are', 'where'], ['How to reach us', 'reach'], ['Main products and prices', 'price']]).filter(([label, w]) => !have.includes(w) && !have.includes(T(label).toLowerCase())).map(([label]) => T(label).toLowerCase());
+    return show(ctx, { title: T('Facts'), shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Answer 7 quick questions</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${lookBox(ctx, shop, look)}<div class="two"><div>
 ${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f) => html`<li id="f${f.id}"><h3>${f.topic}</h3><p class="body">${f.body}</p>${reads(shop, f)}<div class="row"><a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}">Change</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/post">${csrf(ctx)}<button class="plain">Make a post</button></form><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete" data-confirm="Delete this fact? The chat stops using it at once.">${csrf(ctx)}<button class="plain danger">Delete</button></form></div></li>`)}</ul>` : html`${empty('facts', 'No facts yet', "So the chat can't answer anything. The seven quick questions are the easiest way to begin.", html`<a class="btn go" href="/app/s/${shop.id}/facts/start">Answer them now</a>`)}`}
-<p class="soft small">${one(all.length, 'fact', 'facts')}, ${n(used)} of ${n(plan(ctx).factChars)} characters used.</p></div>
-<div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers often ask about: ${ideas.map(([i]) => i.toLowerCase()).join(', ')}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, 'Add fact')}</div>
+<p class="soft small">${N(all.length, '{1} fact.', '{1} facts.')} ${T`${n(used)} of ${n(plan(ctx).factChars)} characters used.`}</p></div>
+<div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers often ask about: ${ideas.join(', ')}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, T('Add fact'))}</div>
 <details${bulk ? raw(' open') : ''}><summary>Add many at once</summary><form method="post" action="/app/s/${shop.id}/facts/bulk">${csrf(ctx)}<div class="field"><label for="bulk">One fact on each line <span class="hint">Write the subject, a colon, then the fact</span></label><textarea id="bulk" name="bulk" rows="8" required maxlength="60000" placeholder="Delivery: We deliver in the city in 1 to 2 days for $5.&#10;Returns: You can return unused items within 7 days.">${bulk}</textarea></div><button>Add all</button></form></details></div></div>` }, status);
   };
   router.get('/app/s/:shop/facts', (ctx) => factsPage(ctx, own(ctx)));
   router.post('/app/s/:shop/facts', async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), draft = { topic: text(f, 'topic', 120), body: text(f, 'body', 1500) };
-    const error = !draft.topic || !draft.body ? 'Please write a subject and a fact.' : roomFor(ctx, shop, draft.topic, draft.body) || await tooLong(shop, [[draft.topic, draft.body]]);
+    const error = !draft.topic || !draft.body ? T('Please write a subject and a fact.') : roomFor(ctx, shop, draft.topic, draft.body) || await tooLong(shop, [[draft.topic, draft.body]]);
     if (error) return factsPage(ctx, shop, { error, draft }, 422);
     addFact(db, shop, draft.topic, draft.body, app.now());
     return back(shop, 'facts', 'saved');
@@ -176,11 +176,11 @@ ${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f
       return m ? { topic: m[1].trim(), body: m[2].trim() } : { bad: l };
     });
     const bad = rows.findIndex((r) => r.bad || !r.topic || !r.body);
-    if (!rows.length || bad >= 0) return factsPage(ctx, shop, { error: rows.length ? `Line ${bad + 1} needs a subject, a colon, then the fact. Nothing was added.` : 'Please write at least one line.', bulk }, 422);
+    if (!rows.length || bad >= 0) return factsPage(ctx, shop, { error: rows.length ? T`Line ${bad + 1} needs a subject, a colon, then the fact. Nothing was added.` : T('Please write at least one line.'), bulk }, 422);
     const long = rows.findIndex((r) => r.body.length > 1500);
-    if (long >= 0) return factsPage(ctx, shop, { error: `Line ${long + 1} is too long. A fact can have up to 1,500 characters, so split it into two. Nothing was added.`, bulk }, 422);
+    if (long >= 0) return factsPage(ctx, shop, { error: T`Line ${long + 1} is too long. A fact can have up to 1,500 characters, so split it into two. Nothing was added.`, bulk }, 422);
     const heavy = await tooLong(shop, rows.map((r) => [r.topic, r.body]));
-    if (heavy) return factsPage(ctx, shop, { error: `${heavy} Nothing was added.`, bulk }, 422);
+    if (heavy) return factsPage(ctx, shop, { error: T`${heavy} Nothing was added.`, bulk }, 422);
     // All or nothing, so a half-added list never has to be sorted out by hand.
     let error = '';
     try {
@@ -192,20 +192,20 @@ ${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f
         }
       });
     } catch (e) { if (!error) throw e; }
-    return error ? factsPage(ctx, shop, { error: `${error} Nothing was added.`, bulk }, 422) : back(shop, 'facts', 'saved');
+    return error ? factsPage(ctx, shop, { error: T`${error} Nothing was added.`, bulk }, 422) : back(shop, 'facts', 'saved');
   });
-  const editFact = (ctx, shop, f, error, status) => show(ctx, { title: 'Change a fact', shop, tab: 'facts', body: html`<h1>Change a fact</h1>${note('bad', error)}<div class="mid card">${factForm(ctx, shop, f, `/app/s/${shop.id}/facts/${f.id}`, 'Save')}<p><a href="/app/s/${shop.id}/facts">Back to facts</a></p></div>` }, status);
+  const editFact = (ctx, shop, f, error, status) => show(ctx, { title: T('Change a fact'), shop, tab: 'facts', body: html`<h1>Change a fact</h1>${note('bad', error)}<div class="mid card">${factForm(ctx, shop, f, `/app/s/${shop.id}/facts/${f.id}`, T('Save'))}<p><a href="/app/s/${shop.id}/facts">Back to facts</a></p></div>` }, status);
   router.get('/app/s/:shop/facts/:id', (ctx) => { const shop = own(ctx); return editFact(ctx, shop, row('facts', ctx.params.id, shop.id)); });
   router.post('/app/s/:shop/facts/:id', async (ctx) => {
     const shop = own(ctx), old = row('facts', ctx.params.id, shop.id), f = await ctx.form(), v = { id: old.id, topic: text(f, 'topic', 120), body: text(f, 'body', 1500) };
-    const error = !v.topic || !v.body ? 'Please write a subject and a fact.' : roomFor(ctx, shop, v.topic, v.body, old) || (Buffer.byteLength(v.topic + v.body) > Buffer.byteLength(old.topic + old.body) ? await tooLong(shop, [[v.topic, v.body]], old.id) : '');
+    const error = !v.topic || !v.body ? T('Please write a subject and a fact.') : roomFor(ctx, shop, v.topic, v.body, old) || (Buffer.byteLength(v.topic + v.body) > Buffer.byteLength(old.topic + old.body) ? await tooLong(shop, [[v.topic, v.body]], old.id) : '');
     if (error) return editFact(ctx, shop, v, error, 422);
     changeFact(db, shop, old, v.topic, v.body, app.now());
     return back(shop, 'facts', 'saved');
   });
   router.get('/app/s/:shop/facts/:id/clear', (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), list = choices(f, shop, true);
-    return show(ctx, { title: 'Which time is it?', shop, tab: 'facts', body: html`<h1>Which time is it?</h1><div class="mid card"><p class="body"><b>${f.topic}</b><br>${f.body}</p><p>Pick what a customer should be told.</p>${list.length ? pickForm(ctx, shop, f, list, true) : html`<p>There is only one way to read it. <a href="/app/s/${shop.id}/facts/${f.id}">Change the fact</a> if it is wrong.</p>`}<p><a href="/app/s/${shop.id}/facts">Back to facts</a></p></div>` });
+    return show(ctx, { title: T('Which time is it?'), shop, tab: 'facts', body: html`<h1>Which time is it?</h1><div class="mid card"><p class="body"><b>${f.topic}</b><br>${f.body}</p><p>Pick what a customer should be told.</p>${list.length ? pickForm(ctx, shop, f, list, true) : html`<p>There is only one way to read it. <a href="/app/s/${shop.id}/facts/${f.id}">Change the fact</a> if it is wrong.</p>`}<p><a href="/app/s/${shop.id}/facts">Back to facts</a></p></div>` });
   });
   router.post('/app/s/:shop/facts/:id/clear', async (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), v = await ctx.form();
@@ -249,14 +249,14 @@ ${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f
     return back(shop, `posts/${id}`, 'draft');
   });
 
-  extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf, one, n });
+  extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf, n });
 
   // ---- Try it
-  const tryPage = (ctx, shop, r, q = '') => show(ctx, { title: 'Try it', shop, tab: 'try', body: html`${head('Try it', "Ask what a customer would ask. Each try uses one of this month's answers. Customers don't see it.")}${planNote(ctx)}${app.ai.name === 'standin' && html`<div class="note warn"><p>No AI is connected. Simple word matching stands in for it, so these answers don't show what the real chat can do.</p></div>`}
+  const tryPage = (ctx, shop, r, q = '') => show(ctx, { title: T('Try it'), shop, tab: 'try', body: html`${head('Try it', "Ask what a customer would ask. Each try uses one of this month's answers. Customers don't see it.")}${planNote(ctx)}${app.ai.name === 'standin' && html`<div class="note warn"><p>No AI is connected. Simple word matching stands in for it, so these answers don't show what the real chat can do.</p></div>`}
 <form class="mid card" method="post" action="/app/s/${shop.id}/try">${csrf(ctx)}<div class="field"><label for="q">Question</label><input id="q" name="q" required maxlength="500" value="${q}" autocomplete="off"></div><button class="go">Ask</button></form>
 ${r && html`<h2 class="after">Answer</h2><div class="talk"><div class="visitor" dir="auto">${q}</div><div class="${r.status}" dir="auto">${r.text}</div></div>
-${r.used.length > 0 && html`<h3>${r.reason === 'disagree' ? 'These two disagree' : 'It used'}</h3><ul class="items">${r.used.map((f) => html`<li><b>${f.topic}</b><p class="body">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a></li>`)}</ul>`}
-${r.status === 'passed' && html`<h3>Why it went to you</h3><p>${plainWhy(r.reason, r.why) || `${REASONS[r.reason] || r.reason}.`}</p><p><a class="btn" href="/app/s/${shop.id}/facts">${r.reason === 'unknown' ? 'Add a fact' : 'Open facts'}</a></p>`}`}` });
+${r.used.length > 0 && html`<h3>${r.reason === 'disagree' ? T('These two disagree') : T('It used')}</h3><ul class="items">${r.used.map((f) => html`<li><b>${f.topic}</b><p class="body">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a></li>`)}</ul>`}
+${r.status === 'passed' && html`<h3>Why it went to you</h3><p>${plainWhy(r.reason, r.why) || `${T(REASONS[r.reason] || r.reason)}.`}</p><p><a class="btn" href="/app/s/${shop.id}/facts">${r.reason === 'unknown' ? T('Add a fact') : T('Open facts')}</a></p>`}`}` });
   router.get('/app/s/:shop/try', (ctx) => tryPage(ctx, own(ctx)));
   router.post('/app/s/:shop/try', async (ctx) => {
     const shop = own(ctx), q = text(await ctx.form(), 'q', 500).replace(/\n/g, ' ');
@@ -272,8 +272,8 @@ ${r.status === 'passed' && html`<h3>Why it went to you</h3><p>${plainWhy(r.reaso
     const shop = own(ctx), now = app.now();
     const open = db.all("SELECT q.*, (SELECT count(*) FROM askers a JOIN chats c ON c.id=a.chat_id WHERE a.question_id=q.id AND c.contact IS NOT NULL) mails FROM questions q WHERE shop_id=? AND status='open' ORDER BY times DESC, id DESC LIMIT 100", shop.id);
     const done = db.all("SELECT * FROM questions WHERE shop_id=? AND status='answered' ORDER BY closed_at DESC LIMIT 20", shop.id);
-    return show(ctx, { title: 'Questions', shop, tab: 'questions', body: html`${head('Questions for you', 'Reply once. The customer sees your reply in the chat, and it can become a fact.')}
-${open.length ? html`<h2 class="sr">Waiting</h2><ul class="items">${open.map((q) => html`<li><h3 dir="auto">${q.body}</h3><p class="soft small">${REASONS[q.reason] || q.reason}. ${q.times > 1 ? `Asked ${q.times} times. ` : ''}First asked ${ago(q.created_at, now)}.${q.mails ? ` ${q.mails === 1 ? 'One person wants' : `${q.mails} people want`} the reply by email.` : ''}${q.chat_id ? html` <a href="/app/s/${shop.id}/chats/${q.chat_id}">See the chat</a>` : ''}</p>
+    return show(ctx, { title: T('Questions'), shop, tab: 'questions', body: html`${head('Questions for you', 'Reply once. The customer sees your reply in the chat, and it can become a fact.')}
+${open.length ? html`<h2 class="sr">Waiting</h2><ul class="items">${open.map((q) => html`<li><h3 dir="auto">${q.body}</h3><p class="soft small">${[`${T(REASONS[q.reason] || q.reason)}.`, q.times > 1 && T`Asked ${q.times} times.`, T`First asked ${ago(q.created_at, now)}.`, q.mails > 0 && N(q.mails, 'One person wants the reply by email.', '{1} people want the reply by email.')].filter(Boolean).join(' ')}${q.chat_id ? html` <a href="/app/s/${shop.id}/chats/${q.chat_id}">See the chat</a>` : ''}</p>
 ${q.wrong_answer && html`<div class="note bad"><p><b>The chat said:</b> ${q.wrong_answer}</p><p>If it is wrong, <a href="/app/s/${shop.id}/facts">fix the fact</a> as well.</p></div>`}
 <form class="mid" method="post" action="/app/s/${shop.id}/questions/${q.id}">${csrf(ctx)}<label for="r${q.id}">Your reply</label><textarea id="r${q.id}" name="reply" required maxlength="1500"></textarea>
 <div class="field"></div>${q.reason === 'wrong' ? '' : html`<label class="check"><input type="checkbox" name="learn" value="yes" checked><span>Save it as a fact, so the chat can answer next time</span></label><div class="field"><label for="t${q.id}">Subject of the fact</label><input id="t${q.id}" name="topic" maxlength="120" value="${q.body.slice(0, 120)}"></div>`}
@@ -285,7 +285,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     if (q.status !== 'open') return back(shop, 'questions');
     const reply = text(f, 'reply', 1500), topic = text(f, 'topic', 120) || q.body.slice(0, 120), learn = f.get('learn') === 'yes';
     if (!reply) throw new HttpError(422, 'Please write a reply first.');
-    if (learn) { const error = roomFor(ctx, shop, topic, reply) || await tooLong(shop, [[topic, reply]]); if (error) throw new HttpError(422, `${error} To reply without saving a fact, go back and untick the box.`); }
+    if (learn) { const error = roomFor(ctx, shop, topic, reply) || await tooLong(shop, [[topic, reply]]); if (error) throw new HttpError(422, T`${error} To reply without saving a fact, go back and untick the box.`); }
     const { held } = replyToQuestion(app, shop, ctx.account, q, reply, { topic, learn });
     return back(shop, 'questions', held ? 'held' : learn ? 'learned' : 'replied');
   });
@@ -300,14 +300,14 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.get('/app/s/:shop/chats', (ctx) => {
     const shop = own(ctx), at = Math.max(0, Math.min(1000, parseInt(ctx.query.get('page'), 10) || 0));
     const all = db.all("SELECT c.*, (SELECT body FROM messages WHERE chat_id=c.id AND role='visitor' ORDER BY id LIMIT 1) first, (SELECT count(*) FROM messages WHERE chat_id=c.id AND role='visitor') asked FROM chats c WHERE shop_id=? AND is_test=0 ORDER BY last_at DESC LIMIT 31 OFFSET ?", shop.id, at * 30);
-    return show(ctx, { title: 'Chats', shop, tab: 'chats', body: html`${head('Chats', `Read what customers asked and what the chat said. Chats are deleted ${config.chatRetentionDays} days after their last message.`)}${all.length ? html`<ul class="items">${all.slice(0, 30).map((c) => html`<li><a class="whole" href="/app/s/${shop.id}/chats/${c.id}"><span><b dir="auto">${c.first || 'Empty chat'}</b><br><span class="soft small">${showTime(c.last_at, shop.timezone)}, ${one(c.asked, 'question', 'questions')}</span></span>${icon('arrow')}</a></li>`)}</ul><div class="row">${at > 0 && html`<a class="btn" href="?page=${at - 1}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="?page=${at + 1}">Older</a>`}</div>` : empty('chats', 'No chats yet.', 'As soon as a customer asks something, you can read it here.', html`<a class="btn" href="/app/s/${shop.id}/install">Share the chat</a>`)}` });
+    return show(ctx, { title: T('Chats'), shop, tab: 'chats', body: html`${head('Chats', T`Read what customers asked and what the chat said. Chats are deleted ${config.chatRetentionDays} days after their last message.`)}${all.length ? html`<ul class="items">${all.slice(0, 30).map((c) => html`<li><a class="whole" href="/app/s/${shop.id}/chats/${c.id}"><span><b dir="auto">${c.first || T('Empty chat')}</b><br><span class="soft small">${showTime(c.last_at, shop.timezone)}, ${N(c.asked, '{1} question', '{1} questions')}</span></span>${icon('arrow')}</a></li>`)}</ul><div class="row">${at > 0 && html`<a class="btn" href="?page=${at - 1}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="?page=${at + 1}">Older</a>`}</div>` : empty('chats', 'No chats yet.', 'As soon as a customer asks something, you can read it here.', html`<a class="btn" href="/app/s/${shop.id}/install">Share the chat</a>`)}` });
   });
   router.get('/app/s/:shop/chats/:id', (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
     const facts = new Map(db.all('SELECT id, topic, body FROM facts WHERE shop_id=?', shop.id).map((f) => [f.id, f]));
-    return show(ctx, { title: 'Chat', shop, tab: 'chats', body: html`<h1>Chat</h1><p class="soft">${showTime(c.created_at, shop.timezone)} (${zoneName(shop.timezone)})${c.contact ? `. Wants replies at ${c.contact}` : ''}</p><div class="talk">${db.all('SELECT * FROM messages WHERE chat_id=? ORDER BY id', c.id).map((m) => {
-      const ids = JSON.parse(m.fact_ids || '[]'), used = ids.map((i) => facts.get(i)).filter(Boolean), [reason, ...why] = (m.why || '').split('|'), told = reason ? plainWhy(reason, why.join('|')) || `${REASONS[reason] || reason}.` : '';
-      return html`<div class="${m.role} ${m.status || ''}" dir="auto">${m.body}${used.length > 0 && html`<details class="from"><summary>From ${used.map((f) => f.topic).join(', ')}</summary>${used.map((f) => html`<p class="body" dir="auto">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a>`)}</details>`}${ids.length > used.length && html`<small>It used a fact that was deleted since.</small>`}${told && html`<small>${told}</small>`}${m.helpful === 0 && html`<small><b>The visitor said this was wrong</b></small>`}${m.helpful === 1 && html`<small>The visitor said this was right</small>`}</div>`;
+    return show(ctx, { title: T('Chat'), shop, tab: 'chats', body: html`<h1>Chat</h1><p class="soft">${showTime(c.created_at, shop.timezone)} (${zoneName(shop.timezone)})${c.contact ? `. ${T`Wants replies at ${c.contact}`}` : ''}</p><div class="talk">${db.all('SELECT * FROM messages WHERE chat_id=? ORDER BY id', c.id).map((m) => {
+      const ids = JSON.parse(m.fact_ids || '[]'), used = ids.map((i) => facts.get(i)).filter(Boolean), [reason, ...why] = (m.why || '').split('|'), told = reason ? plainWhy(reason, why.join('|')) || `${T(REASONS[reason] || reason)}.` : '';
+      return html`<div class="${m.role} ${m.status || ''}" dir="auto">${m.body}${used.length > 0 && html`<details class="from"><summary>${T('From')} ${used.map((f) => f.topic).join(', ')}</summary>${used.map((f) => html`<p class="body" dir="auto">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a>`)}</details>`}${ids.length > used.length && html`<small>It used a fact that was deleted since.</small>`}${told && html`<small>${told}</small>`}${m.helpful === 0 && html`<small><b>The visitor said this was wrong</b></small>`}${m.helpful === 1 && html`<small>The visitor said this was right</small>`}</div>`;
     })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete" data-confirm="Delete this chat for good?">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form>` });
   });
   router.post('/app/s/:shop/chats/:id/delete', async (ctx) => {
@@ -325,15 +325,15 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.get('/app/s/:shop/report', (ctx) => {
     const shop = own(ctx), r = report(db, shop, app.now()), w = r.now, b = r.before;
     const was = (k) => html`<br><span class="soft small">${n(b[k])} the week before</span>`;
-    return show(ctx, { title: 'Report', shop, tab: 'report', body: html`${head('Report', 'Your last 7 days')}<div class="nums"><div><b>${n(w.asked)}</b>${w.asked === 1 ? 'question' : 'questions'}${was('asked')}</div><div><b>${n(w.answered)}</b>answered${was('answered')}</div><div><b>${n(w.passed)}</b>passed to you${was('passed')}</div><div><b>${n(w.wrong)}</b>marked wrong${was('wrong')}</div></div>
-<div class="two"><div class="card"><h2>Asked about most</h2>${r.top.length ? html`<ul class="bars">${r.top.map((x) => html`<li><label for="b${x.fact.id}">${x.fact.topic}: ${one(x.times, 'time', 'times')}</label><progress id="b${x.fact.id}" max="${r.top[0].times}" value="${x.times}"></progress><form method="post" action="/app/s/${shop.id}/facts/${x.fact.id}/post">${csrf(ctx)}<button class="plain">Make a post</button></form></li>`)}</ul>` : html`<p class="soft">Nothing yet. This fills up as customers ask.</p>`}</div>
-<div class="card"><h2>Waiting for your reply</h2>${r.open.length ? html`<ul class="lines">${r.open.map((q) => html`<li dir="auto">${q.body}${q.times > 1 ? html` <span class="soft">(${q.times} times)</span>` : ''}</li>`)}</ul><a class="btn" href="/app/s/${shop.id}/questions">Reply</a>` : html`<p class="soft">Nothing is waiting.</p>`}</div></div>` });
+    return show(ctx, { title: T('Report'), shop, tab: 'report', body: html`${head('Report', 'Your last 7 days')}<div class="nums"><div><b>${n(w.asked)}</b>${N(w.asked, 'question', 'questions')}${was('asked')}</div><div><b>${n(w.answered)}</b>answered${was('answered')}</div><div><b>${n(w.passed)}</b>passed to you${was('passed')}</div><div><b>${n(w.wrong)}</b>marked wrong${was('wrong')}</div></div>
+<div class="two"><div class="card"><h2>Asked about most</h2>${r.top.length ? html`<ul class="bars">${r.top.map((x) => html`<li><label for="b${x.fact.id}">${x.fact.topic}: ${N(x.times, '{1} time', '{1} times')}</label><progress id="b${x.fact.id}" max="${r.top[0].times}" value="${x.times}"></progress><form method="post" action="/app/s/${shop.id}/facts/${x.fact.id}/post">${csrf(ctx)}<button class="plain">Make a post</button></form></li>`)}</ul>` : html`<p class="soft">Nothing yet. This fills up as customers ask.</p>`}</div>
+<div class="card"><h2>Waiting for your reply</h2>${r.open.length ? html`<ul class="lines">${r.open.map((q) => html`<li dir="auto">${q.body}${q.times > 1 ? html` <span class="soft">(${N(q.times, '{1} time', '{1} times')})</span>` : ''}</li>`)}</ul><a class="btn" href="/app/s/${shop.id}/questions">Reply</a>` : html`<p class="soft">Nothing is waiting.</p>`}</div></div>` });
   });
 
   // ---- Add to website
   router.get('/app/s/:shop/install', (ctx) => {
     const shop = own(ctx), domains = JSON.parse(shop.domains), line = `<script src="${config.baseUrl}/widget.js" data-shop="${shop.key}" async></script>`;
-    return show(ctx, { title: 'Share the chat', shop, tab: 'install', body: html`<h1>Share the chat</h1>${shop.seen_at ? note('good', `It works. The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, app.now())}.`) : ''}
+    return show(ctx, { title: T('Share the chat'), shop, tab: 'install', body: html`<h1>Share the chat</h1>${shop.seen_at ? note('good', T`It works. The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, app.now())}.`) : ''}
 <div class="card"><h2>${icon('web')} On your website</h2><h3>1. Check your website's address</h3><p>${domains.length ? html`The chat works on <b>${domains.join(', ')}</b>. <a href="/app/s/${shop.id}/settings">Change this</a>` : html`You haven't added a website yet. <a href="/app/s/${shop.id}/settings">Add it in Settings</a> first, or use the link below.`}</p>
 <h3>2. Paste this line</h3><p>Put it just above <code>&lt;/body&gt;</code>, or in your site builder's box for custom code.</p><pre id="line">${line}</pre><button type="button" class="go" data-copy="#line">Copy the line</button>
 <p class="after">Need help with WordPress or Shopify? <a href="/guides/website">Read the guide</a></p></div>
@@ -344,17 +344,17 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   // ---- Settings
   const settingsPage = (ctx, shop, error = '', status) => {
     const p = plan(ctx), sug = JSON.parse(shop.suggestions);
-    const box = (name, on, label) => html`<label class="check"><input type="checkbox" name="${name}" value="yes"${on ? raw(' checked') : ''}><span>${label}</span></label>`;
-    return show(ctx, { title: 'Settings', shop, tab: 'settings', body: html`<h1>Settings</h1>${note('bad', error)}<form class="mid" method="post" action="/app/s/${shop.id}/settings">${csrf(ctx)}<div class="card"><h2>Your shop</h2>
+    const box = (name, on, label) => html`<label class="check"><input type="checkbox" name="${name}" value="yes"${on ? raw(' checked') : ''}><span>${T(label)}</span></label>`;
+    return show(ctx, { title: T('Settings'), shop, tab: 'settings', body: html`<h1>Settings</h1>${note('bad', error)}<form class="mid" method="post" action="/app/s/${shop.id}/settings">${csrf(ctx)}<div class="card"><h2>Your shop</h2>
 <div class="field"><label for="name">Shop name</label><input id="name" name="name" required maxlength="80" value="${shop.name}"></div>
 <div class="field"><label for="domains">Your website addresses <span class="hint">One on each line, such as example.com. The chat box works only on these.</span></label><textarea id="domains" name="domains" rows="3">${JSON.parse(shop.domains).join('\n')}</textarea></div>
 <div class="field"><label for="timezone">Time zone</label>${zoneSelect(shop.timezone)}</div></div>
 <div class="card"><h2>The chat box</h2><div class="field"><label for="language">Language of the chat box <span class="hint">Answers follow the customer's language. This sets the buttons and labels.</span></label><select id="language" name="language"><option value="auto">Follow the visitor's browser</option>${LANGS.map((l) => html`<option value="${l}"${shop.language === l ? raw(' selected') : ''}>${STRINGS[l].name}</option>`)}</select></div>
 <div class="field"><label for="welcome">First message <span class="hint">Leave this empty to use our own, in the visitor's language</span></label><input id="welcome" name="welcome" maxlength="300" value="${shop.welcome}"></div>
 <div class="field"><label for="suggestions">Questions to suggest <span class="hint">Up to four, one on each line</span></label><textarea id="suggestions" name="suggestions" rows="4">${sug.join('\n')}</textarea></div>
-<div class="pair"><div class="field"><label for="color">Color</label><input id="color" name="color" type="color" value="${shop.color}"></div><div class="field"><label for="side">Side of the page</label><select id="side" name="side"><option value="right">Right</option><option value="left"${shop.side === 'left' ? raw(' selected') : ''}>Left</option></select></div><div class="field"><label for="look">Light or dark</label><select id="look" name="look">${[['light', 'Light'], ['auto', 'Like the visitor\'s phone'], ['dark', 'Dark']].map(([v, label]) => html`<option value="${v}"${shop.look === v ? raw(' selected') : ''}>${label}</option>`)}</select></div></div>
+<div class="pair"><div class="field"><label for="color">Color</label><input id="color" name="color" type="color" value="${shop.color}"></div><div class="field"><label for="side">Side of the page</label><select id="side" name="side"><option value="right">Right</option><option value="left"${shop.side === 'left' ? raw(' selected') : ''}>Left</option></select></div><div class="field"><label for="look">Light or dark</label><select id="look" name="look">${[['light', T('Light')], ['auto', T('Like the visitor\'s phone')], ['dark', T('Dark')]].map(([v, label]) => html`<option value="${v}"${shop.look === v ? raw(' selected') : ''}>${label}</option>`)}</select></div></div>
 <p><a href="/c/${shop.key}" target="_blank">See your chat</a></p></div>
-<div class="card"><h2>Turn on or off</h2>${box('chat_on', shop.chat_on, 'Show the chat to customers')}${box('mail_questions', shop.mail_questions, 'Email me when customers ask something it cannot answer, at most once an hour')}${box('mail_report', shop.mail_report, 'Email me a report each Monday')}${p.hideBadge ? box('show_badge', shop.show_badge, `Show "${config.appName}" at the bottom of the chat`) : ''}</div>
+<div class="card"><h2>Turn on or off</h2>${box('chat_on', shop.chat_on, 'Show the chat to customers')}${box('mail_questions', shop.mail_questions, 'Email me when customers ask something it cannot answer, at most once an hour')}${box('mail_report', shop.mail_report, 'Email me a report each Monday')}${p.hideBadge ? box('show_badge', shop.show_badge, T`Show "${config.appName}" at the bottom of the chat`) : ''}</div>
 <button class="go">Save</button></form>
 <h2 class="after">Delete this shop</h2><details><summary class="danger">Delete ${shop.name}</summary><form class="narrow" method="post" action="/app/s/${shop.id}/delete">${csrf(ctx)}<p>This deletes its facts, chats, questions, posts and photos for good. The chat box stops working at once.</p><div class="field"><label for="sure">Type the shop's name to confirm</label><input id="sure" name="sure" required autocomplete="off"></div><button class="danger">Delete for good</button></form></details>` }, status);
   };
@@ -365,7 +365,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     const suggestions = text(f, 'suggestions', 1000).split('\n').map((s) => s.trim().slice(0, 120)).filter(Boolean).slice(0, 4);
     const on = (k) => (f.get(k) === 'yes' ? 1 : 0);
     const v = { name: text(f, 'name', 80), timezone: text(f, 'timezone', 60), language: text(f, 'language', 10), welcome: text(f, 'welcome', 300).replace(/\n/g, ' '), color: text(f, 'color', 7).toLowerCase(), side: f.get('side') === 'left' ? 'left' : 'right', look: ['auto', 'dark'].includes(f.get('look')) ? f.get('look') : 'light' };
-    const error = !v.name ? 'Please give your shop a name.' : domains.includes('') ? `"${lines.find((l) => !cleanDomain(l))}" is not a website address. It should look like example.com.` : domains.length > 10 ? 'You can add up to 10 addresses.' : !validZone(v.timezone) ? 'Please pick a time zone.' : v.language !== 'auto' && !LANGS.includes(v.language) ? 'Please pick a language.' : !/^#[0-9a-f]{6}$/.test(v.color) ? 'Please pick a color.' : '';
+    const error = !v.name ? T('Please give your shop a name.') : domains.includes('') ? T`"${lines.find((l) => !cleanDomain(l))}" is not a website address. It should look like example.com.` : domains.length > 10 ? T('You can add up to 10 addresses.') : !validZone(v.timezone) ? T('Please pick a time zone.') : v.language !== 'auto' && !LANGS.includes(v.language) ? T('Please pick a language.') : !/^#[0-9a-f]{6}$/.test(v.color) ? T('Please pick a color.') : '';
     // What was typed is shown again, so nothing has to be written twice.
     if (error) return settingsPage(ctx, { ...shop, ...v, domains: JSON.stringify(lines), suggestions: JSON.stringify(suggestions), language: LANGS.includes(v.language) ? v.language : 'auto', color: /^#[0-9a-f]{6}$/.test(v.color) ? v.color : shop.color, timezone: validZone(v.timezone) ? v.timezone : shop.timezone, ...Object.fromEntries(['chat_on', 'mail_questions', 'mail_report', 'show_badge'].map((k) => [k, on(k)])) }, error, 422);
     db.run('UPDATE shops SET name=?, domains=?, timezone=?, language=?, welcome=?, suggestions=?, color=?, side=?, look=?, chat_on=?, mail_questions=?, mail_report=?, show_badge=? WHERE id=?', v.name, JSON.stringify(domains), v.timezone, v.language, v.welcome, JSON.stringify(suggestions), v.color, v.side, v.look, on('chat_on'), on('mail_questions'), on('mail_report'), plan(ctx).hideBadge ? on('show_badge') : 1, shop.id);
@@ -373,7 +373,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   });
   router.post('/app/s/:shop/delete', async (ctx) => {
     const shop = own(ctx), f = await ctx.form();
-    if (text(f, 'sure', 80) !== shop.name) return settingsPage(ctx, shop, 'The name you typed does not match, so nothing was deleted.', 422);
+    if (text(f, 'sure', 80) !== shop.name) return settingsPage(ctx, shop, T('The name you typed does not match, so nothing was deleted.'), 422);
     await app.bots.disconnect(shop);
     db.run('DELETE FROM shops WHERE id=?', shop.id);
     posts.dropShopPhotos(shop.id);
@@ -382,18 +382,18 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
 
   // ---- Posts
   const targetsOf = (id) => db.all('SELECT t.*, c.title, c.kind, c.chat_id FROM targets t JOIN channels c ON c.id=t.channel_id WHERE t.post_id=? ORDER BY t.id', id);
-  const chName = (c) => (c.kind === 'reminder' ? `${NETWORKS[c.chat_id]?.name || c.title} (reminder)` : `Telegram: ${c.title}`);
-  const T_STATUS = { waiting: 'Waiting', sending: 'Sending', sent: 'Posted', reminded: 'Reminder emailed', mailing: 'Emailing the reminder', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed' };
-  const postItem = (ctx, shop, p) => html`<li><p class="small"><span class="tag ${p.status}">${STATUS[p.status]}</span> ${p.due_at ? `${p.status === 'draft' ? 'Idea for ' : ''}${showTime(p.due_at, shop.timezone)}` : 'No time picked yet'}${p.repeats && ['draft', 'planned'].includes(p.status) ? ', every week' : ''}</p><p class="body" dir="auto">${p.body.length > 280 ? p.body.slice(0, 280) + '…' : p.body || 'Photo only'}</p><p class="soft small">${targetsOf(p.id).map((t) => chName(t)).join(', ') || 'No place picked yet'}${p.photo ? '. With a photo' : ''}</p><a href="/app/s/${shop.id}/posts/${p.id}">${['draft', 'planned'].includes(p.status) ? 'Open and change' : 'Open'}</a>${p.status === 'draft' && p.due_at > app.now() && targetsOf(p.id).length > 0 && html` <form class="inline" method="post" action="/app/s/${shop.id}/posts/${p.id}/plan">${csrf(ctx)}<button class="plain">Plan it for then</button></form>`}</li>`;
+  const chName = (c) => (c.kind === 'reminder' ? T`${NETWORKS[c.chat_id]?.name || c.title} (reminder)` : T`Telegram: ${c.title}`);
+  const T_STATUS = later({ waiting: 'Waiting', sending: 'Sending', sent: 'Posted', reminded: 'Reminder emailed', mailing: 'Emailing the reminder', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed' });
+  const postItem = (ctx, shop, p) => html`<li><p class="small"><span class="tag ${p.status}">${T(STATUS[p.status])}</span> ${[p.due_at ? (p.status === 'draft' ? T`Idea for ${showTime(p.due_at, shop.timezone)}` : showTime(p.due_at, shop.timezone)) : T('No time picked yet'), p.repeats && ['draft', 'planned'].includes(p.status) && T('every week')].filter(Boolean).join(', ')}</p><p class="body" dir="auto">${p.body.length > 280 ? p.body.slice(0, 280) + '…' : p.body || T('Photo only')}</p><p class="soft small">${targetsOf(p.id).map((t) => chName(t)).join(', ') || T('No place picked yet')}${p.photo ? `. ${T('With a photo')}` : ''}</p><a href="/app/s/${shop.id}/posts/${p.id}">${['draft', 'planned'].includes(p.status) ? T('Open and change') : T('Open')}</a>${p.status === 'draft' && p.due_at > app.now() && targetsOf(p.id).length > 0 && html` <form class="inline" method="post" action="/app/s/${shop.id}/posts/${p.id}/plan">${csrf(ctx)}<button class="plain">Plan it for then</button></form>`}</li>`;
   router.get('/app/s/:shop/posts', (ctx) => {
     const shop = own(ctx), now = app.now(), q = (where, order, ...a) => db.all(`SELECT * FROM posts WHERE shop_id=? AND ${where} ORDER BY ${order} LIMIT 50`, shop.id, ...a);
     const needs = q("status IN ('failed','unsure','missed','partly')", 'due_at DESC'), next = q("status='planned'", 'due_at'), drafts = q("status='draft'", 'due_at IS NULL, due_at, updated_at DESC'), past = q("status IN ('sent','reminded','mixed')", 'due_at DESC');
     const counts = {}; for (const p of db.all("SELECT due_at FROM posts WHERE shop_id=? AND status='planned' AND due_at<?", shop.id, now + 9 * 86400000)) { const d = localParts(p.due_at, shop.timezone).date; counts[d] = (counts[d] || 0) + 1; }
     const today = localParts(now, shop.timezone).date;
     const days = [...Array(7)].map((_, i) => new Date(Date.parse(today + 'T00:00:00Z') + i * 86400000));
-    const u = usageOf(db, ctx.account.id, now), list = (title, items) => items.length > 0 && html`<h2>${title}</h2><ul class="items">${items.map((p) => postItem(ctx, shop, p))}</ul>`;
-    return show(ctx, { title: 'Posts', shop, tab: 'posts', body: html`${head('Posts', 'Plan what your shop says, and when.')}${planNote(ctx)}<div class="row gap"><a class="btn go" href="/app/s/${shop.id}/posts/new">${icon('edit')}Write a post</a><form class="inline" method="post" action="/app/s/${shop.id}/posts/week" data-wait="Writing three ideas…">${csrf(ctx)}<button>${icon('spark')}Give me 3 ideas</button></form><a class="btn" href="/app/s/${shop.id}/channels">${icon('channel')}Channels</a></div>
-<div class="days" role="list" aria-label="The next seven days">${days.map((d) => { const k = d.toISOString().slice(0, 10), c = counts[k] || 0; return html`<div role="listitem" class="${c ? 'has' : ''}">${d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}<b>${d.getUTCDate()}</b>${c ? one(c, 'post', 'posts') : ''}</div>`; })}</div>
+    const u = usageOf(db, ctx.account.id, now), list = (title, items) => items.length > 0 && html`<h2>${T(title)}</h2><ul class="items">${items.map((p) => postItem(ctx, shop, p))}</ul>`;
+    return show(ctx, { title: T('Posts'), shop, tab: 'posts', body: html`${head('Posts', 'Plan what your shop says, and when.')}${planNote(ctx)}<div class="row gap"><a class="btn go" href="/app/s/${shop.id}/posts/new">${icon('edit')}Write a post</a><form class="inline" method="post" action="/app/s/${shop.id}/posts/week" data-wait="Writing three ideas…">${csrf(ctx)}<button>${icon('spark')}Give me 3 ideas</button></form><a class="btn" href="/app/s/${shop.id}/channels">${icon('channel')}Channels</a></div>
+<div class="days" role="list" aria-label="The next seven days">${days.map((d) => { const k = d.toISOString().slice(0, 10), c = counts[k] || 0; return html`<div role="listitem" class="${c ? 'has' : ''}">${shortWeekday(k)}<b>${d.getUTCDate()}</b>${c ? N(c, '{1} post', '{1} posts') : ''}</div>`; })}</div>
 ${list('Needs you', needs)}${list('Coming up', next)}${list('Drafts', drafts)}${list('Done', past)}${!needs.length && !next.length && !drafts.length && !past.length && empty('posts', 'No posts yet.', 'Write one, or make one from a fact.')}
 <p class="soft small">${n(u.posts)} of ${n(plan(ctx).posts)} posts used this month. Times are in ${zoneName(shop.timezone)}.</p>` });
   });
@@ -401,7 +401,7 @@ ${list('Needs you', needs)}${list('Coming up', next)}${list('Drafts', drafts)}${
     // A new post starts at ten tomorrow morning, so there is less to fill in.
     const channels = channelsOf(shop), local = p.due_at ? localParts(p.due_at, shop.timezone) : 'date' in p ? { date: p.date, time: p.time } : { date: localParts(app.now() + 86400000, shop.timezone).date, time: '10:00' };
     const action = `/app/s/${shop.id}/posts/${p.id || 'new'}`;
-    return show(ctx, { title: p.id ? 'Change a post' : 'Write a post', shop, tab: 'posts', body: html`<h1>${p.id ? 'Change this post' : 'Write a post'}</h1>${errors.map((e) => note('bad', e))}${!p.id && html`<details class="panel mid"><summary>Let AI write it for you</summary><form method="post" action="/app/s/${shop.id}/posts/write" data-wait="Writing…">${csrf(ctx)}<div class="field"><label for="idea">What should it say? <span class="hint">In a few words, in the language of the post. It may use your facts, and it adds nothing else.</span></label><textarea id="idea" name="idea" rows="3" required maxlength="600" placeholder="New baskets arrived, tell them about delivery"></textarea></div><button>Write it</button></form></details>`}<form class="mid card" method="post" action="${action}">${csrf(ctx)}
+    return show(ctx, { title: p.id ? T('Change a post') : T('Write a post'), shop, tab: 'posts', body: html`<h1>${p.id ? T('Change this post') : T('Write a post')}</h1>${errors.map((e) => note('bad', e))}${!p.id && html`<details class="panel mid"><summary>Let AI write it for you</summary><form method="post" action="/app/s/${shop.id}/posts/write" data-wait="Writing…">${csrf(ctx)}<div class="field"><label for="idea">What should it say? <span class="hint">In a few words, in the language of the post. It may use your facts, and it adds nothing else.</span></label><textarea id="idea" name="idea" rows="3" required maxlength="600" placeholder="New baskets arrived, tell them about delivery"></textarea></div><button>Write it</button></form></details>`}<form class="mid card" method="post" action="${action}">${csrf(ctx)}
 <div class="field"><label for="post-text">Text</label><textarea id="post-text" name="body" rows="8" dir="auto">${p.body || ''}</textarea><span class="hint" id="post-count" aria-live="polite"></span></div>
 <div class="field"><label for="photo-file">Photo <span class="hint">Optional. A JPG, PNG or WebP picture</span></label><input type="hidden" id="photo-name" name="photo" value="${p.photo || ''}"><img class="photo" id="photo-view" alt="The photo in this post"${p.photo ? html` src="/app/s/${shop.id}/photos/${p.photo}"` : raw(' hidden')}><input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" data-to="/app/s/${shop.id}/photos" data-csrf="${ctx.csrf}"><div class="row"><span class="hint" id="photo-note" role="status"></span><button type="button" class="plain danger" id="photo-drop"${p.photo ? '' : raw(' hidden')}>Remove photo</button></div></div>
 <fieldset class="field bare"><legend class="label">Where</legend>${channels.length ? channels.map((c) => html`<label class="check"><input type="checkbox" name="channel" value="${c.id}"${(p.channels || []).includes(c.id) ? raw(' checked') : ''}><span>${chName(c)}</span></label>`) : html`<p>No channels yet. <a href="/app/s/${shop.id}/channels">Connect Telegram or add a reminder</a>. You can save this as a draft first.</p>`}</fieldset>
@@ -414,8 +414,8 @@ ${p.id && html`<form method="post" action="/app/s/${shop.id}/posts/${p.id}/delet
   router.get('/app/s/:shop/posts/:id', (ctx) => {
     const shop = own(ctx), p = row('posts', ctx.params.id, shop.id), ts = targetsOf(p.id);
     if (['draft', 'planned'].includes(p.status) && ts.every((t) => t.status === 'waiting' && !t.attempts)) return postForm(ctx, shop, { ...p, channels: ts.map((t) => t.channel_id) });
-    return show(ctx, { title: 'Post', shop, tab: 'posts', body: html`<h1>Post</h1><p><span class="tag ${p.status}">${STATUS[p.status]}</span> Planned for ${showTime(p.due_at, shop.timezone)}</p>${p.photo && html`<img class="photo" alt="The photo in this post" src="/app/s/${shop.id}/photos/${p.photo}"><p class="soft small">Photos are kept for 90 days after a post went out. <a href="/app/s/${shop.id}/photos/${p.photo}" download>Save this photo</a></p>`}<div class="panel mid"><p class="body" id="post-body" dir="auto">${p.body}</p><button type="button" data-copy="#post-body">Copy the text</button></div>
-${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It repeats every week. <a href="/app/s/${shop.id}/posts/${p.next_id}">See the next one</a></p>`}${p.repeats && !p.next_id && p.status !== 'planned' && html`<p>The weekly repeat has stopped. Press "Try again", or use this post again to start a new one.</p>`}<h2>Where it went</h2><ul class="items">${ts.map((t) => html`<li><b>${chName(t)}</b> <span class="tag ${t.status}">${T_STATUS[t.status]}</span>${t.done_at && html`<br><span class="soft small">${showTime(t.done_at, shop.timezone)}</span>`}${t.error && html`<p>${t.error}</p>`}</li>`)}</ul>
+    return show(ctx, { title: T('Post'), shop, tab: 'posts', body: html`<h1>Post</h1><p><span class="tag ${p.status}">${T(STATUS[p.status])}</span> ${T`Planned for ${showTime(p.due_at, shop.timezone)}`}</p>${p.photo && html`<img class="photo" alt="The photo in this post" src="/app/s/${shop.id}/photos/${p.photo}"><p class="soft small">Photos are kept for 90 days after a post went out. <a href="/app/s/${shop.id}/photos/${p.photo}" download>Save this photo</a></p>`}<div class="panel mid"><p class="body" id="post-body" dir="auto">${p.body}</p><button type="button" data-copy="#post-body">Copy the text</button></div>
+${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It repeats every week. <a href="/app/s/${shop.id}/posts/${p.next_id}">See the next one</a></p>`}${p.repeats && !p.next_id && p.status !== 'planned' && html`<p>The weekly repeat has stopped. Press "Try again", or use this post again to start a new one.</p>`}<h2>Where it went</h2><ul class="items">${ts.map((t) => html`<li><b>${chName(t)}</b> <span class="tag ${t.status}">${T(T_STATUS[t.status])}</span>${t.done_at && html`<br><span class="soft small">${showTime(t.done_at, shop.timezone)}</span>`}${t.error && html`<p>${whatWentWrong(t.error)}</p>`}</li>`)}</ul>
 <div class="row">${ts.some((t) => ['failed', 'unsure', 'missed'].includes(t.status)) && html`<form method="post" action="/app/s/${shop.id}/posts/${p.id}/retry" data-confirm="Post it again to the places that did not work?">${csrf(ctx)}<button class="go">Try again</button></form>`}<form method="post" action="/app/s/${shop.id}/posts/${p.id}/copy">${csrf(ctx)}<button>Use it again</button></form><form method="post" action="/app/s/${shop.id}/posts/${p.id}/delete" data-confirm="Delete this from your list? It stays in your channel.">${csrf(ctx)}<button class="plain danger">Delete from this list</button></form></div>` });
   });
   const savePost = (withId) => async (ctx) => {
@@ -425,9 +425,9 @@ ${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It
     if (lost) v.photo = null;
     const what = f.get('do'), due = what === 'draft' ? undefined : what === 'now' ? app.now() : v.date && v.time ? localToUtc(v.date, v.time, shop.timezone) : null;
     const errors = posts.problems({ text: v.body, photo: v.photo, channels: v.channels, due });
-    if (what === 'plan' && !(v.date && v.time)) errors.splice(errors.indexOf('That day or time does not exist. Please pick another.'), 1, 'Pick a day and a time, or press "Post it now".');
-    if (lost) errors.unshift('Your photo is no longer here, because the page was open for a long time. Please add it again.');
-    if (!old && db.get("SELECT count(*) n FROM posts WHERE shop_id=? AND status IN ('draft','planned')", shop.id).n >= 500) errors.push('You have 500 drafts and planned posts. Delete some first.');
+    if (what === 'plan' && !(v.date && v.time)) errors.splice(errors.indexOf(T('That day or time does not exist. Please pick another.')), 1, T('Pick a day and a time, or press "Post it now".'));
+    if (lost) errors.unshift(T('Your photo is no longer here, because the page was open for a long time. Please add it again.'));
+    if (!old && db.get("SELECT count(*) n FROM posts WHERE shop_id=? AND status IN ('draft','planned')", shop.id).n >= 500) errors.push(T('You have 500 drafts and planned posts. Delete some first.'));
     if (errors.length) return postForm(ctx, shop, v, errors, 422);
     const id = posts.save(shop, old?.id, { text: v.body, photo: v.photo, channels: v.channels, due, repeats: v.repeats, idea: old?.status === 'draft' && old.due_at && v.date && v.time ? localToUtc(v.date, v.time, shop.timezone) : null });
     if (!id) return back(shop, `posts/${old.id}`, 'nopost');
@@ -466,9 +466,9 @@ ${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It
   // ---- Channels
   const channelPage = (ctx, shop, error = '', v = {}, status) => {
     const all = channelsOf(shop), p = plan(ctx), full = all.length >= p.channels;
-    return show(ctx, { title: 'Channels', shop, tab: 'posts', body: html`<p><a href="/app/s/${shop.id}/posts">Back to posts</a></p>${head('Channels', 'The places your posts go to.')}${note('bad', error)}${all.length > 0 && html`<ul class="items">${all.map((c) => html`<li><b>${chName(c)}</b><p class="soft small">${c.kind === 'telegram' ? `Posts through your bot @${c.bot_name}` : 'We email you the text when it is time'}</p><form method="post" action="/app/s/${shop.id}/channels/${c.id}/delete" data-confirm="Remove this channel? Planned posts will no longer go there.">${csrf(ctx)}<button class="plain danger">Remove</button></form></li>`)}</ul>`}
-${full ? html`<div class="note"><p>Your plan allows ${one(p.channels, 'channel', 'channels')} for each website. <a href="/app/billing">See the plans</a></p></div>` : html`<div class="two"><div class="panel"><h2>Connect Telegram</h2><p>Make a bot with @BotFather, add it to your channel as an administrator, then fill this in. <a href="/guides/telegram">Show me how</a></p><form method="post" action="/app/s/${shop.id}/channels/telegram">${csrf(ctx)}${app.bots.get(shop.id) && html`<p>You already connected @${app.bots.get(shop.id).username}. Leave the token empty to use it here too.</p>`}<div class="field"><label for="token">Bot token</label><input id="token" name="token"${app.bots.get(shop.id) ? '' : raw(' required')} maxlength="100" autocomplete="off" spellcheck="false"></div><div class="field"><label for="chat">Channel <span class="hint">Its @name, or its number for a private channel</span></label><input id="chat" name="chat" required maxlength="80" placeholder="@myshop" value="${v.chat || ''}"></div><button class="go">Connect</button></form></div>
-<div class="panel"><h2>Other networks</h2><p>We can't post to these for you yet. Add a reminder, and we email you the text at the right time.</p><form method="post" action="/app/s/${shop.id}/channels/reminder">${csrf(ctx)}<div class="field"><label for="network">Network</label><select id="network" name="network">${Object.entries(NETWORKS).filter(([k]) => !all.some((c) => c.kind === 'reminder' && c.chat_id === k)).map(([k, w]) => html`<option value="${k}">${w.name}</option>`)}</select></div><button>Add reminder</button></form><p></p><details><summary>Why not automatic?</summary><ul>${Object.values(NETWORKS).map((w) => html`<li>${w.why}</li>`)}</ul></details></div></div>`}` }, status);
+    return show(ctx, { title: T('Channels'), shop, tab: 'posts', body: html`<p><a href="/app/s/${shop.id}/posts">Back to posts</a></p>${head('Channels', 'The places your posts go to.')}${note('bad', error)}${all.length > 0 && html`<ul class="items">${all.map((c) => html`<li><b>${chName(c)}</b><p class="soft small">${c.kind === 'telegram' ? T`Posts through your bot @${c.bot_name}` : T('We email you the text when it is time')}</p><form method="post" action="/app/s/${shop.id}/channels/${c.id}/delete" data-confirm="Remove this channel? Planned posts will no longer go there.">${csrf(ctx)}<button class="plain danger">Remove</button></form></li>`)}</ul>`}
+${full ? html`<div class="note"><p>${N(p.channels, 'Your plan allows {1} channel for each website.', 'Your plan allows {1} channels for each website.')} <a href="/app/billing">See the plans</a></p></div>` : html`<div class="two"><div class="panel"><h2>Connect Telegram</h2><p>Make a bot with @BotFather, add it to your channel as an administrator, then fill this in. <a href="/guides/telegram">Show me how</a></p><form method="post" action="/app/s/${shop.id}/channels/telegram">${csrf(ctx)}${app.bots.get(shop.id) && html`<p>You already connected @${app.bots.get(shop.id).username}. Leave the token empty to use it here too.</p>`}<div class="field"><label for="token">Bot token</label><input id="token" name="token"${app.bots.get(shop.id) ? '' : raw(' required')} maxlength="100" autocomplete="off" spellcheck="false"></div><div class="field"><label for="chat">Channel <span class="hint">Its @name, or its number for a private channel</span></label><input id="chat" name="chat" required maxlength="80" placeholder="@myshop" value="${v.chat || ''}"></div><button class="go">Connect</button></form></div>
+<div class="panel"><h2>Other networks</h2><p>We can't post to these for you yet. Add a reminder, and we email you the text at the right time.</p><form method="post" action="/app/s/${shop.id}/channels/reminder">${csrf(ctx)}<div class="field"><label for="network">Network</label><select id="network" name="network">${Object.entries(NETWORKS).filter(([k]) => !all.some((c) => c.kind === 'reminder' && c.chat_id === k)).map(([k, w]) => html`<option value="${k}">${w.name}</option>`)}</select></div><button>Add reminder</button></form><p></p><details><summary>Why not automatic?</summary><ul>${Object.values(NETWORKS).map((w) => html`<li>${T(w.why)}</li>`)}</ul></details></div></div>`}` }, status);
   };
   router.get('/app/s/:shop/channels', (ctx) => channelPage(ctx, own(ctx)));
   router.post('/app/s/:shop/channels/telegram', async (ctx) => {
@@ -476,13 +476,13 @@ ${full ? html`<div class="note"><p>Your plan allows ${one(p.channels, 'channel',
     let chat = text(f, 'chat', 80).replace(/^https?:\/\/(?:www\.)?t\.me\//i, '');
     if (/^[a-z]\w{3,}$/i.test(chat)) chat = '@' + chat;
     if (channelsOf(shop).length >= plan(ctx).channels) throw new HttpError(403, 'Your plan has no room for another channel.');
-    if (!/^\d{5,15}:[\w-]{30,60}$/.test(token)) return channelPage(ctx, shop, 'That does not look like a bot token. It has numbers, a colon, then letters.', { chat }, 422);
-    if (!/^(@[a-z]\w{3,31}|-\d{5,20})$/i.test(chat)) return channelPage(ctx, shop, 'Please check the channel. It should look like @myshop, or a number that starts with a minus sign.', { chat }, 422);
+    if (!/^\d{5,15}:[\w-]{30,60}$/.test(token)) return channelPage(ctx, shop, T('That does not look like a bot token. It has numbers, a colon, then letters.'), { chat }, 422);
+    if (!/^(@[a-z]\w{3,31}|-\d{5,20})$/i.test(chat)) return channelPage(ctx, shop, T('Please check the channel. It should look like @myshop, or a number that starts with a minus sign.'), { chat }, 422);
     if (!app.limiter.ok(`tg:${ctx.account.id}`, 15, 600000)) throw new HttpError(429, 'Too many tries. Please wait ten minutes.');
     let r;
     try { r = await app.telegram.check(token, chat); } catch (e) {
       if (!(e instanceof TelegramError)) throw e;
-      return channelPage(ctx, shop, e.message.replace(/^Telegram does not accept this bot token any more\..*/, 'Telegram does not accept this bot token. Copy it again from @BotFather.'), { chat }, 422);
+      return channelPage(ctx, shop, /^Telegram does not accept this bot token any more\./.test(e.message) ? T('Telegram does not accept this bot token. Copy it again from @BotFather.') : whatWentWrong(e.message), { chat }, 422);
     }
     const same = db.get("SELECT id FROM channels WHERE shop_id=? AND kind='telegram' AND removed_at IS NULL AND chat_id=?", shop.id, r.chatId), enc = encrypt(config.secret, token);
     if (same) db.run('UPDATE channels SET token_enc=?, title=?, bot_name=? WHERE id=?', enc, r.title.slice(0, 100), r.botName, same.id);
@@ -516,7 +516,7 @@ ${full ? html`<div class="note"><p>Your plan allows ${one(p.channels, 'channel',
     ctx.need();
     if (ctx.query.get('paid') === '1' && ctx.account.plan_status === 'none') ctx.account = await billing.catchUp(ctx.account);
     const a = ctx.account, p = plan(ctx), u = usageOf(db, a.id, app.now()), paying = PAID.includes(a.plan) && a.plan_status !== 'none', ready = billing.ready(), paused = paying && !p.active;
-    return show(ctx, { title: 'Plan', body: html`<h1>Your plan</h1>${ctx.query.get('paid') === '1' ? note('good', paying ? 'Thank you. Your plan is active.' : 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.') : ''}${planNote(ctx)}<div class="card">${paused && html`<p><b>${PLANS[a.plan].name}</b>, $${PLANS[a.plan].price} a month. It is paused, because your payment did not go through. The chat passes every question to you until it does.</p><form method="post" action="/app/billing/portal">${csrf(ctx)}<button class="go">Update your card</button></form>`}<p>${!paused && html`<b>${p.name}</b>${paying ? `, $${PLANS[a.plan].price} a month` : ''}. `}${paused ? '' : p.trialEnds ? (p.active ? `It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : `It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? `You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end ? `It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>
+    return show(ctx, { title: T('Plan'), body: html`<h1>Your plan</h1>${ctx.query.get('paid') === '1' ? note('good', paying ? 'Thank you. Your plan is active.' : 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.') : ''}${planNote(ctx)}<div class="card">${paused && html`<p><b>${PLANS[a.plan].name}</b>, ${T`$${PLANS[a.plan].price} a month`}. It is paused, because your payment did not go through. The chat passes every question to you until it does.</p><form method="post" action="/app/billing/portal">${csrf(ctx)}<button class="go">Update your card</button></form>`}<p>${!paused && html`<b>${T(p.name)}</b>${paying ? html`, ${T`$${PLANS[a.plan].price} a month`}` : ''}. `}${paused ? '' : p.trialEnds ? (p.active ? T`It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : T`It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? T`You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end ? T`It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>
 ${meter(u.answers, p.answers, 'AI answers used this month')}${meter(u.posts, p.posts, 'Posts used this month')}<p class="soft small">The count starts again on the first day of the month. In one day, you can use up to ${n(p.day)} answers.</p>
 ${paying && !paused && html`<form method="post" action="/app/billing/portal">${csrf(ctx)}<button>Cancel, invoices and card</button></form>`}</div>
 ${!ready && html`<div class="note"><p>Paid plans are not open yet.</p></div>`}
@@ -530,19 +530,19 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     const a = ctx.account.plan_status === 'none' ? await billing.catchUp(ctx.account) : ctx.account;
     if (a.plan_status !== 'none') return redirect('/app/billing');
     const no = PAID.includes(ctx.params.plan) && tooSmall(a, ctx.params.plan);
-    if (no) return show(ctx, { title: 'Plan', body: html`<h1>That plan is too small</h1>${note('bad', no)}<p><a href="/app/billing">Back to the plans</a></p>` }, 422);
+    if (no) return show(ctx, { title: T('Plan'), body: html`<h1>That plan is too small</h1>${note('bad', no)}<p><a href="/app/billing">Back to the plans</a></p>` }, 422);
     if (!app.limiter.ok(`buy:${a.id}`, 10, 600000)) throw new HttpError(429, 'Please wait a few minutes, then try again.');
     return redirect(await billing.checkout(a, ctx.params.plan));
   });
   const tooSmall = (a, k) => {
     const shops = db.all('SELECT id, name FROM shops WHERE account_id=?', a.id), p = PLANS[k];
-    return shops.length > p.shops ? `${p.name} includes ${one(p.shops, 'website', 'websites')}, and you have ${shops.length}. Delete some first.` : '';
+    return shops.length > p.shops ? N(p.shops, '{2} includes {1} website, and you have {3}. Delete some first.', '{2} includes {1} websites, and you have {3}. Delete some first.', p.name, shops.length) : '';
   };
   router.get('/app/billing/change/:plan', (ctx) => {
     const a = ctx.need(), k = ctx.params.plan;
     if (!app.sale.offered(a).includes(k) || a.plan_status === 'none' || a.plan === k) return redirect('/app/billing');
     const no = tooSmall(a, k);
-    return show(ctx, { title: 'Change plan', body: html`<h1>Change to ${PLANS[k].name}?</h1>${no ? note('bad', no) : html`<p>Your plan changes from ${PLANS[a.plan].name} at $${PLANS[a.plan].price} to <b>${PLANS[k].name} at $${PLANS[k].price} a month</b>, before tax. It starts now. Polar works out the difference for the rest of this month and ${PLANS[k].price > PLANS[a.plan].price ? 'charges it to your card today' : 'takes it off what you pay next'}.</p><form method="post" action="/app/billing/change/${k}">${csrf(ctx)}<div class="row"><button class="go">Change my plan</button><a class="btn plain" href="/app/billing">Keep ${PLANS[a.plan].name}</a></div></form>`}` });
+    return show(ctx, { title: T('Change plan'), body: html`<h1>Change to ${PLANS[k].name}?</h1>${no ? note('bad', no) : html`<p>Your plan changes from ${PLANS[a.plan].name} at $${PLANS[a.plan].price} to <b>${PLANS[k].name} at $${PLANS[k].price} a month</b>, before tax. It starts now. ${PLANS[k].price > PLANS[a.plan].price ? T('Polar works out the difference for the rest of this month and charges it to your card today.') : T('Polar works out the difference for the rest of this month and takes it off what you pay next.')}</p><form method="post" action="/app/billing/change/${k}">${csrf(ctx)}<div class="row"><button class="go">Change my plan</button><a class="btn plain" href="/app/billing">Keep ${PLANS[a.plan].name}</a></div></form>`}` });
   });
   router.post('/app/billing/change/:plan', async (ctx) => {
     const a = ctx.need(), k = ctx.params.plan;
@@ -553,8 +553,9 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
   });
   router.post('/app/billing/portal', async (ctx) => { const a = ctx.need(); await ctx.form(); return redirect(await billing.portal(a)); });
 
-  const accountPage = (ctx, error = '', status) => show(ctx, { title: 'Account', body: html`<h1>Account</h1>${note('bad', error)}<p>You sign in as <b>${ctx.account.email}</b>.</p>
-<div class="card"><h2>${icon('moon')} Light or dark</h2><p>For your own pages. Your customers don't see this.</p><form method="post" action="/app/account/look">${csrf(ctx)}<div class="picker" role="radiogroup" aria-label="Light or dark">${[['', 'Like my device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, label]) => html`<label><input type="radio" name="look" value="${v}"${lookOf(ctx) === v ? raw(' checked') : ''}><span>${label}</span></label>`)}</div><button>Save</button></form></div>
+  const accountPage = (ctx, error = '', status) => show(ctx, { title: T('Account'), body: html`<h1>Account</h1>${note('bad', error)}<p>You sign in as <b>${ctx.account.email}</b>.</p>
+<div class="card"><h2>${icon('web')} Language</h2><p>For your own pages, your emails and your messages in Telegram. Customers get their own language.</p><form method="post" action="/language"><input type="hidden" name="back" value="/app/account?ok=saved"><div class="picker" role="radiogroup" aria-label="Language">${Object.entries(UI).map(([l, name]) => html`<label lang="${l}"><input type="radio" name="lang" value="${l}"${pageLang() === l ? raw(' checked') : ''}><span>${name}</span></label>`)}</div><button>Save</button></form></div>
+<div class="card"><h2>${icon('moon')} Light or dark</h2><p>For your own pages. Your customers don't see this.</p><form method="post" action="/app/account/look">${csrf(ctx)}<div class="picker" role="radiogroup" aria-label="Light or dark">${[['', T('Like my device')], ['light', T('Light')], ['dark', T('Dark')]].map(([v, label]) => html`<label><input type="radio" name="look" value="${v}"${lookOf(ctx) === v ? raw(' checked') : ''}><span>${label}</span></label>`)}</div><button>Save</button></form></div>
 <div class="card"><h2>${icon('lock')} Change your password</h2><form class="narrow" method="post" action="/app/account/password">${csrf(ctx)}<div class="field"><label for="old">Current password</label><input id="old" name="old" type="password" autocomplete="current-password" required></div><div class="field"><label for="new">New password <span class="hint">At least 10 characters</span></label><input id="new" name="new" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></div><button>Change password</button></form></div>
 <div class="card"><h2>Download your data</h2><p>You get one file with your shops, facts, questions, chats and posts. Photos are not in it: open a post to save its photo.</p><a class="btn" href="/app/account/data">Download</a></div>
 <h2>Delete your account</h2><details><summary class="danger">Delete my account</summary><p>This deletes your shops and everything in them for good. A paid plan ends at once, and the rest of the month is not paid back by itself.</p><form class="narrow" method="post" action="/app/account/delete">${csrf(ctx)}<div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button class="danger">Delete my account for good</button></form></details>` }, status);
@@ -569,7 +570,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     const error = passwordProblem(f.get('new') || '', a.email);
     if (error) return accountPage(ctx, error, 422);
     const s = await auth.changePassword(a, f.get('old'), f.get('new'));
-    return s ? redirect('/app/account?ok=password', { 'set-cookie': auth.cookie(s) }) : accountPage(ctx, 'Your current password is not right.', 422);
+    return s ? redirect('/app/account?ok=password', { 'set-cookie': auth.cookie(s) }) : accountPage(ctx, T('Your current password is not right.'), 422);
   });
   router.get('/app/account/data', (ctx) => {
     const a = ctx.need(), all = (q, ...x) => db.all(q, ...x);
@@ -585,8 +586,8 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
   router.post('/app/account/delete', async (ctx) => {
     const a = ctx.need(), f = await ctx.form();
     if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
-    if (!(await auth.checkPassword(a, f.get('password')))) return accountPage(ctx, 'That password is not right, so nothing was deleted.', 422);
-    if (app.setup.isLastAdmin(a)) return accountPage(ctx, 'This account runs the whole app, so it can\'t be deleted here. Without it, nobody could manage the app.', 422);
+    if (!(await auth.checkPassword(a, f.get('password')))) return accountPage(ctx, T('That password is not right, so nothing was deleted.'), 422);
+    if (app.setup.isLastAdmin(a)) return accountPage(ctx, T('This account runs the whole app, so it can\'t be deleted here. Without it, nobody could manage the app.'), 422);
     await removeAccount(app, a);
     return redirect('/login?ok=closed', { 'set-cookie': auth.cookie('', 0) });
   });

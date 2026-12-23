@@ -95,7 +95,7 @@ test('Arabic runs from right to left, Amharic has its own labels, and a page can
   t.after(() => [a, b, c].forEach((x) => x.window.close()));
   assert.equal(a.$('.root').dir, 'rtl');
   assert.ok(b.window.document.querySelector('#here > [data-shop-chat]')); assert.ok(!b.$('.fab'));
-  assert.equal(b.$('.form .go').textContent, 'ላክ');
+  assert.equal(b.$('.form .go').textContent, 'ይላኩ');
   await b.until(() => b.$('.m'), 'the welcome');
   assert.ok(c.$('.fab'), 'the key can also stand in the address');
 });
