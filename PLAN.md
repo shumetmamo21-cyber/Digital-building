@@ -2,7 +2,7 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Phase 2. Part A is built, tested and checked. **Exact next step:** Part B, B1: the owner opens Railway. It costs $5 a month, so ask first. One small step at a time.
+**Now:** Phase 2. Part A is built, tested and checked. **Exact next step:** Part B, B1: the owner signs in at Railway with GitHub. The trial is free for 30 days without a card. Hobby is $5 a month and needs a credit card, so ask before that. One small step at a time.
 
 ## Phase 1: safe to open
 

@@ -11,7 +11,7 @@ Nothing is online yet, and nothing costs money until step 2.
 
 ## 2. Put the app online (Railway)
 
-1. Open railway.com, sign in with GitHub, and pick the **Hobby** plan. It is $5 a month and includes $5 of use.
+1. Open railway.com and sign in with GitHub. New accounts get a free trial: $5 of use for 30 days, with no card. If Railway cannot confirm your GitHub account, you get a limited trial, and then the app may not reach the AI, email or Telegram. After the trial, the **Hobby** plan is $5 a month, includes $5 of use, and needs a credit card. Change to it before the trial ends, or the app stops.
 2. Make a new project from your GitHub repo **Digital-building**.
 3. Attach a **volume** to the service. Type `/data` as the mount path. This is where your data is kept.
 4. Open **Variables** and add one: the name is `SETUP_CODE`, and the value is a code you make up, 8 characters or more. Remember it for a minute.
