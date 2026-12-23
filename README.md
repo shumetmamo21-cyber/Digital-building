@@ -5,7 +5,7 @@ An app for small shops, sold by the month.
 - **Answers:** a chat box for any website, added with one line, and the shop's own Telegram bot. Both answer from the shop's own facts, in the visitor's language. What it doesn't know goes to the shop's owner.
 - **Posts:** a planner that posts to Telegram by itself, and emails a reminder for the other networks.
 
-**Start here:** [LAUNCH.md](LAUNCH.md) has your steps and costs. [PROGRESS.md](PROGRESS.md) says what works, what was tested, and what was not.
+**The plan:** [PLAN.md](PLAN.md). **Start here:** [LAUNCH.md](LAUNCH.md) has your steps and costs. [PROGRESS.md](PROGRESS.md) says what works, what was tested, and what was not.
 
 ## Run it on a computer
 
@@ -44,10 +44,13 @@ This makes wrong answers rare, not impossible.
 | `src/bot.js` | The shop's Telegram bot |
 | `src/webpage.js` | Reads a page of a shop's website, to find facts in it |
 | `src/setup.js`, `src/restore.js` | The Setup page, backup and restore |
-| `src/billing.js`, `src/plans.js` | Plans and Polar |
+| `src/billing.js`, `src/plans.js`, `src/usage.js` | Plans, Polar, and the fair daily AI limit |
+| `src/alerts.js`, `src/letters.js` | Alerts to the app's owner, and news to all account holders |
+| `src/totp.js` | Two-step sign-in |
+| `src/outside.js` | The daily copy in outside storage, and bringing it back |
 | `src/pages/` | All pages, guides, terms and privacy |
 | `public/widget.js` | The chat box |
 | `eval/` | The accuracy questions |
 | `test/`, `test-browser/` | Tests |
 
-All data is in one SQLite file in `DATA_DIR`. Settings are listed in `.env.example`. It runs on two packages: Anthropic's, and one that draws the poster's code.
+All data is in one SQLite file in `DATA_DIR`. Settings are listed in `.env.example`. It runs on two packages: Anthropic's, and one that draws codes to scan.

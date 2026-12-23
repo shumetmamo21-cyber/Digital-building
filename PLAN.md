@@ -2,20 +2,20 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Phase 1, on the branch `phase-1`. **Exact next step:** see the first open task.
+**Now:** Phase 1 is done. **Exact next step:** wait until the owner pastes the planner's answer to the Phase 1 report. Then start Phase 2, one small step at a time.
 
 ## Phase 1: safe to open
 
-- [ ] 1. Alerts to the owner, by email, on Admin and in Telegram
-- [ ] 2. Fair daily AI limit for each account
-- [ ] 3. True AI cost, and every request below 100,000 tokens
-- [ ] 4. Opening gate
-- [ ] 5. Pause an account, and email all account holders
-- [ ] 6. Two-step sign-in for admins
-- [ ] 7. Backups away from the server
-- [ ] 8. LAUNCH.md: "Wait for CI", and going back to the last good version
-- [ ] Reviewed as a strict attacker, and as a confused shop owner on a small phone
-- [ ] All checks green on GitHub, then merged into main
+- [x] 1. Alerts to the owner, by email, on Admin and in Telegram
+- [x] 2. Fair daily AI limit for each account
+- [x] 3. True AI cost, and every request below 100,000 tokens
+- [x] 4. Opening gate
+- [x] 5. Pause an account, and email all account holders
+- [x] 6. Two-step sign-in for admins
+- [x] 7. Backups away from the server
+- [x] 8. LAUNCH.md: "Wait for CI", and going back to the last good version
+- [x] Reviewed as a strict attacker, and as a confused shop owner on a small phone
+- [x] All checks green on GitHub, then merged into main
 
 ## Phase 2: first real try (needs the owner's accounts)
 
@@ -38,6 +38,18 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 ## Later
 
 Ideas that are not in the plan. Nothing here is built until the owner says yes.
+
+- **Try sign-up while the app is closed.** The opening gate wants real payments, but Phase 2 starts with practice payments and must try the sign-up from start to end. A private sign-up link for testers would solve it. The planner should decide this before Phase 2.
+- **A paused customer can delete the account and sign up again** with the same address. They get no new trial, but can buy a plan. Stopping it means keeping a note about them after deletion, and the privacy page would have to say so.
+- **What the largest shops may cost.** By our worst estimate, a shop with the most facts allowed, all in Amharic, that uses every answer, can cost more in AI than it pays: about $150 on Pro ($99), and about $40 on Growth ($39). Measure it with the real AI, then decide on limits or prices.
+- The terms and the privacy page don't mention the limit for one day, or outside copies by name.
+
+## Decisions made in Phase 1
+
+- Changes to the stored data only add things, so an older version still runs on newer data. Keep it that way, because going back depends on it.
+- After a restore, outside copies wait until the owner says that this is the real app. So trying a restore never harms the copies of the live app.
+- News that may have been sent, but gave no clear answer for 23 hours, is not tried again. Never twice was chosen over surely once.
+- An app that is already open stays open when a step breaks later. Admin then shows a warning.
 
 ---
 

@@ -16,12 +16,24 @@ Last updated: 23 December 2026
 - **Payments:** three monthly plans, change, cancel, failed payment, late or forged payment messages. You can also give a shop a free plan.
 - **Safety:** customers can't see each other's data, limits for each visitor and shop, a daily AI cost limit, tricked or wrong AI answers are stopped.
 
+## New in Phase 1 (safe to open)
+
+- **Alerts:** the app emails all admins when something breaks, at most once in 6 hours for each kind of problem. It also shows them at the top of Admin, and in the owner's own Telegram if connected.
+- **Fair AI limit:** each account has its own limit for one day: 30 answers in the trial, 200 on Starter, 800 on Growth, 3,000 on Pro. Trials together get 40% of the day's money at most. The last 30% is kept for shops that asked little that day.
+- **True AI cost:** the five times higher price above 100,000 tokens is counted. Facts that would go over that line are refused when they are saved, with the reason. Nothing is left out silently.
+- **Opening gate:** "Open my app" stays closed until every setup step is done and the accuracy test is clean, and lists what is missing.
+- **Pause and news:** pause an account with a reason, and one careful way to email all account holders.
+- **Two-step sign-in** for admins, with recovery codes and a last way back through the server's settings.
+- **Outside copies:** a locked daily copy to S3 storage, photos included. A new server can take everything back from it.
+
 ## Test results
 
-- Automatic tests: 151 of 151 pass.
-- Browser checks: 27 of 27 pass on GitHub: nine journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
+- Automatic tests: 183 of 183 pass.
+- Browser checks: 30 of 30 pass on GitHub: ten journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
 - The container builds, starts, is set up and restarts on GitHub.
-- Three strict reviews since the first version found 23, then 28, then 10 problems. All are fixed, with a test wherever one was possible.
+- Four strict reviews since the first version found 23, then 28, then 10, then 20 problems. All are fixed except one, which stands under "Later" in PLAN.md.
+- The data of the older version was opened with this one, and nothing was lost. The older version was also started once by hand on the newer data, and it ran.
+- A restore from an outside copy brought back every account, shop, fact, post and photo on an empty server. The storage was a stand-in that checks each signature.
 - The pictures of each screen were looked through. The newest ones are on the `pictures` branch.
 
 No app is free of all errors. These checks make them rare, and the parts below still need a real try.
@@ -29,6 +41,8 @@ No app is free of all errors. These checks make them rare, and the parts below s
 ## Not tested yet
 
 - **Real AI answers.** There was no AI key, so a simple stand-in took its place. The accuracy test has 55 questions, and 19 of them must be passed on instead of answered. It is one press on the Setup page.
+- **How many tokens Amharic really takes.** There is no way to count them without an AI key. The app measures it by itself when you connect the AI, and shows it on Admin.
+- **A real outside storage and a real authenticator app.** The codes match the official test numbers.
 - **Real Telegram, Polar, Resend and Railway accounts.** Copies of these services were used, built from their own documents.
 - **Amharic and Afaan Oromo wording.** A native speaker has to read it.
 - **Many customers at once.** No load test on a real server was done.
@@ -39,10 +53,8 @@ No app is free of all errors. These checks make them rare, and the parts below s
 - Automatic posting to Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp. Each needs approval from the network, a fee, or has no official way.
 - The owner's pages are in English only.
 - More than one server at a time, team members on one account, and yearly plans.
-- Photos in the data download and in the backup.
+- Photos in the data download and in the backup file you download. The outside copy has them.
 
 ## Next
 
-1. The launch steps in [LAUNCH.md](LAUNCH.md).
-2. Run the accuracy test with the real AI, and fix what it finds.
-3. After the first shops: the owner's pages in Amharic.
+See the checklist in [PLAN.md](PLAN.md). Phase 2 starts when the owner has brought the planner's answer.

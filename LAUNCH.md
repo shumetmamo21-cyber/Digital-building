@@ -20,6 +20,12 @@ Nothing is online yet, and nothing costs money until step 2.
 
 Keep it at **one** copy (one replica). The app is made for one server.
 
+**Then switch on "Wait for CI", before you go on.** Every change to the app is first checked on GitHub. With this switch, Railway waits for those checks, and a change that fails is never put online.
+
+1. In Railway, open your service, then **Settings**.
+2. Find the part about the GitHub source, where the branch **main** stands.
+3. Switch on **Wait for CI**. If it isn't there, Railway may first ask you to accept new permissions for GitHub.
+
 ## 3. Follow the Setup page
 
 Your new app opens on its own setup page. Type your code, your email and a password. Then go down the list. Each step tries what you paste at once, and says in plain words if something is wrong.
@@ -33,7 +39,15 @@ Your new app opens on its own setup page. Type your code, your email and a passw
 | **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. |
 | **Payments** | An account at polar.sh. Paste one token, and your three plans are made for you. |
 | **Terms and privacy** | Read both pages, write your refund rule, then approve them. A lawyer's look is wise, because you sell worldwide. |
-| **Open to customers** | One press |
+| **Open to customers** | One press. It stays closed until all steps above are done, and says what is missing. The accuracy test must show 0 wrong answers, and every question must have got a reply. |
+
+Below the steps, under **Keep it safe**, there are three more. Do the first two before you open:
+
+1. **Two-step sign-in.** You need a free authenticator app on your phone. Write the ten recovery codes on paper.
+2. **Alerts in Telegram.** The app emails you when something breaks. If email itself breaks, Telegram still reaches you.
+3. **Backups away from the server.** Optional, but wise once you have real customers. See step 6.
+
+If you ever lose both your phone and the recovery codes: in Railway, open **Variables**, add `TWO_STEP_OFF` with your email address as its value, and wait until the app has started again. Sign in, turn two-step sign-in on again, then remove that variable.
 
 Two things to check first:
 
@@ -51,8 +65,39 @@ Two things to check first:
 ## 5. Open
 
 - Tell a few shops you know, and help the first five set up by hand. You learn what they ask. On **Admin** you can give a shop a free plan.
-- Each day, look at **Admin**.
-- Each week, press **Download a backup** there and keep the file private. If the server is ever lost, a new copy of the app takes that file on its setup page, and everything is back. Only photos in posts are not in it.
+- When something breaks, you get an email and a Telegram message. It also stands at the top of **Admin**.
+- Each week, press **Download a backup** on Admin and keep the file private. If the server is ever lost, a new copy of the app takes that file on its setup page, and everything is back except photos in posts. With outside copies (step 6), the photos come back too.
+- **Pause an account:** on Admin, open **Accounts**, pick one, and write a reason. The customer sees it. A pause does not stop their payments. You do that in Polar.
+- **Important news:** on Admin, open **Email all account holders**. Use it for new prices or terms, never for advertising.
+
+## 6. Copies away from the server (optional)
+
+The app can put a locked copy of everything in a storage of your own, once a day. This has only been tested with a made-up storage. The app tries yours at once and tells you if something is wrong.
+
+With Cloudflare R2, for example:
+
+1. Open an account at cloudflare.com. Check the price of R2, and whether it asks for a card.
+2. Open **R2 object storage**, press **Create bucket**, and give it a name.
+3. Go back to the R2 overview. Next to API tokens, press **Manage**, then create a token.
+4. Pick **Object Read & Write**, and only this bucket.
+5. It now shows an access key ID, a secret access key and an address (the "S3 endpoint"). Type these on Admin, under **Backups away from the server**. Never paste them in a chat.
+6. Write down the **backup key** that the app shows you. Without it, nobody can open the copies.
+7. On Admin, add the storage company to the box **Hosting company** in the step **Terms and privacy**, because your customers' data is then stored there too.
+
+With Backblaze B2, also set the bucket's **Lifecycle Settings** to keep only the last version of each file. Otherwise it keeps old ones, and you pay for them.
+
+**If the server is lost:** put the app online again as in step 2. On its setup page, open **I have a copy in outside storage**. Afterwards, Admin asks you if this is your real app now, and then starts the copies again in a new folder. Delete the older folder in your storage once you no longer need it.
+
+## 7. Go back to the last good version
+
+If the app is broken after a change:
+
+1. In Railway, open your service, then **Deployments**.
+2. Find the last one that worked, press the three dots next to it, then **Rollback**, and confirm. Your data stays as it is.
+3. If it is too old for that, Railway offers **Redeploy** instead. On the Hobby plan, it keeps old versions for about 3 days.
+4. Tell me what you saw. The mistake still stands in GitHub, so the next change would bring it back until I fix it there.
+
+An older version can read the newer data. But a version from before 23 December 2026 doesn't know two-step sign-in, and answers for paused accounts too. So go back that far only for a short time.
 
 ## What it costs each month
 

@@ -71,9 +71,12 @@ export function readForm(v, production = true) {
   if (production && endpoint.protocol !== 'https:') return { bad: 'The address of the storage must start with https://' };
   if (endpoint.search || endpoint.hash || endpoint.username) return { bad: 'Please check the address of the storage.' };
   if (!/^[a-z0-9][a-z0-9.-]{1,62}$/.test(v.bucket)) return { bad: 'Please check the name of the bucket. It has only small letters, numbers and hyphens.' };
-  if (!/^[a-z0-9-]{2,40}$/.test(v.region)) return { bad: 'Please check the region. On Cloudflare R2 it is "auto".' };
+  // Some services show the address with the bucket at its end, and most name the region in it.
+  if (endpoint.pathname.replace(/\/$/, '') === `/${v.bucket}`) endpoint.pathname = '/';
+  const region = v.region || /^s3[.-]([a-z0-9-]+)\.[a-z]/.exec(endpoint.hostname)?.[1] || 'auto';
+  if (!/^[a-z0-9-]{2,40}$/.test(region)) return { bad: 'Please check the region. On Cloudflare R2 it is "auto".' };
   if (!v.keyId || !v.secretKey) return { bad: 'Please paste both keys of the storage.' };
-  return { cfg: { endpoint: endpoint.href.replace(/\/$/, ''), region: v.region, bucket: v.bucket, keyId: v.keyId, secretKey: v.secretKey } };
+  return { cfg: { endpoint: endpoint.href.replace(/\/$/, ''), region, bucket: v.bucket, keyId: v.keyId, secretKey: v.secretKey } };
 }
 const newFolder = () => `shop-app-${randomToken(6).replace(/[-_]/g, 'x').toLowerCase()}`;
 const plain = (e) => (!(e instanceof StorageError) ? 'Something went wrong.' : e.status === 403 || e.status === 401 ? 'The storage does not accept these keys, or they may not read, write and delete in this bucket.' : e.status === 404 ? 'There is no bucket with this name at this address.' : e.message);

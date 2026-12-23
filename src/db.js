@@ -115,8 +115,6 @@ ALTER TABLE outbox ADD COLUMN sent_at INTEGER;
 ALTER TABLE outbox ADD COLUMN alert TEXT;
 -- What trials and the demo cost in one day. It stays when a trial is deleted, so deleting doesn't make room for more.
 ALTER TABLE spend ADD COLUMN free_micro INTEGER NOT NULL DEFAULT 0;
--- Set when a paused account was deleted, so a new one with the same address starts paused.
-ALTER TABLE trials ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;
 `];
 
 export const VERSION = MIGRATIONS.length;

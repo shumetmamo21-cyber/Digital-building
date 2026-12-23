@@ -80,8 +80,6 @@ export function auth(app) {
         if (!fresh.verified_at) {
           const isNew = db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(a.email), now).changes;
           db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, isNew ? now + TRIAL_DAYS * DAY : now, a.id);
-          // Deleting a paused account and signing up again doesn't end the pause.
-          if (db.get('SELECT 1 FROM trials WHERE hash=? AND paused=1', trialKey(a.email))) db.run("UPDATE accounts SET paused_at=?, paused_reason='An earlier account with this email address was paused.' WHERE id=?", now, a.id);
         }
         db.run('DELETE FROM tokens WHERE hash=?', a.hash);
         return self.start(a.id);
@@ -142,8 +140,6 @@ export function auth(app) {
       });
       return self.start(account.id);
     },
-    rememberPause: (email) => db.run('INSERT INTO trials(hash,at,paused) VALUES(?,?,1) ON CONFLICT(hash) DO UPDATE SET paused=1', trialKey(email), app.now()),
-    forgetPause: (email) => db.run('UPDATE trials SET paused=0 WHERE hash=?', trialKey(email)),
     checkPassword: (account, p) => checkPassword(String(p || ''), account.pass_hash),
   };
   return self;

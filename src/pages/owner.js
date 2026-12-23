@@ -529,7 +529,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     await billing.endNow(a);
     const shops = db.all('SELECT id FROM shops WHERE account_id=?', a.id);
     for (const s of shops) await app.bots.disconnect(s);
-    db.tx(() => { if (a.paused_at) auth.rememberPause(a.email); db.run('DELETE FROM outbox WHERE to_addr=?', a.email); db.run('DELETE FROM accounts WHERE id=?', a.id); });
+    db.tx(() => { db.run('DELETE FROM outbox WHERE to_addr=?', a.email); db.run('DELETE FROM accounts WHERE id=?', a.id); });
     for (const s of shops) posts.dropShopPhotos(s.id);
     return redirect('/login?ok=closed', { 'set-cookie': auth.cookie('', 0) });
   });
