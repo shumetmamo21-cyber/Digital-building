@@ -2,13 +2,14 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Phase 1 is done. **Exact next step:** wait until the owner pastes the planner's answer to the Phase 1 report. Then start Phase 2, one small step at a time.
+**Now:** Phase 1 is done, except 3b, which needs the owner's AI key. **Exact next step:** wait until the owner pastes the planner's answer to the Phase 1 report. Then start Phase 2, one small step at a time.
 
 ## Phase 1: safe to open
 
 - [x] 1. Alerts to the owner, by email, on Admin and in Telegram
 - [x] 2. Fair daily AI limit for each account
 - [x] 3. True AI cost, and every request below 100,000 tokens
+- [ ] 3b. The real number of tokens for the largest Amharic facts. Built, but it needs an AI key: the app counts it by itself, free of charge, when the AI is connected, and shows it on Admin
 - [x] 4. Opening gate
 - [x] 5. Pause an account, and email all account holders
 - [x] 6. Two-step sign-in for admins
