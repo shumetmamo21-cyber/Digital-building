@@ -127,15 +127,17 @@ for (const lang of ['en', 'am', 'om']) test(`products and requests at four sizes
 test('ordering in the chat box: four sizes, dark, Amharic, and from right to left', async ({ page, s }) => {
   test.setTimeout(120000);
   const o = await s.owner('selling@example.com', { zone: 'Africa/Addis_Ababa' }), shop = o.shop(), w = await site(s, shop); await sells(s, o);
+  // Each look is another customer, since one phone number can have only five requests waiting.
+  let n = 0;
   const run = async (name, [width, height], lang, color, look) => {
-    s.db.run('UPDATE shops SET color=?, look=?, language=? WHERE id=?', color, look, lang, shop.id); await page.setViewportSize({ width, height }); await page.goto(w.url); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.locator('[data-shop-chat] .fab').click();
+    n++; s.db.run('UPDATE shops SET color=?, look=?, language=? WHERE id=?', color, look, lang, shop.id); await page.setViewportSize({ width, height }); await page.goto(w.url); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.locator('[data-shop-chat] .fab').click();
     const box = page.locator('[data-shop-chat] .box'), look1 = async (what) => {
       await axe(page, `ordering ${name}, ${what}`); await save(page, `order-${name}-${what}`, false);
       expect.soft(await box.evaluate((b) => { const out = []; for (const e of b.querySelectorAll('button,input,select,textarea')) { const r = e.getBoundingClientRect(); if (r.width && (r.height < 43.5 || r.width < 43.5)) out.push(`too small: ${e.outerHTML.slice(0, 80)}`); } for (const e of [b, ...b.querySelectorAll('.pan,.sum')]) if (e.scrollWidth > e.clientWidth + 1) out.push(`too wide: ${e.className}`); return out; }), `${name} ${what}`).toEqual([]);
     };
     await look1('start'); await box.locator('.acts button').first().click(); await expect(box.locator('.goods li')).toHaveCount(3); const plus = box.locator('.step button:last-child'); await plus.first().click(); await plus.first().click(); await plus.nth(1).click(); await look1('list');
     await box.locator('.sum .go').click(); await expect(box.locator('#f-name')).toBeVisible(); await look1('form');
-    await box.locator('#f-name').fill('Sara'); await box.locator('#f-phone').fill('0911234567'); await box.locator('#f-place').fill('Bole'); await box.locator('.pan form .go').click(); await expect(box.locator('.m.order')).toBeVisible(); await look1('sent');
+    await box.locator('#f-name').fill('Sara'); await box.locator('#f-phone').fill(`091123450${n}`); await box.locator('#f-place').fill('Bole'); await box.locator('.pan form .go').click(); await expect(box.locator('.m.order')).toBeVisible(); await look1('sent');
     await box.locator('.acts button').last().click(); await expect(box.locator('.pan .tag')).toBeVisible(); await look1('mine'); await box.locator('.bk').click(); await box.locator('.acts button').nth(1).click(); await expect(box.locator('#f-day')).toBeVisible(); await look1('visit');
   };
   await run('en-360', SIZES[0], 'en', '#0b5f49', 'light'); await run('en-768', SIZES[2], 'en', '#ffd400', 'light'); await run('en-1440', SIZES[3], 'en', '#a83a26', 'light'); await run('dark-390', SIZES[1], 'en', '#e0457b', 'dark'); await run('am-360', SIZES[0], 'am', '#7b3fa0', 'light'); await run('om-390', SIZES[1], 'om', '#0b5f49', 'light'); await run('ar-390', SIZES[1], 'ar', '#1c5fa8', 'light');
