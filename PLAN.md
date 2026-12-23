@@ -131,6 +131,15 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 **Stage 5, done:** all of the above. A browser test goes from the name of the shop to a chat to share in 7 presses, stops in the middle and goes on in another browser. A strict review found 25 points, among them prices that landed beside the wrong dish when several pages were read, and answers that could land under the wrong question. All are fixed, and each has a test. Texts were translated back without the English, and about 75 were corrected. A whole website is still one AI job, inside the same limits as a pasted text. **Not done:** nobody timed a real person, so "10 minutes" is not measured, only the number of presses. No real website was read, and no real email went out. Two known gaps: a website that builds its text in the browser can't be read, and the list of "what you have already" goes by words, so it can be wrong. The page says so.
 
+### Stage 8, what "finished" means
+
+- The whole app is used from start to end as five people: a new shop owner with little experience, a customer who writes Amharic, a customer who writes Afaan Oromo, a person with a screen reader, and the app's owner on Admin. On a phone's width, with the real pages and the real chat box.
+- Everything they find is fixed, each with a test where a test makes sense. Then all five go through it once more. No known serious mistake remains.
+- Code, texts, styles and settings that nothing uses are removed.
+- PLAN.md, PROGRESS.md, LAUNCH.md, README.md and GROWTH.md say what is true today.
+- All tests and browser checks are green, and it is on main. The real accuracy test waits for the AI key, and the report says so.
+- The final report for the planner is in the repo, and its short form is sent.
+
 ### Stage 7, what "finished" means
 
 - **Attacked:** for each of these there is a list of tries that were really run against the app, and a test for each hole that was found: one shop reading or changing another's data, on every address of the app; signing in, passwords, codes, sessions and links in emails; payments and Polar's messages; uploads and files; orders and prices; the website reader (inner addresses, redirects, huge or endless pages); the Telegram bot; tricks against the AI in a question, a fact, a website or a file; Admin.
