@@ -70,8 +70,9 @@ export const forgetKey = (db) => db.run('DELETE FROM settings WHERE name=?', NAM
 // So nothing of that time goes out by itself again. Anything planned for later goes out as usual.
 export function afterRestore(app) {
   const { db } = app, value = (n) => db.get('SELECT value FROM settings WHERE name=?', n)?.value, base = value(BASE), now = app.now();
-  if (!base) { db.run('DELETE FROM settings WHERE name=?', MADE); return; }
-  if (!app.setup.locked('baseUrl')) app.setup.save({ baseUrl: base });
+  // The mark is only in downloaded files, so this also holds when someone put the file in place by hand.
+  if (!value(MADE)) return;
+  if (base && !app.setup.locked('baseUrl')) app.setup.save({ baseUrl: base });
   db.tx(() => {
     const late = db.all("SELECT t.id, t.post_id FROM targets t JOIN posts p ON p.id=t.post_id WHERE p.status='planned' AND (t.status IN ('sending','mailing') OR (t.status='waiting' AND t.next_at<=?))", now);
     for (const t of late) db.run("UPDATE targets SET status='unsure', error='A backup was put back, and this may have gone out after it was made. Look there first. If it is missing, press Try again.', done_at=? WHERE id=?", now, t.id);
