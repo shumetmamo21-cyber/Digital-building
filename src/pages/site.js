@@ -13,7 +13,7 @@ const SHELF = raw(`<svg viewBox="0 0 400 128" aria-hidden="true"><rect y="92" wi
 const planCards = (button) => html`<div class="plans">${PAID.map((k) => {
   const p = PLANS[k];
   return html`<section class="plan"><h3>${p.name}</h3><p class="price">$${p.price} <small>a month</small></p><ul>
-<li>${n(p.answers)} AI answers a month</li><li>${p.shops === 1 ? '1 website' : `${p.shops} websites`}</li><li>Up to ${n(p.facts)} facts for each website</li><li>${n(p.posts)} posts a month</li><li>${p.channels} post channels for each website</li>${p.hideBadge && html`<li>Hide our name in the chat box</li>`}</ul>${button(k)}</section>`;
+<li>${n(p.answers)} AI answers a month</li><li>${p.shops === 1 ? '1 shop' : `${p.shops} shops`}, each with a website chat and a Telegram bot</li><li>Up to ${n(p.facts)} facts for each shop</li><li>${n(p.posts)} posts a month</li><li>${p.channels} post channels for each shop</li>${p.hideBadge && html`<li>Hide our name in the chat box</li>`}</ul>${button(k)}</section>`;
 })}</div>`;
 export { planCards };
 
@@ -22,19 +22,21 @@ export function siteRoutes(app, router) {
   const send = (ctx, o, status) => page(sitePage(app, ctx, o), status);
 
   router.get('/', (ctx) => send(ctx, {
-    description: 'A chat box for your website that answers customers from your own facts, passes on what it does not know, and helps you plan your Telegram posts.',
+    description: 'A chat box for your website that answers customers from your own facts, on your website and in Telegram, passes on what it does not know, and helps you plan your posts.',
     body: html`<div class="hero"><div class="wrap"><div class="copy"><h1>Your website answers customers, even while you sleep</h1>
 <p>Write down what customers keep asking about. The chat answers from your facts, in the customer's own language. What it doesn't know goes to you.</p>
 <div class="row"><a class="btn sun" href="/signup">Start free</a></div><p class="fine">${TRIAL_DAYS} days free. No card needed.</p></div>
 <div class="stage"><b>Weyra Home, a made-up shop</b>${SHELF}<div class="chat" id="demo-chat"><noscript><p>The live demo needs JavaScript.</p></noscript></div></div></div></div>
 <section class="band"><div class="wrap"><h2>Set it up in one sitting</h2><ol class="steps">
-<li><b>1. Write your facts</b>Prices, delivery, returns, opening hours. Plain sentences are enough, in any language.</li>
-<li><b>2. Paste one line</b>It works on WordPress, Shopify and any site where you can add a script. No website? Share a link to your chat.</li>
+<li><b>1. Answer seven quick questions</b>Prices, delivery, returns, opening hours. Or paste a price list, and the AI makes a list of facts for you to check.</li>
+<li><b>2. Share your chat</b>Paste one line into WordPress, Shopify or any site where you can add a script. No website? Use your own Telegram bot, a link, or a poster with a code to scan.</li>
 <li><b>3. Reply once</b>When it doesn't know, you answer. Your reply becomes a fact, so you don't answer that question again.</li></ol></div></section>
 <section class="band"><div class="wrap split"><div><h2>It would rather ask you than guess</h2><p>A wrong price costs you more than a slow reply. So each answer is checked before a customer sees it.</p></div>
 <ul class="lines"><li><b>Only your facts</b>The AI is told nothing else about your shop.</li><li><b>Numbers are checked by plain code</b>Every price, time, phone number and link in an answer has to stand in the facts it used. If one doesn't, the question goes to you.</li><li><b>A second look</b>The AI then checks the answer against your facts again.</li><li><b>Customers can say it's wrong</b>You see the answer and fix the fact.</li><li><b>It can still make mistakes</b>No AI is always right. The chat tells customers so.</li></ul></div></section>
+<section class="band"><div class="wrap split"><div><h2>Your customers are on Telegram? So is your chat</h2><p>Connect a bot of your own in a few minutes. It gives the same checked answers, day and night.</p></div>
+<ul class="lines"><li><b>What it doesn't know comes to you</b>You get the question in your own Telegram.</li><li><b>Answer with a reply</b>The customer gets your words, and one press saves them as a fact.</li></ul></div></section>
 <section class="band"><div class="wrap split"><div><h2>Turn a common question into a post</h2><p>See what customers ask about most, make a post from the answer, and plan it for the right time.</p></div>
-<ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div></section>
+<ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, let the AI write from a few words, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div></section>
 <section class="band"><div class="wrap"><h2>Prices</h2><p>Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(() => html`<a class="btn go" href="/signup">Start free</a>`)}</div></section>
 <script src="/widget.js" data-shop="${app.demoKey}" data-inline="demo-chat" async></script>`,
   }));
@@ -42,7 +44,7 @@ export function siteRoutes(app, router) {
   router.get('/pricing', (ctx) => send(ctx, {
     title: 'Prices', description: 'Plans from $19 a month, with a free trial.',
     body: html`<div class="wrap band"><h1>Prices</h1><p>Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p>${planCards(() => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? 'See my plan' : 'Start free'}</a>`)}
-<div class="split"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
+<div class="split"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
   }));
 
   router.get('/guides', (ctx) => send(ctx, { title: 'Guides', body: html`<div class="wrap prose"><h1>Guides</h1><ul class="lines">${Object.entries(GUIDES).map(([k, g]) => html`<li><b><a href="/guides/${k}">${g.title}</a></b>${g.about}</li>`)}</ul></div>` }));
