@@ -246,6 +246,7 @@ test('the owner’s safety pages fit the screen and are accessible', async ({ pa
   await page.getByLabel('Email address').fill(boss.email);
   await page.getByLabel('Password').fill(PW);
   await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByLabel('Code from your authenticator app')).toBeVisible();
   await fits(page, 'second step'); await accessible(page, 'second step'); await shot(page, 'two-step-login');
   await page.getByLabel('Code from your authenticator app').fill(code());
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -258,6 +259,8 @@ test('the owner’s safety pages fit the screen and are accessible', async ({ pa
   await page.getByRole('button', { name: 'Save and look at it' }).click();
   await expect(page.getByText('From May 1, Starter costs $20.').first()).toBeVisible();
   await page.getByRole('button', { name: 'Send me a test' }).click();
+  // The answer to the press is a new page, so the check waits for it.
+  await expect(page.getByLabel('Type the number of people')).toBeVisible();
   await fits(page, 'news one'); await accessible(page, 'news one'); await shot(page, 'news-one');
   await page.getByLabel('Type the number of people').fill('2');
   await page.getByRole('button', { name: 'Send it to everyone' }).click();

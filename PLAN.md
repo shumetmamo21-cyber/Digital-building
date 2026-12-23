@@ -60,7 +60,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
   - [x] 1.5 At least 300 questions over at least 6 shops, 60 of them kept apart
   - [ ] 1.6 The real AI: three times 0 wrong, at least 90% answered (needs the AI key)
 - [x] **Stage 2: Premium design** (2.1 parts, 2.2 feeling, 2.3 logo, 2.4 all screens, 2.5 front page, 2.6 home, 2.7 movement and dark look, 2.8 speed, 2.9 for everyone, 2.10 three rounds of pictures)
-- [ ] **Stage 3: Languages** (3.1 better lines, 3.2 Amharic and Afaan Oromo everywhere, 3.3 translated back, 3.4 "Is this wording wrong?")
+- [x] **Stage 3: Languages** (3.1 better lines, 3.2 Amharic and Afaan Oromo everywhere, 3.3 translated back, 3.4 "Is this wording wrong?")
 - [ ] **Stage 4: From answers to sales** (4.1 products, 4.2 orders, 4.3 requests for a day and time, 4.4 little data, 4.5 report)
 - [ ] **Stage 5: A new shop is ready in 10 minutes** (5.1 one path, 5.2 several pages, 5.3 ready questions, 5.4 emails on days 1, 3 and 10, 5.5 help)
 - [ ] **Stage 6: Business** (6.1 paid another way, 6.2 yearly, 6.3 invitation, 6.4 search pages, 6.5 numbers)
@@ -70,7 +70,9 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 ## Where the work stands
 
-**Stages 1 and 2 are done.** Only 1.6 waits, for the AI key. **Exact next step:** Stage 3 on a branch `stage-3` made from main. First the planner's better lines in `src/lang.js`. Then a way to translate the pages where the text stands: `src/html.js` looks up the words of each template in a table for the language of the visitor, a switch keeps the choice, and a test finds each text that has no translation yet.
+**Stages 1, 2 and 3 are done.** Only 1.6 waits, for the AI key. **Exact next step:** Stage 4 on a branch `stage-4` made from main. What "finished" means stands below under Stage 4. Begin with migration 13 (products), then the products page, then facts made from products for the AI, then order requests in the chat, then in Telegram.
+
+**Waits for the owner's yes, because it is legal text:** the draft privacy page says "We use one cookie, to keep you signed in". Two more small cookies now remember the language and the light or dark look. Proposed words: "We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites." Nothing was changed yet.
 
 ### Stage 2, what "finished" means
 
@@ -94,6 +96,21 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - "Is this wording wrong?" stands on translated pages, and what people send reaches the app's owner.
 - A test fails when a text on these pages has no translation. All tests, browser checks and the strict review are done, and it is on main.
 - It stays clear everywhere in the documents that no human has checked the two languages.
+
+**Stage 3, done:** all of the above. 1,080 texts in each language. Two readers that did not see the English translated everything back, and about 65 texts were corrected. A strict review found nine groups of problems, and pictures of every page in both languages showed three more. All are fixed, and each has a test. **Not done:** no person who speaks Amharic or Afaan Oromo has read the texts. The file "Amharic and Afaan Oromo texts" is ready for that person. Admin, Setup and the documents stay in English, because only the app's owner reads them.
+
+### Stage 4, what "finished" means
+
+- **Products.** A page where the owner adds, changes and removes products: name, a few words about it, photo, price, unit, sizes or kinds with a price each, in stock or sold out. Also from a pasted list or a table file, read by plain code, and shown for checking before anything is saved.
+- Each product is one fact for each kind, written by plain code. The chat, the number check and the second AI check use it like any other fact. A new price or "sold out" counts with the next question. Nothing in the checks is changed.
+- **Order requests** in the chat box and in Telegram: pick products, say how many, leave name, phone and place. The server works out the total with the prices of that moment, never the AI and never the customer's phone. If a price changed in between, the customer sees the new total first and sends it again.
+- The chat says before and after sending that it is a request until the shop confirms it. The shop gets it in Telegram, with buttons, and by email, and marks it new, confirmed, done or cancelled. The customer sees each change in the chat or in Telegram, and can take a new request back.
+- **A day and time** for salons and guesthouses in the same way: day and time, or arrival day and nights, and for how many people. Always a request, never a booking.
+- Off until the owner turns it on. No card or bank details are asked for, and a note that holds a card number is refused.
+- Name, phone, place and note are deleted 30 days after a request is done or cancelled, and 90 days after it was made at the latest. What was ordered and the value stay for the report. Limits for each customer, each connection and each shop hold spam back. The draft privacy page says all this.
+- The report shows requests, how many the shop confirmed or finished, their value as the shop marked them, and how many came after a question.
+- Works with the keyboard, a screen reader, from right to left, in all eight chat languages, and in the owner's three. The part for ordering is loaded only when somebody opens it.
+- An older database keeps all its data. Tests for all of this, a strict review, pictures, green checks, and it is on main.
 
 ### Stage 1, what "finished" means
 

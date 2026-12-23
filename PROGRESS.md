@@ -16,6 +16,15 @@ Last updated: 23 December 2026
 - **Payments:** three monthly plans, change, cancel, failed payment, late or forged payment messages. You can also give a shop a free plan.
 - **Safety:** customers can't see each other's data, limits for each visitor and shop, a daily AI cost limit, tricked or wrong AI answers are stopped.
 
+## Stage 3: Amharic and Afaan Oromo everywhere
+
+- **Every page for shop owners, the front page, sign-up, guides and emails** can be read in Amharic and Afaan Oromo. A small globe stands at the top of each page. The choice is kept with the account, so emails and the owner's Telegram messages follow it. Customers still get the language they write in.
+- **How it works inside:** the English stays where it was, and each text has its partner in `src/words/am.js` and `src/words/om.js`. `node scripts/words.js` shows what is missing. A test fails when a text has no translation.
+- **One polite form and one word for each idea**, in the list in `src/words/README.md`.
+- **Translated back:** two AI readers translated all texts back without seeing the English. About 65 had drifted and were corrected.
+- **Terms and privacy** say in both languages that the English text is the one that counts.
+- **"Is this wording wrong?"** at the bottom of translated pages lets readers send better words. They stand on Admin under "Better words". Nothing is kept about who sent them.
+
 ## New in Phase 1 (safe to open)
 
 - **Alerts:** the app emails all admins when something breaks, at most once in 6 hours for each kind of problem. It also shows them at the top of Admin, and in the owner's own Telegram if connected.
@@ -83,7 +92,7 @@ Last updated: 23 December 2026
 
 ## Test results
 
-- Automatic tests: 237 of 237 pass.
+- Automatic tests: 259 of 259 pass.
 - Browser checks: 36 of 36 pass on GitHub: twelve journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
 - The container builds, starts, is set up and restarts on GitHub.
 - Seven strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20 problems. They were done by AI, not by people. All are fixed except one, which stands under "Later" in PLAN.md.
@@ -99,14 +108,14 @@ No app is free of all errors. These checks make them rare, and the parts below s
 - **How many tokens Amharic really takes.** There is no way to count them without an AI key. The app measures it by itself when you connect the AI, and shows it on Admin.
 - **A real outside storage and a real authenticator app.** The codes match the official test numbers.
 - **Real Telegram, Polar, Resend and Railway accounts.** Copies of these services were used, built from their own documents.
-- **Amharic and Afaan Oromo wording.** A native speaker has to read it.
+- **Amharic and Afaan Oromo wording.** AI wrote it, on every page, in the emails and in the chat. A native speaker has to read it.
 - **Many customers at once on a real server.** The test above ran with a stand-in AI, on another computer than yours.
 - **The name.** No trademark check was done.
 
 ## Not in this version
 
 - Automatic posting to Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp. Each needs approval from the network, a fee, or has no official way.
-- The owner's pages are in English only.
+- Admin and Setup in other languages. Only the app's owner uses them.
 - More than one server at a time, team members on one account, and yearly plans.
 - Photos in the data download and in the backup file you download. The outside copy has them.
 

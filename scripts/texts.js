@@ -5,7 +5,12 @@ import path from 'node:path';
 import { ALL } from '../eval/all.js';
 import { HINTS as DEMO } from '../src/demo.js';
 import { STRINGS } from '../src/lang.js';
+import am from '../src/words/am.js';
+import om from '../src/words/om.js';
+import { all } from './words.js';
 
+// Where a shop owner sees each text of the pages and emails.
+const PLACE = { 'pages/site.js': 'Front page, prices, sign-up and sign-in', 'pages/owner.js': 'The owner\'s pages', 'pages/extras.js': 'The owner\'s pages: poster, finding facts, seven questions', 'pages/guides.js': 'Guides', 'pages/legal.js': 'Terms and privacy (the English counts)', 'pages/layout.js': 'Menus and short messages on every page', 'pages/parts.js': 'Menus and short messages on every page', 'answer.js': 'Why a question was passed on, and emails to customers', 'auth.js': 'Emails and messages about signing in', 'billing.js': 'Paying', 'plans.js': 'Paying', 'bot.js': 'Telegram messages to the owner', 'telegram.js': 'What went wrong in Telegram', 'jobs.js': 'Emails to the owner', 'notices.js': 'Emails to the owner', 'report.js': 'The weekly email', 'posts.js': 'Posts, and what went wrong with one', 'time.js': 'Days and months', 'clear.js': 'Checking a time in a fact' };
 // Where a visitor sees each text.
 const WHERE = {
   name: 'The name of the language, in the list of languages', open: 'The button that opens the chat', close: 'The button that closes the chat', placeholder: 'Inside the empty box where the customer types', send: 'The button that sends the question', welcome: 'The first line of a new chat',
@@ -18,7 +23,9 @@ const result = (c) => (c.hello ? 'Says hello back' : c.pass ? 'Passes the questi
 export function tables() {
   const texts = Object.entries(STRINGS.en).map(([k, en]) => [k, WHERE[k] || '', k === 'name' ? 'Amharic / Afaan Oromo' : en, STRINGS.am[k], '', STRINGS.om[k], '', '']);
   const questions = ALL.flatMap((s) => s.questions.map((c) => ({ ...c, shop: s.name }))).filter((c) => c.native).map((c, i) => [`Q${i + 1}`, (c.history || []).map((h) => h[1]).join(' / '), c.en, c.q, '', result(c), '', '']);
+  const pages = [...all().keys].map(([en, file]) => [PLACE[file] || 'Short messages', en, am[en], '', om[en], '', '']);
   return {
+    pages: [['Where owners see it', 'English (please leave; {1} is a name or number that the app fills in)', 'Amharic now', 'Better Amharic (leave empty if it is right)', 'Afaan Oromo now', 'Better Afaan Oromo (leave empty if it is right)', 'Notes'], ...pages],
     texts: [['Name (please leave)', 'Where people see it', 'English', 'Amharic now', 'Better Amharic (leave empty if it is right)', 'Afaan Oromo now', 'Better Afaan Oromo (leave empty if it is right)', 'Notes'], ...texts],
     questions: [['Number (please leave)', 'Said before', 'What it means in English', 'The question a customer types', 'How would a real customer type it? (leave empty if it is right)', 'The right result', 'Is that result right? (yes, or what is wrong)', 'Notes'], ...questions,
       ...DEMO.filter((q) => /[\u1200-\u137f]/.test(q)).map((q) => ['Demo', '', 'How much is a coffee pot? (a button on the front page)', q, '', 'The price', '', ''])],
