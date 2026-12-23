@@ -6,7 +6,7 @@
 
 ## 1. The version
 
-Branch `main` of `shumetmamo21-cyber/Digital-building`, commit **COMMIT**. All 411 automatic tests, the checks in three browsers and the container are green on GitHub for it. This report was added right after it and changes no code.
+Branch `main` of `shumetmamo21-cyber/Digital-building`, commit **eba7b3e**. All 411 automatic tests, the checks in three browsers and the container are green on GitHub for it. This report was added right after it and changes no code.
 
 ## 2. The stages
 
