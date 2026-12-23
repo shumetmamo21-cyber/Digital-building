@@ -16,6 +16,14 @@ Last updated: 23 December 2026
 - **Payments:** three monthly plans, change, cancel, failed payment, late or forged payment messages. You can also give a shop a free plan.
 - **Safety:** customers can't see each other's data, limits for each visitor and shop, a daily AI cost limit, tricked or wrong AI answers are stopped.
 
+## Stage 6: business
+
+- **Plans that are paid another way.** On Admin, open an account and write down the plan, 1 to 12 months, the amount, the currency and a note. It counts at once and ends by itself. The customer hears 7 days and 1 day before the end, and at the end.
+- **Plans by the year** for the price of ten months. Off. Each can be switched on at Plans for sale, when the measured AI cost at full use is at most 40% of what a year brings in for each month.
+- **Invitations.** Off. A shop that brings a new shop gets one free month when the new one has had a paid plan for 35 days. Cases that look like one person with two accounts wait for you.
+- **A page for each kind of shop** at `/for`, in three languages, with questions people may ask there and examples of clear answers.
+- **Numbers** on Admin, for 30 days and month by month: visits, sign-ups, shops that went live, first payments, losses, income, AI cost, questions and answers marked as wrong. No cookie, no list of visitors.
+
 ## Stage 5: a new shop is ready in 10 minutes
 
 - **One guided path:** name, language and kind of shop, facts, try it, share it. Each step is saved. Home leads back to the step where somebody stopped, on any device.

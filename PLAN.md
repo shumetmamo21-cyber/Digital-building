@@ -70,9 +70,14 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 ## Where the work stands
 
-**Stages 1 to 5 are done.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3 and 4 together. **Exact next step:** Stage 6 on a branch `stage-6` made from main. What "finished" means stands below under Stage 6. Begin with plans that are paid another way (6.1): `src/hand.js`, a migration that only adds, and every place that asks whether an account pays.
+**Stages 1 to 5 are done and on main.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3 and 4 together. **Stage 6 is written on the branch `stage-6`,** with tests and all texts in three languages. **Exact next step:** fix what the strict review and the translation back find, look at the pictures of the new pages, wait for green checks, and bring `stage-6` to main. After that, Stage 7 on a branch `stage-7`.
 
-**Waits for the owner's yes, because it is legal text:** the draft privacy page says "We use one cookie, to keep you signed in". Two more small cookies now remember the language and the light or dark look. Proposed words: "We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites." Nothing was changed yet.
+**Waits for the owner's yes, because it is legal text.** Nothing of this is on the pages yet:
+
+1. Privacy, cookies. The draft says "We use one cookie, to keep you signed in". Proposed: "We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites."
+2. Privacy, visits. Proposed: "We count how often the pages of our website are opened each day. We keep only the sums, not who opened them."
+3. Terms, plans that are paid another way. Proposed: "You can also pay us another way than by card, if we agree on it with you. Such a plan runs for the time you paid for and then ends by itself. Polar has no part in it, and we are the seller."
+4. The sentences about yearly plans and about invitations stand in the code. They join the terms by themselves in the moment the owner switches that on. Admin shows the exact words beside the button, so pressing it is the yes.
 
 ### Stage 2, what "finished" means
 

@@ -47,7 +47,7 @@ const LONG = 'Weyra Home and Garden, handmade pottery, baskets and coffee sets f
 test('public pages at four sizes', async ({ page, s }) => {
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
-    for (const p of ['/', '/pricing', '/guides', '/guides/facts', '/login', '/signup', '/nope']) {
+    for (const p of ['/', '/pricing', '/for', '/for/salons', '/guides', '/guides/facts', '/login', '/signup', '/nope']) {
       await page.goto(s.base + p); if (p === '/') await expect(page.locator('#demo-chat')).toContainText('Weyra Home');
       await good(page, `${p} at ${width}`); await save(page, `public${p.replace(/\W+/g, '-').replace(/-$/, '')}-${width}`);
     }
@@ -77,7 +77,7 @@ for (const [lang, name] of [['am', 'Amharic'], ['om', 'Afaan Oromo']]) test(`eve
   test.setTimeout(150000);
   const o = await s.owner('hana@example.com', { shop: lang === 'am' ? 'ወይራ የቤት ዕቃዎች' : 'Meeshaalee Manaa Ejersaa' }); await busy(s, o, { questions: ['Do you wrap gifts?', 'Can I pay when the parcel arrives?'] }); await o.post('/language', { lang, back: '/app' });
   await page.context().addCookies([{ name: 'lang', value: lang, url: s.base }]);
-  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/', '/pricing', '/guides', '/guides/facts', '/signup', '/login', '/terms', '/wording?at=/']) {
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/', '/pricing', '/for', '/for/pharmacies', '/guides', '/guides/facts', '/signup', '/login', '/terms', '/wording?at=/']) {
     await page.goto(s.base + p); await expect(page.locator('html')).toHaveAttribute('lang', lang); await good(page, `${lang} ${p} at ${width}`); await save(page, `${lang}-public${p.replace(/\?.*/, '').replace(/\W+/g, '-').replace(/-$/, '')}-${width}`);
     if (p === '/') expect(await page.locator('.top nav').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(60);
   } }
@@ -160,6 +160,28 @@ test('admin and the page with every part, in light and dark', async ({ page, s }
   const b = await s.owner('boss@example.com', { shop: null }); await enter(page, s, b);
   for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/admin', '/admin/design', '/admin/plans', '/admin/testers']) { await page.goto(s.base + p); await good(page, `${p} at ${width}`); await save(page, `admin${p.slice(6).replace('/', '-')}-${width}`); } }
   for (const colorScheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme }); for (const p of ['/admin', '/admin/design']) { await page.goto(s.base + p); await axe(page, `${p} ${colorScheme}`); if (colorScheme === 'dark') await save(page, `admin-dark${p.slice(6).replace('/', '-')}`); } }
+});
+test('plans by the year, paid another way, invitations and the numbers', async ({ page, s }) => {
+  test.setTimeout(120000);
+  const boss = await s.owner('boss@example.com', { shop: null }), o = await s.owner('a-long-name-of-an-owner@a-long-domain.example'), id = o.account().id, now = s.clock.t, day = (n) => new Date(now - n * 86400000).toISOString().slice(0, 10);
+  s.app.billing.ready = () => true; // no Polar in this test, only its pages
+  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('on_sale_year','[\"starter\",\"growth\",\"pro\"]'),('invites_on','1')");
+  await boss.post(`/admin/account/${id}/hand`, { plan: 'growth', months: '3', amount: '15000', currency: 'ETB', note: 'Bank transfer', once: 'once-browser-1' });
+  const more = await s.owner('second-shop@example.com'); s.db.run("INSERT INTO brought(invited_id,by_id,status,why,created_at) VALUES(?,?,'check','site,telegram,name,quiet,cost',?)", more.account().id, id, now);
+  // Made-up sums, only for the pictures of this test.
+  for (let i = 0; i < 90; i++) for (const [what, n] of [['visit', 40 + i], ['visit:front', 30], ['visit:kinds', 10], ['signup', 2], ['live', 1], ['paid', i % 9 ? 0 : 1], ['answered', 120], ['passed', 14], ['wrong', i % 5 ? 0 : 1], ['customers', 9], ['income:USD', 25900], ['income:ETB', 500000]]) s.db.run('INSERT OR REPLACE INTO counts(day,what,n) VALUES(?,?,?)', day(i + 1), what, n);
+  await enter(page, s, boss);
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/admin/numbers', '/admin/plans', `/admin/account/${id}`]) { await page.goto(s.base + p); await good(page, `${p} at ${width}`); if (width === 390) await axe(page, p); await save(page, `admin-${p.split('/')[2]}-business-${width}`); } }
+  await page.context().clearCookies(); await enter(page, s, o);
+  for (const lang of ['en', 'am', 'om']) {
+    await o.post('/language', { lang, back: '/app' });
+    for (const [width, height] of [SIZES[0], SIZES[1], SIZES[3]]) for (const [what, plan] of [['hand', "plan_status='none'"], ['card', "plan_status='active', plan='growth', plan_every='year', hand_until=NULL, hand_plan=NULL"]]) {
+      const old = o.account(); s.db.run(`UPDATE accounts SET ${plan} WHERE id=?`, id); await page.setViewportSize({ width, height });
+      await page.goto(`${s.base}/app/billing`); await good(page, `${lang} billing ${what} at ${width}`); if (width === 390) await axe(page, `${lang} billing ${what}`); await save(page, `${lang}-billing-${what}-${width}`);
+      if (what === 'card' && width === 390) { await page.goto(`${s.base}/app/billing/change/growth`); await good(page, `${lang} change`); await save(page, `${lang}-billing-change-390`); }
+      s.db.run('UPDATE accounts SET plan_status=?, plan=?, plan_every=?, hand_until=?, hand_plan=? WHERE id=?', old.plan_status, old.plan, old.plan_every, old.hand_until, old.hand_plan, id);
+    }
+  }
 });
 test('the chat box: any color, light and dark, long names, Amharic, and Arabic from right to left', async ({ page, s }) => {
   const o = await s.owner(), shop = o.shop(), w = await site(s, shop);
