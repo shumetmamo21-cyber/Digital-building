@@ -29,7 +29,7 @@ export function adminTools(app, router, { admin }) {
   const { db, config, auth } = app;
   const show = (ctx, title, body, status) => page(ownerPage(app, ctx, { title, body: html`<p><a href="/admin">Back to Admin</a></p><h1>${title}</h1>${body}` }), status);
   const pw = (ctx) => { if (!app.limiter.ok(`pw:${ctx.account.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.'); };
-  const password = html`<div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div>`;
+  const password = html`<div class="field"><label for="pw">Your password for this app</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div>`;
 
   // ---- What is broken, for the top of Admin
   const alertBoxes = (ctx) => html`${app.alerts.open().map((a) => { const k = KINDS[a.kind]; return html`<div class="note bad" role="alert"><p><b>${k.title}.</b> ${k.text}</p><p class="small">${a.times > 1 ? `Seen ${n(a.times)} times, first on ${at(a.first_at)}, last on ${at(a.last_at)}.` : `Seen on ${at(a.first_at)}.`}${a.detail && html` What the app saw: ${a.detail}`}</p>${k.self ? '' : html`<form method="post" action="/admin/alerts/hide">${csrf(ctx)}<button name="kind" value="${a.kind}">I have looked at this</button></form>`}</div>`; })}`;
