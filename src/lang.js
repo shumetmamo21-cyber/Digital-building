@@ -95,6 +95,8 @@ export const pickLang = (...wants) => {
 export const t = (lang, key) => (STRINGS[lang] || STRINGS.en)[key];
 
 const HINTS = {
+  // Amharic in Latin letters. Words that English has too are left out.
+  am: 'selam sint sintnew sintinew nw alachihu alachu alacheu aleh yelem yelachihum endet waga wagaw wagaw ameseginalehu amesegenalehu amesegnalehu amesegnalew betam yihonal efelgalehu mefelg dehna ebakih ebakachihu ebakih sentnew meche',
   om: "akkam meeqa meeshaa maaloo galatoomaa geejjiba geejjibni geessuun geessitu martuu eessa yoom maali maal qabdu qabduu suuqii kaffaltii dandaa danda'a kennaa jirtu jirtuu sa'aatii gatii gatiin nan ni fi keessan keessa hojii deebisuu naaf isin",
   es: 'hola cuánto cuanto cuesta dónde donde qué cómo puedo tienen envío envio gracias horario abren está están una para los las devolver precio hacen usted',
   fr: 'bonjour combien où quand est-ce livraison vous avez puis-je merci quels quelle sont les des une pour horaires ouvert retour prix livrez avez',
@@ -112,7 +114,7 @@ export function guessLang(text) {
   let best = '', top = 0, tie = false;
   for (const [lang, set] of Object.entries(sets)) {
     const n = words.filter((w) => set.has(w) || set.has(w.replace(/'/g, ''))).length;
-    if (n > top) { best = lang; top = n; tie = false; } else if (n === top) tie = true;
+    if (n > top) { best = lang; top = n; tie = false; } else if (n === top) tie = best !== 'am'; // "delivery alachihu": the English word is borrowed, the other one is not
   }
   return top >= 1 && !tie ? best : '';
 }

@@ -70,11 +70,14 @@
       foot = el('div', { class: 'sum' }, said, next); box.append(foot); show();
     };
 
+    // An error belongs to one field, and goes when that field is changed.
+    const ids = (input) => (input.getAttribute('aria-describedby') || '').split(' ').filter((i) => i && i !== 'f-err');
+    const right = (input) => { if (!input.hasAttribute('aria-invalid')) return; input.removeAttribute('aria-invalid'); const l = ids(input); if (l.length) input.setAttribute('aria-describedby', l.join(' ')); else input.removeAttribute('aria-describedby'); const e = pan && pan.querySelector('#f-err'); if (e) e.hidden = true; };
     const field = (name, label, { hint = '', area = false, options, ...more } = {}) => {
-      const id = `f-${name}`, input = options ? el('select', { id, ...more }, ...options.map(([v, t]) => el('option', { value: v }, t))) : el(area ? 'textarea' : 'input', { id, 'aria-describedby': hint ? `${id}-h f-err` : 'f-err', ...more });
+      const id = `f-${name}`, input = options ? el('select', { id, ...more }, ...options.map(([v, t]) => el('option', { value: v }, t))) : el(area ? 'textarea' : 'input', { id, 'aria-describedby': hint ? `${id}-h` : null, ...more });
       input.value = typed[name] === undefined ? (options ? '' : input.value) : typed[name];
       // The shop gets a corrected name, phone number or place for the same request. Another day or thing is another request.
-      input.addEventListener('input', () => { typed[name] = input.value; input.removeAttribute('aria-invalid'); if (['day', 'time', 'nights', 'people', 'what'].includes(name)) fresh(); });
+      input.addEventListener('input', () => { typed[name] = input.value; right(input); if (['day', 'time', 'nights', 'people', 'what'].includes(name)) fresh(); });
       return { name, input, node: el('div', { class: 'fd' }, el('label', { for: id }, label), hint ? el('small', { id: `${id}-h` }, hint) : null, input) };
     };
     const BAD = { badName: 'name', badPhone: 'phone', badPlace: 'place', badDay: 'day', badTime: 'time', badNumber: 'nights' };
@@ -84,35 +87,35 @@
       // Where people use the Ethiopian clock and calendar, a time is picked from a list that shows both clocks, and a day shows both dates.
       const dayField = (label) => {
         const f = field('day', label, { type: 'date', min: menu.today, max: menu.last, required: true }); all.push(f);
-        if (menu.months) { const both = el('small', { id: 'f-day-both', role: 'status' }), say = () => { both.textContent = local(f.input.value); }; f.input.setAttribute('aria-describedby', 'f-day-both f-err'); f.input.addEventListener('input', say); say(); f.node.append(both); }
+        if (menu.months) { const both = el('small', { id: 'f-day-both', role: 'status' }), say = () => { both.textContent = local(f.input.value); }; f.input.setAttribute('aria-describedby', 'f-day-both'); f.input.addEventListener('input', say); say(); f.node.append(both); }
         return f.node;
       };
       const list = order && el('div', { class: 'req' }, el('p', { dir: 'auto' }, kinds().filter((k) => picked.get(k.id)).map((k) => `${picked.get(k.id)} × ${k.full}${k.per}: ${k.price === null ? w.noPrice : money(k.price * picked.get(k.id))}`).join('\n')), el('b', null, `${w.total}: ${total() === null ? '…' : money(total())}`), el('button', { type: 'button', onclick: goods }, w.change));
       const can = kinds().filter((k) => k.stock), what = !order && can.length ? add('what', w.what, { options: [['', w.nothing], ...can.map((k) => [k.id, k.shown ? `${k.full}: ${k.shown}` : k.full])] }) : null;
       const when = order ? null : el('div', { class: 'pair' }, dayField(mode === 'stay' ? w.arrive : w.day), mode === 'stay' ? add('nights', w.nights, { type: 'number', min: '1', max: '60', inputmode: 'numeric', required: true, value: '1' }) : add('time', w.time, menu.times ? { options: [['', '…'], ...menu.times], required: true } : { type: 'time', step: '900', required: true }), add('people', w.people, { type: 'number', min: '1', max: '99', inputmode: 'numeric', value: '1' }));
-      const err = el('p', { class: 'err', id: 'f-err', role: 'alert', hidden: true }), send = el('button', { class: 'go', type: 'submit' }, w.send);
+      const err = el('p', { class: 'err', id: 'f-err', role: 'alert', hidden: true }), send = el('button', { class: 'go', type: 'submit' }, w.send), busy = el('p', { class: 'soft', role: 'status' });
       const form = el('form', { class: 'pan', style: null, novalidate: true, onsubmit: async (e) => {
         e.preventDefault(); if (send.disabled) return;
-        send.disabled = true; err.hidden = true;
+        send.disabled = true; err.hidden = true; busy.textContent = w.sending; for (const f of all) right(f.input);
         const v = Object.fromEntries(all.map((f) => [f.name, f.input.value.trim()])), num = (x) => (x ? Number(x) : undefined);
         try {
           const r = await api('order', { chat: chat(), lang: cfg.lang, idem, kind: mode, name: v.name, phone: v.phone, place: v.place, note: v.note, day: v.day, time: v.time, nights: num(v.nights), people: num(v.people), total: order ? total() : undefined, currency: menu.currency, lines: order ? [...picked].map(([kind, count]) => ({ kind, count })) : v.what ? [{ kind: Number(v.what), count: 1 }] : [] });
           picked.clear(); delete typed.note; fresh(); leave(); sent(r);
         } catch (x) {
           if (x.chat) keep(x.chat);
-          err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : cfg.text.error; err.hidden = false; send.disabled = false;
-          const bad = all.find((f) => f.name === (x.field || BAD[x.what])); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.focus(); }
+          err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : cfg.text.error; err.hidden = false; send.disabled = false; busy.textContent = '';
+          const bad = all.find((f) => f.name === (x.field || BAD[x.what])); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.setAttribute('aria-describedby', [...ids(bad.input), 'f-err'].join(' ')); bad.input.focus(); }
           // The shop changed something while this customer was choosing. They see it before they send it again.
           if (x.what === 'changed') { const said = err.textContent; await load(); for (const k of kinds()) if (!k.stock) picked.delete(k.id); for (const id of picked.keys()) if (!kinds().some((k) => k.id === id)) picked.delete(id); fresh(); if (order) goods(); else details(mode); pan.insertBefore(el('p', { class: 'err', role: 'alert' }, said), pan.children[2]); }
         }
       } }, list, what, when, add('name', w.name, { autocomplete: 'name', maxlength: '80', required: true }), add('phone', w.phone, { type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '25', required: true, dir: 'ltr' }),
-      order ? add('place', w.place, { hint: w.placeHint, autocomplete: 'street-address', maxlength: '200', required: true }) : null, add('note', `${w.note} (${w.optional})`, { area: true, maxlength: '300' }), el('p', { class: 'told' }, w.notice), el('p', { class: 'soft' }, w.keep), err, send);
+      order ? add('place', w.place, { hint: w.placeHint, autocomplete: 'street-address', maxlength: '200', required: true }) : null, add('note', `${w.note} (${w.optional})`, { area: true, maxlength: '300' }), el('p', { class: 'told' }, w.notice), el('p', { class: 'soft' }, w.keep), err, send, busy);
       form.classList.remove('pan'); form.classList.add('goods');
       page(order ? w.send : w[mode], form);
     };
     const mine = (requests, told) => {
       const said = el('p', { class: told ? 'told' : 'err', role: 'alert', hidden: !told }, told || '');
-      page(W().mine, said, ...requests.map((r) => {
+      page(cfg.mine, said, ...requests.map((r) => {
         // "Take it back" says which request it means, and says so when it did not work.
         const back = r.status !== 'new' ? null : el('button', { type: 'button', 'aria-label': `${W().takeBack}: ${r.number}`, onclick: async () => {
           back.disabled = true; said.hidden = true;

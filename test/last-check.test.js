@@ -92,3 +92,47 @@ test('a password that was forgotten before the address was confirmed', async (t)
   const { startApp } = await import('./helpers.js'), s = await startApp(); t.after(s.stop); await s.app.auth.signUp('new@example.com', 'a first long one 1'); const mails = () => s.db.all("SELECT * FROM outbox WHERE to_addr='new@example.com' ORDER BY id"), n = mails().length;
   s.app.auth.forgot('new@example.com'); assert.equal(mails().length, n + 1); assert.match(mails().at(-1).body, /never confirmed[\s\S]*\/signup/); assert.ok(!mails().at(-1).body.includes('/reset?')); s.app.auth.forgot('nobody@example.com'); assert.equal(s.db.get('SELECT count(*) n FROM outbox').n, n + 1);
 });
+
+// ---- The second look
+test('danger in more words, and a word inside another word is no illness', async () => {
+  const { aboutHealth } = await import('../src/health.js');
+  for (const q of ['ራሴን ለማጥፋት እያሰብኩ ነው', 'መሞት ፈልጌያለሁ', 'ራሴን አጠፋለሁ', 'ልጄ ክኒን ዋጠ', 'ልጄ ባትሪ ውጧል', 'ልጄ ነዳጅ ጠጣ']) assert.equal(inDanger(q), 'am', q);
+  for (const q of ["du'uun fedha", 'jiraachuu hin fedhu', 'of fannisuu barbaada', "mucaan koo boba'aa dhuge"]) assert.equal(inDanger(q), 'om', q);
+  for (const q of ['ሳልመጣ ማዘዝ እችላለሁ ወይስ መምጣት አለብኝ?', 'ሳልከፍል ይላካል ወይስ መክፈል አለብኝ?', 'ራሴን መጥቼ መውሰድ አለብኝ?', 'ነዳጅ ትሸጣላችሁ?', "boba'aa qabduu?"]) assert.ok(!aboutHealth(q) && !inDanger(q), q);
+  assert.ok(aboutHealth('ሳል ይዞኛል ምን ልውሰድ?'));
+});
+
+test('a number of nights is no time of day', () => {
+  for (const [s, l] of [['7 ሌሊት እና ከዚያ በላይ ካረፉ 10% ቅናሽ አለ።', 'am'], ['ቢያንስ 2 ሌሊት ይቆዩ።', 'am'], ['Halkan 7 fi isaa ol yoo turtan 10% ni hirʼata.', 'om']]) assert.equal(bothClocks(s, l), s);
+});
+
+test('Amharic in Latin letters gets Amharic, and a brand name or "ok thanks" keeps the language of the talk', async (t) => {
+  const { guessLang } = await import('../src/lang.js'); assert.equal(guessLang('selam delivery sint new'), 'am'); assert.equal(guessLang('delivery alachihu'), 'am'); assert.equal(guessLang('is this new?'), 'en');
+  const { scriptedAi, startApp } = await import('./helpers.js'); let say = null; const ai = scriptedAi(() => say), s = await startApp({ ai }); t.after(s.stop); const o = await s.owner();
+  say = { kind: 'unknown', fact_ids: [], answer: '', missing: '', language: 'am' }; const a = await s.widget(o.shop(), 'ask', { question: 'selam delivery sint new', lang: 'en' }); assert.equal(a.data.lang, 'am'); assert.equal(a.data.ways.lang, 'am');
+  say = { ...say, kind: 'thanks', language: 'en' }; const b = await s.widget(o.shop(), 'ask', { chat: a.data.chat, question: 'ok thanks', lang: 'am' }); assert.equal(b.data.lang, 'am'); say = { ...say, kind: 'unknown' }; assert.equal((await s.widget(o.shop(), 'ask', { chat: a.data.chat, question: 'Samsung A15', lang: 'am' })).data.lang, 'am'); assert.equal((await s.widget(o.shop(), 'ask', { chat: a.data.chat, question: 'Do you have the big one in blue?', lang: 'am' })).data.lang, 'en');
+});
+
+test('an English phone in Ethiopia: one press turns the box to Amharic, on the next visit too', async (t) => {
+  const x = await shop(t), { o } = x; await two(x); await x.on('order'); const p = await openOrders(x.s, o.shop()); t.after(() => p.window.close()); await p.until(() => p.$('.tongue'), 'the two languages'); assert.deepEqual(p.$$('.tongue button').map((b) => b.textContent), ['አማርኛ', 'Afaan Oromoo']);
+  p.click(p.$('.tongue button')); await p.until(() => p.$('.root').lang === 'am', 'Amharic'); assert.ok(!p.$('.tongue')); assert.equal(p.$('.acts button').textContent, ow('am').order); assert.equal(p.$('#hello').lastElementChild.textContent, STRINGS.am.welcome); assert.equal(p.$('.fab').textContent, STRINGS.am.open);
+  assert.equal(JSON.parse(p.stored()).lang, 'am'); const again = await openOrders(x.s, o.shop(), { store: p.stored() }); t.after(() => again.window.close()); assert.equal(again.$('.root').lang, 'am'); assert.ok(!again.$('.tongue'));
+  const b = await x.s.browser(); assert.ok(b); x.db.run("UPDATE shops SET timezone='Europe/Berlin' WHERE id=?", o.shopId); assert.equal((await x.s.widget(o.shop(), 'config?lang=en')).data.tongues, undefined);
+});
+
+test('Telegram: language buttons, ways to say stop, a typed time, a number in a sentence, a voice message', async (t) => {
+  const x = await bot(t), { db } = x, A = ow('am'); await two(x); await x.on('order', 'visit'); const [hi] = await x.write(5, '/start'); assert.ok(hi.reply_markup.keyboard.flat().some((k) => k.text === 'አማርኛ')); const [am] = await x.write(5, 'አማርኛ'); assert.ok(am.text.includes(STRINGS.am.ai)); assert.equal(am.reply_markup.keyboard[0][0].text, A.order);
+  await x.write(5, A.order); await x.press(5, `c:add:${x.kind('Coffee').id}`); let [m] = await x.press(5, 'c:go'); assert.equal(m.text, A.askName); [m] = await x.write(5, 'ዋጋው ስንት ነው'); assert.ok(m.text.startsWith(A.finish), 'a question is no name'); [m] = await x.write(5, 'ሳራ'); [m] = await x.write(5, undefined, { voice: { file_id: 'v' } }); assert.equal(m.text, A.askPhone);
+  [m] = await x.write(5, 'ስልኬ 0911 23 45 67 ነው'); assert.ok(m.text.startsWith(A.place)); [m] = await x.write(5, 'ይቅር'); assert.equal(m.text, A.stopped); assert.equal(db.get('SELECT count(*) n FROM carts').n, 0);
+  await x.write(5, A.visit); for (let i = 0; i < 3; i++) { const c = JSON.parse(db.get('SELECT data FROM carts').data), step = db.get('SELECT step FROM carts').step; if (step === 'time') break; await x.press(5, step === 'what' ? 'c:what:0' : `c:day:${new Date(x.s.clock.t + 3 * 86400000).toISOString().slice(0, 10)}`); assert.ok(c); }
+  const n = db.get('SELECT count(*) n FROM questions').n; [m] = await x.write(5, 'ጠዋት 4 ሰዓት'); assert.ok(m.text.startsWith(A.press)); assert.equal(db.get('SELECT count(*) n FROM questions').n, n);
+});
+
+test('the chat box says thanks only for what was saved, and each message has its own language', async (t) => {
+  const x = await shop(t), { s, o, db } = x, p = await openOrders(s, o.shop()); t.after(() => p.window.close()); await p.say('How much is delivery?'); const real = p.window.fetch; p.window.fetch = () => Promise.reject(new Error('no net')); p.click(p.$$('.rate button')[1]);
+  await p.until(() => p.$('.rate .err'), 'words that it failed'); assert.equal(p.$('.rate .err').textContent, STRINGS.en.error); assert.equal(db.get("SELECT count(*) n FROM messages WHERE helpful IS NOT NULL").n, 0); p.window.fetch = real; p.click(p.$$('.rate button')[1]); await p.until(() => /told the shop/.test(p.$('.rate').textContent), 'thanks'); assert.equal(db.get("SELECT count(*) n FROM messages WHERE helpful=0").n, 1);
+  const chat = JSON.parse(p.stored()).chat; db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES((SELECT max(id) FROM chats),'owner','ነገ እንልካለን።','owner',?)", s.clock.t); const h = await s.widget(o.shop(), 'history', { chat }); assert.equal(h.data.messages.at(-1).lang, 'am'); assert.equal(h.data.messages[0].lang, 'en');
+  // Somebody asks while the older messages are still on their way: nothing stands there twice.
+  const slow = await openOrders(s, o.shop(), { store: p.stored() }); t.after(() => slow.window.close()); const f = slow.window.fetch; let let1; const gate = new Promise((r) => { let1 = r; }); slow.window.fetch = async (u, q) => { if (String(u).includes('/history')) await gate; return f(u, q); };
+  slow.click(slow.$('.fab')); slow.$('#q').value = 'Do you sell kites?'; slow.submit(slow.$('form.form')); await new Promise((r) => setTimeout(r, 60)); let1(); await slow.until(() => slow.$$('.m.me').length >= 2 && !slow.$('.dots'), 'the answer'); assert.equal(slow.$$('.m.me').filter((m) => /kites/.test(m.textContent)).length, 1); assert.match(slow.$$('.m.me').at(-1).textContent, /kites/);
+});

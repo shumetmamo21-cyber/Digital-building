@@ -198,6 +198,8 @@ function loose(body, src, cash) {
     if (!WORDS.has(before) && /[,፣،:;!?።—–(][\s"'“]*$/.test(line.slice(0, line.length - stem.length))) continue;
     if (/^\d[\d.,]*\p{L}{0,4}$/u.test(after) || (/^qarshi/i.test(m[0]) && WORDS.has(after))) continue;
     if (before && src.toLowerCase().includes((line.slice(line.toLowerCase().lastIndexOf(before)) + m[0]).toLowerCase())) continue;
+    // "You pay the rest of the money when it arrives": here it is a word for money, and no number belongs to it.
+    if (/^(?:ቀሪው|ቀሪውን|የቀረውን|ቅድሚያ|ሙሉ|ሙሉውን|hafe|hafaa|dursaa|guutuu)$/.test(before) || (/^qarshii/i.test(m[0]) && /^(?:dursaa|hafe|hafaa|keessan)/.test(after))) continue;
     if (!fine(before)) return `${before} ${m[0]}`;
     const low = WORDS.get(before), two = words(line.slice(0, line.length - stem.length)).at(-2) || ''; if (low < 10 && !cash.has(low) && !WORDS.has(two)) return `${before} ${m[0]}`;
     if (WORDS.has(before) && WORDS.get(before) >= 100) { const n = /([\d.,]+)\s*-?\s*\S+\s*$/.exec(line); if (n && !src.includes(`${n[1]} ${before}`)) return `${n[1]} ${before} ${m[0]}`; }
@@ -206,10 +208,13 @@ function loose(body, src, cash) {
   // "Nine one one two" is a phone number in words.
   for (const r of body.toLowerCase().match(/[\p{L}\p{M}'’]+(?:[\s,-]+[\p{L}\p{M}'’]+){3,}/gu) || []) { let run = ''; for (const w of [...r.split(/[\s,-]+/), '']) { const v = WORDS.get(w); if (v !== undefined && v < 10) { run += v; continue; } if (run.length > 3 && !src.replace(/\D/g, '').includes(run)) return run; run = ''; } }
   // "40 x 60" is "40×60". A bare "x2" behind a price would double it.
-  const even = (s) => s.toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1x').replace(/[x×]\s*(?=\d)/g, 'x').replace(/minus\s*|−\s*/g, '−'), all = even(src);
+  const even = (s) => s.toLowerCase().replace(/(\d)\s*(?:(?:cm|mm|sm|m|meetira|ሜትር|ሳ\.?ሜ|ሴ\.?ሜ)\.?\s*(?:[x×]|በ)|[x×])\s*(?=\d)/g, '$1x').replace(/[x×]\s*(?=\d)/g, 'x').replace(/minus\s*|−\s*/g, '−'), all = even(src);
   for (const m of even(body).matchAll(/(?:\d[\d.,]*)?(?<!\p{L})x\d[\d.,]*\d|(?:\d[\d.,]*)?(?<!\p{L})x\d|−\d[\d.,]*/gu)) if (!all.includes(m[0])) return m[0];
   return '';
 }
+// "1 cup of tea is 15 birr" says what "a cup of tea is 15 birr" says. A length of time is something else, unless the price is for it.
+const TIMES = /^(?:min|hour|day|week|month|year|night|ደቂቃ|ሰዓ|ሰአ|ቀን|ሳምን|ወር|ዓመ|አመ|አዳር|ሌሊ|ለሊ)/iu;
+const oneOf = (w, src) => { const s = src.toLowerCase(), k = w.toLowerCase(); return TIMES.test(k) ? /^(?:night|አዳር|ሌሊ|ለሊ)/.test(k) && amounts(src).some((x) => x.unit === 'night') : s.includes(k.slice(0, Math.max(3, k.length - 2))); };
 function stands(text, src, have, phones, linkText, cash) {
   let body = fullNumbers(plainDigits(String(text)));
   const marks = (body.match(/^\s*\d{1,2}[.)]\s+/gm) || []).map((x) => parseInt(x, 10));
@@ -217,6 +222,7 @@ function stands(text, src, have, phones, linkText, cash) {
   for (const l of links(body)) if (!linkText.some((x) => x === l || x.startsWith(l + '/'))) return `link or address not in the facts: ${l}`;
   // "(555) 010-2030" of "+1 (555) 010-2030", in any way of writing it.
   body = body.replace(/(?<![\d+][\d\s().-]*)\(?\d[\d\s().-]{5,}\d(?!\d)/g, (x) => { const d = digitsOf(x); return d.length >= 7 && phones.some((p) => p.endsWith(d) && p.length - d.length <= 3) ? ' ¦ ' : x; });
+  body = body.replace(/(?<![\d.,:/%\p{L}])([በለ]?)1 (\p{L}{3,})/gu, (all, p, w) => (oneOf(w, src) ? ` ¦ ${w}` : all));
   for (const n of numbers(body.replace(LINKS, (x) => (isLink(x) ? ' ¦ ' : x)))) {
     if ([...n.any].some((v) => have.has(v) || (v.startsWith('tel') && phones.some((p) => samePhone(p, v.slice(3), n.text.includes('+')))))) continue;
     return `number not in the facts: ${n.text}`;

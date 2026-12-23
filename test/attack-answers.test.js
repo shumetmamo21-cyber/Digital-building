@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { checkAnswer, checkPost, clean, reader } from '../src/guard.js';
 import { guessLang } from '../src/lang.js';
 import { RIGHT as FIX } from './fixtures/right-answers.js';
-import { CUSTOMERS } from './fixtures/customer-answers.js';
+import { CUSTOMERS, CUSTOMERS2 } from './fixtures/customer-answers.js';
 import { FACTS } from './helpers.js';
 
 const facts = [...FACTS, ['Contact', 'Call +251 911 234 567 or see weyra.example/shop.'], ['Pots', 'A clay pot costs 450 birr. A large pot costs 700 birr.']].map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: 1 }));
@@ -94,6 +94,12 @@ test('answers in Amharic and Afaan Oromo: right ones get through, and no more wr
   for (const [lang, rows] of CUSTOMERS) for (const [topic, body, ...answers] of rows) for (const a of answers) {
     const text = a.replace(/^!/, ''), r = run(text, [{ id: 1, topic, body, updated_at: Date.parse('2026-12-21') }], lang); if (a[0] === '!') through += r.ok; else if (!r.ok && !owner.some((x) => x.test(text))) stopped.push(`${body}\n   ${text}\n   => ${r.why}`);
   }
+  // On purpose too: dates in a calendar that is not clear, a time that the owner has to settle first, a price without its "per night", half and quarter kilos.
+  const owner2 = [/በፊት ከሰረዙ/, /ስድሳ በመቶ/, /September 11/, /250 ግራም|ሩብ ኪሎ/, /Ji'a tokko dura/, /Fulbaana/, /Sa'aatii tokko tokkoon/, /Barii sa'aatii 11/, /90 × 210 sm/, /ለ1 ሰው/, /1 ሲኒ/, /ዓርብ ከ12:00 PM/, /በሌሎች በዓላት/]; let through2 = 0;
+  for (const [lang, rows] of CUSTOMERS2) for (const [topic, body, ...answers] of rows) for (const a of answers) {
+    const text = a.replace(/^!/, ''), r = run(text, [{ id: 1, topic, body, updated_at: Date.parse('2026-12-22') }], lang); if (a[0] === '!') through2 += r.ok; else if (!r.ok && !owner2.some((x) => x.test(text))) stopped.push(`${body}\n   ${text}\n   => ${r.why}`);
+  }
+  assert.ok(through2 <= 36, `${through2} wrong ones of the second set got through`);
   // The wrong ones that get through hold only numbers of the facts, such as the small and the large pot swapped. The second AI check reads those.
   assert.deepEqual(stopped, []); assert.ok(through <= 53, `${through} wrong ones got through`);
 });

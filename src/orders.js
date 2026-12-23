@@ -53,7 +53,8 @@ const whole = (v, least, most) => (Number.isInteger(v) && v >= least && v <= mos
 export const short = (s) => (s.length > 60 ? `${s.slice(0, 59)}…` : s);
 export const localTime = (t, lang) => { const [h, m] = t.split(':').map(Number), s = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; return ours(lang) ? `${s} (${ethiopian(h * 60 + m, lang)})` : ['en', 'ar'].includes(lang) ? s : t; };
 const ours = (lang) => lang === 'am' || lang === 'om';
-export const localDay = (d, lang) => { const ms = Date.parse(`${d}T00:00:00Z`); return ours(lang) ? `${ethiopianDate(readDate(d), lang)} (${withLang(lang, () => showDay(ms, 'UTC'))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(ms); };
+// In Afaan Oromo two calendars share the name of a month, so the usual date stands in numbers there.
+export const localDay = (d, lang) => { const ms = Date.parse(`${d}T00:00:00Z`); return lang === 'om' ? `${ethiopianDate(readDate(d), lang)} (${d.split('-').reverse().map(Number).join('/')})` : ours(lang) ? `${ethiopianDate(readDate(d), lang)} (${withLang(lang, () => showDay(ms, 'UTC'))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(ms); };
 
 export function orders(app) {
   const { db, config } = app;
@@ -72,7 +73,7 @@ export function orders(app) {
     menu(shop, lang) {
       const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date, modes = self.open(shop);
       return {
-        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, i) => { const t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
+        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
         products: (modes.length ? productsOf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
       };
     },

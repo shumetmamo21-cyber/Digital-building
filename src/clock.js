@@ -35,7 +35,7 @@ const LOCAL_TIME = /local time|habesha|ethiopian (?:time|clock)|\bLT\b|በኢት
 
 // Makes one way of writing out of many: "2፡30", "ሁለት ሰዓት ተኩል" and "sa'aatii lama fi walakkaa" all become "2:30".
 export function even(text) {
-  return oneMark(inWords(plainDigits(text)).replace(/(\d{1,2}) +[:፡፥] +(\d{2})(?!\d)/g, '$1:$2'))
+  return oneMark(inWords(plainDigits(text)).replace(/([\u1200-\u137f]{2})ና\s+ከዚያ/gu, '$1 እና ከዚያ').replace(/(\d{1,2}) +[:፡፥] +(\d{2})(?!\d)/g, '$1:$2'))
     // Oromo hangs its endings on the number: "3tti", "8:30 AMtti".
     .replace(/(\d|[AP]M)(tti|itti|irraa|rraa|ttis|tiin)(?![\p{L}'])/gu, '$1 $2')
     .replace(/(\d)\s?[፡፥፦]\s?(\d{2})(?!\d)/g, '$1:$2')
@@ -113,6 +113,8 @@ export function readTimes(text, { et = true, strict = false } = {}) {
     // "De 9 a 18 horas" are hours of the day, and "2 horas" is a length of time.
     if (x.long && /^\s*(?:horas?|hrs?)/i.test(rest) && (/(?:^|\s)(?:às|as|las)\s*$/i.test(before) || (x.h > 12 && /\d\s*(?:h|horas)?\s*(?:a|às|as|até|-|–)\s*$/i.test(before)))) x.long = false, x.mark0 = true;
     // "ማሳጅ 1 ሰዓት 800 ብር": an hour of massage and its price.
+    // "Sa'aatii 1f qarshii 20" in Oromo.
+    if (x.sa && x.bare && !x.b && /^(?:f(?!\p{L})|\s*qarshii\s*\d)/iu.test(rest)) x.long = true;
     if (seat && x.bare && /^\s*\d[\d,.]*\s*ብር/u.test(rest.slice(seat[0].length)) && !/(?:ከ|በ|እስከ)$/u.test(before)) x.long = true;
     if (seat) x.tail = seat[0].length; else if (oc) x.tail = oc[0].length;
     // The part of the day stands right before the time or right after it.
@@ -122,6 +124,8 @@ export function readTimes(text, { et = true, strict = false } = {}) {
     if (!x.b && !x.a) { const w = near.filter((q) => !/^(?:from|is|at|at|between|served|time|menu|buffet|break|:|-|ከ|de|von|ab|um)$/iu.test(q)).at(-1) || '', meal = MEALS.find(([q]) => q.test(w)); if (meal) { x.b = meal.slice(1); x.meal = true; } }
     // "Monday morning 10 people" holds a number of people.
     if (x.b && x.bare && !x.ap && !seat && !oc && UNIT.test(rest)) x.b = undefined;
+    // So is "7 ሌሊት" and "halkan 7": without a word for the clock it is a number of nights.
+    if (x.bare && !x.ap && !seat && !oc && !x.sa) { if (x.a && /^(?:ሌሊት|ለሊት)/.test(next[0])) x.a = undefined; if (x.b && /^halkan/.test(near.at(-1))) x.b = undefined; }
     // "7 nights" is no time, and "7 at night" is one.
     if (x.a && x.bare && !x.ap && !seat && !oc && /^[a-zà-ÿ-]+$/i.test(next[0]) && !/^(?:ganama|galgala|halkan|barii|waaree)/i.test(next[0]) && !/^\s*(?:in the|at|de la|du|da|de)\s/iu.test(rest)) x.a = undefined;
     x.std = !!oc && !/clock/i.test(oc[0]); if (x.h === 24 && x.bare) x.long = true;
@@ -290,7 +294,7 @@ export function bothClocks(text, lang) {
   if (!NAMES[lang]) return text;
   const s = text.replace(lang === 'am' ? /(^|[\s(])(ከ|እስከ|በ|ለ|የ)?(?:ጠዋት|ጠዋቱ|ጧቱ|ረፋዱ|ቀኑ|ምሽት|ምሽቱ|ማታ|ሌሊት|ሌሊቱ|ከሰዓት(?: በኋላ)?)\s+(?=(?:ከ|በ|እስከ)?\d{1,2}(?::\d{2})?\s?[AP]M\b)/giu : /(^|[\s(])()(?:ganama|galgala|halkan|waaree ?booda|waaree ?dura|waaree)\s+(?=(?:sa'?aatii\s+)?\d{1,2}(?::\d{2})?\s?[AP]M(?:-?[ti]\w+)?\b)/giu, (_, a, p) => `${a}${p || ''}${p === 'እስከ' ? ' ' : ''}`);
   // The Oromo ending stays at the time: "8:30 AMtti (ganama 2:30)".
-  return s.replace(SHOWN, (_, h, m, ap, end = '') => { const x = minutesOf(h, m, ap); return `${showMinutes(x)}${end} (${ethiopian(x, lang)})`; }).replace(new RegExp(`(\\))\\s*${SEAT}`, 'gu'), '$1').replace(/(w)aaree(booda|dura)/giu, '$1aaree $2');
+  return s.replace(SHOWN, (_, h, m, ap, end = '') => { const x = minutesOf(h, m, ap); return `${showMinutes(x)}${end} (${ethiopian(x, lang)})`; }).replace(new RegExp(`(\\))\\s*${SEAT}`, 'gu'), '$1').replace(/(w)aaree(booda|dura)/giu, '$1aaree $2').replace(/guyyaasaa/giu, 'guyyaa');
 }
 // Takes the second clock out again, before earlier answers are shown to the AI.
 export const oneClock = (text) => text.replace(/(\d{1,2}:\d{2} [AP]M(?:tti|itti|irraa|rraa|ttis|tiin)?) \((?:ከሌሊቱ|ከጠዋቱ|ከቀኑ|ከምሽቱ|halkan|ganama|guyyaa|waaree booda|galgala) \d{1,2}:\d{2}\)/g, '$1');

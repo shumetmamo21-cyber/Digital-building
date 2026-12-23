@@ -99,7 +99,7 @@ function gone(db, shop, { used, text }, byId, lang) {
 const writtenIn = (text, lang) => (script(text) === 'ethiopic' ? 'am' : guessLang(text) === 'om' ? 'om' : lang);
 
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
-export async function decide(app, shop, question, history, uiLang) {
+export async function decide(app, shop, question, history, uiLang, before = '') {
   const { db, config, ai } = app, now = app.now();
   const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id);
   const guess = pickLang(guessLang(question), uiLang);
@@ -151,7 +151,9 @@ export async function decide(app, shop, question, history, uiLang) {
     const said = String(reply.language || '').toLowerCase().slice(0, 2);
     const seen = script(question);
     // Trust the letters first: a question in Ethiopic letters never gets an English line back.
-    const lang = seen === 'ethiopic' ? 'am' : seen === 'arabic' ? 'ar' : LANGS.includes(said) && !['am', 'ar'].includes(said) ? said : guess;
+    // "Selam, sint new" is Amharic in Latin letters. A brand name or a short "ok thanks" changes nothing in a talk that is under way.
+    const short = history.length > 0 && question.split(/\s+/).length <= 3 && (!guessLang(question) || (guessLang(question) === 'en' && ['greeting', 'thanks'].includes(reply.kind)));
+    const lang = seen === 'ethiopic' ? 'am' : seen === 'arabic' ? 'ar' : short ? pickLang(before, uiLang) : LANGS.includes(said) && said !== 'ar' ? said : guess;
     if (reply.kind === 'greeting' || reply.kind === 'thanks') {
       // Always our own set line. The AI's words are only shown when they were checked against facts.
       return { status: 'greeting', text: t(lang, reply.kind), lang, factIds: [], used: [] };
@@ -189,7 +191,7 @@ export async function ask(app, shop, chat, question, uiLang) {
   if (isPaused(db, shop)) return { status: 'closed', text: t(pickLang(guessLang(question), uiLang), 'off'), lang: pickLang(guessLang(question), uiLang), factIds: [], used: [], messageId: 0 };
   const history = db.all("SELECT role, body FROM messages WHERE chat_id=? AND role!='order' ORDER BY id DESC LIMIT 6", chat.id).reverse().map((m) => ({ role: m.role, body: m.body.slice(0, 600) }));
   db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)", chat.id, question, app.now());
-  const r = await decide(app, shop, question, history, uiLang);
+  const r = await decide(app, shop, question, history, uiLang, chat.language);
   // The shop can be deleted while the AI is thinking.
   if (!db.get('SELECT 1 FROM chats WHERE id=?', chat.id)) return { ...r, messageId: 0 };
   return db.tx(() => {

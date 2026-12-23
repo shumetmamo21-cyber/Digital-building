@@ -20,7 +20,8 @@ test('open, ask, get an answer, vote, close', async (t) => {
   assert.match(p.$$('.m').at(-1).textContent, /150 birr/); assert.ok(!p.$('.sug'));
   p.click(p.$$('.rate button')[1]);
   await p.until(() => s.db.get("SELECT 1 FROM questions WHERE reason='wrong'"), 'the vote arrives');
-  assert.match(p.$('.rate').textContent, /told the shop/);
+  // The thanks come when it is saved, and not before.
+  await p.until(() => /told the shop/.test(p.$('.rate').textContent), 'the thanks');
   p.window.document.body.dispatchEvent(new p.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
   assert.ok(p.$('.box').hidden, 'Escape works wherever the focus is'); assert.equal(p.root.activeElement, p.$('.fab'));
 });

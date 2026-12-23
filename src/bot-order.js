@@ -7,13 +7,17 @@ import { currencyOf, productsOf, showPrice, unitOf, withUnit } from './products.
 import { ethiopianDate, readDate } from './calendar.js';
 import { randomToken } from './crypto.js';
 import { localParts } from './time.js';
+import { plainDigits } from './digits.js';
 import { T } from './i18n.js';
 
 const WEEK = { am: ['እሁድ', 'ሰኞ', 'ማክሰኞ', 'ረቡዕ', 'ሐሙስ', 'ዓርብ', 'ቅዳሜ'], om: ['Dilbata', 'Wiixata', 'Kibxata', 'Roobii', 'Kamisa', 'Jimaata', 'Sanbata'] };
 const PAGE = 8, DAY = 86400000;
 const labels = new Map(Object.values(ORDER).flatMap((w) => ['order', 'visit', 'stay'].map((m) => [w[m], m])));
-const stops = new Set(Object.values(ORDER).map((w) => w.stop));
-export const isStop = (text) => stops.has(text) || /^\/(?:stop|cancel)$/.test(text);
+const stops = new Set(Object.values(ORDER).map((w) => w.stop.toLowerCase()));
+// The button, or what people type to get out: "stop", "አቁም", "ይቅር", "dhiisi".
+export const isStop = (text) => stops.has(text.toLowerCase()) || /^(?:\/?(?:stop|cancel)|አቁም|ይቅር|ተወው|ሰርዝ|ይሰረዝ|dhaabi|dhaabaa|dhiisi|dhiisaa|haqi|haqaa)[.!።]?$/i.test(text);
+// A question without a question mark, where a name is asked for.
+const ASKS = /(?<!\p{L})(?:ስንት|የት|መቼ|እንዴት|ምን|አላችሁ|meeqa|eessa|yoom|maal|akkam|how much|where|when)(?!\p{L})/iu;
 export const wantsOrder = (text) => labels.get(text) || (/^\/order\b/.test(text) ? 'order' : '');
 
 export function botOrders(app, { say, call }) {
@@ -86,12 +90,18 @@ export function botOrders(app, { say, call }) {
       if (!c && isStop(text)) { await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
       if (!c) return false;
       if (isStop(text)) { forget(row); await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
-      if (!['name', 'phone', 'place', 'check'].includes(c.step)) return false;
+      if (!['name', 'phone', 'place', 'check'].includes(c.step)) {
+        // A time or a number that somebody types could be read on the wrong clock, so it is picked with a button.
+        if (text && ['day', 'time', 'nights', 'people'].includes(c.step) && text.length <= 40 && !/[?？፧؟]/.test(text) && !ASKS.test(text) && (/\d/.test(text) || /ሰዓት|ነገ|ዛሬ|ጠዋት|ከሰዓት|ማታ|sa'aatii|boru|har'a|ganama|galgala|morning|evening|tomorrow|today/iu.test(text))) { await show(b, shop, row, c, lang, W.press); return true; }
+        return false;
+      }
       const contact = c.step === 'phone' && typeof m.contact?.phone_number === 'string' ? m.contact.phone_number : '';
-      if (!contact && (!text || text.startsWith('/'))) return false;
+      if (!contact && text.startsWith('/')) return false;
+      // A voice message or a place on the map: what is asked for stands there once more.
+      if (!contact && !text) { await show(b, shop, row, c, lang); return true; }
       // From here on, what somebody writes can hold their name, number or address. So it never goes to the AI, not even a question.
-      if (c.step === 'check' || (!contact && /[?？፧؟]\s*$/.test(text))) { await show(b, shop, row, c, lang, W.finish); return true; }
-      const said = contact || text, bad = hasCard(said) ? 'noCards' : c.step === 'phone' ? (cleanPhone(said, shop.timezone) ? '' : 'badPhone') : '';
+      if (c.step === 'check' || (!contact && (/[?？፧؟]\s*$/.test(text) || (c.step === 'name' && ASKS.test(text))))) { await show(b, shop, row, c, lang, W.finish); return true; }
+      const number = c.step === 'phone' && !contact ? /(?:\+|00)?\d[\d\s().\-/]{5,}\d/.exec(plainDigits(text))?.[0] : '', said = contact || number || text, bad = hasCard(said) ? 'noCards' : c.step === 'phone' ? (cleanPhone(said, shop.timezone) ? '' : 'badPhone') : '';
       if (bad) { await show(b, shop, row, c, lang, W[bad]); return true; }
       c[c.step] = c.step === 'phone' ? cleanPhone(said, shop.timezone) : said.slice(0, c.step === 'name' ? 80 : 200);
       await next(b, shop, row, c, lang);

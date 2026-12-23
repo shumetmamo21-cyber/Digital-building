@@ -12,25 +12,25 @@ const value = (s) => { const t = s.replace(/[ \u00a0]/g, ''); return Number(/^\d
 
 // What a price is for. "each" may be left out in an answer, the others may not.
 // "Daily" and "nightly" are units too, without a "per" before them.
-const LY = { dozen: /\btwelve\b|\b12\b/iu, day: /\b(?:daily|täglich\w*|pro tag|diari[oa]s?|diár\w+|quotidien\w*|journalier\w*)\b|በየቀኑ|يومي/iu, week: /\b(?:weekly|wöchentlich\w*|semanal\w*|semanai\w*|hebdomadaire\w*)\b/iu, month: /\b(?:monthly|mo|monatlich\w*|mensual\w*|mensue\w*|mensal|mensais)\b|በየወሩ|شهري/iu, night: /\bnightly\b/iu, hour: /\b(?:hourly|stündlich\w*|h)\b/iu, kilo: /\bkg\b/iu, person: /\b(?:pp|p\.p\.|each|pro kopf|cada un[oa])\b/iu };
+const LY = { dozen: /\btwelve\b|\b12\b/iu, day: /\b(?:daily|täglich\w*|pro tag|diari[oa]s?|diár\w+|quotidien\w*|journalier\w*)\b|በየቀኑ|يومي/iu, week: /\b(?:weekly|wöchentlich\w*|semanal\w*|semanai\w*|hebdomadaire\w*)\b/iu, month: /\b(?:monthly|mo|monatlich\w*|mensual\w*|mensue\w*|mensal|mensais)\b|በየወሩ|شهري/iu, night: /\bnightly\b/iu, hour: /\b(?:hourly|stündlich\w*|h)\b|(?<!\d)60\s*(?:min|ደቂቃ|daqiiqaa)|daqiiqaa 60(?!\d)/iu, kilo: /\bkg\b/iu, person: /\b(?:pp|p\.p\.|each|pro kopf|cada un[oa])\b/iu };
 const UNITS = Object.entries({
-  kilo: 'kg|kilos?|kilograms?|kilogramm|ኪሎ|ኪሎግራም|ኪ\\.ግ|kiiloo|kiiloogiraama|quilos?|كيلو', gram: 'grams?|gr|ግራም|giraama|gramos?|grammes?|gramas?|gramm|غرام|جرام',
-  pair: 'pairs?|ጥን[ድዱ]|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: 'met(?:er|re)s?|ሜት[ርሩ]|meetir\\p{L}*|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|ሊት[ርሩ]|liitir\\p{L}*|litros?|لتر',
+  kilo: 'kg|kilos?|kilograms?|kilogramm|ኪሎ|ኪሎግራም|ኪ\\.ግ|kiiloo|kiiloogiraama|quilos?|كيلو', gram: 'grams?|gr|ግራም|giraam(?:a|ni)|gramos?|grammes?|gramas?|gramm|غرام|جرام',
+  pair: 'pairs?|ጥን[ድዱ]|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: 'met(?:er|re)s?|ሜት[ርሩ]|meetir\\p{L}*|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|(?<!ሚሊ\\s?)ሊት[ርሩ]|liitir\\p{L}*|litros?|لتر',
   person: 'persons?|people|guest|ሰው|ነፍስ ወከፍ|nam(?:a|ni)|persona|personne|pessoa|شخص', night: 'nights?|አዳር|ሌሊት|halkan|noche|nuit|noite|nacht|ليلة', hour: "hours?|hr|ሰዓት|sa'aatii|sa'a|hora|heure|stunde|ساعة",
-  day: "days?|ቀን|guyyaa|día|dia|jour|tag|يوم", week: 'weeks?|ሳምንት|torban|semana|semaine|woche|أسبوع', month: "months?|ወር|ji'a|mes|mois|mês|monat|شهر", dozen: 'dozens?|ደርዘ[ንኑ]|darzana|docena|douzaine|dúzia|dutzend|دزينة',
+  day: "days?|ቀን|guyyaa|día|dia|jour|tag|يوم", week: 'weeks?|ሳምንት|torban|semana|semaine|woche|أسبوع', month: "months?|ወር|ji'a|mes|mois|mês|monat|شهر", dozen: 'dozens?|ደርዘ[ንኑ]|darza(?:na|nni)|docena|douzaine|dúzia|dutzend|دزينة',
   pack: 'packs?|packets?|ፓኬ[ትቱ]|እሽ[ግጉ]|paakk?ee?tt?ii|paquete|paquet|pacote|packung|عبوة', box: 'box(?:es)?|ካርቶ[ንኑ]|ሳጥ[ንኑ]|kaartoonii|saanduqa|caja|boîte|caixa|schachtel|karton|علبة', square: 'square met(?:er|re)|m2|ካሬ|ካሬ ሜትር|m²',
 }).map(([k, v]) => [k, v]);
 const PER = "(?:/|per\\s|an?\\s|for (?:an?|one|1)\\s|the\\s|በአንድ\\s|ለአንድ\\s|ለ|በ|የአንድ\\s|por\\s|el\\s|la\\s|al\\s|a la\\s|par\\s|le\\s|pro\\s|je\\s|das\\s|die\\s|das\\s|o\\s|a\\s|ao\\s|لل|بال|في ال|لكل\\s|1\\s?|one\\s)";
 const FLOW = new Set(['person', 'night', 'hour', 'day', 'week', 'month']); // these need "per" or "a" in front, because "in 2 days" is no unit
-const unitAfter = UNITS.map(([k, v]) => [k, re(`^\\s*${PER}${FLOW.has(k) ? '' : '?'}\\s*(?:${v})(?:tti|itti|dhaan|tokkotti|tokkoof)?${E}`), re(`^\\s*(?:${v})\\s*(?:tokko|tokkotti|tokkoof|tti)${E}`)]);
+const unitAfter = UNITS.map(([k, v]) => [k, re(`^\\s*${PER}${FLOW.has(k) ? '' : '?'}\\s*(?:${v})(?:tti|itti|dhaan|tokkotti|tokkoof|f)?${E}`), re(`^\\s*(?:${v})\\s*(?:tokko|tokkotti|tokkoof|tti)${E}`)]);
 const unitBefore = UNITS.map(([k, v]) => [k, re(`(?:^|[\\s(,:])(?:(?:1|one|an?|per|በአንድ|ለአንድ|አንድ|የአንድ|በ|ለ|ein|eine|un|una|une|um|uma)\\s?)${FLOW.has(k) ? '' : '?'}(?:${v})(?:\\s?tokko(?:of|tti)?|tti|un|u|ን|ው)?\\s*(?:costs?|is|for|at|:|=|-|–|በ|cuesta|coûte|custa|kostet|بـ?)?\\s*${CUR}?\\s*$`)]);
 const FROM_B = re(`(?:${W}(?:from|start(?:s|ing)?(?: at| from)?|begin(?:s|ning)?(?: at| from)?|(?:empiezan?|comienzan?)(?: en| desde| a)?|començ\\p{L}+ (?:em|a|a partir de)|começ\\p{L}+ (?:em|a partir de|de)|(?:beginnt|beginnen|startet|starten)(?: bei| ab)?|commenc\\p{L}+ (?:à|de)|débute\\p{L}* à|beginning at|begin at|at least|minimum(?: of)?|desde|a partir de|à partir de|dès|ab|ابتداء من|ابتداءً من|يبدأ من|تبدأ من|تبدأ الأسعار من|من)|መነሻው?|መነሻ ዋጋው?)\\s*:?\\s*${CUR}?\\s*$`);
 const FROM_A = re(`^\\s*${CUR}?\\s*(?:ጀምሮ|ይጀምራል|ይጀምራሉ|የሚጀምር|irraa\\s+(?:eegala|eegalee|jalqaba|jalqabee|kaasee|ka'a)|and up|upwards?|onwards?|y más|et plus|\\+)`);
 const UP_B = re(`(?:${W}(?:up to|at most|max(?:imum)?(?: \\p{L}+){0,3}|no more than|hasta|jusqu'à|até|bis zu|höchstens|maximal|hanga|حتى|تصل إلى|يصل إلى)|እስከ)\\s*${CUR}?\\s*$`);
-const OLD_B = re(`(?:${W}(?:was|were|previously|formerly|old price(?: was| is)?|original(?:ly| price)?(?: was)?|regular(?:ly| price)?|instead of|down from|reduced from|cut from|used to (?:be|cost)|before:?|duraan|kan duraa|dura|antes(?: costaba| era)?|en vez de|en lugar de|costaba|avant|au lieu de|ancien prix|coûtait|em vez de|custava|früher|statt|vorher|kostete|كان|كانت|بدلا من|بدلاً من|سابقا)|የቀድሞ ዋጋው?|የድሮ ዋጋው?|ቀድሞ|በፊት)\\s*:?\\s*(?:is|was|era|était)?\\s*${CUR}?\\s*$`);
+const OLD_B = re(`(?:${W}(?:was|were|previously|formerly|old price(?: was| is)?|original(?:ly| price)?(?: was)?|regular(?:ly| price)?|instead of|down from|reduced from|cut from|used to (?:be|cost)|before:?|duraan|kan duraa|antes(?: costaba| era)?|en vez de|en lugar de|costaba|avant|au lieu de|ancien prix|coûtait|em vez de|custava|früher|statt|vorher|kostete|كان|كانت|بدلا من|بدلاً من|سابقا)|የቀድሞ ዋጋው?|የድሮ ዋጋው?|ቀድሞ|(?<!(?:^|\\s)ከ\\S+(?:\\s+\\S+)?\\s*)በፊት)\\s*:?\\s*(?:is|was|era|était)?\\s*${CUR}?\\s*$`);
 const OLD_A = re(`^\\s*${CUR}?\\s*(?:ይልቅ|ምትክ|ፋንታ|ነበር|ነበረ|የነበረው|የነበረ|ture|before|previously|formerly|antes|avant|früher|vorher|سابقا|سابقاً)${E}`);
 const OVER_B = re(`(?:${W}(?:under|below|less than|unter|moins de|menos de|abaixo de|أقل من|(?:ab|über) einem (?:bestellwert|einkaufswert) von|mindestbestellwert(?: von)?|minimum order(?: is| of)?|spend(?:ing)?|dépensez|gasta(?:ndo)?|superior(?:es)? a|supérieure?s? à|inferior(?:es)? a|orders? (?:from|of)|over|above|more than|at least|from|exceeding|minimum(?: of)?|más de|a partir de|plus de|dès|à partir de|mais de|acima de|über|ab|أكثر من|فوق|تزيد عن))\\s*${CUR}?\\s*$`);
-const OVER_A = re(`^\\s*\\+|^\\s*${CUR}?\\s*(?:በታች|gadi|fi isaa ol|isaa ol|በላይ|and get|to get|for free|y recibe|እና ከዚያ በላይ|or more|and (?:over|above|more)|irra caal\\w*|ol|o más|ou plus|ou mais|oder mehr|أو أكثر|فأكثر)${E}`);
+const OVER_A = re(`^\\s*\\+|^\\s*${CUR}?\\s*(?:በታች|gadi|fi isaa ol|isaa ol|በላይ|and get|to get|for free|y recibe|እና ከዚያ በላይ|ና ከዚያ በላይ|or more|and (?:over|above|more)|irra caal\\w*|ol|o más|ou plus|ou mais|oder mehr|أو أكثر|فأكثر)${E}`);
 const FREE = re(FREE_WORDS);
 const OFF = /(?<!\p{L})(?:off|discount|rabatt|descuento|desconto|remise|réduction|hir'ina)(?!\p{L})|ቅናሽ|خصم/iu;
 const JOIN = `\\s*${CUR}?\\s*(?:-|–|—|to|bis|à|a|até|እስከ|hanga|إلى|الى)\\s*${CUR}?\\s*`, BETWEEN = re(`${W}(?:between|entre|zwischen|gidduu|بين)\\s*${CUR}?\\s*$`);
@@ -38,7 +38,7 @@ const JOIN = `\\s*${CUR}?\\s*(?:-|–|—|to|bis|à|a|até|እስከ|hanga|إل�
 // "2 kilo chicken 900 birr" and "3 nights for $300": the price of a number of things. A price per kilo or per night is something else.
 const HALF = 'half(?: an?)?|ግማሽ|walakkaa|medio|media|demi|meio|meia|halb\\p{L}*', NUMBER = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, አንድ: 1, ሁለት: 2, ሦስት: 3, ሶስት: 3, አራት: 4, አምስት: 5, tokko: 1, lama: 2, sadii: 3, afur: 4, shan: 5, dos: 2, tres: 3, deux: 2, trois: 3, dois: 2, duas: 2, três: 3, zwei: 2, drei: 3 };
 const COUNTED = UNITS.filter(([k]) => ['kilo', 'gram', 'pair', 'metre', 'litre', 'night', 'dozen'].includes(k)), HOW_MANY = `(\\d+(?:[.,]\\d+)?|${HALF}|${Object.keys(NUMBER).join('|')})`;
-const countRe = COUNTED.map(([k, v]) => [k, re(`(?<![\\p{L}\\p{M}\\d.,])${HOW_MANY}[\\s-]*(?:${v})\\p{L}{0,4}${E}|(?<![\\p{L}\\p{M}])(?:${v})\\s+(\\d+(?:[.,]\\d+)?|walakkaa|tokko|lama|sadii)(?:of|tti)?(?![\\d.,\\p{L}])`)]);
+const countRe = COUNTED.map(([k, v]) => [k, re(`(?:(?<![\\p{L}\\p{M}\\d.,])|(?<=(?<![\\p{L}\\p{M}])[በለየ]))${HOW_MANY}[\\s-]*(?:${v})\\p{L}{0,4}${E}|(?<![\\p{L}\\p{M}])(?:${v})\\s+(\\d+(?:[.,]\\d+)?|walakkaa|tokko|lama|sadii)(?:of|tti|f)?(?![\\d.,\\p{L}])`)]);
 const many = (w) => (/^[\d.,]+$/.test(w) ? Number(w.replace(',', '.')) : NUMBER[w.toLowerCase()] ?? 0.5);
 function countOf(s, x) {
   // Only what stands in the same part of the sentence counts.
@@ -68,8 +68,11 @@ export function dropSame(text, facts) {
   return String(text).replace(SPAN, drop).replace(OM_SPAN, drop);
 }
 export const noSpans = (s) => s.replace(SPAN, ' ¦ ').replace(OM_SPAN, ' ¦ ');
+// "For one day it is 2,500 birr" says no more than "2,500 birr per day".
+const ONE = { day: '1d', week: '1w', month: '1mo', hour: '1h', night: '1n' };
 function wrongSpan(text, sources) {
   const have = new Set(sameSpans(sources.flatMap(spans))); if (!have.size) return '';
+  for (const s of sources) for (const x of amounts(s)) if (ONE[x.unit]) for (const y of sameSpans([ONE[x.unit]])) have.add(y);
   const bad = spans(text).find((x) => !have.has(x)); return bad ? `a length of time that is not in the facts: ${bad}` : '';
 }
 
@@ -99,7 +102,7 @@ export function amounts(text) {
     if (!x.kind) continue;
     const rest = x.a.replace(AFTER, ''), near = unitAfter.find(([, p, q]) => p.test(rest) || q.test(rest))?.[0] || unitBefore.find(([, p]) => p.test(x.b))?.[0] || '';
     // The sentence it stands in, for conditions such as "free over 1,000 birr".
-    const from = Math.max(...['.', '!', '?', '።', '\n', ';', '؛'].map((c) => s.lastIndexOf(c, x.at - 1))) + 1, ends = ['. ', '!', '?', '።', '\n', ';', '؛'].map((c) => s.indexOf(c, x.end)).filter((n) => n >= 0);
+    const from = Math.max(...['.', '!', '?', '።', '፤', '\n', ';', '؛'].map((c) => s.lastIndexOf(c, x.at - 1))) + 1, ends = ['. ', '!', '?', '።', '፤', '\n', ';', '؛'].map((c) => s.indexOf(c, x.end)).filter((n) => n >= 0);
     const count = x.kind === 'm' ? countOf(s, x) : null, unit = !near && count?.n === 1 ? count.unit : count && count.n !== 1 && near === count.unit && unitBefore.some(([k, p]) => k === near && p.test(x.b)) ? '' : near;
     const old = x.gone || OLD_B.test(x.b) || OLD_A.test(x.a);
     out.push({ at: x.at, end: x.end, v: x.v, kind: x.kind, unit: x.kind === 'm' ? unit : '', from: !old && (x.lo === undefined || x.wide) && (FROM_B.test(x.b) || FROM_A.test(x.a)), upto: x.lo === undefined && UP_B.test(x.b), old, count, over: OVER_B.test(x.b) || OVER_A.test(x.a), lo: x.lo, hi: x.hi, line: s.slice(from, ends.length ? Math.min(...ends) : s.length) });
@@ -107,14 +110,14 @@ export function amounts(text) {
   return out;
 }
 const STOP = new Set('free with from over above orders order more than your you our the for and are is all it we get birr when what gratis kostenlos gratuit gratuita gratuite bilisa kan dha ነፃ ነጻ ነው ብር በላይ'.split(' '));
-const facts0 = (sources) => sources.flatMap((s) => even(s).split(/[.!?።\n;]\s*/)).map((l) => l.trim()).filter(Boolean);
+const facts0 = (sources) => sources.flatMap((s) => even(s).split(/[.!?።፤\n;]\s*/)).map((l) => l.trim()).filter(Boolean);
 const stems = (s) => s.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu)?.filter((w) => !STOP.has(w)).map((w) => w.slice(0, 5)) || [];
 const shared = (a, b) => { const y = new Set(stems(b)); return stems(a).filter((w) => y.has(w)).length; };
 const unitIn = (s, k) => LY[k]?.test(s) || new RegExp(`(?:${UNITS.find(([x]) => x === k)[1]})`, 'iu').test(s);
 
 // Returns '' when each amount in the answer is meant as the facts mean it, or what is wrong.
 // "2 x 3 metres" is a size, and no price for each metre.
-const AREA = /\d[\d.,]*\s*[x×]\s*\d[\d.,]*(?:\s*[x×]\s*\d[\d.,]*)?(?:\s*(?:cm|mm|m|met(?:er|re)s?|metros?|mètres?|meetira|ሜትር|ሳ\.?ሜ|ሴ\.?ሜ|inch(?:es)?|feet|ft)(?!\p{L}))?/giu, noArea = (s) => s.replace(AREA, ' ¦ ');
+const AREA = /\d[\d.,]*\s*(?:(?:cm|mm|m|met(?:er|re)s?|meetira|ሜትር|ሳ\.?ሜ|ሴ\.?ሜ|sm)\.?\s*(?:[x×]|በ)|[x×]|በ(?=\s*\d[\d.,]*\s*(?:ሜትር|ሳ\.?ሜ|ሴ\.?ሜ)))\s*\d[\d.,]*(?:\s*[x×]\s*\d[\d.,]*)?(?:\s*(?:cm|mm|m|met(?:er|re)s?|metros?|mètres?|meetira|ሜትር|ሳ\.?ሜ|ሴ\.?ሜ|inch(?:es)?|feet|ft)(?!\p{L}))?/giu, noArea = (s) => s.replace(AREA, ' ¦ ');
 export function misread(answer0, sources0) {
   const answer = noArea(answer0), sources = sources0.map(noArea);
   const facts = sources.flatMap((s) => amounts(s)), said = amounts(answer), text = even(answer);
@@ -142,7 +145,7 @@ export function misread(answer0, sources0) {
   const others = facts0(sources).filter((l) => FREE.test(l) && !limits.some((f) => f.line.includes(l) || l.includes(f.line.trim())));
   for (const f of limits) {
     // "Returns are free" beside "Free shipping over $75": the condition belongs to the shipping. When the words don't tell, it is asked for.
-    const mine = (line) => text.split(/[.!?።\n]\s*/).filter((x) => FREE.test(x)).every((x) => { const near = shared(x, line), far = shared(x, f.line); return near > 0 && far === 0; });
+    const mine = (line) => text.split(/[.!?።፤\n]\s*/).filter((x) => FREE.test(x)).every((x) => { const near = shared(x, line), far = shared(x, f.line); return near > 0 && far === 0; });
     if (FREE.test(text) && others.some((l) => mine(l))) continue;
     const off = facts.filter((o) => o.line === f.line && (o.kind === 'p' || (OFF.test(f.line) && o !== f && !o.over && o.v !== f.v)));
     if (!has(f.v) && ((FREE.test(f.line) && FREE.test(text)) || off.some((o) => said.some((x) => x.kind === o.kind && x.v === o.v && (o.kind === 'p' || OFF.test(text)))))) return `the condition is missing: from ${f.v}`;

@@ -150,9 +150,13 @@ export function bots(app) {
       }
       if (isOwner && m.reply_to_message) { await self.ownerReply(shop, b, m, text); return; }
       if (!shop.chat_on) { await say(b, chat, C.off); return; }
-      if (/^\/(start|help)\b/.test(text)) {
-        const tips = [...asking.buttons(shop, lang), ...JSON.parse(shop.suggestions).map((x) => [{ text: x }])];
-        await say(b, chat, `${shop.name}\n\n${shop.welcome || C.welcome}\n\n${C.ai}`, tips.length ? { reply_markup: { keyboard: tips, resize_keyboard: true, one_time_keyboard: true } } : {});
+      const tongue = shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' && ['am', 'om'].find((l) => STRINGS[l].name === text);
+      if (tongue) db.run('UPDATE chats SET language=? WHERE id=?', tongue, chatRow(shop, chat, isOwner).id);
+      if (tongue || /^\/(start|help)\b/.test(text)) {
+        const l = tongue || lang, S = STRINGS[l], tips = [...asking.buttons(shop, l), ...JSON.parse(shop.suggestions).map((x) => [{ text: x }])];
+        // Many phones in Ethiopia are in English, whatever their owner speaks.
+        if (!tongue && shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' && !['am', 'om'].includes(l)) tips.push([{ text: STRINGS.am.name }, { text: STRINGS.om.name }]);
+        await say(b, chat, `${shop.name}\n\n${shop.welcome || S.welcome}\n\n${S.ai}`, tips.length ? { reply_markup: { keyboard: tips, resize_keyboard: true, one_time_keyboard: true } } : {});
         return;
       }
       if ((wantsOrder(text) || isStop(text) || db.get('SELECT 1 FROM carts k JOIN chats c ON c.id=k.chat_id WHERE c.shop_id=? AND c.tg_chat=?', shopId, chat)) && (await asking.message(b, shop, chatRow(shop, chat, isOwner), m, text, lang))) return;

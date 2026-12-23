@@ -2,7 +2,7 @@
 import { HttpError, json, readBody } from './http.js';
 import { randomToken, sha256 } from './crypto.js';
 import { ask, isDemo, isPaused, passToOwner } from './answer.js';
-import { STRINGS, pickLang } from './lang.js';
+import { STRINGS, pickLang, guessLang } from './lang.js';
 import { dayKey, entitlement } from './plans.js';
 import { validEmail } from './auth.js';
 import { ow } from './order-words.js';
@@ -90,7 +90,10 @@ export function widgetRoutes(app, router) {
     const plan = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), now);
     const s = { ...STRINGS[lang] };
     return json({
-      asks: app.orders.open(shop).map((m) => [m, ow(lang)[m]]), mine: ow(lang).mine,
+      ...asks(shop, lang),
+      // Many phones in Ethiopia are in English, whatever their owner speaks.
+      ...(shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' && !['am', 'om'].includes(lang) ? { tongues: [['am', STRINGS.am.name], ['om', STRINGS.om.name]] } : {}),
+      welcomeLang: guessLang(shop.welcome || s.welcome) || undefined,
       name: shop.name, on: !!shop.chat_on, color: shop.color, ink: inkFor(shop.color), rim: rimFor(shop.color), look: shop.look, side: shop.side, lang, rtl: lang === 'ar',
       welcome: shop.welcome || s.welcome, suggestions: JSON.parse(shop.suggestions), text: s,
       badge: plan.hideBadge && !shop.show_badge ? null : { label: app.config.appName, url: app.config.baseUrl },
@@ -98,7 +101,10 @@ export function widgetRoutes(app, router) {
   });
 
   // Somebody with an English phone who writes Amharic gets the buttons and the ordering in Amharic too, unless the owner picked one language.
-  const ways = (shop, lang, now) => (shop.language !== 'auto' || !STRINGS[lang] || pickLang(now) === lang ? {} : { ways: { lang, rtl: lang === 'ar', text: STRINGS[lang], asks: app.orders.open(shop).map((m) => [m, ow(lang)[m]]), mine: ow(lang).mine } });
+  const ways = (shop, lang, now) => (shop.language !== 'auto' || !STRINGS[lang] || pickLang(now) === lang ? {} : { ways: { lang, rtl: lang === 'ar', text: STRINGS[lang], welcome: shop.welcome || STRINGS[lang].welcome, ...asks(shop, lang) } });
+  const asks = (shop, lang) => { const open = app.orders.open(shop); return { asks: open.map((m) => [m, ow(lang)[m]]), mine: ow(lang, open.length && !open.includes('order') ? 'visit' : 'order').mine }; };
+  // Each message goes with its language, so that a screen reader says it in the right voice.
+  const spoken = (list, chat) => list.map((m) => ({ ...m, lang: guessLang(m.body) || (['bot', 'order'].includes(m.role) && chat.language) || undefined }));
   router.post('/w/v1/:key/ask', async (ctx) => {
     const shop = open(ctx);
     if (!shop.chat_on) throw new HttpError(403, 'This chat is closed right now.');
@@ -112,7 +118,7 @@ export function widgetRoutes(app, router) {
     if (isPaused(db, shop)) { const lang = pickLang(b.lang); return json({ chat: chatOf(shop, b.chat) ? b.chat : null, id: 0, status: 'closed', answer: STRINGS[lang].off, lang, rtl: lang === 'ar', canEmail: false }); }
     const { chat, token } = chatFor(shop, b.chat);
     const r = await ask(app, shop, chat, q, pickLang(b.lang));
-    return json({ chat: token, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', ...ways(shop, r.lang, b.lang), canEmail: !r.danger && (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });
+    return json({ chat: token, asked: guessLang(q) || undefined, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', ...ways(shop, r.lang, b.lang), canEmail: !r.danger && (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });
   });
 
   // A request that the shop has not finished yet, so the chat box keeps looking for news.
@@ -134,7 +140,7 @@ export function widgetRoutes(app, router) {
     const shop = open(ctx);
     limited(ctx, shop, 'order', 60, HOUR);
     const b = await body(ctx), lang = pickLang(b.lang);
-    if (!app.orders.open(shop).length) return json({ error: ow(lang).shut, what: 'shut' }, 403);
+    if (!app.orders.open(shop).length) return json({ error: ow(lang, b.kind).shut, what: 'shut' }, 403);
     const had = chatOf(shop, b.chat);
     // The first answer got lost on the way, so this phone doesn't know its chat yet. The long secret of the request brings it back:
     // only on the same day, and only a chat that was made for this request and holds nothing else.
@@ -170,7 +176,7 @@ export function widgetRoutes(app, router) {
     limited(ctx, shop, 'updates', 40, MINUTE);
     const b = await body(ctx), chat = needChat(shop, b.chat);
     const after = Number.isInteger(b.after) ? b.after : 0;
-    return json({ messages: db.all("SELECT id, role, body FROM messages WHERE chat_id=? AND role IN ('owner','order') AND id>? ORDER BY id LIMIT 20", chat.id, after), waiting: waits(chat) });
+    return json({ messages: spoken(db.all("SELECT id, role, body FROM messages WHERE chat_id=? AND role IN ('owner','order') AND id>? ORDER BY id LIMIT 20", chat.id, after), chat), waiting: waits(chat) });
   });
 
   // Gives a returning visitor their own chat back, on the same device only.
@@ -178,7 +184,7 @@ export function widgetRoutes(app, router) {
     const shop = open(ctx);
     limited(ctx, shop, 'history', 30, MINUTE);
     const b = await body(ctx), chat = needChat(shop, b.chat);
-    return json({ messages: db.all('SELECT id, role, body, status, helpful FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 40', chat.id).reverse(), contact: !!chat.contact, lang: chat.language, ...(b.lang && chat.language ? ways(shop, chat.language, b.lang) : {}), waiting: waits(chat), requests: !!db.get('SELECT 1 FROM orders WHERE chat_id=?', chat.id) });
+    return json({ messages: spoken(db.all('SELECT id, role, body, status, helpful FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 40', chat.id).reverse(), chat), contact: !!chat.contact, lang: chat.language, ...(b.lang && chat.language ? ways(shop, chat.language, b.lang) : {}), waiting: waits(chat), requests: !!db.get('SELECT 1 FROM orders WHERE chat_id=?', chat.id) });
   });
 
   router.post('/w/v1/:key/contact', async (ctx) => {
