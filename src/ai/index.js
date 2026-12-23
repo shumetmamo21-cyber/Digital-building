@@ -67,7 +67,7 @@ function compatible(cfg, fetchFn) {
     });
     if (!res.ok) throw new AiError(`The AI service answered ${res.status}`);
     const r = await res.json();
-    const cost = Math.ceil((r.usage?.prompt_tokens || 0) * cfg.priceIn + (r.usage?.completion_tokens || 0) * cfg.priceOut);
+    const cost = costOf({ input_tokens: r.usage?.prompt_tokens, output_tokens: r.usage?.completion_tokens }, cfg);
     const choice = r.choices?.[0];
     if (choice?.finish_reason !== 'stop') throw Object.assign(new AiError(`The AI stopped early: ${choice?.finish_reason}`), { cost });
     return { text: choice.message?.content || '', cost };

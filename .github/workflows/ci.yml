@@ -63,7 +63,7 @@ jobs:
   # Saves the pictures of every screen on a branch of their own, so they can be looked at on GitHub without a computer.
   pictures:
     needs: browser
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: always() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
