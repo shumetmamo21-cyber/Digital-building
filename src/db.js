@@ -145,6 +145,33 @@ ALTER TABLE shops ADD COLUMN look TEXT NOT NULL DEFAULT 'light';
 ALTER TABLE accounts ADD COLUMN lang TEXT;
 -- Better words that readers suggest for a translation. Nothing says who sent them.
 CREATE TABLE wordings(id INTEGER PRIMARY KEY AUTOINCREMENT, lang TEXT NOT NULL, page TEXT NOT NULL, wrong TEXT NOT NULL, better TEXT NOT NULL, at INTEGER NOT NULL);
+`, `
+-- What a shop sells. Prices are in hundredths, in the shop's currency. Each kind (or the product itself, when it has none) is one row in kinds.
+ALTER TABLE shops ADD COLUMN currency TEXT NOT NULL DEFAULT '';
+-- What customers can ask for: order, visit and stay, with commas between them. Empty until the owner turns something on.
+ALTER TABLE shops ADD COLUMN asks TEXT NOT NULL DEFAULT '';
+CREATE TABLE products(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '', photo TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE INDEX products_shop ON products(shop_id);
+CREATE TABLE kinds(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  name TEXT NOT NULL DEFAULT '', price INTEGER, stock INTEGER NOT NULL DEFAULT 1, place INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX kinds_product ON kinds(product_id, place);
+-- The fact that plain code writes from a kind. It goes with the kind.
+ALTER TABLE facts ADD COLUMN kind_id INTEGER REFERENCES kinds(id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX facts_kind ON facts(kind_id) WHERE kind_id IS NOT NULL;
+-- A request from a customer. It is never a sale or a booking by itself. The name, phone, place and note are wiped later.
+-- asked is how many questions this customer had asked in the chat in the day before it.
+CREATE TABLE orders(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL,
+  number INTEGER NOT NULL, idem TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', name TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+  day TEXT, time TEXT, nights INTEGER, people INTEGER, total INTEGER, open_price INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'en', asked INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL, changed_at INTEGER NOT NULL, mailed_at INTEGER, wiped_at INTEGER, by_customer INTEGER NOT NULL DEFAULT 0, UNIQUE(shop_id, idem), UNIQUE(shop_id, number));
+CREATE INDEX orders_shop ON orders(shop_id, status, id);
+CREATE INDEX orders_chat ON orders(chat_id);
+-- What was asked for, with the name and price of that moment.
+CREATE TABLE order_lines(order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE, kind_id INTEGER REFERENCES kinds(id) ON DELETE SET NULL, name TEXT NOT NULL, unit TEXT NOT NULL DEFAULT '', price INTEGER, count INTEGER NOT NULL);
+CREATE INDEX order_lines_order ON order_lines(order_id);
+-- What somebody in Telegram has picked so far.
+CREATE TABLE carts(chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, step TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
 `];
 
 export const VERSION = MIGRATIONS.length;

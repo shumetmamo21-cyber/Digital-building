@@ -8,6 +8,8 @@ import { LANGS, STRINGS, pickLang } from './lang.js';
 import { TelegramError } from './telegram.js';
 import { entitlement } from './plans.js';
 import { plainWhy } from './why.js';
+import { botOrders, wantsOrder } from './bot-order.js';
+import { STATUS } from './orders.js';
 import { T, later, withLang } from './i18n.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
@@ -60,6 +62,16 @@ export function bots(app) {
   // What the owner reads in Telegram is in the language of their pages. Customers get the shop's language.
   const langOf = (shopId) => db.get('SELECT a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.id=?', shopId)?.lang;
   const urlOf = (shop) => `${config.baseUrl}/tg/${shop.key}`;
+
+  const asking = botOrders(app, { say, call: (b, method, body) => app.telegram.call(tokenOf(b), method, body) });
+  // One chat for each person. The owner's own tries are kept apart from customers' questions.
+  const chatRow = (shop, chat, isOwner) => {
+    const key = sha256(`tg:${shop.id}:${chat}:${isOwner ? 'try' : ''}`), now = app.now(), find = () => db.get('SELECT * FROM chats WHERE token_hash=?', key), old = find();
+    if (old) return old;
+    db.run('INSERT INTO chats(shop_id,token_hash,tg_chat,is_test,created_at,last_at) VALUES(?,?,?,?,?,?)', shop.id, key, chat, isOwner ? 1 : 0, now, now);
+    if (!isOwner && !shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shop.id);
+    return find();
+  };
 
   const self = {
     get,
@@ -137,24 +149,20 @@ export function bots(app) {
       if (isOwner && m.reply_to_message) { await self.ownerReply(shop, b, m, text); return; }
       if (!shop.chat_on) { await say(b, chat, C.off); return; }
       if (/^\/(start|help)\b/.test(text)) {
-        const tips = JSON.parse(shop.suggestions);
-        await say(b, chat, `${shop.name}\n\n${shop.welcome || C.welcome}\n\n${C.ai}`, tips.length ? { reply_markup: { keyboard: tips.map((x) => [{ text: x }]), resize_keyboard: true, one_time_keyboard: true } } : {});
+        const tips = [...asking.buttons(shop, lang), ...JSON.parse(shop.suggestions).map((x) => [{ text: x }])];
+        await say(b, chat, `${shop.name}\n\n${shop.welcome || C.welcome}\n\n${C.ai}`, tips.length ? { reply_markup: { keyboard: tips, resize_keyboard: true, one_time_keyboard: true } } : {});
         return;
       }
+      const open = wantsOrder(text) || db.get('SELECT 1 FROM carts k JOIN chats c ON c.id=k.chat_id WHERE c.shop_id=? AND c.tg_chat=?', shopId, chat);
+      if (open && (await asking.message(b, shop, chatRow(shop, chat, isOwner), m, text, lang))) return;
       if (!text || text.startsWith('/')) { await say(b, chat, C.placeholder); return; }
       if ([...text].length > 500) { await say(b, chat, C.long); return; }
       if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, C.slow); return; }
       app.telegram.call(tokenOf(b), 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
-      // The owner's own tries are kept apart from customers' questions.
-      const key = sha256(`tg:${shopId}:${chat}:${isOwner ? 'try' : ''}`), now = app.now();
-      let row = db.get('SELECT * FROM chats WHERE token_hash=?', key);
-      if (!row) {
-        db.run('INSERT INTO chats(shop_id,token_hash,tg_chat,is_test,created_at,last_at) VALUES(?,?,?,?,?,?)', shopId, key, chat, isOwner ? 1 : 0, now, now);
-        row = db.get('SELECT * FROM chats WHERE token_hash=?', key);
-        if (!isOwner && !shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shopId);
-      }
+      const row = chatRow(shop, chat, isOwner);
       const r = await ask(app, shop, row, text, lang);
       await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(${T('Only you see this.')} ${plainWhy(r.reason, r.why) || `${T(REASONS[r.reason])}.`} ${T("A customer's question would now come to you.")})` : ''), { keep: true });
+      if (open) await asking.again(b, shop, row, lang);
     },
 
     async ownerReply(shop, b, m, text) {
@@ -173,7 +181,21 @@ export function bots(app) {
       if (!shop || !b) return;
       const chat = String(q.message.chat.id), done = (text) => app.telegram.call(tokenOf(b), 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text }).catch(() => {});
       app.telegram.call(tokenOf(b), 'answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
-      if (b.owner_chat !== chat || isPaused(db, shop)) return;
+      if (isPaused(db, shop)) return;
+      if (String(q.data || '').startsWith('c:')) {
+        if (!app.limiter.ok(`tg-press:${shopId}:${chat}`, 90, MINUTE)) return;
+        await asking.pressed(b, shop, chatRow(shop, chat, b.owner_chat === chat), q, pickLang(shop.language === 'auto' ? q.from?.language_code : shop.language));
+        return;
+      }
+      if (b.owner_chat !== chat) return;
+      const [, to, orderId] = /^o:([xcd]):(\d{1,15})$/.exec(q.data || '') || [];
+      if (to) {
+        const o = app.orders.get(shopId, Number(orderId)), want = { c: 'confirmed', x: 'cancelled', d: 'done' }[to];
+        if (!o) { await done(T('That request is no longer here.')); return; }
+        if (o.status !== want && !(want === 'confirmed' && o.status !== 'new')) app.orders.setStatus(shop, o, want);
+        await self.orderNote(o.id, q.message.message_id);
+        return;
+      }
       const id = /^learn:(\d{1,15})$/.exec(q.data || '')?.[1];
       if (!id) { await done(T('Sent.')); return; }
       const x = db.get("SELECT * FROM questions WHERE id=? AND shop_id=? AND status='answered'", Number(id), shopId);
@@ -202,8 +224,23 @@ export function bots(app) {
         if (sent && db.get('SELECT 1 FROM questions WHERE id=?', questionId) && get(shopId)) db.run('INSERT OR REPLACE INTO bot_notes(shop_id,message_id,question_id) VALUES(?,?,?)', shopId, sent.message_id, questionId);
       }));
     },
-    toCustomer(shopId, chat, text, lang, question = '') {
-      db.run('INSERT INTO bot_out(shop_id,chat,text,question,next_at,created_at) VALUES(?,?,?,?,?,?)', shopId, chat, `${STRINGS[LANGS.includes(lang) ? lang : 'en'].reply}:\n${text}`, question, app.now(), app.now());
+    // A request in the owner's Telegram, with buttons to answer it. The same message changes when its state does.
+    orderNote(id, messageId = 0) {
+      const o = db.get('SELECT * FROM orders WHERE id=?', id), b = o && get(o.shop_id);
+      if (!b?.owner_chat || app.closing || (!messageId && !app.limiter.ok(`tg-order:${o.shop_id}`, 60, HOUR))) return null;
+      const work = () => withLang(langOf(o.shop_id), async () => {
+        const press = (text, to) => ({ text, callback_data: `o:${to}:${o.id}` });
+        const keys = o.status === 'new' ? [[press(T('Confirm'), 'c'), press(T("I can't"), 'x')]] : o.status === 'confirmed' ? [[press(T('It is done'), 'd'), press(T('Cancel it'), 'x')]] : [];
+        const text = !messageId && o.by_customer ? T`The customer took back request ${o.number}.` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : `${T(STATUS[o.status])}. ${T('The customer was told.')}`}\n\n${app.orders.forOwner(o)}`;
+        if (!messageId) return say(b, b.owner_chat, text, o.by_customer ? {} : { reply_markup: { inline_keyboard: keys } });
+        return app.telegram.call(tokenOf(b), 'editMessageText', { chat_id: b.owner_chat, message_id: messageId, text: text.slice(0, 4000), reply_markup: { inline_keyboard: keys } }).catch(() => {});
+      });
+      return messageId ? work() : inOrder(`${o.shop_id}:${b.owner_chat}`, work);
+    },
+    toCustomer: (shopId, chat, text, lang, question = '') => self.queue(shopId, chat, `${STRINGS[LANGS.includes(lang) ? lang : 'en'].reply}:\n${text}`, 'reply', question),
+    // Puts a message for a customer in the line, so that it still goes out after a restart.
+    queue(shopId, chat, text, kind, question = '') {
+      db.run('INSERT INTO bot_out(shop_id,chat,text,question,kind,next_at,created_at) VALUES(?,?,?,?,?,?,?)', shopId, chat, text, question, kind, app.now(), app.now());
       setImmediate(() => { if (!app.closing) self.send(); });
     },
     // Sends what is waiting. Different shops don't wait for each other, and the owner hears about a reply that can't be delivered.
@@ -236,6 +273,7 @@ export function bots(app) {
       }
       if (app.closed) return false;
       db.run('DELETE FROM bot_out WHERE id=?', x.id);
+      if (why && x.kind === 'order') app.mail({ to: x.email, subject: T`${x.shop_name}: a message about a request did not arrive`, body: `${T`Your customer did not get this message in Telegram: "${x.text}"`} ${why}\n\n${T('Please call them. You find the number here:')}\n${config.baseUrl}/app/s/${x.shop_id}/requests` });
       if (why && x.kind === 'reply') app.mail({ to: x.email, subject: T`${x.shop_name}: a reply may not have arrived`, body: `${maybe ? T('Your reply to a customer in Telegram may not have arrived.') : T('Your reply to a customer in Telegram could not be delivered.')} ${why}\n\n${T('They asked:')}\n${x.question.slice(0, 300)}\n\n${T('Your reply:')}\n${x.text.split('\n').slice(1).join('\n')}` });
       return true;
     },

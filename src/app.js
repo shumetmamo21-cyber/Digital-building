@@ -25,6 +25,7 @@ import { seedDemo } from './demo.js';
 import { setup } from './setup.js';
 import { afterRestore, forgetKey } from './restore.js';
 import { bots } from './bot.js';
+import { orders } from './orders.js';
 import { alerts } from './alerts.js';
 import { places } from './answer.js';
 import { payers } from './payers.js';
@@ -59,6 +60,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.posts = planner(app);
   app.payers = payers(app);
   app.billing = billing(app);
+  app.orders = orders(app);
   app.bots = bots(app);
   app.rhythm = rhythm();
   app.places = places();

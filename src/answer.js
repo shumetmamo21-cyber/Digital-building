@@ -83,6 +83,13 @@ const within = (ms, work, late) => new Promise((resolve, reject) => {
   work.then((r) => { clearTimeout(timer); if (over) late(r.cost); else resolve(r); }, (e) => { clearTimeout(timer); if (over) late(e.cost || 0); else reject(e); });
 });
 
+// A product that is sold out is never talked about as if it could be bought. When the answer leaves that out, plain code adds it.
+const SOLD = /sold[ -]?out|out of stock|not available|unavailable|አልቋል|ያለቀ|አለቀ|የለም|የሉም|dhumat|hin jiru|agotad|épuisé|esgotad|ausverkauft|nicht verfügbar|no disponible|indisponible|indisponív|نفد|نفذ|غير متوفر/iu;
+function gone(db, { used, text }, byId, lang) {
+  const out = used.map((f) => byId.get(f.id)).filter((f) => f.kind_id && !db.get('SELECT stock FROM kinds WHERE id=?', f.kind_id)?.stock);
+  return out.length && !SOLD.test(text) ? `\n\n${t(lang, 'soldOut').replace('{1}', () => out.map((f) => f.topic).join(' · '))}` : '';
+}
+
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
 export async function decide(app, shop, question, history, uiLang) {
   const { db, config, ai } = app, now = app.now();
@@ -159,8 +166,8 @@ export async function decide(app, shop, question, history, uiLang) {
         if (c.data.supported !== true) return pass('checked', lang, String(c.data.reason || 'the second check did not agree').slice(0, 200));
       } catch (e) { return fault(e, lang, 'check', 'the second check did not run'); }
     }
-    const missing = clean(reply.missing).slice(0, 500);
-    return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${result.shown}\n\n${t(lang, 'partial')}` : result.shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
+    const missing = clean(reply.missing).slice(0, 500), shown = result.shown + gone(db, result, byId, lang);
+    return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
   } finally {
     done(failed ? 0 : cost);
     p.leave(shop.id);
@@ -172,7 +179,7 @@ export async function decide(app, shop, question, history, uiLang) {
 export async function ask(app, shop, chat, question, uiLang) {
   const { db } = app;
   if (isPaused(db, shop)) return { status: 'closed', text: t(pickLang(guessLang(question), uiLang), 'off'), lang: pickLang(guessLang(question), uiLang), factIds: [], used: [], messageId: 0 };
-  const history = db.all("SELECT role, body FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 6", chat.id).reverse().map((m) => ({ role: m.role, body: m.body.slice(0, 600) }));
+  const history = db.all("SELECT role, body FROM messages WHERE chat_id=? AND role!='order' ORDER BY id DESC LIMIT 6", chat.id).reverse().map((m) => ({ role: m.role, body: m.body.slice(0, 600) }));
   db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)", chat.id, question, app.now());
   const r = await decide(app, shop, question, history, uiLang);
   // The shop can be deleted while the AI is thinking.

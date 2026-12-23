@@ -1,0 +1,105 @@
+// The part of the chat box for ordering and for asking for a day. widget.js loads it only when somebody opens it.
+// Prices and totals here are for the eye. The server works them out again before anything is saved.
+(() => {
+  const CSS = `
+.pan{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.pan h2,.pan h3{margin:0;line-height:1.25;letter-spacing:-.01em}.pan h2{font-size:20px}.pan h2:focus{outline:none}.pan h3{font-size:16.5px}
+.pan p{margin:0}.pan .soft{color:var(--soft);font-size:14.5px;line-height:1.45}
+.pan .bk{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 10px 4px 0;border:0;background:none;font-weight:650;color:var(--ink)}
+.pan .bk svg{width:20px;height:20px}[dir=rtl] .pan .bk svg{transform:scaleX(-1)}
+.goods{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.goods li,.req{border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.top2{display:flex;gap:12px;align-items:flex-start}.top2 img{width:72px;height:72px;object-fit:cover;border-radius:12px;flex:none;background:var(--say)}.top2 div{flex:1;min-width:0;overflow-wrap:anywhere}
+.kind{display:flex;align-items:center;gap:10px;min-height:46px;margin-top:4px}.kind>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.kind+.kind{border-top:1px solid var(--line);padding-top:4px}
+.kind b{display:block;font-weight:650}.kind .none{color:var(--soft);font-weight:600;font-size:14.5px}
+.step{display:flex;align-items:center;flex:none}.step button{width:44px;height:44px;border:1px solid var(--edge);border-radius:14px;background:none;font-size:21px;line-height:1;font-weight:600}.step button:hover{background:var(--say)}.step output{min-width:34px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.sum{display:flex;align-items:center;gap:12px;padding:12px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}.sum p{margin:0;flex:1;min-width:0;line-height:1.3}.sum b{display:block;font-size:19px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fd{display:flex;flex-direction:column;gap:6px}.fd label{font-weight:650}.fd small{font-weight:400;color:var(--soft);font-size:14px}
+.fd input,.fd textarea,.fd select{font:inherit;color:inherit;width:100%;min-height:50px;border:1px solid var(--edge);border-radius:14px;padding:10px 14px;background:var(--bg);font-size:16px}.fd textarea{min-height:76px;resize:vertical}
+.fd input:focus,.fd textarea:focus,.fd select:focus{outline:2px solid var(--ring);outline-offset:-1px}.fd [aria-invalid=true]{border:2px solid var(--bad)}
+.pair{display:flex;flex-wrap:wrap;gap:12px}.pair .fd{flex:1 1 130px}
+.told{background:var(--wait);border-radius:16px;padding:12px 14px;font-size:15px;line-height:1.45}.told+.told{margin-top:-4px}
+.pan .err{padding:0}.pan .go{align-self:stretch}
+.tag{display:inline-block;border-radius:10px;padding:3px 10px;font-size:14px;font-weight:650;background:var(--wait)}.tag.confirmed,.tag.done{background:var(--shop)}.tag.cancelled{background:var(--say);color:var(--soft)}
+.req{display:flex;flex-direction:column;gap:8px}.req p{white-space:pre-line;overflow-wrap:anywhere}.req button{align-self:flex-start;min-height:44px;border:1px solid var(--edge);border-radius:14px;background:none;padding:6px 16px;font-weight:600}`;
+
+  window.__shopOrder = ({ shadow, box, hide, el, icon, api, base, key, cfg, chat, sent, letters, fill = (s, v) => s.replace('{1}', v) }) => {
+    try { const s = new CSSStyleSheet(); s.replaceSync(CSS); shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, s]; } catch { shadow.append(el('style', null, CSS)); }
+    let menu = null, idem = '', pan = null, foot = null;
+    const picked = new Map(), typed = {};
+    const fresh = () => { idem = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); };
+    fresh();
+    const kinds = () => menu.products.flatMap((p) => p.kinds.map((k) => ({ ...k, full: k.name ? `${p.name}, ${k.name}` : p.name })));
+    const money = (minor) => menu.money[0] + (minor / 100).toLocaleString(menu.way, minor % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).replace(/[\u202f\u00a0]/g, ' ') + menu.money[1];
+    const total = () => { const on = kinds().filter((k) => picked.get(k.id) && k.price !== null); return on.length ? on.reduce((n, k) => n + k.price * picked.get(k.id), 0) : null; };
+    const leave = () => { pan?.remove(); foot?.remove(); pan = foot = null; hide(false); };
+    // Puts one page in the place of the talk, and tells a screen reader its name.
+    const page = (title, ...kids) => {
+      pan?.remove(); foot?.remove(); foot = null; hide(true);
+      const h = el('h2', { tabindex: '-1' }, title);
+      pan = el('div', { class: 'pan' }, el('button', { class: 'bk', type: 'button', onclick: leave }, icon('M19 12H5M11 6l-6 6 6 6'), menu.text.back), h, ...kids);
+      box.append(pan); letters(pan.textContent); h.focus({ preventScroll: true });
+      return pan;
+    };
+    const W = () => menu.text;
+
+    const goods = () => {
+      const said = el('p', { role: 'status', 'aria-live': 'polite' }), next = el('button', { class: 'go', type: 'button', onclick: () => details('order') }, W().next);
+      const show = () => {
+        const t = total(), n = [...picked.values()].reduce((a, b) => a + b, 0), open = kinds().some((k) => picked.get(k.id) && k.price === null);
+        said.replaceChildren(W().total, el('b', null, t === null ? (n ? '…' : money(0)) : money(t)), ...(open ? [el('span', { class: 'soft' }, W().open)] : []));
+        next.disabled = !n;
+      };
+      const row = (p, k) => {
+        const name = k.name ? `${p.name}, ${k.name}` : p.name, out = el('output', null, String(picked.get(k.id) || 0));
+        const move = (by) => () => { const n = Math.max(0, Math.min(99, (picked.get(k.id) || 0) + by)); if (n) picked.set(k.id, n); else picked.delete(k.id); out.textContent = n; fresh(); show(); };
+        return el('div', { class: 'kind' }, el('span', { dir: 'auto' }, k.name ? el('b', null, k.name) : null, el('span', { class: k.price === null ? 'soft' : '' }, k.shown || W().noPrice)),
+          k.stock ? el('span', { class: 'step' }, el('button', { type: 'button', 'aria-label': fill(W().less, name), onclick: move(-1) }, '−'), out, el('button', { type: 'button', 'aria-label': fill(W().more, name), onclick: move(1) }, '+')) : el('span', { class: 'none' }, W().soldOut));
+      };
+      page(W().pick, el('p', { class: 'soft' }, W().notice), el('ul', { class: 'goods' }, ...menu.products.map((p) => el('li', null,
+        el('div', { class: 'top2' }, p.photo ? el('img', { src: `${base}/w/v1/${key}/photo/${p.photo}`, alt: '', loading: 'lazy', width: '72', height: '72', onerror: (e) => e.target.remove() }) : null, el('div', { dir: 'auto' }, el('h3', null, p.name), p.about ? el('p', { class: 'soft' }, p.about) : null)),
+        ...p.kinds.map((k) => row(p, k))))));
+      foot = el('div', { class: 'sum' }, said, next); box.append(foot); show();
+    };
+
+    const field = (name, label, { hint = '', area = false, options, ...more } = {}) => {
+      const id = `f-${name}`, input = options ? el('select', { id, ...more }, ...options.map(([v, t]) => el('option', { value: v }, t))) : el(area ? 'textarea' : 'input', { id, 'aria-describedby': hint ? `${id}-h` : null, ...more });
+      input.value = typed[name] ?? (options ? '' : input.value);
+      input.addEventListener('input', () => { typed[name] = input.value; input.removeAttribute('aria-invalid'); });
+      return { name, input, node: el('div', { class: 'fd' }, el('label', { for: id }, label), hint ? el('small', { id: `${id}-h` }, hint) : null, input) };
+    };
+    const BAD = { badName: 'name', badPhone: 'phone', badPlace: 'place', badDay: 'day', badTime: 'time', badNumber: 'nights' };
+    const details = (mode) => {
+      const w = W(), order = mode === 'order', all = [];
+      const add = (...a) => { const f = field(...a); all.push(f); return f.node; };
+      const list = order && el('div', { class: 'req' }, el('p', { dir: 'auto' }, kinds().filter((k) => picked.get(k.id)).map((k) => `${picked.get(k.id)} × ${k.full}: ${k.price === null ? w.noPrice : money(k.price * picked.get(k.id))}`).join('\n')), el('b', null, `${w.total}: ${total() === null ? '…' : money(total())}`), el('button', { type: 'button', onclick: goods }, w.change));
+      const can = kinds().filter((k) => k.stock), what = !order && can.length ? add('what', w.what, { options: [['', w.nothing], ...can.map((k) => [k.id, k.shown ? `${k.full}: ${k.shown}` : k.full])] }) : null;
+      const when = order ? null : el('div', { class: 'pair' }, add('day', mode === 'stay' ? w.arrive : w.day, { type: 'date', min: menu.today, max: menu.last, required: true }), mode === 'stay' ? add('nights', w.nights, { type: 'number', min: '1', max: '60', inputmode: 'numeric', required: true, value: '1' }) : add('time', w.time, { type: 'time', step: '900', required: true }), add('people', w.people, { type: 'number', min: '1', max: '99', inputmode: 'numeric', value: '1' }));
+      const err = el('p', { class: 'err', role: 'alert', hidden: true }), send = el('button', { class: 'go', type: 'submit' }, w.send);
+      const form = el('form', { class: 'pan', style: null, novalidate: true, onsubmit: async (e) => {
+        e.preventDefault(); if (send.disabled) return;
+        send.disabled = true; err.hidden = true;
+        const v = Object.fromEntries(all.map((f) => [f.name, f.input.value.trim()])), num = (x) => (x ? Number(x) : undefined);
+        try {
+          const r = await api('order', { chat: chat(), lang: cfg.lang, idem, kind: mode, name: v.name, phone: v.phone, place: v.place, note: v.note, day: v.day, time: v.time, nights: num(v.nights), people: num(v.people), total: order ? total() : undefined, lines: order ? [...picked].map(([kind, count]) => ({ kind, count })) : v.what ? [{ kind: Number(v.what), count: 1 }] : [] });
+          picked.clear(); delete typed.note; fresh(); leave(); sent(r);
+        } catch (x) {
+          err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : cfg.text.error; err.hidden = false; send.disabled = false;
+          const bad = all.find((f) => f.name === BAD[x.what]); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.focus(); }
+          // The shop changed something while this customer was choosing. They see it before they send it again.
+          if (x.what === 'changed') { const said = err.textContent; await load(); for (const k of kinds()) if (!k.stock) picked.delete(k.id); for (const id of picked.keys()) if (!kinds().some((k) => k.id === id)) picked.delete(id); fresh(); if (order) goods(); else details(mode); pan.insertBefore(el('p', { class: 'err', role: 'alert' }, said), pan.children[2]); }
+        }
+      } }, list, what, when, add('name', w.name, { autocomplete: 'name', maxlength: '80', required: true }), add('phone', w.phone, { type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '25', required: true, dir: 'ltr' }),
+      order ? add('place', w.place, { hint: w.placeHint, autocomplete: 'street-address', maxlength: '200', required: true }) : null, add('note', `${w.note} (${w.optional})`, { area: true, maxlength: '300' }), el('p', { class: 'told' }, w.notice), el('p', { class: 'soft' }, w.keep), err, send);
+      form.classList.remove('pan'); form.classList.add('goods');
+      page(w[mode], form);
+    };
+    const mine = (requests) => page(W().mine, ...requests.map((r) => el('div', { class: 'req' }, el('h3', null, r.number), el('span', null, el('span', { class: `tag ${r.status}` }, r.says)), el('p', { dir: 'auto' }, r.lines), r.status === 'new' ? el('button', { type: 'button', onclick: async (e) => { e.target.disabled = true; try { const x = await api('take-back', { chat: chat(), id: r.id, lang: cfg.lang }); mine(x.requests); sent(null); } catch { e.target.disabled = false; } } }, W().takeBack) : null)));
+    const load = async () => { menu = await api(`menu?lang=${encodeURIComponent(cfg.lang)}`); };
+    return async (what) => {
+      await load();
+      if (what === 'mine') return mine((await api('requests', { chat: chat(), lang: cfg.lang })).requests);
+      return what === 'order' ? goods() : details(what);
+    };
+  };
+})();

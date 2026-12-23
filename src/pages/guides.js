@@ -19,6 +19,15 @@ export const GUIDES = later({
 <h2>Prices that change</h2><p>Change the fact when the price changes. The next answer uses the new price at once.</p>
 <h2>Don't write secrets</h2><p>Anything in a fact can be told to a customer. Leave out passwords, private phone numbers and what you pay your suppliers.</p>`,
   },
+  products: {
+    title: 'Products and requests', about: 'Exact prices in the chat, and orders that you confirm.',
+    body: () => html`<h2>Add what you sell</h2><p>Open <b>Products</b>. Add one with its price, or press <b>Add a whole list</b> and paste your price list, one product on each line. A table file from Excel or Google Sheets works too. You check everything before it is saved.</p>
+<p>A product can have sizes or kinds, each with its own price. The chat uses these prices exactly. When something is gone, press <b>Mark as sold out</b>, and the chat says so from the next question on.</p>
+<h2>Let customers order</h2><p>On the same page, tick <b>Order products</b>. A button then shows in your chat box and in your Telegram bot. Customers pick what they want and leave a name, a phone number and a place. The app adds up the total with your prices of that moment.</p>
+<h2>A day and time, or a stay</h2><p>For a salon, a clinic or a restaurant, tick <b>Ask for a day and time</b>. For a guesthouse, tick <b>Ask for a stay</b>.</p>
+<h2>It is a request until you confirm it</h2><ol><li>The request comes to <b>Requests</b>, to your email, and to your Telegram if it is connected.</li><li>Press <b>Confirm</b>, or say that you can't. The customer sees it in the chat.</li><li>When everything is delivered and paid, press <b>It is done</b>. Your report then counts its value.</li></ol><p>The app takes no payment for you. Agree with the customer how they pay, as you do today.</p>
+<h2>Your customers' details</h2><p>Names, phone numbers and places are deleted 30 days after a request is finished. Write down what you need for longer, such as for your taxes.</p>`,
+  },
   website: {
     title: 'Add the chat to your website', about: 'WordPress, Shopify, any other site, or no site at all.',
     body: (app) => html`<p>Your own line, with your key in it, is under <b>Share the chat</b>. It looks like this:</p><pre>${snippet(app)}</pre>

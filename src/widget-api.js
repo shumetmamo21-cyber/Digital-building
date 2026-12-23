@@ -5,6 +5,7 @@ import { ask, isDemo, isPaused, passToOwner } from './answer.js';
 import { STRINGS, pickLang } from './lang.js';
 import { entitlement } from './plans.js';
 import { validEmail } from './auth.js';
+import { ow } from './order-words.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
 const hostOf = (origin) => { try { const u = new URL(origin); return /^https?:$/.test(u.protocol) ? u.hostname.toLowerCase() : ''; } catch { return ''; } };
@@ -53,6 +54,28 @@ export function widgetRoutes(app, router) {
   const needChat = (shop, token) => { const c = chatOf(shop, token); if (!c) throw new HttpError(404, 'That chat has ended.'); return c; };
   const limited = (ctx, shop, what, max, ms) => { if (!limiter.ok(`${what}:${shop.id}:${ctx.ip}`, max, ms)) throw new HttpError(429, 'Please wait a minute, then try again.'); };
 
+  // The visitor's chat, or a new one.
+  const chatFor = (shop, sent) => {
+    let chat = chatOf(shop, sent), token = sent;
+    // A very long chat goes on in a new one, so nobody is locked out.
+    const contact = chat?.contact || null;
+    let before = null;
+    if (chat && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n >= 100) { before = chat.id; chat = null; }
+    if (!chat) {
+      token = randomToken(24);
+      const now = app.now();
+      const id = db.run('INSERT INTO chats(shop_id,token_hash,contact,created_at,last_at) VALUES(?,?,?,?,?)', shop.id, sha256(token), contact, now, now).lastInsertRowid;
+      chat = db.get('SELECT * FROM chats WHERE id=?', id);
+      // Replies to earlier questions and requests still reach this visitor.
+      if (before) {
+        db.run("INSERT OR IGNORE INTO askers(question_id,chat_id) SELECT a.question_id, ? FROM askers a JOIN questions q ON q.id=a.question_id WHERE a.chat_id=? AND q.status='open'", id, before);
+        db.run('UPDATE orders SET chat_id=? WHERE chat_id=?', id, before);
+      }
+      if (!shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shop.id);
+    }
+    return { chat, token };
+  };
+
   router.add('OPTIONS', '/w/v1/:key/:any', (ctx) => {
     open(ctx);
     return { status: 204, headers: { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' }, body: '' };
@@ -67,6 +90,7 @@ export function widgetRoutes(app, router) {
     const plan = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), now);
     const s = { ...STRINGS[lang] };
     return json({
+      asks: app.orders.open(shop).map((m) => [m, ow(lang)[m]]), mine: ow(lang).mine,
       name: shop.name, on: !!shop.chat_on, color: shop.color, ink: inkFor(shop.color), rim: rimFor(shop.color), look: shop.look, side: shop.side, lang, rtl: lang === 'ar',
       welcome: shop.welcome || s.welcome, suggestions: JSON.parse(shop.suggestions), text: s,
       badge: plan.hideBadge && !shop.show_badge ? null : { label: app.config.appName, url: app.config.baseUrl },
@@ -84,22 +108,54 @@ export function widgetRoutes(app, router) {
     if (!q) throw new HttpError(400, 'Please type a question.');
     if ([...q].length > 500) throw new HttpError(413, 'Please make your question shorter.');
     if (isPaused(db, shop)) { const lang = pickLang(b.lang); return json({ chat: chatOf(shop, b.chat) ? b.chat : null, id: 0, status: 'closed', answer: STRINGS[lang].off, lang, rtl: lang === 'ar', canEmail: false }); }
-    let chat = chatOf(shop, b.chat), token = b.chat;
-    // A very long chat goes on in a new one, so nobody is locked out.
-    const contact = chat?.contact || null;
-    let before = null;
-    if (chat && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n >= 100) { before = chat.id; chat = null; }
-    if (!chat) {
-      token = randomToken(24);
-      const now = app.now();
-      const id = db.run('INSERT INTO chats(shop_id,token_hash,contact,created_at,last_at) VALUES(?,?,?,?,?)', shop.id, sha256(token), contact, now, now).lastInsertRowid;
-      chat = db.get('SELECT * FROM chats WHERE id=?', id);
-      // Replies to earlier questions still reach this visitor.
-      if (before) db.run("INSERT OR IGNORE INTO askers(question_id,chat_id) SELECT a.question_id, ? FROM askers a JOIN questions q ON q.id=a.question_id WHERE a.chat_id=? AND q.status='open'", id, before);
-      if (!shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shop.id);
-    }
+    const { chat, token } = chatFor(shop, b.chat);
     const r = await ask(app, shop, chat, q, pickLang(b.lang));
     return json({ chat: token, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', canEmail: (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });
+  });
+
+  // A request that the shop has not finished yet, so the chat box keeps looking for news.
+  const waits = (chat) => !!db.get("SELECT 1 FROM orders WHERE chat_id=? AND status IN ('new','confirmed')", chat.id);
+
+  // ---- Products and requests
+  router.get('/w/v1/:key/menu', (ctx) => {
+    const shop = open(ctx);
+    limited(ctx, shop, 'menu', 60, MINUTE);
+    return json(app.orders.menu(shop, pickLang(ctx.query.get('lang'))));
+  });
+  router.get('/w/v1/:key/photo/:name', (ctx) => {
+    const shop = open(ctx), p = db.get('SELECT 1 FROM products WHERE shop_id=? AND photo=?', shop.id, ctx.params.name) && app.posts.readPhoto(shop.id, ctx.params.name);
+    if (!p) throw new HttpError(404, 'That photo is not here.');
+    // A changed photo gets a new name, so this one never changes. Other websites may show it.
+    return { status: 200, headers: { 'content-type': p.type, 'cache-control': 'public, max-age=2592000, immutable', 'cross-origin-resource-policy': 'cross-origin' }, body: p.data };
+  });
+  router.post('/w/v1/:key/order', async (ctx) => {
+    const shop = open(ctx);
+    limited(ctx, shop, 'order', 30, HOUR);
+    const b = await body(ctx), lang = pickLang(b.lang);
+    if (!app.orders.open(shop).length) return json({ error: ow(lang).shut, what: 'shut' }, 403);
+    if (!limiter.ok(`orders:${shop.id}`, 120, HOUR)) throw new HttpError(429, 'Please wait a minute, then try again.');
+    const had = chatOf(shop, b.chat);
+    // The first answer got lost on the way, so this phone doesn't know its chat yet. The long secret of the request brings it back.
+    const lost = !had && typeof b.idem === 'string' && b.idem.length >= 20 && db.get('SELECT c.* FROM orders o JOIN chats c ON c.id=o.chat_id WHERE o.shop_id=? AND o.idem=? AND c.tg_chat IS NULL', shop.id, b.idem);
+    if (lost) { const token = randomToken(24); db.run('UPDATE chats SET token_hash=? WHERE id=?', sha256(token), lost.id); return json({ chat: token, requests: app.orders.mine(lost, lang) }); }
+    const { chat, token } = had ? { chat: had, token: b.chat } : chatFor(shop, null), r = app.orders.place(shop, chat, b, lang);
+    // A chat that was only made for this and holds nothing is not kept.
+    if (r.error && !had) db.run('DELETE FROM chats WHERE id=?', chat.id);
+    if (r.error) return json({ error: ow(lang)[r.error], what: r.error }, r.error === 'changed' ? 409 : 422);
+    return json({ chat: token, requests: app.orders.mine(chat, lang) });
+  });
+  router.post('/w/v1/:key/requests', async (ctx) => {
+    const shop = open(ctx);
+    limited(ctx, shop, 'updates', 40, MINUTE);
+    const b = await body(ctx);
+    return json({ requests: app.orders.mine(needChat(shop, b.chat), pickLang(b.lang)) });
+  });
+  router.post('/w/v1/:key/take-back', async (ctx) => {
+    const shop = open(ctx);
+    limited(ctx, shop, 'take-back', 20, HOUR);
+    const b = await body(ctx), chat = needChat(shop, b.chat), lang = pickLang(b.lang);
+    if (Number.isInteger(b.id)) app.orders.takeBack(chat, b.id, lang);
+    return json({ requests: app.orders.mine(chat, lang) });
   });
 
   // The open chat box looks here for replies from the shop's owner.
@@ -108,7 +164,7 @@ export function widgetRoutes(app, router) {
     limited(ctx, shop, 'updates', 40, MINUTE);
     const b = await body(ctx), chat = needChat(shop, b.chat);
     const after = Number.isInteger(b.after) ? b.after : 0;
-    return json({ messages: db.all("SELECT id, body FROM messages WHERE chat_id=? AND role='owner' AND id>? ORDER BY id LIMIT 20", chat.id, after) });
+    return json({ messages: db.all("SELECT id, role, body FROM messages WHERE chat_id=? AND role IN ('owner','order') AND id>? ORDER BY id LIMIT 20", chat.id, after), waiting: waits(chat) });
   });
 
   // Gives a returning visitor their own chat back, on the same device only.
@@ -116,7 +172,7 @@ export function widgetRoutes(app, router) {
     const shop = open(ctx);
     limited(ctx, shop, 'history', 30, MINUTE);
     const chat = needChat(shop, (await body(ctx)).chat);
-    return json({ messages: db.all('SELECT id, role, body, status, helpful FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 40', chat.id).reverse(), contact: !!chat.contact });
+    return json({ messages: db.all('SELECT id, role, body, status, helpful FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 40', chat.id).reverse(), contact: !!chat.contact, waiting: waits(chat), requests: !!db.get('SELECT 1 FROM orders WHERE chat_id=?', chat.id) });
   });
 
   router.post('/w/v1/:key/contact', async (ctx) => {

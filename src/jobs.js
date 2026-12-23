@@ -82,6 +82,8 @@ export function jobs(app) {
     },
     cleanUp() {
       const now = app.now();
+      app.orders.wipe();
+      db.run('DELETE FROM carts WHERE at<?', now - 2 * DAY);
       db.run('DELETE FROM sessions WHERE expires_at<?', now);
       db.run('DELETE FROM tokens WHERE expires_at<?', now);
       db.run('DELETE FROM bot_seen WHERE at<?', now - 2 * DAY);
@@ -123,6 +125,7 @@ export function jobs(app) {
         await self.safely('polar', () => app.billing.work());
         await self.safely('bots', () => app.bots.check());
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail']) await self.safely(n, self[n]);
+        await self.safely('orders', () => app.orders.mail());
         await self.safely('letters', () => app.letters.work());
         await self.safely('sale', () => app.sale.check());
         await self.safely('alerts', () => app.alerts.check());

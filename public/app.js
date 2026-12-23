@@ -22,24 +22,27 @@
   for (const b of $$('[data-print]')) b.addEventListener('click', () => print());
   addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; if (b.dataset.old) b.textContent = b.dataset.old; }));
 
-  const text = $('#post-text'), count = $('#post-count'), photo = $('#photo-name');
-  if (text && count) {
+  const text = $('#post-text'), count = $('#post-count'), photo = $('#photo-name'), file = $('#photo-file');
+  if (file) {
     const show = () => {
+      if (!count) return;
       const max = photo.value ? 1024 : 4096, left = max - text.value.length;
       count.textContent = left >= 0 ? w('{1} characters left', left.toLocaleString('en-US')) : w('{1} characters too long for Telegram', -left);
       count.classList.toggle('danger', left < 0);
     };
-    const file = $('#photo-file'), img = $('#photo-view'), drop = $('#photo-drop'), note = $('#photo-note');
+    const img = $('#photo-view'), drop = $('#photo-drop'), note = $('#photo-note');
     const set = (name, url) => { photo.value = name; img.hidden = drop.hidden = !name; if (url) img.src = url; show(); };
     // Phone photos are often far bigger than any network shows. A smaller copy uploads faster, and saves mobile data.
+    // A product's photo is only ever shown small, so it is made small, for customers with little data. That also takes out where it was taken.
+    const most = Number(file.dataset.most) || 2048;
     const smaller = async (f) => {
-      if (f.size < 1e6) return f;
+      if (f.size < 1e6 && !file.dataset.most) return f;
       try {
-        const pic = await createImageBitmap(f), k = Math.min(1, 2048 / Math.max(pic.width, pic.height)), c = document.createElement('canvas');
+        const pic = await createImageBitmap(f), k = Math.min(1, most / Math.max(pic.width, pic.height)), c = document.createElement('canvas');
         c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k);
         const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(pic, 0, 0, c.width, c.height);
         const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88));
-        return out && out.size < f.size ? out : f;
+        return out && (out.size < f.size || file.dataset.most) ? out : f;
       } catch { return f; }
     };
     file.addEventListener('change', async () => {
@@ -47,7 +50,7 @@
       if (!f) return;
       note.textContent = w('Uploading the photo…');
       // Posting has to wait for the photo, or the post would go out without it.
-      const buttons = $$('button', text.form); buttons.forEach((b) => { b.disabled = true; });
+      const buttons = $$('button', file.form); buttons.forEach((b) => { b.disabled = true; });
       try {
         const send = await smaller(f);
         if (send.size > 8e6) throw new Error(w('That photo is over 8 MB. Please pick a smaller one.'));
@@ -60,8 +63,20 @@
       file.value = '';
     });
     drop.addEventListener('click', () => { set(''); img.removeAttribute('src'); note.textContent = w('Photo removed.'); });
-    text.addEventListener('input', show); show();
+    if (text) { text.addEventListener('input', show); show(); }
   }
+  // A table file is turned into lines on the server, and put into the box to be checked.
+  const table = $('#table-file');
+  if (table) table.addEventListener('change', async () => {
+    const f = table.files[0], note = $('#table-note'); if (!f) return;
+    note.textContent = w('Reading the file…');
+    try {
+      const r = await fetch(table.dataset.to, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': table.dataset.csrf }, body: f }), d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      $('#list').value = d.list; note.textContent = w('The file is in the box below. Now press the button to check it.');
+    } catch (e) { note.textContent = e.message || w('That did not work. Please try again.'); }
+    table.value = '';
+  });
   const back = $('form[data-restore]');
   if (back) back.addEventListener('submit', async (e) => {
     e.preventDefault();

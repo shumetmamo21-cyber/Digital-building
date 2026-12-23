@@ -19,7 +19,7 @@
     try {
       const r = await fetch(`${base}/w/v1/${encodeURIComponent(key)}/${path}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal } : { signal: ctl.signal });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw Object.assign(new Error(data.error || 'failed'), { status: r.status });
+      if (!r.ok) throw Object.assign(new Error(data.error || 'failed'), { status: r.status, what: data.what });
       return data;
     } finally { clearTimeout(timer); }
   };
@@ -94,6 +94,8 @@ button{cursor:pointer}
 .form{padding:12px 14px 10px;border-top:1px solid var(--line)}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;padding:0 16px max(12px,env(safe-area-inset-bottom));font-size:13px;line-height:1.4;color:var(--soft)}
 .foot a{color:inherit;font-weight:600}
+.acts{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px 14px 0}.acts button{flex:none;min-height:44px;border:1px solid var(--edge);border-radius:14px;background:none;padding:6px 14px;font-weight:650;font-size:15px}.acts button:hover{background:var(--say)}
+.m.order{background:var(--shop)}
 .err{color:var(--bad);font-weight:600;font-size:15px;margin:0;padding:0 16px 10px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(forced-colors:active){.m,.fab,.go,.face{border:1px solid}}`;
@@ -137,10 +139,30 @@ button{cursor:pointer}
     const err = el('p', { class: 'err', role: 'alert', hidden: true });
     const fab = el('button', { class: 'fab', type: 'button', 'aria-haspopup': 'dialog', onclick: () => open() }, icon('M12 3.5 20.5 12 12 20.5l-1.6-1.6-4 1.6 1-4.2L3.5 12z'), T.open);
     const close = el('button', { class: 'x', type: 'button', 'aria-label': T.close, onclick: () => shut() }, icon('M6 6l12 12M18 6L6 18'));
+    // Products, a day and time, and the visitor's own requests. Their part of the box comes only when somebody presses one of these.
+    const acts = el('div', { class: 'acts', hidden: true });
+    let order = null;
+    const goTo = async (what) => {
+      err.hidden = true;
+      try {
+        order = order || await new Promise((ok, no) => {
+          const s = document.createElement('script'); s.src = base + '/order.js'; s.async = true; if (tag.nonce) s.nonce = tag.nonce;
+          s.onload = () => ok(window.__shopOrder({ shadow, box, el, icon, api, base, key, cfg, letters, chat: () => state.chat, sent, hide: (on) => { for (const e of [log, acts, form, foot]) e.hidden = on; if (!on) { showActs(); down(); input.focus({ preventScroll: true }); } } })); s.onerror = () => { s.remove(); no(new Error('script')); }; document.head.append(s);
+        });
+        await order(what);
+      } catch { err.textContent = T.error; err.hidden = false; }
+    };
+    let has = false;
+    const showActs = () => {
+      const list = [...(cfg.asks || []), ...(has ? [['mine', cfg.mine]] : [])];
+      acts.replaceChildren(...list.map(([k, label]) => el('button', { type: 'button', onclick: () => goTo(k) }, label))); acts.hidden = !list.length;
+    };
+    const sent = (r) => { if (r) { has = true; if (r.chat) { state = { chat: r.chat }; save(state); } showActs(); } log.querySelector('.sug')?.remove(); waiting = true; news().then(watch); };
+    const form = el('form', { class: 'form line', onsubmit: (e) => { e.preventDefault(); ask(input.value); } }, input, send);
+    const foot = el('div', { class: 'foot' }, el('span', null, T.ai), cfg.badge ? el('a', { href: cfg.badge.url, target: '_blank', rel: 'noopener' }, cfg.badge.label) : null);
     const box = el('div', { class: 'box', role: inline ? 'region' : 'dialog', 'aria-label': cfg.name, hidden: !inline },
-      el('div', { class: 'head' }, el('span', { class: 'face', 'aria-hidden': 'true' }, first(cfg.name.trim())), el('b', null, cfg.name), inline ? null : close), el('div', { class: 'weave' }), log, err,
-      el('form', { class: 'form line', onsubmit: (e) => { e.preventDefault(); ask(input.value); } }, input, send),
-      el('div', { class: 'foot' }, el('span', null, T.ai), cfg.badge ? el('a', { href: cfg.badge.url, target: '_blank', rel: 'noopener' }, cfg.badge.label) : null));
+      el('div', { class: 'head' }, el('span', { class: 'face', 'aria-hidden': 'true' }, first(cfg.name.trim())), el('b', null, cfg.name), inline ? null : close), el('div', { class: 'weave' }), log, err, acts,
+      form, foot);
     root.append(box);
     if (!inline) root.append(fab);
     shadow.append(root);
@@ -189,14 +211,15 @@ button{cursor:pointer}
     // Looks for the owner's reply while the box is open and a question is waiting.
     // Each start gets a number, so an older round that is still running stops by itself.
     let round = 0;
+    const news = async () => {
+      const r = await api('updates', { chat: state.chat, after: last });
+      for (const m of r.messages) if (m.id > last) { last = m.id; bubble(m.role, m.body, 'auto', m.role === 'owner' ? T.reply : ''); }
+    };
     const watch = () => { const mine = ++round; waiting = true; clearTimeout(timer); timer = setTimeout(() => check(mine), 15000); };
     const check = async (mine) => {
       if (mine !== round || !waiting || !isOpen || !state.chat) return;
       if (!document.hidden) {
-        try {
-          const r = await api('updates', { chat: state.chat, after: last });
-          for (const m of r.messages) if (m.id > last) { last = Math.max(last, m.id); bubble('owner', m.body, 'auto', T.reply); }
-        } catch (e) { if (e.status === 404) { waiting = false; return; } }
+        try { await news(); } catch (e) { if (e.status === 404) { waiting = false; return; } }
       }
       if (mine === round) timer = setTimeout(() => check(mine), 20000);
     };
@@ -228,15 +251,17 @@ button{cursor:pointer}
       if (loaded) return;
       loaded = true;
       letters(cfg.name + T.placeholder + T.ai + cfg.suggestions.join(' '));
-      bubble('', cfg.welcome);
+      bubble('', cfg.welcome); showActs();
       if (!state.chat) return suggest();
       try {
         const h = await api('history', { chat: state.chat });
         for (const m of h.messages) {
           last = Math.max(last, m.id);
-          bubble(m.role === 'visitor' ? 'me' : m.role === 'owner' ? 'owner' : m.status === 'passed' ? 'passed' : '', m.body, 'auto', m.role === 'owner' ? T.reply : '');
+          bubble(m.role === 'visitor' ? 'me' : m.role === 'owner' || m.role === 'order' ? m.role : m.status === 'passed' ? 'passed' : '', m.body, 'auto', m.role === 'owner' ? T.reply : '');
           if (m.status === 'passed' || m.status === 'partial') waiting = true;
         }
+        if (h.waiting) waiting = true;
+        has = h.requests; showActs();
         if (!h.messages.length) suggest();
         if (waiting) watch();
       } catch (e) { if (e.status === 404) { state = {}; save(state); } suggest(); }

@@ -10,6 +10,7 @@ export const STRINGS = {
     reply: 'Reply from the shop', greeting: 'Hello. Ask me anything about the shop.', thanks: "You're welcome.",
     helpful: 'Was this right?', yes: 'Yes', no: 'No', noted: "Thanks. I've told the shop to check it.", notedYes: 'Thanks.',
     error: "That didn't go through. Please try again.", slow: 'Please wait a minute, then ask again.', long: 'Please make your question shorter.', off: 'This chat is closed right now.',
+    soldOut: 'Sold out right now: {1}.',
     ai: "Automatic answers from the shop's own information. They can be wrong.", thinking: 'Looking it up',
   },
   am: {
@@ -19,6 +20,7 @@ export const STRINGS = {
     reply: 'ከሱቁ የተሰጠ መልስ', greeting: 'ሰላም። ስለ ሱቁ ማንኛውንም ነገር ይጠይቁኝ።', thanks: 'ምንም አይደለም።',
     helpful: 'ይህ ትክክል ነበር?', yes: 'አዎ', no: 'አይ', noted: 'እናመሰግናለን። እንዲያረጋግጠው ለሱቁ ነግሬያለሁ።', notedYes: 'እናመሰግናለን።',
     error: 'አልተላከም። እባክዎ እንደገና ይሞክሩ።', slow: 'እባክዎ አንድ ደቂቃ ይጠብቁና እንደገና ይጠይቁ።', long: 'እባክዎ ጥያቄዎን ያሳጥሩ።', off: 'ይህ ውይይት አሁን ዝግ ነው።',
+    soldOut: 'አሁን ያለቀ፦ {1}።',
     ai: 'መልሶቹ ከሱቁ መረጃ በራስ-ሰር የተዘጋጁ ናቸው። ሊሳሳቱ ይችላሉ።', thinking: 'በመፈለግ ላይ',
   },
   om: {
@@ -28,6 +30,7 @@ export const STRINGS = {
     reply: 'Deebii suuqichaa', greeting: "Akkam. Waa'ee suuqichaa waan barbaaddan na gaafadhaa.", thanks: 'Rakkoo hin qabu.',
     helpful: 'Kun sirriidhaa?', yes: 'Eeyyee', no: 'Lakki', noted: 'Galatoomaa. Akka mirkaneessuuf suuqichatti himeera.', notedYes: 'Galatoomaa.',
     error: "Hin ergamne. Maaloo irra deebi'aa yaalaa.", slow: "Maaloo daqiiqaa tokko eegaatii irra deebi'aa gaafadhaa.", long: 'Maaloo gaaffii keessan gabaabsaa.', off: 'Haasaan kun amma cufaadha.',
+    soldOut: 'Amma kan dhumate: {1}.',
     ai: "Deebiiwwan ofumaan odeeffannoo suuqichaa irraa kennaman. Dogoggora qabaachuu danda'u.", thinking: 'Barbaadaa jira',
   },
   es: {
@@ -37,6 +40,7 @@ export const STRINGS = {
     reply: 'Respuesta de la tienda', greeting: 'Hola. Pregúntame lo que quieras sobre la tienda.', thanks: 'De nada.',
     helpful: '¿Es correcto?', yes: 'Sí', no: 'No', noted: 'Gracias. He avisado a la tienda para que lo revise.', notedYes: 'Gracias.',
     error: 'No se ha enviado. Inténtalo de nuevo.', slow: 'Espera un minuto y vuelve a preguntar.', long: 'Acorta un poco tu pregunta, por favor.', off: 'Este chat está cerrado ahora.',
+    soldOut: 'Agotado ahora: {1}.',
     ai: 'Respuestas automáticas con la información de la tienda. Pueden contener errores.', thinking: 'Buscando',
   },
   fr: {
@@ -46,6 +50,7 @@ export const STRINGS = {
     reply: 'Réponse de la boutique', greeting: 'Bonjour. Posez-moi vos questions sur la boutique.', thanks: 'Je vous en prie.',
     helpful: 'Est-ce exact ?', yes: 'Oui', no: 'Non', noted: 'Merci. J’ai demandé à la boutique de vérifier.', notedYes: 'Merci.',
     error: 'L’envoi a échoué. Veuillez réessayer.', slow: 'Attendez une minute, puis reposez votre question.', long: 'Raccourcissez votre question, s’il vous plaît.', off: 'Ce chat est fermé pour le moment.',
+    soldOut: 'Épuisé en ce moment : {1}.',
     ai: 'Réponses automatiques à partir des informations de la boutique. Elles peuvent contenir des erreurs.', thinking: 'Recherche en cours',
   },
   pt: {
@@ -55,6 +60,7 @@ export const STRINGS = {
     reply: 'Resposta da loja', greeting: 'Olá. Pergunte o que quiser sobre a loja.', thanks: 'De nada.',
     helpful: 'Está certo?', yes: 'Sim', no: 'Não', noted: 'Obrigado. Pedi à loja para verificar.', notedYes: 'Obrigado.',
     error: 'Não foi enviado. Tente novamente.', slow: 'Espere um minuto e pergunte de novo.', long: 'Encurte a sua pergunta, por favor.', off: 'Este chat está fechado agora.',
+    soldOut: 'Esgotado neste momento: {1}.',
     ai: 'Respostas automáticas com as informações da loja. Podem conter erros.', thinking: 'A procurar',
   },
   de: {
@@ -64,6 +70,7 @@ export const STRINGS = {
     reply: 'Antwort vom Shop', greeting: 'Hallo. Fragen Sie mich alles über den Shop.', thanks: 'Gern geschehen.',
     helpful: 'War das richtig?', yes: 'Ja', no: 'Nein', noted: 'Danke. Ich habe den Shop gebeten, das zu prüfen.', notedYes: 'Danke.',
     error: 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.', slow: 'Bitte warten Sie eine Minute und fragen Sie dann noch einmal.', long: 'Bitte kürzen Sie Ihre Frage.', off: 'Dieser Chat ist gerade geschlossen.',
+    soldOut: 'Zurzeit ausverkauft: {1}.',
     ai: 'Automatische Antworten aus den Angaben des Shops. Sie können Fehler enthalten.', thinking: 'Ich sehe nach',
   },
   ar: {
@@ -73,6 +80,7 @@ export const STRINGS = {
     reply: 'رد من المتجر', greeting: 'مرحباً. اسألني أي شيء عن المتجر.', thanks: 'على الرحب والسعة.',
     helpful: 'هل هذا صحيح؟', yes: 'نعم', no: 'لا', noted: 'شكراً. طلبت من المتجر التحقق من ذلك.', notedYes: 'شكراً.',
     error: 'لم يتم الإرسال. يرجى المحاولة مرة أخرى.', slow: 'يرجى الانتظار دقيقة ثم اسأل مرة أخرى.', long: 'يرجى اختصار سؤالك.', off: 'هذه المحادثة مغلقة الآن.',
+    soldOut: 'نفد حالياً: {1}.',
     ai: 'إجابات آلية من معلومات المتجر. قد تحتوي على أخطاء.', thinking: 'جارٍ البحث',
   },
 };

@@ -1,0 +1,166 @@
+// The owner's pages for products and for requests from customers.
+import { html, raw } from '../html.js';
+import { HttpError, json, readBody } from '../http.js';
+import { csrf, note } from './layout.js';
+import { empty, head, icon } from './parts.js';
+import { readCsv, readSheet, SheetError } from '../sheet.js';
+import { amount, currencies, currencyOf, factsOf, grouped, kindsOf, nameOf, productsOf, readList, readPrice, saveProduct, setStock, showPrice, syncAll, withUnit } from '../products.js';
+import { MODES, STATUS, modesOf } from '../orders.js';
+import { showTime } from '../time.js';
+import { N, T, later, pageLang } from '../i18n.js';
+
+const MOST_ROWS = 100, MOST_KINDS = 20, PHOTO_MAX = 1.2e6;
+const units = () => [T('kg'), T('litre'), T('metre'), T('pair'), T('box'), T('pack'), T('dozen'), T('hour'), T('day'), T('night'), T('person')];
+const ASKS = later({
+  order: ['Order products', 'They pick products and leave a name, a phone number and a place. You need at least one product.'],
+  visit: ['Ask for a day and time', 'For a salon, a clinic, a repair shop or a table in a restaurant.'],
+  stay: ['Ask for a stay', 'For a guesthouse: the day they arrive, and how many nights.'],
+});
+const WRONG = later({ big: 'That file is over 2 MB. Keep only the columns you need, and try again.', old: 'That is a very old Excel file. Open it, save it as .xlsx or .csv, and try again.', empty: 'There is nothing in that file.', damaged: 'That file could not be read. Pick a .csv or .xlsx file, or copy the cells and paste them here.' });
+
+export function shoppingRoutes(app, router, { own, row, show, back, text, plan, tooLong, n }) {
+  const { db } = app;
+  const money = (minor, shop) => showPrice(minor, currencyOf(shop), pageLang());
+  const box = (name, value, on, label, hint = '') => html`<label class="check"><input type="checkbox" name="${name}" value="${value}"${on ? raw(' checked') : ''}><span>${label}${hint && html`<br><span class="soft small">${hint}</span>`}</span></label>`;
+  // Returns the problem when these facts have no room, without the facts of the kinds that they replace.
+  const noRoom = async (ctx, shop, facts, productId = 0) => {
+    const p = plan(ctx), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=? AND (kind_id IS NULL OR kind_id NOT IN (SELECT id FROM kinds WHERE product_id=?))', shop.id, productId), size = facts.reduce((a, f) => a + f.topic.length + f.body.length, 0);
+    const was = productId ? db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE kind_id IN (SELECT id FROM kinds WHERE product_id=?)', productId) : { n: 0, c: 0 };
+    // On a smaller plan, a product can always be corrected or made shorter.
+    if (facts.length <= was.n && size <= Math.max(200, was.c)) return '';
+    if (s.n + facts.length > p.facts) return T`Your plan allows ${n(p.facts)} facts for each shop, and each size or kind of a product counts as one. You have ${n(s.n)} now.`;
+    if (s.c + size > p.factChars) return T`Your facts are full. Your plan allows ${n(p.factChars)} characters for each shop, and you have used ${n(s.c)}. Shorten or delete a few.`;
+    return tooLong(shop, facts.map((f) => [f.topic, f.body]), 0, productId);
+  };
+
+  // ---- The list
+  const productsPage = (ctx, shop, error = '', status) => {
+    const all = productsOf(db, shop.id), on = modesOf(shop), at = `/app/s/${shop.id}/products`;
+    return show(ctx, { title: T('Products'), shop, tab: 'products', body: html`${head('Products', 'What you sell or offer. The chat uses these prices exactly, and a change counts with the next question.', html`<a class="btn go" href="${at}/new">${icon('plus')}Add a product</a><a class="btn" href="${at}/many">${icon('copy')}Add a whole list</a>`)}${note('bad', error)}
+<div class="two"><div>${all.length ? html`<h2 class="sr">Your products</h2><ul class="items">${all.map((p) => html`<li id="p${p.id}" class="goods">${p.photo && html`<img src="/app/s/${shop.id}/photos/${p.photo}" alt="" loading="lazy" width="72" height="72">`}<div><h3>${p.name}</h3>${p.about && html`<p class="soft small">${p.about}</p>`}<ul class="kinds">${p.kinds.map((k) => html`<li><span>${k.name && html`<b>${k.name}</b> `}${k.price === null ? html`<span class="soft">No price yet</span>` : withUnit(money(k.price, shop), p.unit)}</span><form method="post" action="${at}/stock/${k.id}">${csrf(ctx)}<input type="hidden" name="stock" value="${k.stock ? 'no' : 'yes'}"><span class="tag ${k.stock ? 'sent' : 'failed'}">${k.stock ? T('In stock') : T('Sold out')}</span><button class="plain" aria-label="${k.stock ? T`${nameOf(p, k)}: mark as sold out` : T`${nameOf(p, k)}: mark as in stock again`}">${k.stock ? T('Mark as sold out') : T('In stock again')}</button></form></li>`)}</ul><div class="row"><a class="btn plain" href="${at}/${p.id}">Change</a><form class="inline" method="post" action="${at}/${p.id}/delete" data-confirm="Delete this product? The chat stops talking about it at once.">${csrf(ctx)}<button class="plain danger">Delete</button></form></div></div></li>`)}</ul>` : empty('bag', 'No products yet', 'Add what you sell, one by one or as a whole list. The chat then knows every price.', html`<a class="btn go" href="${at}/new">Add a product</a>`)}</div>
+<div><form class="card" method="post" action="${at}/settings">${csrf(ctx)}<h2>What can customers do here?</h2><p>They do it in the chat box and in your Telegram bot. It is always a request, and it counts only when you confirm it.</p>${MODES.map((m) => box('asks', m, on.includes(m), T(ASKS[m][0]), T(ASKS[m][1])))}
+<div class="field"><label for="currency">Currency of your prices</label><select id="currency" name="currency">${currencies.map((c) => html`<option value="${c}"${c === currencyOf(shop) ? raw(' selected') : ''}>${c} (${showPrice(125000, c, pageLang())})</option>`)}</select></div><button>Save</button>${on.length > 0 && html`<p class="soft small"><a href="/app/s/${shop.id}/requests">See the requests</a></p>`}</form></div></div>` }, status);
+  };
+  router.get('/app/s/:shop/products', (ctx) => productsPage(ctx, own(ctx)));
+  router.post('/app/s/:shop/products/settings', async (ctx) => {
+    const shop = own(ctx), f = await ctx.form(), asks = MODES.filter((m) => f.getAll('asks').includes(m)), currency = currencies.includes(f.get('currency')) ? f.get('currency') : currencyOf(shop);
+    if (asks.includes('order') && !db.get('SELECT 1 FROM products WHERE shop_id=?', shop.id)) return productsPage(ctx, shop, T('Add a product first. Then customers can order it.'), 422);
+    db.run('UPDATE shops SET asks=?, currency=? WHERE id=?', asks.join(','), currency, shop.id);
+    if (currency !== currencyOf(shop)) syncAll(db, { ...shop, currency }, app.now());
+    return back(shop, 'products', 'saved');
+  });
+  router.post('/app/s/:shop/products/stock/:id', async (ctx) => {
+    const shop = own(ctx), v = (await ctx.form()).get('stock'), id = /^\d{1,15}$/.test(ctx.params.id) ? Number(ctx.params.id) : 0;
+    if (!setStock(db, shop, id, v === 'yes', app.now())) throw new HttpError(404, 'That is not here any more.');
+    return back(shop, `products#p${db.get('SELECT product_id p FROM kinds WHERE id=?', id).p}`);
+  });
+
+  // ---- One product
+  const blank = () => ({ id: 0, name: '', price: '', stock: true });
+  const productForm = (ctx, shop, v, errors = [], status) => {
+    const at = `/app/s/${shop.id}/products`, many = v.kinds.length > 1;
+    return show(ctx, { title: v.id ? T('Change a product') : T('Add a product'), shop, tab: 'products', body: html`<h1>${v.id ? T('Change a product') : T('Add a product')}</h1>${errors.map((e) => note('bad', e))}<form class="mid card" method="post" action="${at}/${v.id || 'new'}">${csrf(ctx)}<button class="sr" name="do" value="save" tabindex="-1" aria-hidden="true">Save</button>
+<div class="field"><label for="name">Name</label><input id="name" name="name" required maxlength="80" value="${v.name}"></div>
+<div class="field"><label for="about">A few words about it <span class="hint">Optional. The chat can tell customers this</span></label><textarea id="about" name="about" maxlength="300" rows="2">${v.about}</textarea></div>
+${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '' : 'sr'}">${T`Size or kind ${i + 1}`}</legend><input type="hidden" name="kid" value="${k.id || ''}">${many && html`<div class="field"><label for="kname${i}">Size or kind</label><input id="kname${i}" name="kname" maxlength="40" value="${k.name}"></div>`}<div class="field"><label for="kprice${i}">${T`Price in ${currencyOf(shop)}`}</label><input id="kprice${i}" name="kprice" inputmode="decimal" maxlength="20" value="${k.price}"></div><label class="check"><input type="checkbox" name="kstock" value="${i}"${k.stock ? raw(' checked') : ''}><span>In stock</span></label></fieldset>`)}
+<p class="soft small">${many ? T('Leave a line empty to remove it. Without a price, the chat passes questions about it to you.') : T('Without a price, the chat passes questions about it to you.')}</p>${v.kinds.length < MOST_KINDS && html`<p><button name="do" value="more" formnovalidate>${icon('plus')}Add a size or kind</button></p>`}
+<div class="field"><label for="unit">The price is for one … <span class="hint">Such as kg, pair or hour. Leave it empty for a single piece</span></label><input id="unit" name="unit" list="units" maxlength="20" value="${v.unit}"><datalist id="units">${units().map((u) => html`<option value="${u}"></option>`)}</datalist></div>
+<div class="field"><label for="photo-file">Photo <span class="hint">Optional. A JPG, PNG or WebP picture</span></label><input type="hidden" id="photo-name" name="photo" value="${v.photo || ''}"><img class="photo" id="photo-view" alt="The photo of this product"${v.photo ? raw(` src="/app/s/${shop.id}/photos/${v.photo}"`) : raw(' hidden')}><input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" data-most="800" data-to="/app/s/${shop.id}/photos" data-csrf="${ctx.csrf}"><div class="row"><span class="hint" id="photo-note" role="status"></span><button type="button" class="plain danger" id="photo-drop"${v.photo ? '' : raw(' hidden')}>Remove photo</button></div></div>
+<button class="go" name="do" value="save">Save</button><p><a href="${at}">Back to products</a></p></form>` }, status);
+  };
+  const formOf = (shop, p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, kinds: kindsOf(db, p.id).map((k) => ({ id: k.id, name: k.name, price: k.price === null ? '' : amount(k.price), stock: !!k.stock })) });
+  router.get('/app/s/:shop/products/new', (ctx) => productForm(ctx, own(ctx), { id: 0, name: '', about: '', unit: '', photo: null, kinds: [blank()] }));
+  // Checks a typed product. Returns it ready to be saved, and what is wrong in plain words.
+  const check = (shop, v) => {
+    const errors = [], kinds = v.kinds.map((k) => ({ ...k, minor: readPrice(k.price) }));
+    if (!v.name) errors.push(T('Please write a name.'));
+    for (const k of kinds) if (Number.isNaN(k.minor)) errors.push(T`"${k.price}" is not one clear price. Write only the number, such as 450 or 12.50.`);
+    if (kinds.length > 1 && kinds.some((k) => !k.name)) errors.push(T('Each size or kind needs a name, because this product has more than one.'));
+    if (new Set(kinds.map((k) => k.name.toLowerCase())).size < kinds.length && kinds.every((k) => k.name)) errors.push(T('Two of the sizes or kinds have the same name.'));
+    return { errors, product: { name: v.name, about: v.about, unit: v.unit, photo: v.photo, kinds: kinds.map((k) => ({ id: k.id, name: k.name, price: k.minor, stock: k.stock })) } };
+  };
+  const save = async (ctx, shop, old) => {
+    const f = await ctx.form(), names = f.getAll('kname'), ids = f.getAll('kid').map(Number), stocked = f.getAll('kstock'), mine = new Set(old ? kindsOf(db, old.id).map((k) => k.id) : []);
+    const line = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
+    const all = f.getAll('kprice').slice(0, MOST_KINDS).map((price, i) => ({ id: mine.has(ids[i]) ? ids[i] : 0, name: line(names[i], 40), price: line(price, 20), stock: stocked.includes(String(i)) }));
+    const v = { id: old?.id || 0, name: text(f, 'name', 80).replace(/\n/g, ' '), about: text(f, 'about', 300), unit: text(f, 'unit', 20).replace(/\n/g, ' '), photo: text(f, 'photo', 70) || null, kinds: all.length ? all : [blank()] };
+    if (f.get('do') === 'more' && v.kinds.length < MOST_KINDS) return productForm(ctx, shop, { ...v, kinds: [...v.kinds, blank()] });
+    // An empty line is a removed one.
+    const left = v.kinds.length > 1 ? v.kinds.filter((k) => k.name || k.price) : v.kinds, { errors, product } = check(shop, { ...v, kinds: left.length ? left : [v.kinds[0]] });
+    const pic = v.photo && app.posts.readPhoto(shop.id, v.photo);
+    if (v.photo && !pic) { v.photo = product.photo = null; errors.push(T('Your photo is no longer here, because the page was open for a long time. Please add it again.')); }
+    if (pic && pic.data.length > PHOTO_MAX) errors.push(T('This photo is too large for customers with a slow connection. Pick a smaller one, or use a newer browser, which makes it smaller by itself.'));
+    if (!errors.length) { const full = await noRoom(ctx, shop, factsOf(shop, product, product.kinds), old?.id); if (full) errors.push(full); }
+    if (errors.length) return productForm(ctx, shop, v, errors, 422);
+    if (!shop.currency) db.run('UPDATE shops SET currency=? WHERE id=?', currencyOf(shop), shop.id);
+    saveProduct(db, shop, old?.id, product, app.now());
+    if (old?.photo && old.photo !== product.photo) app.posts.dropPhoto(shop.id, old.photo);
+    return back(shop, 'products', 'saved');
+  };
+  router.post('/app/s/:shop/products/new', (ctx) => save(ctx, own(ctx), null));
+
+  // ---- Many at once
+  const manyPage = (ctx, shop, { list = '', error = '' } = {}, status) => show(ctx, { title: T('Add a whole list'), shop, tab: 'products', body: html`<h1>Add a whole list</h1>${note('bad', error)}<form class="mid card" method="post" action="/app/s/${shop.id}/products/many">${csrf(ctx)}<p>Paste your price list, one product on each line. Or pick a table file, such as one from Excel or Google Sheets. You check everything before it is saved.</p>
+<div class="field"><label for="table-file">A table file <span class="hint">.xlsx or .csv, with the names in one column and the prices in another</span></label><input type="file" id="table-file" accept=".csv,.tsv,.txt,.xlsx,text/csv" data-to="/app/s/${shop.id}/products/file" data-csrf="${ctx.csrf}"><span class="hint" id="table-note" role="status"></span></div>
+<div class="field"><label for="list">Your list</label><textarea id="list" name="list" rows="10" required maxlength="60000" placeholder="Clay pot (small) - 450 birr&#10;Clay pot (large) - 700 birr&#10;Coffee beans - 800 birr per kg">${list}</textarea></div><button class="go">Read the list</button><p><a href="/app/s/${shop.id}/products">Back to products</a></p></form>` }, status);
+  router.get('/app/s/:shop/products/many', (ctx) => manyPage(ctx, own(ctx)));
+  // Turns a table file into lines, which the page puts into the box. Nothing is saved here.
+  router.post('/app/s/:shop/products/file', async (ctx) => {
+    const shop = own(ctx);
+    ctx.checkCsrf(ctx.req.headers['x-csrf']);
+    if (!app.limiter.ok(`table:${shop.id}`, 60, 3600000)) throw new HttpError(429, 'Please wait a minute, then try again.');
+    let buf;
+    try { buf = await readBody(ctx.req, 2e6 + 1000); } catch (e) { if (e.status === 413) return json({ error: T(WRONG.big) }, 413); throw e; }
+    try { return json({ list: readSheet(buf).slice(0, MOST_ROWS * 5).map((r) => r.map((c) => c.replace(/\s+/g, ' ')).join('\t')).join('\n').slice(0, 60000) }); } catch (e) { if (!(e instanceof SheetError)) throw e; return json({ error: T(WRONG[e.message] || WRONG.damaged) }, 422); }
+  });
+  const checkPage = (ctx, shop, items, { error = '', more = 0 } = {}, status) => show(ctx, { title: T('Check your list'), shop, tab: 'products', body: html`<h1>${N(items.length, 'Check this product', 'Check these {1} products')}</h1>${note('bad', error)}<p class="lead">Correct what is wrong, and take the tick away from what you don't want. Nothing is saved yet.</p>${more > 0 && note('warn', T`Only the first ${MOST_ROWS} are here. Add the other ${more} afterwards.`)}${items.some((x) => x.check) && note('warn', T('Lines with a mark had no single clear price. Please write it, or leave it empty.'))}
+<form method="post" action="/app/s/${shop.id}/products/save">${csrf(ctx)}<ul class="items checks">${items.map((x, i) => html`<li class="${x.check ? 'eye' : ''}"><label class="check"><input type="checkbox" name="on" value="${i}"${x.off ? '' : raw(' checked')}><span class="sr">${T`Add line ${i + 1}`}</span></label><div class="field wide"><label for="n${i}">Name</label><input id="n${i}" name="n" maxlength="80" value="${x.name}"></div><div class="field"><label for="k${i}">Size or kind</label><input id="k${i}" name="k" maxlength="40" value="${x.kind}"></div><div class="field"><label for="p${i}">${T`Price in ${currencyOf(shop)}`}${x.check && html` <span class="tag planned">Please look</span>`}</label><input id="p${i}" name="p" inputmode="decimal" maxlength="20" value="${x.typed ?? (x.price === null ? '' : amount(x.price))}"></div><div class="field"><label for="u${i}">For one …</label><input id="u${i}" name="u" maxlength="20" value="${x.unit}"></div><label class="check"><input type="checkbox" name="s" value="${i}"${x.stock ? raw(' checked') : ''}><span>In stock</span></label><input type="hidden" name="a" value="${x.about}"></li>`)}</ul><button class="go">Save these products</button> <a class="btn plain" href="/app/s/${shop.id}/products/many">Start again</a></form>` }, status);
+  router.post('/app/s/:shop/products/many', async (ctx) => {
+    const shop = own(ctx), list = text0((await ctx.form()).get('list')), all = readList(list, readCsv).map((x) => ({ ...x, name: x.name.slice(0, 80), kind: x.kind.slice(0, 40) }));
+    if (!all.length) return manyPage(ctx, shop, { list, error: T('No product was found in that. Write one on each line, with its price.') }, 422);
+    return checkPage(ctx, shop, all.slice(0, MOST_ROWS), { more: all.length - MOST_ROWS });
+  });
+  const text0 = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 60000);
+  router.post('/app/s/:shop/products/save', async (ctx) => {
+    const shop = own(ctx), f = await ctx.form(), get = (k) => f.getAll(k), on = new Set(get('on')), stock = new Set(get('s')), [ks, ps, us, as] = ['k', 'p', 'u', 'a'].map(get), one = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
+    const items = get('n').slice(0, MOST_ROWS).map((name, i) => { const typed = one(ps[i], 20), price = readPrice(typed); return { name: one(name, 80), kind: one(ks[i], 40), typed, price: Number.isNaN(price) ? null : price, bad: Number.isNaN(price), unit: one(us[i], 20), about: one(as[i], 300), stock: stock.has(String(i)) ? 1 : 0, off: !on.has(String(i)) }; });
+    const use = items.filter((x) => !x.off), again = (error) => checkPage(ctx, shop, items.map((x) => ({ ...x, check: !x.off && x.bad })), { error }, 422);
+    if (!use.length) return again(T('Tick at least one product.'));
+    if (use.some((x) => !x.name)) return again(T('Each product needs a name. Take the tick away from empty lines.'));
+    const unclear = use.find((x) => x.bad); if (unclear) return again(T`"${unclear.typed}" is not one clear price. Write only the number, such as 450 or 12.50.`);
+    const all = grouped(use), full = await noRoom(ctx, shop, all.flatMap((p) => factsOf(shop, p, p.kinds)));
+    if (full) return again(full);
+    db.tx(() => { if (!shop.currency) db.run('UPDATE shops SET currency=? WHERE id=?', currencyOf(shop), shop.id); for (const p of all) saveProduct(db, shop, null, p, app.now()); });
+    return back(shop, 'products', 'saved');
+  });
+  // After the pages with a name of their own, so that "new" and "many" are never taken for a number.
+  router.get('/app/s/:shop/products/:id', (ctx) => { const shop = own(ctx); return productForm(ctx, shop, formOf(shop, row('products', ctx.params.id, shop.id))); });
+  router.post('/app/s/:shop/products/:id', (ctx) => { const shop = own(ctx); return save(ctx, shop, row('products', ctx.params.id, shop.id)); });
+  router.post('/app/s/:shop/products/:id/delete', async (ctx) => {
+    const shop = own(ctx), p = row('products', ctx.params.id, shop.id);
+    await ctx.form();
+    db.run('DELETE FROM products WHERE id=?', p.id);
+    if (p.photo) app.posts.dropPhoto(shop.id, p.photo);
+    return back(shop, 'products', 'deleted');
+  });
+
+  // ---- Requests from customers
+  const SHOWN = { new: ['new'], confirmed: ['confirmed'], finished: ['done', 'cancelled'] };
+  router.get('/app/s/:shop/requests', (ctx) => {
+    const shop = own(ctx), want = Object.hasOwn(SHOWN, ctx.query.get('show')) ? ctx.query.get('show') : 'new', at = Math.max(0, Math.min(1000, parseInt(ctx.query.get('page'), 10) || 0)), base = `/app/s/${shop.id}/requests`;
+    const all = db.all(`SELECT o.*, c.id chat FROM orders o LEFT JOIN chats c ON c.id=o.chat_id WHERE o.shop_id=? AND o.status IN (${SHOWN[want].map(() => '?').join(',')}) ORDER BY o.id ${want === 'new' ? '' : 'DESC'} LIMIT 31 OFFSET ?`, shop.id, ...SHOWN[want], at * 30), count = (k) => db.get(`SELECT count(*) n FROM orders WHERE shop_id=? AND status IN (${SHOWN[k].map(() => '?').join(',')})`, shop.id, ...SHOWN[k]).n;
+    const press = (o, to, label, cls = '') => html`<form class="inline" method="post" action="${base}/${o.id}"${raw(to === 'cancelled' ? ` data-confirm="${T('Cancel this request? The customer is told at once.').replace(/"/g, '&quot;')}"` : '')}>${csrf(ctx)}<input type="hidden" name="from" value="${o.status}"><input type="hidden" name="to" value="${to}"><button class="${cls}">${T(label)}</button></form>`;
+    const item = (o) => html`<li id="r${o.id}"><div class="between"><h3>${T`Request ${o.number}`}</h3><span class="tag ${{ new: 'planned', confirmed: 'sent', done: 'sent', cancelled: 'draft' }[o.status]}">${T(STATUS[o.status])}</span></div><p class="soft small">${showTime(o.created_at, shop.timezone)}${o.by_customer ? `. ${T('The customer took it back.')}` : ''}</p><p class="body">${app.orders.sums(o, pageLang())}</p>${o.wiped_at ? html`<p class="soft small">The name, phone number and place were deleted, as the privacy page says.</p>` : html`<dl class="who"><div><dt>Name</dt><dd dir="auto">${o.name}</dd></div><div><dt>Phone</dt><dd><a href="tel:${o.phone.replace(/[^\d+]/g, '')}" dir="ltr">${o.phone}</a></dd></div>${o.place && html`<div><dt>Place</dt><dd dir="auto">${o.place}</dd></div>`}${o.note && html`<div><dt>Note</dt><dd dir="auto">${o.note}</dd></div>`}</dl>`}
+<div class="row">${o.status === 'new' ? html`${press(o, 'confirmed', 'Confirm', 'go')}${press(o, 'cancelled', "I can't")}` : o.status === 'confirmed' ? html`${press(o, 'done', 'It is done', 'go')}${press(o, 'cancelled', 'Cancel it')}` : !o.by_customer && !o.wiped_at ? press(o, 'confirmed', 'Open it again') : ''}${o.chat && html`<a class="btn plain" href="/app/s/${shop.id}/chats/${o.chat}">See the chat</a>`}</div></li>`;
+    const tab = (k, label) => html`<a href="${base}?show=${k}"${k === want ? raw(' aria-current="page"') : ''}>${T(label)} <span class="n">${n(count(k))}</span></a>`;
+    const none = !modesOf(shop).length ? empty('bag', 'Requests are off', 'Customers can order products, or ask for a day and time, when you turn it on.', html`<a class="btn go" href="/app/s/${shop.id}/products">Turn it on</a>`) : empty('check', want === 'new' ? 'Nothing is waiting' : 'Nothing here yet', want === 'new' ? 'A new request comes here, to your email, and to your Telegram if it is connected.' : 'Requests come here when you confirm or finish them.');
+    return show(ctx, { title: T('Requests'), shop, tab: 'requests', body: html`${head('Requests', 'What customers asked for in the chat or in Telegram. It counts only when you confirm it, and the customer is told each time.')}<nav class="seg" aria-label="Which requests">${tab('new', 'Waiting')}${tab('confirmed', 'Confirmed')}${tab('finished', 'Finished')}</nav>${all.length ? html`<ul class="items">${all.slice(0, 30).map(item)}</ul><div class="row">${at > 0 && html`<a class="btn" href="?show=${want}&page=${at - 1}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="?show=${want}&page=${at + 1}">Older</a>`}</div>` : none}<p class="soft small">Names, phone numbers and places are deleted 30 days after a request is finished, and 90 days after it was made at the latest.</p>` });
+  });
+  router.post('/app/s/:shop/requests/:id', async (ctx) => {
+    const shop = own(ctx), o = row('orders', ctx.params.id, shop.id), f = await ctx.form(), to = f.get('to');
+    // Somebody else, or the customer, may have changed it while this page was open.
+    if (o.status !== f.get('from') || !STATUS[to] || (to === 'confirmed' && (o.by_customer || o.wiped_at))) return back(shop, `requests?show=${Object.keys(SHOWN).find((k) => SHOWN[k].includes(o.status))}`, 'moved');
+    app.orders.setStatus(shop, o, to);
+    return back(shop, `requests?show=${o.status === 'new' ? 'new' : Object.keys(SHOWN).find((k) => SHOWN[k].includes(to))}`, `told${to}`);
+  });
+}

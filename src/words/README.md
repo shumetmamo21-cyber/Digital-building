@@ -28,6 +28,11 @@ An AI wrote these words, and another AI translated them back without seeing the 
 | subject (of a fact) | ርዕስ | mata-duree |
 | question | ጥያቄ | gaaffii |
 | answer, reply | መልስ | deebii |
+| request (an order, or a day somebody asks for) | ትዕዛዝ | ajaja |
+| product | ዕቃ | meeshaa |
+| size or kind | መጠን ወይም ዓይነት | hamma yookaan gosa |
+| sold out | አልቋል | dhumateera |
+| to confirm | ማረጋገጥ | mirkaneessuu |
 | to pass on to somebody | ማስተላለፍ | dabarsuu |
 | post (on a channel) | ልጥፍ | maxxansa |
 | to plan a post, planned | ማቀድ፣ የታቀደ | karoorsuu, karoorfame |
