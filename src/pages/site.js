@@ -13,7 +13,7 @@ const SHELF = raw(`<svg viewBox="0 0 400 128" aria-hidden="true"><rect y="92" wi
 const planCards = (button) => html`<div class="plans">${PAID.map((k) => {
   const p = PLANS[k];
   return html`<section class="plan"><h3>${p.name}</h3><p class="price">$${p.price} <small>a month</small></p><ul>
-<li>${n(p.answers)} AI answers a month</li><li>${p.shops === 1 ? '1 shop' : `${p.shops} shops`}, each with a website chat and a Telegram bot</li><li>Up to ${n(p.facts)} facts for each shop</li><li>${n(p.posts)} posts a month</li><li>${p.channels} post channels for each shop</li>${p.hideBadge && html`<li>Hide our name in the chat box</li>`}</ul>${button(k)}</section>`;
+<li>${n(p.answers)} AI answers a month</li><li>${p.shops === 1 ? '1 shop, with' : `${p.shops} shops, each with`} a website chat and a Telegram bot</li><li>Up to ${n(p.facts)} facts for each shop</li><li>${n(p.posts)} posts a month</li><li>${p.channels} post channels for each shop</li>${p.hideBadge && html`<li>Hide our name in the chat box</li>`}</ul>${button(k)}</section>`;
 })}</div>`;
 export { planCards };
 
