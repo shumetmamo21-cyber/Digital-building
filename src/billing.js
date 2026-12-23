@@ -165,6 +165,12 @@ export function billing(app) {
       await friendly(() => api('PATCH', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, { product_id: products()[itemOf(plan, every)], proration_behavior: 'invoice' }));
       await self.refresh(account.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
     },
+    // Moves the next payment of a plan to a later day. Polar only takes a day after the one it has.
+    async extend(account, until) {
+      await settled();
+      await api('PATCH', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, { current_billing_period_end: new Date(until).toISOString() });
+      await self.refresh(account.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
+    },
     async portal(account) {
       await settled();
       if (!config.polar.token) throw new HttpError(503, 'Paid plans are not open yet.');

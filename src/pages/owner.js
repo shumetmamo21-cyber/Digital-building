@@ -2,6 +2,7 @@ import { html, raw } from '../html.js';
 import { HttpError, json, page, readBody, redirect } from '../http.js';
 import { decrypt, encrypt, randomToken, sha256 } from '../crypto.js';
 import { PAID, PLANS, entitlement, handOf, priceOf } from '../plans.js';
+import { WAIT_DAYS } from '../invites.js';
 import { removeAccount } from '../remove.js';
 import { usageOf } from '../usage.js';
 import { REASONS, ask, replyToQuestion } from '../answer.js';
@@ -528,6 +529,11 @@ ${full ? html`<div class="note"><p>${N(p.channels, 'Your plan allows {1} channel
 
   // ---- Plan and account
   const priceText = (k, every) => (every === 'year' ? T`$${priceOf(k, every)} a year` : T`$${PLANS[k].price} a month`), everyOf = (x) => (x === 'year' ? 'year' : 'month');
+  const bring = (a) => {
+    const c = app.invites.counts(a), link = app.invites.link(a);
+    return html`<div class="card" id="bring"><h2>Bring another shop, get a free month</h2><p>Send this link to somebody who has a shop. When they have had a paid plan for ${WAIT_DAYS} days, you get one free month.</p><div class="field"><label for="bring-link">Your link</label><input id="bring-link" readonly value="${link}"></div><div class="row"><button type="button" class="btn" data-copy="#bring-link">Copy the link</button></div>
+${c.joined > 0 && html`<p>${N(c.joined, '{1} shop signed up with your link.', '{1} shops signed up with your link.')} ${c.soon > 0 && N(c.soon, '{1} of them pays, and its days are counted now.', '{1} of them pay, and their days are counted now.')} ${c.given > 0 && N(c.given, 'You got {1} free month so far.', 'You got {1} free months so far.')}</p>`}<p class="soft small">It has to be a real shop that belongs to somebody else. The rules are on the <a href="/terms">terms page</a>.</p></div>`;
+  };
   router.get('/app/billing', async (ctx) => {
     ctx.need();
     if (ctx.query.get('paid') === '1' && ctx.account.plan_status === 'none') ctx.account = await billing.catchUp(ctx.account);
@@ -542,7 +548,7 @@ ${ready && billing.status().scope === 'sandbox' && html`<div class="note"><p>Pay
       if (p.handEnds && !soon) return p.key === k ? html`<b class="tag yes">This is your plan</b>` : '';
       return html`<form method="post" action="/app/billing/buy/${k}">${csrf(ctx)}<button class="go">Choose ${PLANS[k].name}</button>${year && html`<button class="plain" name="every" value="year">${T`A year for $${priceOf(k, 'year')}`}</button>`}</form>`;
     }, { now: paying ? a.plan : p.handEnds ? p.key : '', years: app.sale.years() })}
-${ready && html`<p class="soft small">Polar, a payment company, takes the payment on its own page. Tax may be added there.</p>`}` });
+${ready && html`<p class="soft small">Polar, a payment company, takes the payment on its own page. Tax may be added there.</p>`}${app.invites.can(a) && a.verified_at && bring(a)}` });
   });
   router.post('/app/billing/buy/:plan', async (ctx) => {
     ctx.need();

@@ -195,6 +195,12 @@ ALTER TABLE accounts ADD COLUMN hand_until INTEGER;
 ALTER TABLE accounts ADD COLUMN hand_next TEXT;
 ALTER TABLE accounts ADD COLUMN hand_next_until INTEGER;
 ALTER TABLE accounts ADD COLUMN hand_told INTEGER NOT NULL DEFAULT 0;
+-- Which shop brought which. Who was brought is forgotten with their account, and the count stays.
+ALTER TABLE accounts ADD COLUMN invite_code TEXT;
+CREATE UNIQUE INDEX accounts_invite ON accounts(invite_code) WHERE invite_code IS NOT NULL;
+CREATE TABLE brought(id INTEGER PRIMARY KEY AUTOINCREMENT, invited_id INTEGER UNIQUE REFERENCES accounts(id) ON DELETE SET NULL, by_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'waiting', why TEXT NOT NULL DEFAULT '', until INTEGER, next_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, decided_at INTEGER);
+CREATE INDEX brought_by ON brought(by_id);
 `];
 
 export const VERSION = MIGRATIONS.length;

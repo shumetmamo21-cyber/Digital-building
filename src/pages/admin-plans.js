@@ -5,6 +5,7 @@ import { MOST, percent } from '../sale.js';
 import { SIZES } from '../ai/price.js';
 import { PAID, PLANS, entitlement, itemOf, priceOf } from '../plans.js';
 import { YEAR_TERMS } from './legal.js';
+import { INVITE_TERMS, MOST_YEAR, SIGNS, WAIT_DAYS } from '../invites.js';
 import { removeAccount } from '../remove.js';
 import { LINK_DAYS, MOST_TESTERS } from '../testers.js';
 import { showTime } from '../time.js';
@@ -26,12 +27,19 @@ export function adminPlans(app, router, { admin }) {
     const on = sale.years().includes(k), bad = sale.problem(k, 'year'), s = sale.share(k, 'year');
     return html`<p><b>For a year: $${priceOf(k, 'year')}</b>, so 2 months are free. <span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${s !== null && html` At full use, its AI costs ${percent(s)} of what a year brings in.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${(on || !bad) && html`${!on && html`<p class="soft small">This sentence is then added to your terms by itself: "${YEAR_TERMS}"</p>`}<form method="post" action="/admin/plans/${k}/year">${csrf(ctx)}<button name="on" value="${on ? 'no' : 'yes'}">${on ? 'Stop selling it for a year' : 'Sell it for a year too'}</button></form>`}`;
   };
+  const STATE = { waiting: 'Waiting', check: 'Please look', earned: 'Free month comes', given: 'Free month given', refused: 'No free month' };
+  const REFUSED = { left: 'The new shop did not go on paying.', by: 'The shop that invited gets no free months.', most: `More than ${MOST_YEAR} in a year.` };
+  const inviteBox = (ctx) => {
+    const v = app.invites, on = v.on(), bad = v.problem(), list = v.list();
+    return html`<h2 class="after" id="invites">Invitations</h2><p>A shop that brings a new shop gets one free month. The new shop must have paid for ${WAIT_DAYS} days first, and a shop gets at most ${MOST_YEAR} free months in a year. When anything looks like one person with two accounts, you decide. <span class="tag ${on ? 'sent' : ''}">${on ? 'On' : 'Off'}</span></p>${!on && bad && html`<p class="soft small">${bad}</p>`}${!on && !bad && html`<p class="soft small">This is then added to your terms by itself: "${INVITE_TERMS}"</p>`}${(on || !bad) && html`<form method="post" action="/admin/invites">${csrf(ctx)}<button name="on" value="${on ? 'no' : 'yes'}">${on ? 'Switch invitations off' : 'Switch invitations on'}</button></form>`}
+${list.length > 0 && html`<ul class="items">${list.map((i) => html`<li><b>${i.by_email}</b> brought <b>${i.invited || 'an account that is deleted now'}</b><p><span class="tag ${i.status === 'given' ? 'sent' : ''}">${STATE[i.status]}</span> Signed up on ${day(i.created_at)}. ${i.paid_at ? `First paid on ${day(i.paid_at)}.` : 'Has not paid yet.'} ${i.status === 'refused' ? REFUSED[i.why] || 'You said no.' : ''}</p>${i.status === 'check' && html`<ul>${i.why.split(',').map((w) => html`<li>${SIGNS[w]}</li>`)}</ul>`}${['waiting', 'check', 'earned'].includes(i.status) && html`<form method="post" action="/admin/invites/${i.id}" class="row">${csrf(ctx)}${i.status === 'check' && html`<button class="go" name="do" value="yes">Give the free month</button>`}<button name="do" value="no">No free month</button></form>`}</li>`)}</ul>`}`;
+  };
   const plansPage = (ctx, error = '', status) => {
     admin(ctx);
     const t = sale.test(), old = !t && sale.lastTest(), real = !['standin', 'none'].includes(app.ai.name);
     return show(ctx, 'Plans for sale', html`${note('bad', error)}<p>A plan can go on sale when its AI costs you at most ${percent(MOST)} of its price, also for a shop that uses everything. A plan that is off is not shown to new customers. People who already have it keep it.</p>
 <ul class="items">${PAID.map((k) => { const on = sale.on(k), m = sale.month(k), bad = sale.problem(k); return html`<li><b>${PLANS[k].name}, $${PLANS[k].price} a month</b><p><span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${m && html` At full use, its AI costs about ${usd(m.full)} a month, which is ${percent(m.full / 1e6 / PLANS[k].price)} of its price.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${on || !bad ? html`<form method="post" action="/admin/plans/${k}">${csrf(ctx)}<button class="${on ? '' : 'go'}" name="on" value="${on ? 'no' : 'yes'}">${on ? 'Take it off sale' : 'Put it on sale'}</button></form>` : ''}${on && yearBox(ctx, k)}</li>`; })}</ul>
-<h2 class="after">Cost test</h2><p>This asks the real AI ${Object.keys(SIZES).length * 3} questions about made-up shops, from few facts to the most each plan allows, all in Amharic. It costs you about 10 cents.</p>
+${inviteBox(ctx)}<h2 class="after">Cost test</h2><p>This asks the real AI ${Object.keys(SIZES).length * 3} questions about made-up shops, from few facts to the most each plan allows, all in Amharic. It costs you about 10 cents.</p>
 ${sale.running ? note('warn', 'The test is running. Refresh this page in a minute or two.') : real ? html`<form method="post" action="/admin/plans/test">${csrf(ctx)}<button class="${t && !t.error ? '' : 'go'}">Run the cost test</button></form>` : html`<p class="soft">Connect the AI first.</p>`}
 ${old?.at && note('warn', 'The last test was made with another AI or other prices. Please run it again.')}${t?.error && note('bad', `The test stopped: ${t.error}`)}
 ${t?.sizes && html`<p>Run on ${showTime(t.at, 'UTC')} UTC. The test cost ${usd(t.cost, 3)}.</p>${PAID.concat('small', 'middle').some((k) => !t.sizes[k].checkReads) && note('warn', 'The second check did not always reuse the facts of the first one, so answers cost more than they should. Please tell the person who builds your app.')}
@@ -87,6 +95,20 @@ ${t?.sizes && html`<p>Run on ${showTime(t.at, 'UTC')} UTC. The test cost ${usd(t
     }
     else if (on) sale.setYear(k, true);
     return redirect('/admin/plans?ok=saved');
+  });
+
+  router.post('/admin/invites', async (ctx) => {
+    admin(ctx);
+    const on = (await ctx.form()).get('on') === 'yes', bad = on && app.invites.problem();
+    if (bad) return plansPage(ctx, bad, 422);
+    app.invites.set(on);
+    return redirect('/admin/plans?ok=saved#invites');
+  });
+  router.post('/admin/invites/:id', async (ctx) => {
+    admin(ctx);
+    const yes = (await ctx.form()).get('do') === 'yes';
+    if (/^\d{1,15}$/.test(ctx.params.id)) app.invites.decide(Number(ctx.params.id), yes);
+    return redirect('/admin/plans?ok=saved#invites');
   });
 
   // ---- Private links for testers

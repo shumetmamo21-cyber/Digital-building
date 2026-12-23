@@ -47,7 +47,8 @@ export function auth(app) {
 
     // Always ends the same way for the visitor, so nobody can use it to find out who has an account.
     // With a private link, the new account becomes a test account.
-    async signUp(email, password, invite = null) {
+    mailbox: trialKey,
+    async signUp(email, password, invite = null, from = '') {
       const old = db.get('SELECT * FROM accounts WHERE email=?', email);
       const hash = await hashPassword(password);
       if (old?.verified_at) {
@@ -61,7 +62,7 @@ export function auth(app) {
         try {
           id = db.tx(() => {
             const made = Number(db.run('INSERT INTO accounts(email,pass_hash,trial_ends_at,external_id,created_at) VALUES(?,?,?,?,?)', email, hash, now + TRIAL_DAYS * DAY, 'acct_' + randomToken(12), now).lastInsertRowid);
-            if (invite) app.testers.use(invite, made);
+            if (invite) app.testers.use(invite, made); else app.invites.joined(made, from);
             return made;
           });
         } catch (e) {
@@ -88,6 +89,7 @@ export function auth(app) {
         if (!fresh.verified_at) {
           const isNew = db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(a.email), now).changes;
           db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, isNew ? now + TRIAL_DAYS * DAY : now, a.id);
+          if (!isNew) app.invites.notNew(a.id);
         }
         db.run('DELETE FROM tokens WHERE hash=?', a.hash);
         return self.start(a.id);

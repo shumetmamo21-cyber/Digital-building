@@ -35,6 +35,7 @@ import { testers } from './testers.js';
 import { letters } from './letters.js';
 import { tips } from './tips.js';
 import { hands } from './hand.js';
+import { invites } from './invites.js';
 import { twoStep } from './totp.js';
 import { outside } from './outside.js';
 import { ownSecret } from './config.js';
@@ -62,6 +63,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.posts = planner(app);
   app.payers = payers(app);
   app.hands = hands(app);
+  app.invites = invites(app);
   app.billing = billing(app);
   app.orders = orders(app);
   app.bots = bots(app);

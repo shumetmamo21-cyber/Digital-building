@@ -24,7 +24,7 @@ export function polar(w) {
     let m = /^\/v1\/customers\/external\/([^/]+)\/state$/.exec(path);
     if (m) { const all = [...p.subs.values()].filter((s) => s.who === m[1]); return all.length ? { body: { external_id: m[1], active_subscriptions: all.filter((s) => s.status === 'active') } } : { status: 404, body: {} }; }
     m = /^\/v1\/subscriptions\/([^/]+)$/.exec(path);
-    if (m) { const s = p.subs.get(m[1]); if (!s) return { status: 404, body: {} }; if (method === 'PATCH') s.product_id = body.product_id; if (method === 'DELETE') s.status = 'canceled'; p.last = { method, body }; return { body: s }; }
+    if (m) { const s = p.subs.get(m[1]); if (!s) return { status: 404, body: {} }; if (method === 'PATCH' && body.current_billing_period_end) { p.moves = (p.moves || 0) + 1; if (s.status !== 'active' || body.current_billing_period_end <= s.current_period_end) return { status: 422, body: {} }; s.current_period_end = body.current_billing_period_end; if (p.lost) { p.lost = false; return { status: 502, body: {} }; } } else if (method === 'PATCH') s.product_id = body.product_id; if (method === 'DELETE') s.status = 'canceled'; p.last = { method, body }; return { body: s }; }
     return { status: 404, body: {} };
   };
   return p;

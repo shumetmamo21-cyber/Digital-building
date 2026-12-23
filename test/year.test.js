@@ -2,14 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './polar.js';
-import { startApp } from './helpers.js';
-import { PLANS, monthlyOf, partsOf, priceOf } from '../src/plans.js';
+import { costTest as cost, startApp } from './helpers.js';
+import { monthlyOf, partsOf, priceOf } from '../src/plans.js';
 
-// Gives the cost test a result by hand. `part` is how much of the monthly price the AI takes at full use.
-const cost = (s, part) => {
-  s.app.ai.name = 'fake'; const { config } = s; const size = (k) => { const later = (PLANS[k].price * 1e6 * part) / PLANS[k].answers; return { chars: 1, facts: 1, tokens: 1, first: later, later, again5: 0, again60: 0, laterReads: true, checkReads: true }; };
-  s.db.run("INSERT INTO settings(name,value) VALUES('cost_test',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ at: 1, model: `fake/${config.ai.model}`, priceIn: config.ai.priceIn, priceOut: config.ai.priceOut, sizes: { ...Object.fromEntries(Object.keys(PLANS).filter((k) => k !== 'trial').map((k) => [k, size(k)])), small: size('starter'), middle: size('starter') }, cost: 0 }));
-};
 test('ten months for a year, and what that brings in for each month', () => {
   assert.equal(priceOf('starter', 'year'), 190); assert.equal(priceOf('pro', 'month'), 99); assert.ok(Math.abs(monthlyOf('growth', 'year') - 32.5) < 1e-9); assert.deepEqual(partsOf('growth_year'), { plan: 'growth', every: 'year' }); assert.deepEqual(partsOf('growth'), { plan: 'growth', every: 'month' });
 });
