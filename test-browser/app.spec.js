@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base } from '@playwright/test';
 import { startApp } from '../test/helpers.js';
+import { fakeS3 } from '../test/fake-s3.js';
+import { codeAt } from '../src/totp.js';
 
 // Each test gets its own copy of the app, and fails if a page shows a script error.
 const test = base.extend({
@@ -215,4 +217,76 @@ test('an owner plans a post with a photo, and replies to a question', async ({ p
   await page.goto(s.base + o.at('/facts'));
   await page.getByRole('listitem').filter({ hasText: 'for 30 birr' }).getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('Deleted.')).toBeVisible();
+});
+
+test('the owner’s safety pages fit the screen and are accessible', async ({ page, s }) => {
+  const store = await fakeS3(), boss = await s.owner('boss@example.com', { shop: null }), o = await s.owner('a-shop-with-a-rather-long-address@example.com'), id = o.account().id;
+  const look = async (p, name) => { await page.goto(s.base + p); await fits(page, p); await accessible(page, p); await shot(page, name); };
+  s.app.alerts.raise('payment_lost', 'averyveryverylongreferencewithoutanyspaces'.repeat(4));
+  await signIn(page, s, boss).catch(() => {});
+  await page.goto(s.base + '/admin');
+  await expect(page.getByText('Someone paid without an account here')).toBeVisible();
+  await look('/admin', 'admin-alert');
+  for (const [p, name] of [['/admin/alerts', 'alerts'], ['/admin/accounts', 'accounts'], [`/admin/account/${id}`, 'account-one'], ['/admin/outside', 'outside'], ['/admin/news', 'news']]) await look(p, name);
+
+  // Two-step sign-in, from the first press to signing in with it.
+  await look('/admin/two-step', 'two-step');
+  await page.getByLabel('Your password').fill(PW);
+  await page.getByRole('button', { name: 'Start' }).click();
+  const secret = (await page.locator('#key').textContent()).replace(/\s/g, ''), code = () => codeAt(secret, Math.floor(s.clock.t / 30000));
+  await fits(page, 'scan'); await accessible(page, 'scan'); await shot(page, 'two-step-scan');
+  await page.getByLabel('Code from your phone').fill(code());
+  await page.getByRole('button', { name: 'Turn it on' }).click();
+  await expect(page.getByText('Save these ten recovery codes now')).toBeVisible();
+  await fits(page, 'codes'); await accessible(page, 'codes'); await shot(page, 'two-step-codes');
+  await page.getByRole('link', { name: 'I saved them' }).click();
+  s.clock.t += 60000;
+  await page.context().clearCookies();
+  await page.goto(s.base + '/login');
+  await page.getByLabel('Email address').fill(boss.email);
+  await page.getByLabel('Password').fill(PW);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await fits(page, 'second step'); await accessible(page, 'second step'); await shot(page, 'two-step-login');
+  await page.getByLabel('Code from your authenticator app').fill(code());
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL(/\/app/);
+
+  // News for everyone.
+  await page.goto(s.base + '/admin/news');
+  await page.getByLabel('Subject').fill('A new price from May');
+  await page.getByLabel('Text', { exact: true }).fill('Hello\n\nFrom May 1, Starter costs $20.');
+  await page.getByRole('button', { name: 'Save and look at it' }).click();
+  await expect(page.getByText('From May 1, Starter costs $20.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Send me a test' }).click();
+  await fits(page, 'news one'); await accessible(page, 'news one'); await shot(page, 'news-one');
+  await page.getByLabel('Type the number of people').fill('2');
+  await page.getByRole('button', { name: 'Send it to everyone' }).click();
+  await expect(page.getByRole('heading', { name: 'Sending' })).toBeVisible();
+
+  // An outside storage.
+  await page.goto(s.base + '/admin/outside');
+  for (const [label, k] of [['Address of the storage', 'endpoint'], ['Region', 'region'], ['Name of the bucket', 'bucket'], ['Access key ID', 'keyId'], ['Secret access key', 'secretKey']]) await page.getByLabel(label, { exact: label === 'Access key ID' || label === 'Secret access key' }).fill(store.form[k]);
+  await page.getByRole('button', { name: 'Try it and save' }).click();
+  await expect(page.getByText('Save this backup key now')).toBeVisible();
+  await fits(page, 'backup key'); await accessible(page, 'backup key'); await shot(page, 'outside-key');
+  await s.app.outside.running;
+  await look('/admin/outside', 'outside-on');
+
+  // A paused account, as its owner sees it.
+  page.once('dialog', (d) => d.accept());
+  await page.goto(`${s.base}/admin/account/${id}`);
+  await page.getByLabel('Reason').fill('Your shop sells things that our terms do not allow.');
+  await page.getByRole('button', { name: 'Pause this account' }).click();
+  await expect(page.getByText('Paused on')).toBeVisible();
+  await page.context().clearCookies();
+  await signIn(page, s, o);
+  await expect(page.getByText('Your account is paused.')).toBeVisible();
+  await fits(page, 'paused'); await accessible(page, 'paused'); await shot(page, 'paused');
+  const site = await shopSite(s, o.shop());
+  await page.goto(site.url);
+  await page.getByRole('button', { name: 'Ask a question' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('How much is delivery?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toContainText(/closed/i);
+  await site.close(); await store.close();
 });
