@@ -17,6 +17,8 @@ function polar(w) {
     assert.equal(headers.authorization, 'Bearer polar_test'); assert.equal(headers['polar-version'], '2026-10');
     if (p.down) return { status: 503, body: {} };
     if (path === '/v1/products/') { const id = `prod_${body.metadata.plan}`; p.products[body.metadata.plan] = body; return { status: 201, body: { id } }; }
+    if (/^\/v1\/products\/prod_/.test(path) && method === 'GET') return Object.keys(p.products).some((k) => path.endsWith(`prod_${k}`)) ? { body: { id: path.slice(13) } } : { status: 404, body: {} };
+    if (path === '/v1/webhooks/endpoints/wh' && method === 'PATCH') { p.hook = { ...p.hook, ...body }; return { body: p.hook }; }
     if (path === '/v1/webhooks/endpoints') { p.hook = body; return { status: 201, body: { id: 'wh', secret: SECRET } }; }
     if (path === '/v1/checkouts/') { p.made.push(body); return { status: 201, body: { url: p.badUrl || `${w.url}/pay/1` } }; }
     if (path === '/v1/customer-sessions/') return { status: 201, body: { customer_portal_url: `${w.url}/portal/${body.external_customer_id}` } };
@@ -42,7 +44,7 @@ test('the admin connects Polar with one press, and only once', async (t) => {
   await boss.post('/admin/polar');
   assert.deepEqual(Object.entries(p.products).map(([k, v]) => [k, v.prices[0].price_amount, v.recurring_interval]), [['starter', 1900, 'month'], ['growth', 3900, 'month'], ['pro', 9900, 'month']]);
   assert.equal(p.hook.url, s.base + '/webhooks/polar'); assert.ok(p.hook.events.includes('customer.state_changed'));
-  const calls = s.world.of('polar').length; await boss.post('/admin/polar'); assert.equal(s.world.of('polar').length, calls, 'nothing is made twice');
+  const made = () => s.world.of('polar').filter((c) => c.method === 'POST').length, calls = made(); await boss.post('/admin/polar'); assert.equal(made(), calls, 'nothing is made twice');
   assert.ok(!JSON.stringify(s.db.all('SELECT * FROM settings')).includes(SECRET), 'the secret is stored encrypted'); assert.match((await boss.get('/admin')).html, /Plans can be bought/);
 });
 

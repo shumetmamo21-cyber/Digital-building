@@ -8,6 +8,11 @@ import { TelegramError } from './telegram.js';
 import { entitlement } from './plans.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
+export const REPLY_MAX = 1500;
+const BAD_TOKEN = 'Telegram does not accept the token of this bot any more, so it no longer answers. Get the token from @BotFather again, and connect the bot below.';
+const dead = (e) => e instanceof TelegramError && [401, 404].includes(e.code);
+// How long a reply to a customer waits before it is tried again. It gives up after about a day.
+const WAITS = [1, 5, 20, 60, 240, 480, 720].map((m) => m * MINUTE);
 
 export function bots(app) {
   const { db, config } = app;
@@ -21,15 +26,25 @@ export function bots(app) {
     return p;
   };
   // Sends one message. A person who blocked the bot is not an error, and one busy moment is waited out.
-  const say = async (b, chat, text, extra = {}) => {
+  const say = async (b, chat, text, { must = false, ...extra } = {}) => {
     for (let i = 0; ; i++) {
-      try { return await app.telegram.call(tokenOf(b), 'sendMessage', { chat_id: chat, text: text.slice(0, 4000), link_preview_options: { is_disabled: true }, ...extra }); } catch (e) {
+      try {
+        const r = await app.telegram.call(tokenOf(b), 'sendMessage', { chat_id: chat, text: text.slice(0, 4000), link_preview_options: { is_disabled: true }, ...extra });
+        if (b.problem) db.run('UPDATE bots SET problem=NULL WHERE shop_id=? AND token_enc=?', b.shop_id, b.token_enc);
+        return r;
+      } catch (e) {
+        if (dead(e)) db.run('UPDATE bots SET problem=? WHERE shop_id=? AND token_enc=?', BAD_TOKEN, b.shop_id, b.token_enc);
         if (e instanceof TelegramError && e.sure && e.temporary && i < 2) { await new Promise((r) => setTimeout(r, Math.min(10, e.retryAfter || 2) * 1000)); continue; }
         app.log('bot_send_failed', { shop: b.shop_id, error: String(e.message).slice(0, 150) });
+        if (must) throw e;
         return null;
       }
     }
   };
+  // One connection of the same bot at a time, so two shops can't both get it.
+  const turns = new Map();
+  const oneByOne = (key, fn) => { const p = (turns.get(key) || Promise.resolve()).catch(() => {}).then(fn); turns.set(key, p); p.catch(() => {}).finally(() => { if (turns.get(key) === p) turns.delete(key); }); return p; };
+  const moves = new Map();
   const get = (shopId) => db.get('SELECT * FROM bots WHERE shop_id=?', shopId);
   const urlOf = (shop) => `${config.baseUrl}/tg/${shop.key}`;
 
@@ -38,12 +53,13 @@ export function bots(app) {
     link: (b, owner = false) => `https://t.me/${b.username}${owner ? `?start=owner_${b.link_code}` : ''}`,
     idle: () => Promise.all([...working]),
 
-    async connect(shop, token) {
+    connect: (shop, token) => oneByOne(token.split(':')[0], () => self.join(shop, token)),
+    async join(shop, token) {
       const me = await app.telegram.me(token), other = db.get('SELECT shop_id FROM bots WHERE bot_id=?', String(me.id));
       if (!me.username) throw new TelegramError('Telegram did not say what this bot is called. Please try again.');
       if (other && other.shop_id !== shop.id) throw new TelegramError('This bot already answers for another shop. Make a new bot for this one.');
       const secret = randomToken(24), old = get(shop.id), url = urlOf(shop);
-      await app.telegram.listen(token, url, secret);
+      await app.telegram.listen(token, url, secret, old?.bot_id !== String(me.id));
       if (old && old.bot_id !== String(me.id)) await app.telegram.stopListening(tokenOf(old)).catch(() => {});
       const keep = old?.bot_id === String(me.id);
       db.tx(() => {
@@ -68,11 +84,26 @@ export function bots(app) {
       if (!b || !safeEqual(sha256(String(secret || '')), b.secret_hash)) throw new HttpError(403, 'Not allowed');
       let u;
       try { u = JSON.parse(body.toString('utf8')); } catch { throw new HttpError(400, 'Invalid message'); }
-      if (!Number.isInteger(u?.update_id) || app.closing) return;
-      if (!db.run('INSERT OR IGNORE INTO bot_seen(shop_id,update_id,at) VALUES(?,?,?)', shop.id, u.update_id, app.now()).changes) return;
-      const m = u.message, q = u.callback_query, who = m?.chat?.id ?? q?.message?.chat?.id;
-      if (who === undefined || (m && m.chat.type !== 'private')) return;
-      inOrder(`${shop.id}:${who}`, () => (q ? self.pressed(shop.id, q) : self.message(shop.id, m)));
+      if (!Number.isInteger(u?.update_id)) return;
+      // Telegram brings it again in a moment, when the app is back.
+      if (app.closing) throw new HttpError(503, 'Starting again');
+      const m = u.message, q = u.callback_query;
+      if ((m?.chat?.id ?? q?.message?.chat?.id) === undefined || (m && m.chat.type !== 'private')) return;
+      // It is written down first, and wiped once it is answered. So a restart in between loses nothing.
+      if (db.run('INSERT OR IGNORE INTO bot_seen(shop_id,update_id,at,body) VALUES(?,?,?,?)', shop.id, u.update_id, app.now(), JSON.stringify(m ? { message: m } : { callback_query: q })).changes) self.handle(shop.id, u.update_id, u);
+    },
+    handle(shopId, updateId, { message: m, callback_query: q }) {
+      inOrder(`${shopId}:${m?.chat.id ?? q.message.chat.id}`, async () => {
+        if (app.closing) return;
+        let done = false;
+        // A message that breaks something is wiped too, so it is not tried for ever. One that was cut off by a stop is kept.
+        try { await (q ? self.pressed(shopId, q) : self.message(shopId, m)); done = true; } finally { if (!app.closed && (done || !app.closing)) db.run('UPDATE bot_seen SET body=NULL WHERE shop_id=? AND update_id=?', shopId, updateId); }
+      });
+    },
+    // Picks up what was waiting when the app stopped.
+    resume() {
+      for (const x of db.all('SELECT * FROM bot_seen WHERE body IS NOT NULL AND at>? ORDER BY at, update_id', app.now() - 12 * HOUR)) self.handle(x.shop_id, x.update_id, JSON.parse(x.body));
+      self.send();
     },
 
     async message(shopId, m) {
@@ -117,7 +148,8 @@ export function bots(app) {
       if (!n) { await say(b, chat, 'I can only pass on a reply to one of my question messages.'); return; }
       if (!text) { await say(b, chat, 'Please reply with text. I can\'t pass on pictures or voice messages yet.'); return; }
       if (n.status !== 'open') { await say(b, chat, 'That question was already answered or removed.'); return; }
-      const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), full = (typeof m.text === 'string' ? m.text : text).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 1500);
+      const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), full = (typeof m.text === 'string' ? m.text : text).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
+      if (full.length > REPLY_MAX) { await say(b, chat, `That answer is ${full.length - REPLY_MAX} characters too long, so it was not sent. Please reply again with a shorter one. The most is 1,500.`); return; }
       const { held } = replyToQuestion(app, shop, account, n, full, { topic: '', learn: false });
       await say(b, chat, `Sent.${held ? ' Some emails did not go out, because today\'s limit is reached.' : ''}${n.reason === 'wrong' ? ' If the chat gave a wrong answer, please fix the fact too.' : ' Should I remember this answer for next time?'}`, n.reason === 'wrong' ? {} : { reply_markup: { inline_keyboard: [[{ text: 'Yes, save it as a fact', callback_data: `learn:${n.id}` }, { text: 'No', callback_data: 'no' }]] } });
     },
@@ -154,19 +186,53 @@ export function bots(app) {
         if (sent && db.get('SELECT 1 FROM questions WHERE id=?', questionId) && get(shopId)) db.run('INSERT OR REPLACE INTO bot_notes(shop_id,message_id,question_id) VALUES(?,?,?)', shopId, sent.message_id, questionId);
       });
     },
-    toCustomer(shopId, chat, text, lang) {
-      const b = get(shopId);
-      if (b) inOrder(`${shopId}:${chat}`, () => say(b, chat, `${STRINGS[LANGS.includes(lang) ? lang : "en"].reply}:\n${text}`));
+    toCustomer(shopId, chat, text, lang, question = '') {
+      db.run('INSERT INTO bot_out(shop_id,chat,text,question,next_at,created_at) VALUES(?,?,?,?,?,?)', shopId, chat, `${STRINGS[LANGS.includes(lang) ? lang : 'en'].reply}:\n${text}`, question, app.now(), app.now());
+      setImmediate(() => { if (!app.closing) self.send(); });
+    },
+    // Sends the waiting replies. Each one is tried for about a day, and the owner hears about one that can't be delivered.
+    send() {
+      if (self.sending) { self.more = true; return self.sending; }
+      self.sending = (async () => {
+        do {
+          self.more = false;
+          for (const x of db.all('SELECT o.*, s.name shop_name, a.email FROM bot_out o JOIN shops s ON s.id=o.shop_id JOIN accounts a ON a.id=s.account_id WHERE o.next_at<=? ORDER BY o.id LIMIT 100', app.now())) {
+            if (app.closing) return;
+            const b = get(x.shop_id);
+            let why = 'The bot is no longer connected.';
+            if (b) try { await say(b, x.chat, x.text, { must: true }); why = ''; } catch (e) {
+              const wait = WAITS[x.attempts];
+              // A blocked bot stays blocked. Anything else may work later.
+              if (wait && e.code !== 403 && e.code !== 400) { if (!app.closed) db.run('UPDATE bot_out SET attempts=attempts+1, next_at=? WHERE id=?', app.now() + wait, x.id); continue; }
+              why = e.code === 403 ? 'This person has blocked your bot, or deleted their Telegram.' : e.message;
+            }
+            if (app.closed) return;
+            db.run('DELETE FROM bot_out WHERE id=?', x.id);
+            if (why) app.mail({ to: x.email, subject: `${x.shop_name}: a reply did not arrive`, body: `Your reply to a customer in Telegram could not be delivered. ${why}\n\nThey asked:\n${x.question.slice(0, 300)}\n\nYour reply:\n${x.text.split('\n').slice(1).join('\n')}` });
+          }
+        } while (self.more);
+      })().catch((e) => { if (!app.closed) app.log('bot_failed', { error: String(e.message || e).slice(0, 200) }); }).finally(() => { self.sending = null; });
+      working.add(self.sending);
+      const p = self.sending;
+      p.finally(() => working.delete(p));
+      return p;
     },
     // After the app moves to a new web address, each bot is pointed at it again.
     async check() {
       if (!config.baseUrl.startsWith('https://')) return;
       for (const x of db.all('SELECT b.*, s.key FROM bots b JOIN shops s ON s.id=b.shop_id WHERE b.hook_url NOT LIKE ? AND b.problem IS NULL LIMIT 50', `${config.baseUrl.replace(/[%_]/g, '')}/%`)) {
+        // A new address can take a while before Telegram finds it, so this is tried again, with longer and longer pauses.
+        const m = moves.get(x.shop_id) || { n: 0, at: 0 };
+        if (app.now() < m.at) continue;
         const secret = randomToken(24), url = `${config.baseUrl}/tg/${x.key}`;
         try {
-          await app.telegram.listen(tokenOf(x), url, secret);
+          await app.telegram.listen(tokenOf(x), url, secret, false);
           db.run('UPDATE bots SET hook_url=?, secret_hash=? WHERE shop_id=?', url, sha256(secret), x.shop_id);
-        } catch (e) { if (e instanceof TelegramError && !e.temporary) db.run('UPDATE bots SET problem=? WHERE shop_id=?', e.message, x.shop_id); }
+          moves.delete(x.shop_id);
+        } catch (e) {
+          if (dead(e)) db.run('UPDATE bots SET problem=? WHERE shop_id=?', BAD_TOKEN, x.shop_id);
+          else { moves.set(x.shop_id, { n: m.n + 1, at: app.now() + Math.min(6 * HOUR, MINUTE * 2 ** m.n) }); app.log('bot_move_failed', { shop: x.shop_id, error: e.message }); }
+        }
       }
     },
   };

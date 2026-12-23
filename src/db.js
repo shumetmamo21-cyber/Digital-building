@@ -84,8 +84,17 @@ ALTER TABLE posts ADD COLUMN repeats TEXT;
 ALTER TABLE posts ADD COLUMN next_id INTEGER;
 -- The fact that an idea for a post came from.
 ALTER TABLE posts ADD COLUMN fact_id INTEGER;
+`, `
+-- The weekday and time of a weekly post on the shop's own clock, such as "1 10:00" for Monday at ten.
+ALTER TABLE posts ADD COLUMN repeat_at TEXT;
+-- A Telegram message stays here until it is answered, so a restart loses nothing.
+ALTER TABLE bot_seen ADD COLUMN body TEXT;
+-- The shop's replies on their way to customers in Telegram.
+CREATE TABLE bot_out(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, chat TEXT NOT NULL, text TEXT NOT NULL, question TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
 `];
 
+export const VERSION = MIGRATIONS.length;
 export function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);

@@ -142,7 +142,7 @@ export function replyToQuestion(app, shop, account, question, text, { topic, lea
     for (const c of db.all('SELECT c.* FROM askers a JOIN chats c ON c.id=a.chat_id WHERE a.question_id=?', question.id)) {
       db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES(?,'owner',?,'reply',?)", c.id, text, now);
       db.run('UPDATE chats SET last_at=? WHERE id=?', now, c.id);
-      if (c.tg_chat) { app.bots.toCustomer(shop.id, c.tg_chat, text, c.language); sent++; }
+      if (c.tg_chat) { app.bots.toCustomer(shop.id, c.tg_chat, text, c.language, question.body); sent++; }
       else if (c.contact && !app.limiter.ok(`reply-mail:${account.id}`, trial ? REPLY_MAILS.trial : REPLY_MAILS.paid, 86400000)) held++;
       else if (c.contact) {
         sent++;

@@ -109,7 +109,8 @@ export function serve({ config, router, before, errorPage, log }) {
     res.writeHead(out.status, headers);
     res.end(req.method === 'HEAD' ? undefined : body);
   });
-  server.requestTimeout = 60000;
+  // Long enough for a photo or a backup over a slow connection.
+  server.requestTimeout = 900000;
   server.headersTimeout = 15000;
   server.keepAliveTimeout = 65000;
   return server;

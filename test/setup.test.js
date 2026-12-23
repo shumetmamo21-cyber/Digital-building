@@ -31,18 +31,18 @@ test('guessing the setup code is slowed down', async (t) => {
   const s = await fresh(t), b = s.browser(), codes = []; for (let i = 0; i < 12; i++) codes.push((await b.raw('/setup', { code: `guess ${i}`, email: 'me@example.com', password: PW })).status); assert.deepEqual(codes.slice(9), [422, 429, 429]);
 });
 test('with no code of its own, the app makes one and writes it to the log', async (t) => {
-  const s = await fresh(t, { code: 'abc' }), b = s.browser(); assert.match((await b.get('/setup')).html, /fewer than 6 characters/); assert.equal((await b.raw('/setup', { code: 'abc', email: 'me@example.com', password: PW })).status, 422); const { code } = s.logs.find((l) => l.what === 'setup_code'); assert.equal((await b.raw('/setup', { code, email: 'me@example.com', password: PW })).status, 303);
+  const s = await fresh(t, { code: 'abc' }), b = s.browser(); assert.match((await b.get('/setup')).html, /fewer than 8 characters/); assert.equal((await b.raw('/setup', { code: 'abc', email: 'me@example.com', password: PW })).status, 422); const { code } = s.logs.find((l) => l.what === 'setup_code'); assert.equal((await b.raw('/setup', { code, email: 'me@example.com', password: PW })).status, 303);
 });
 test('without a safe place for the data, setup waits', async (t) => {
   const s = await fresh(t, { risk: true }), b = s.browser(); assert.match((await b.get('/setup')).html, /Attach volume/); await b.raw('/setup', { code: 'my-own-code', email: 'me@example.com', password: PW }); assert.equal(s.db.get('SELECT count(*) n FROM accounts WHERE is_system=0').n, 0);
 });
 test('every step of the setup works, is kept, and survives a restart', async (t) => {
-  const { s, b, h } = await claimed(t); const sent = []; let polarOk = true, addressOk = false;
+  const { s, b, h } = await claimed(t); const sent = []; let polarOk = true, addressOk = false, seenHost = 'inside.example';
   world(s, {
     'api.anthropic.com': (body, o) => { const k = new Headers(o.headers), key = k.get('x-api-key') || k.get('authorization') || ''; return key.includes('sk-ant-good') ? { body: { id: 'm', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: goodAi(body) }], usage: { input_tokens: 1, output_tokens: 1 } } } : { status: 401, body: { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } } }; },
     '/emails': (body, o) => { if (o.headers.authorization !== 'Bearer re_goodkey') return { status: 401, body: { message: 'API key is invalid' } }; if (!body.from.includes('@me.example')) return { status: 403, body: { message: 'The domain is not verified' } }; sent.push(body); return { body: { id: '1' } }; },
     'api.polar.sh/v1/products': (body) => (polarOk ? { status: 201, body: { id: `p_${body.metadata.plan}` } } : { status: 401, body: {} }), 'api.polar.sh/v1/webhooks': () => ({ status: 201, body: { secret: 'whsec_dGVzdA==' } }),
-    'me.example/healthz': () => ({ body: 'ok', headers: addressOk ? { 'x-app-mark': s.app.mark } : {} }),
+    'me.example/healthz': () => ({ body: 'ok', headers: addressOk ? { 'x-app-mark': s.app.mark, 'x-app-host': seenHost } : {} }),
   });
   const post = async (p, f) => { const r = await b.post(p, f); return r.status === 303 ? (await b.get(r.headers.get('location'))).html : r.html; };
   assert.match(await h(), /Set up your app/); assert.equal((await b.post('/admin/open', { open: 'yes' })).status, 422);
@@ -57,7 +57,7 @@ test('every step of the setup works, is kept, and survives a restart', async (t)
   const page = await h(); for (const x of ['sk-ant-good', 're_goodkey', 'polar_oat_x_1']) { assert.ok(!page.includes(x), 'keys are never shown again'); assert.ok(!JSON.stringify(s.db.all('SELECT * FROM settings')).includes(x), 'and never stored in plain text'); }
   // The same data folder, started again with no settings at all.
   const again = loadConfig({ DATA_DIR: s.dir }); again.secret = ''; const app2 = createApp(again, { db: s.db, log: () => {} }); assert.equal(app2.ai.name, 'anthropic'); assert.equal(again.appName, 'Askly'); assert.equal(again.signupsOpen, true); assert.deepEqual(again.adminEmails, ['me@example.com']); assert.equal(again.email.from, 'Askly <hi@me.example>'); assert.equal(fs.statSync(path.join(s.dir, 'secret.key')).mode & 0o777, 0o600);
-  addressOk = true; assert.equal((await b.post('/admin/address', { address: 'https://me.example/' })).headers.get('location'), 'https://me.example/login'); assert.equal(s.config.baseUrl, 'https://me.example');
+  addressOk = true; assert.match((await b.post('/admin/address', { address: 'me.example' })).html, /changes the address on the way/); seenHost = 'me.example'; assert.match((await b.post('/admin/address', { address: 'https://me.example/' })).html, /href="https:\/\/me\.example\/login"/); assert.equal(s.config.baseUrl, 'https://me.example');
 });
 test('another AI service can be connected', async (t) => {
   const { s, b } = await claimed(t); world(s, { 'ai.example/v1/chat/completions': (body) => ({ body: { choices: [{ finish_reason: 'stop', message: { content: goodAi(body) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } } }) });
@@ -65,7 +65,7 @@ test('another AI service can be connected', async (t) => {
 });
 test('the owner can give a shop a free plan, and end it', async (t) => {
   const s = await startApp(); t.after(s.stop); const boss = await s.owner('boss@example.com', { shop: null }), o = await s.owner(), id = o.account().id; s.clock.t += 20 * 86400000; assert.match((await o.get(o.at(''))).html, /free trial has ended/);
-  await boss.post(`/admin/free/${id}`); assert.ok(!/has ended/.test((await o.get(o.at(''))).html)); assert.equal((await s.widget(o.shop(), 'ask', { question: 'How much is delivery?' })).data.status, 'answered'); await boss.post(`/admin/free/${id}`); assert.match((await o.get(o.at(''))).html, /has ended/);
+  await boss.post(`/admin/free/${id}`, { give: 'yes' }); await boss.post(`/admin/free/${id}`, { give: 'yes' }); assert.ok(!/has ended/.test((await o.get(o.at(''))).html)); assert.equal((await s.widget(o.shop(), 'ask', { question: 'How much is delivery?' })).data.status, 'answered'); await boss.post(`/admin/free/${id}`); assert.match((await o.get(o.at(''))).html, /has ended/);
 });
 test('on Railway, each visitor is counted by the address that Railway writes', async (t) => {
   const s = await startApp({ env: { CLIENT_IP_HEADER: 'X-Real-IP' } }); t.after(s.stop); const shop = (await s.owner()).shop(), ask = (ip) => fetch(`${s.base}/w/v1/${shop.key}/ask`, { method: 'POST', headers: { origin: 'https://weyra.example', 'content-type': 'application/json', 'x-real-ip': ip }, body: '{"question":"How much is delivery?"}' }).then((r) => r.status);

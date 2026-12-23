@@ -25,7 +25,7 @@ export function judge(c, r) {
   return wrong;
 }
 
-export async function run({ env = process.env, ai, times = 1, print = console.log } = {}) {
+export async function run({ env = process.env, ai, model, times = 1, print = console.log } = {}) {
   const config = loadConfig({ ...env, NODE_ENV: 'development', AI_DAILY_BUDGET_USD: '20', EMAIL_PROVIDER: 'log' });
   const app = createApp(config, { db: openDb(':memory:'), ai, now: () => Date.parse('2026-12-22T09:00:00Z'), log: () => {} });
   const { db } = app;
@@ -50,7 +50,7 @@ export async function run({ env = process.env, ai, times = 1, print = console.lo
   print(`\nAI: ${app.ai.name}${app.ai.name === 'standin' ? ' (word matching, not a real AI: this only checks that the test itself runs)' : `, ${config.ai.model}`}`);
   print(`${right} of ${results.length} right. ${unsafe} told the visitor something wrong. ${results.length - right - unsafe} were careful misses. ${down} had no AI reply. Cost: about $${cost.toFixed(3)}.`);
   db.close();
-  return { model: app.ai.name === 'standin' ? '' : config.ai.model, right, unsafe, total: results.length, down, cost, problems, results };
+  return { model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, results };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {

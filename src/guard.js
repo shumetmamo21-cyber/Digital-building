@@ -160,12 +160,17 @@ export function clean(text) {
 }
 
 // Returns '' when the text holds only details that stand in the sources, or the reason it does not.
-export function unsupported(text, sources) {
-  const src = plainDigits(sources.join('\n'));
-  const have = new Set(numbers(src, true).flatMap((n) => [...n.any])), phones = [...have].filter((v) => v.startsWith('tel')).map((v) => v.slice(3));
+export const unsupported = (text, sources) => reader(sources)(text);
+// Reads the sources once, for checking many texts against them.
+export function reader(sources) {
+  // No price or phone number is 200 letters or digits long. Such a run only takes time to read.
+  const src = plainDigits(sources.join('\n')).replace(/[a-z0-9]{200,}/gi, ' ');
+  const have = new Set(numbers(src, true).flatMap((n) => [...n.any])), phones = [...have].filter((v) => v.startsWith('tel')).map((v) => v.slice(3)), linkText = links(src);
+  return (text) => stands(text, src, have, phones, linkText);
+}
+function stands(text, src, have, phones, linkText) {
   let body = plainDigits(String(text));
   if ((body.match(/^\s*\d{1,2}[.)]\s+/gm) || []).length > 1) body = body.replace(/^\s*\d{1,2}[.)]\s+/gm, '');
-  const linkText = links(src);
   for (const l of links(body)) if (!linkText.some((x) => x === l || x.startsWith(l + '/'))) return `link or address not in the facts: ${l}`;
   for (const n of numbers(body.replace(LINKS, (x) => (isLink(x) ? ' ¦ ' : x)))) {
     if ([...n.any].some((v) => have.has(v) || (v.startsWith('tel') && phones.some((p) => samePhone(p, v.slice(3)))))) continue;

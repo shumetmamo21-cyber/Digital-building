@@ -8,15 +8,21 @@ const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
 const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.test(v));
 
 // The app makes its own secret on the first start, and keeps it beside the database.
-export function ownSecret(dataDir) {
+export function ownSecret(dataDir, isNew = true) {
   const file = path.join(dataDir, 'secret.key');
   fs.mkdirSync(dataDir, { recursive: true });
-  try { fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
-  return fs.readFileSync(file, 'utf8').trim();
+  const read = () => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (e) { if (e.code !== 'ENOENT') throw e; return ''; } };
+  // It is written whole under another name first, so a full disk or a sudden stop never leaves half a secret.
+  if (!read() && isNew) { fs.writeFileSync(`${file}.new`, crypto.randomBytes(32).toString('hex'), { mode: 0o600, flush: true }); fs.renameSync(`${file}.new`, file); }
+  const secret = read();
+  if (secret.length < 32) throw new Error(`The file secret.key in ${dataDir} is missing or damaged. Put the old one back, or restore a backup.`);
+  return secret;
 }
 
 export function loadConfig(env = process.env) {
-  const production = env.NODE_ENV === 'production', railway = !!env.RAILWAY_ENVIRONMENT_ID;
+  const production = env.NODE_ENV === 'production', railway = !!env.RAILWAY_ENVIRONMENT_ID, volume = railway && env.RAILWAY_VOLUME_MOUNT_PATH ? path.resolve(env.RAILWAY_VOLUME_MOUNT_PATH) : '';
+  // On Railway, only files inside the volume are kept. So the data goes there, wherever the volume was attached.
+  const asked = path.resolve(env.DATA_DIR || './data'), dataDir = volume && asked !== volume && !asked.startsWith(volume.replace(/\/*$/, '/')) ? volume : asked;
   const c = {
     production,
     appName: env.APP_NAME || 'Melsi',
@@ -28,11 +34,10 @@ export function loadConfig(env = process.env) {
     supportEmail: env.SUPPORT_EMAIL || '',
     baseUrl: (env.BASE_URL || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : production ? '' : `http://localhost:${env.PORT || 3000}`)).replace(/\/+$/, ''),
     port: num(env.PORT, 3000),
-    dataDir: path.resolve(env.DATA_DIR || env.RAILWAY_VOLUME_MOUNT_PATH || './data'),
-    // On Railway, files outside a volume are lost at every update.
-    storageAtRisk: railway && !env.RAILWAY_VOLUME_MOUNT_PATH,
+    dataDir: dataDir,
+    storageAtRisk: railway && !volume,
     secret: env.APP_SECRET || '',
-    setupCode: env.SETUP_CODE || '',
+    setupCode: (env.SETUP_CODE || '').trim(),
     setupWanted: production,
     adminEmails: list(env.ADMIN_EMAILS).map((s) => s.toLowerCase()),
     trustProxyHops: num(env.TRUST_PROXY_HOPS, 0),

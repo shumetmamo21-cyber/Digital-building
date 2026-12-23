@@ -4,7 +4,7 @@ import path from 'node:path';
 import { decrypt, randomToken } from './crypto.js';
 import { TelegramError } from './telegram.js';
 import { take, giveBack } from './usage.js';
-import { localParts, localToUtc } from './time.js';
+import { nextWeekly, slotOf } from './time.js';
 import { entitlement } from './plans.js';
 
 export const TEXT_MAX = 4096, CAPTION_MAX = 1024;
@@ -39,12 +39,13 @@ export function planner(app) {
   const again = (postId) => {
     const p = db.get("SELECT p.*, s.timezone, s.account_id FROM posts p JOIN shops s ON s.id=p.shop_id WHERE p.id=? AND p.repeats='week' AND p.next_id IS NULL", postId);
     if (!p || !entitlement(db.get('SELECT * FROM accounts WHERE id=?', p.account_id), app.now()).active) return;
-    const at = localParts(p.due_at, p.timezone), day = (n) => new Date(Date.parse(at.date + 'T00:00:00Z') + n * 7 * 86400000).toISOString().slice(0, 10);
-    let due, n = 0;
-    do { n++; due = localToUtc(day(n), at.time, p.timezone) ?? p.due_at + n * 7 * 86400000; } while (due <= app.now() && n < 60);
+    // The weekday and time the owner chose, even when this round went out later than planned.
+    const slot = p.repeat_at || slotOf(p.due_at, p.timezone);
+    let due = nextWeekly(slot, p.due_at, p.timezone);
+    for (let n = 0; due && due <= app.now() && n < 60; n++) due = nextWeekly(slot, due, p.timezone);
     const places = db.all('SELECT t.channel_id id FROM targets t JOIN channels c ON c.id=t.channel_id WHERE t.post_id=? AND c.removed_at IS NULL', postId);
-    if (!places.length || due <= app.now()) return;
-    const id = Number(db.run("INSERT INTO posts(shop_id,body,photo,status,due_at,repeats,created_at,updated_at) VALUES(?,?,?,'planned',?,'week',?,?)", p.shop_id, p.body, p.photo, due, app.now(), app.now()).lastInsertRowid);
+    if (!places.length || !due || due <= app.now()) return;
+    const id = Number(db.run("INSERT INTO posts(shop_id,body,photo,status,due_at,repeats,repeat_at,created_at,updated_at) VALUES(?,?,?,'planned',?,'week',?,?,?)", p.shop_id, p.body, p.photo, due, slot, app.now(), app.now()).lastInsertRowid);
     for (const c of places) db.run('INSERT INTO targets(post_id,channel_id,next_at) VALUES(?,?,?)', id, c.id, due);
     db.run('UPDATE posts SET next_id=? WHERE id=?', id, postId);
   };
@@ -110,9 +111,9 @@ export function planner(app) {
         if (id && !old) return null;
         if (old && !['draft', 'planned'].includes(old.status)) return null;
         if (old && db.get("SELECT 1 FROM targets WHERE post_id=? AND (status!='waiting' OR attempts>0)", old.id)) return null;
-        const status = due === undefined ? 'draft' : 'planned';
-        if (old) db.run('UPDATE posts SET body=?, photo=?, status=?, due_at=?, repeats=?, updated_at=? WHERE id=?', text, photo, status, due ?? idea, repeats, now, old.id);
-        else id = Number(db.run('INSERT INTO posts(shop_id,body,photo,status,due_at,repeats,fact_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', shop.id, text, photo, status, due ?? idea, repeats, factId, now, now).lastInsertRowid);
+        const status = due === undefined ? 'draft' : 'planned', when = due ?? idea, slot = repeats && when ? slotOf(when, shop.timezone) : null;
+        if (old) db.run('UPDATE posts SET body=?, photo=?, status=?, due_at=?, repeats=?, repeat_at=?, updated_at=? WHERE id=?', text, photo, status, when, repeats, slot, now, old.id);
+        else id = Number(db.run('INSERT INTO posts(shop_id,body,photo,status,due_at,repeats,repeat_at,fact_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', shop.id, text, photo, status, when, repeats, slot, factId, now, now).lastInsertRowid);
         db.run('DELETE FROM targets WHERE post_id=?', id);
         for (const c of channels) db.run('INSERT INTO targets(post_id,channel_id,next_at) SELECT ?, id, ? FROM channels WHERE id=? AND shop_id=? AND removed_at IS NULL', id, due ?? null, c, shop.id);
         if (old?.photo && old.photo !== photo) self.dropPhoto(shop.id, old.photo);
@@ -145,7 +146,7 @@ export function planner(app) {
       for (let i = 0; i < 200 && !app.closing; i++) {
         const now = app.now();
         const t = db.tx(() => {
-          const x = db.get(`SELECT t.*, p.shop_id, p.body, p.photo, p.due_at, c.kind, c.title, c.chat_id, c.token_enc, s.name shop_name, s.account_id
+          const x = db.get(`SELECT t.*, p.shop_id, p.body, p.photo, p.due_at, p.repeats, c.kind, c.title, c.chat_id, c.token_enc, s.name shop_name, s.account_id
             FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id
             WHERE t.status='waiting' AND p.status='planned' AND t.next_at<=? ORDER BY t.next_at, t.id LIMIT 1`, now);
           if (x) db.run("UPDATE targets SET status='sending', attempts=attempts+1 WHERE id=?", x.id);
@@ -165,7 +166,7 @@ export function planner(app) {
         if (['failed', 'unsure', 'missed'].includes(status)) tell(account.email, t, status, error);
       };
       if (now - t.due_at > LATE) return end('missed', 'The app was not running at the planned time, so this post was held back. Post it now if it still makes sense.');
-      if (!take(db, account, 'posts', now)) return end('failed', "Your plan has no posts left this month, or it has ended. See Plan and payments.");
+      if (!take(db, account, 'posts', now)) return end('failed', entitlement(account, now).active ? 'Your plan has no posts left this month. See Plan and payments.' : `Your plan has ended. See Plan and payments.${t.repeats ? ' The weekly repeat has stopped too. It goes on when you press Try again after picking a plan.' : ''}`);
       if (t.kind === 'reminder') {
         const net = NETWORKS[t.chat_id]?.name || t.title;
         app.mail({ to: account.email, subject: `Time to post on ${net}: ${t.shop_name}`, body: `This is the post you planned for ${net}. ${config.appName} can't post there for you yet, so please post it by hand.\n\n${t.body}\n\n${t.photo ? `The photo and the text are here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n` : `Copy it from here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n`}`, targetId: t.id });

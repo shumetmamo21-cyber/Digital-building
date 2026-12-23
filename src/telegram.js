@@ -1,7 +1,7 @@
 // Posts to a Telegram channel through the shop's own bot.
 export class TelegramError extends Error {
   // sure=false means Telegram gave no clear answer, so the post may or may not have gone out.
-  constructor(message, { retryAfter = 0, temporary = false, sure = true } = {}) { super(message); Object.assign(this, { retryAfter, temporary, sure }); }
+  constructor(message, { retryAfter = 0, temporary = false, sure = true, code = 0 } = {}) { super(message); Object.assign(this, { retryAfter, temporary, sure, code }); }
 }
 const PLAIN = [
   [/unauthorized|not found/i, 'Telegram does not accept this bot token any more. Connect the channel again with a new token.', (code) => code === 401 || code === 404],
@@ -36,12 +36,12 @@ export function telegram(app) {
     if (code === 429) throw new TelegramError('Telegram asked us to slow down.', { retryAfter: Number(data.parameters?.retry_after) || 30, temporary: true });
     // After a fault, Telegram may still have posted it. It is never sent again by itself.
     if (code >= 500 || !data?.description) throw new TelegramError('Telegram had a fault.', { temporary: true, sure: false });
-    throw new TelegramError(plainReason(code, data.description));
+    throw new TelegramError(plainReason(code, data.description), { code });
   };
   return {
     call,
     // Points a bot at this app, so that messages to the bot arrive here.
-    async listen(token, url, secret) { await call(token, 'setWebhook', { url, secret_token: secret, allowed_updates: ['message', 'callback_query'], max_connections: 20, drop_pending_updates: true }); },
+    async listen(token, url, secret, fresh = true) { await call(token, 'setWebhook', { url, secret_token: secret, allowed_updates: ['message', 'callback_query'], max_connections: 20, drop_pending_updates: fresh }); },
     stopListening: (token) => call(token, 'deleteWebhook', {}),
     me: (token) => call(token, 'getMe', {}),
     // Checks the token, the channel and the bot's right to post, without posting anything.

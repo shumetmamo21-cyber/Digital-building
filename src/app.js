@@ -21,6 +21,7 @@ import { adminRoutes } from './pages/admin.js';
 import { sitePage } from './pages/layout.js';
 import { seedDemo } from './demo.js';
 import { setup } from './setup.js';
+import { forgetKey } from './restore.js';
 import { bots } from './bot.js';
 import { ownSecret } from './config.js';
 import { safeEqual } from './crypto.js';
@@ -29,7 +30,8 @@ const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.db')), ai, now = Date.now, fetch: fetchFn = fetch, log } = {}) {
-  config.secret ||= ownSecret(config.dataDir);
+  config.secret ||= ownSecret(config.dataDir, !db.get("SELECT 1 FROM settings WHERE name='setup'") && !db.get('SELECT 1 FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL'));
+  forgetKey(db);
   const app = { config, db, now, fetch: fetchFn, closed: false, closing: false };
   app.log = log || ((what, data) => console.log(JSON.stringify({ time: new Date().toISOString(), what, ...data })));
   app.limiter = new Limiter(now);
@@ -63,7 +65,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.assetVersion = crypto.createHash('sha256').update(files.get('/app.css').body).update(files.get('/app.js').body).digest('hex').slice(0, 10);
 
   const router = (app.router = new Router());
-  router.get('/healthz', () => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-app-mark': app.mark }, body: 'ok' }; });
+  router.get('/healthz', (ctx) => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-app-mark': app.mark, 'x-app-host': /^[a-z0-9.:-]{1,200}$/i.test(ctx.req.headers.host || '') ? ctx.req.headers.host : 'none' }, body: 'ok' }; });
   router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
   // Lets people keep the app on their phone's home screen.
   router.get('/app.webmanifest', () => ({ status: 200, headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=3600' }, body: JSON.stringify({ name: config.appName, short_name: config.appName.slice(0, 12), start_url: '/app', scope: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#0a5cff', icons: [192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) }) }));
@@ -93,13 +95,16 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       return req.headers['if-none-match'] === etag ? { status: 304, headers, body: '' } : { status: 200, headers, body: f.body };
     }
     if (open(p)) return null;
-    if (!config.baseUrl) {
-      const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
-      if (!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(host)) throw new HttpError(503, 'This app has no web address yet.');
-      config.baseUrl = `https://${host}`;
+    // With no address set, each visitor is answered at the one they typed. It is only kept once the owner's setup code was right,
+    // so a stranger can't choose where the owner is sent.
+    ctx.base = config.baseUrl;
+    if (!ctx.base) {
+      const host = String(req.headers.host || '').toLowerCase();
+      if (!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(host) || !app.setup.needed()) throw new HttpError(503, 'This app has no web address yet. Set BASE_URL in the settings of your server.');
+      ctx.base = `https://${host}`;
     }
     // One address for everyone, so the sign-in cookie and the checks below always match.
-    if (config.production && method === 'GET' && req.headers.host !== new URL(config.baseUrl).host) return redirect(config.baseUrl + p + ctx.url.search);
+    if (config.production && method === 'GET' && config.baseUrl && req.headers.host !== new URL(config.baseUrl).host) return redirect(config.baseUrl + p + ctx.url.search);
     ctx.sessionToken = cookies(req)[app.auth.cookieName] || '';
     ctx.account = app.auth.read(ctx.sessionToken);
     ctx.csrf = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
@@ -112,7 +117,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     // A form has to come from our own pages. Other websites can't send one for a signed-in owner.
     if (method === 'POST') {
       const from = req.headers.origin, site = req.headers['sec-fetch-site'];
-      if (from ? from !== new URL(config.baseUrl).origin : site !== 'same-origin') throw new HttpError(403, 'This form was not sent from our own page.');
+      if (from ? from !== new URL(ctx.base).origin : site !== 'same-origin') throw new HttpError(403, 'This form was not sent from our own page.');
     }
     ctx.form = async () => {
       if (!/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'That form could not be read.');
@@ -122,7 +127,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       return f;
     };
     // Until the owner has set the app up, every page leads to the setup page.
-    if (method === 'GET' && p !== '/setup' && !p.startsWith('/c/') && app.setup.needed()) return redirect('/setup');
+    if (method === 'GET' && p !== '/setup' && !p.startsWith('/c/') && app.setup.first()) return redirect('/setup');
     return null;
   };
   class SignIn extends HttpError { constructor() { super(303, 'Sign in'); } }

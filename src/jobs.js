@@ -46,7 +46,7 @@ export function jobs(app) {
     },
     trialMail() {
       const now = app.now();
-      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at BETWEEN ? AND ?", now, now + 3 * DAY)) {
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND plan_status='none' AND trial_ends_at BETWEEN ? AND ?", now, now + 3 * DAY)) {
         if (db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
         db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
         app.mail({ to: a.email, subject: 'Your free trial ends soon', body: `Your trial ends on ${new Date(a.trial_ends_at).toUTCString().slice(0, 16)}. Nothing is charged unless you pick a plan.\n\nAfter that, your chat still takes questions, but it passes each one to you instead of answering.\n\nPick a plan: ${config.baseUrl}/app/billing` });
@@ -90,11 +90,13 @@ export function jobs(app) {
     },
     safely: async (name, fn) => { try { await fn(); } catch (e) { app.log('error', { job: name, error: e.stack || String(e) }); } },
     start() {
+      app.bots.resume();
       let sending = false;
       const fast = setInterval(async () => {
         if (sending) return;
         sending = true;
         await self.safely('posts', () => app.posts.run());
+        await self.safely('replies', () => app.bots.send());
         await self.safely('mail', () => app.mailer.flush());
         sending = false;
       }, 5000);

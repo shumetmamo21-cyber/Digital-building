@@ -33,6 +33,19 @@ export function localToUtc(date, time, tz) {
   }
   return null;
 }
+// The next time a weekday and time such as "1 10:00" comes round after this day. 0 is Sunday.
+// An hour that the clocks skip is moved one hour on, for that week only.
+export function nextWeekly(slot, after, tz) {
+  const [day, time] = slot.split(' '), from = Date.parse(localParts(after, tz).date + 'T00:00:00Z');
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(from + i * 86400000);
+    if (d.getUTCDay() !== Number(day)) continue;
+    const date = d.toISOString().slice(0, 10), later = `${String((Number(time.slice(0, 2)) + 1) % 24).padStart(2, '0')}${time.slice(2)}`;
+    return localToUtc(date, time, tz) ?? localToUtc(date, later, tz);
+  }
+  return null;
+}
+export const slotOf = (ms, tz) => { const p = localParts(ms, tz); return `${new Date(p.date + 'T00:00:00Z').getUTCDay()} ${p.time}`; };
 export const showTime = (ms, tz) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 export const showDay = (ms, tz) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
 export function ago(ms, now) {

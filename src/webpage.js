@@ -42,11 +42,30 @@ const get = (url) => new Promise((resolve, reject) => {
 });
 
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', copy: '©', euro: '€', pound: '£', yen: '¥', ndash: '-', mdash: '-', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', middot: '·', times: '×', eacute: 'é', egrave: 'è', agrave: 'à', ccedil: 'ç', ntilde: 'ñ', ouml: 'ö', uuml: 'ü', auml: 'ä', szlig: 'ß' };
+const HIDDEN = new Set(['script', 'style', 'noscript', 'svg', 'template', 'iframe', 'select', 'button']);
+const NEW_LINE = new Set('p div br li ul ol h1 h2 h3 h4 h5 h6 tr table section article header footer main nav dt dd dl figure form hr blockquote address title'.split(' '));
+// Goes through the page once, from start to end. A broken page can't make it slow, because it never goes back.
 export function htmlToText(source) {
-  return source
-    .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template|iframe|select|button)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-    .replace(/<\/?(?:p|div|br|li|ul|ol|h[1-6]|tr|table|section|article|header|footer|main|nav|dt|dd|dl|figure|form|hr|blockquote|address|title)\b[^>]*>/gi, '\n').replace(/<\/t[dh]\s*>/gi, ' | ')
-    .replace(/<[^>]*>/g, ' ')
+  const low = source.replace(/[A-Z]+/g, (m) => m.toLowerCase()), name = /<(\/?)([a-z][a-z0-9]{0,15})(?![a-z0-9])/y, open = new Set(), out = [];
+  for (let i = 0; i < low.length;) {
+    const at = low.indexOf('<', i);
+    out.push(source.slice(i, at < 0 ? undefined : at));
+    if (at < 0) break;
+    if (low.startsWith('<!--', at)) { const end = low.indexOf('-->', at + 4); if (end < 0) break; out.push(' '); i = end + 3; continue; }
+    // A lone "<", as in "under < 5 kg", is text.
+    if (!/[a-z/!?]/.test(low[at + 1] || '')) { out.push('<'); i = at + 1; continue; }
+    const end = low.indexOf('>', at);
+    if (end < 0) break;
+    name.lastIndex = at;
+    const [, close, tag] = name.exec(low) || [];
+    i = end + 1;
+    if (HIDDEN.has(tag) && !close && !open.has(tag)) {
+      const to = low.indexOf(`</${tag}`, i);
+      if (to < 0) { if (tag === 'script' || tag === 'style') break; open.add(tag); } else { const stop = low.indexOf('>', to); if (stop < 0) break; i = stop + 1; }
+    }
+    out.push(NEW_LINE.has(tag) ? '\n' : close && (tag === 'td' || tag === 'th') ? ' | ' : ' ');
+  }
+  return out.join('')
     .replace(/&#(x[0-9a-f]{1,6}|\d{1,7});/gi, (_, n) => { const c = n[0].toLowerCase() === 'x' ? parseInt(n.slice(1), 16) : Number(n); return c > 31 && c < 0x110000 && !(c >= 0xd800 && c < 0xe000) ? String.fromCodePoint(c) : ' '; })
     .replace(/&([a-z]{2,8});/gi, (m, n) => NAMED[n.toLowerCase()] ?? m)
     .replace(/[^\S\n]+/g, ' ').split('\n').map((l) => l.trim()).filter(Boolean).filter((l, i, all) => l !== all[i - 1]).join('\n').slice(0, MAX_TEXT);

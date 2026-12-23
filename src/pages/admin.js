@@ -1,7 +1,7 @@
 // The app owner's own page: is everything connected, how many customers, and what the AI costs.
-import fs from 'node:fs';
 import { html, raw } from '../html.js';
-import { HttpError, page, redirect } from '../http.js';
+import { HttpError, json, page, redirect } from '../http.js';
+import { fullBackup, takeBackup } from '../restore.js';
 import { createAi } from '../ai/index.js';
 import { validEmail, passwordProblem } from '../auth.js';
 import { sitePage } from './layout.js';
@@ -27,7 +27,7 @@ export function adminRoutes(app, router) {
     const r = lastTest();
     return html`<p>This asks a made-up shop ${QUESTIONS.length} questions, in several languages, with many that must be passed on instead of guessed. It costs a few cents. Run it before you open, and again when you change the AI model.</p>
 ${testing ? note('warn', 'The test is running. Refresh this page in a minute or two.') : html`<form method="post" action="/admin/accuracy">${csrf(ctx)}<button>Run the accuracy test</button></form>`}
-${r?.error && note('bad', `The test stopped: ${r.error}`)}${r?.total > 0 && html`<p><b>${r.right} of ${r.total} right.</b> ${r.unsafe} told the visitor something wrong. ${r.total - r.right - r.unsafe} were passed on or missed when they could have been answered. ${r.down ? `${r.down} got no reply from the AI. ` : ''}Run on ${showTime(r.at, 'UTC')} UTC with ${r.model || 'the stand-in, which is not a real AI, so this says nothing about accuracy'}. Cost: $${r.cost.toFixed(3)}.</p>
+${r?.error && note('bad', `The test stopped: ${r.error}`)}${r?.total > 0 && html`<p><b>${r.right} of ${r.total} right.</b> ${r.unsafe} told the visitor something wrong. ${r.total - r.right - r.unsafe} were passed on or missed when they could have been answered. ${r.down ? `${r.down} got no reply from the AI. ` : ''}Run on ${showTime(r.at, 'UTC')} UTC with ${r.model ? r.model.replace(/^.*?\//, '') : 'the stand-in, which is not a real AI, so this says nothing about accuracy'}.${r.model && r.model !== `${app.ai.name}/${config.ai.model}` ? ' You use another AI now, so please run it again.' : ''} Cost: $${r.cost.toFixed(3)}.</p>
 ${r.problems.length > 0 && html`<details><summary>See the ${r.problems.length} that were not right</summary><ul class="items">${r.problems.map((p) => html`<li><b dir="auto">${p.q}</b><p class="body" dir="auto">${p.said}</p><p class="soft small">${p.unsafe ? 'Wrong' : 'Careful miss'}: ${p.why}</p></li>`)}</ul></details>`}`}`;
   };
   const view = (ctx, extra = '', status = 200) => {
@@ -43,7 +43,7 @@ ${r.problems.length > 0 && html`<details><summary>See the ${r.problems.length} t
     let opened = false;
     const step = (ok, label, done, body, always = '') => { const show = !ok && !opened; if (show) opened = true; return html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><b>${label}</b>${ok ? html`<br>${done}` : ''}${always}<details${show ? raw(' open') : ''}><summary>${ok ? 'Change' : 'Do this step'}</summary>${body}</details></div></li>`; };
     const fixed = html`<p class="soft">This is set in your server's settings, so it can only be changed there.</p>`;
-    const aiOk = !['standin', 'none'].includes(app.ai.name), mailOk = config.email.provider === 'resend', detailsOk = !!(config.supportEmail && config.companyName && config.legalCountry), test = lastTest(), testOk = !!test && !test.error && test.unsafe === 0 && !!test.model;
+    const aiOk = !['standin', 'none'].includes(app.ai.name), mailOk = config.email.provider === 'resend', detailsOk = !!(config.supportEmail && config.companyName && config.legalCountry), test = lastTest(), testOk = !!test && !test.error && test.unsafe === 0 && test.model === `${app.ai.name}/${config.ai.model}`;
     return page(ownerPage(app, ctx, { title: 'Setup', body: html`<h1>${config.signupsOpen && aiOk && mailOk ? 'Admin' : 'Set up your app'}</h1>${extra}
 ${config.storageAtRisk && note('bad', 'Your data is not safe yet. On Railway, add a volume to this service with the mount path /data. Without it, everything is lost at the next update.')}
 <ul class="steplist">
@@ -57,13 +57,13 @@ ${step(billing.ready(), 'Payments', html`Connected to Polar${polar.scope === 'sa
 ${step(config.legalReviewed, 'Terms and privacy', 'You read and approved these pages.', html`<p>Read your <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy page</a>. They say "Draft" until you approve them. They are a starting point, not legal advice, so let someone who knows the law read them too.</p><form class="narrow" method="post" action="/admin/legal">${csrf(ctx)}<div class="field"><label for="refunds">Your refund rule <span class="hint">One or two sentences. It goes into the terms.</span></label><textarea id="refunds" name="refunds" required maxlength="500" placeholder="You can ask for your money back within 14 days of your first payment.">${config.refunds}</textarea></div>${field('hosting', 'Hosting company, and the country of the server', config.hosting, ' required maxlength="120" placeholder="Railway, in the Netherlands"')}<label class="check"><input type="checkbox" name="read" value="yes" required><span>I read both pages, and they are right for my business</span></label><button class="go">Approve these pages</button></form>`)}
 ${step(config.signupsOpen, 'Open to customers', 'New customers can sign up.', app.setup.locked('signupsOpen') ? fixed : config.signupsOpen ? html`<form method="post" action="/admin/open">${csrf(ctx)}<button name="open" value="no">Close new sign-ups</button></form>` : html`${aiOk && mailOk ? html`<p>${[!testOk && 'the accuracy test', !billing.ready() && 'payments', !config.legalReviewed && 'terms and privacy'].filter(Boolean).length ? `Not done yet: ${[!testOk && 'the accuracy test', !billing.ready() && 'payments', !config.legalReviewed && 'terms and privacy'].filter(Boolean).join(', ')}. You can open without these, but we suggest you finish them first.` : 'Everything is ready.'}</p><form method="post" action="/admin/open">${csrf(ctx)}<button class="go" name="open" value="yes">Open my app</button></form>` : html`<p>Connect the AI and email first.</p>`}`)}
 </ul>
-<p>${backup ? html`<b>Backup:</b> last made ${showTime(Number(backup), 'UTC')} UTC. The last seven are kept on the server. Save one somewhere else each week. Photos in posts are not part of it.` : html`<b>Backup:</b> the first one is made within a minute of starting.`}</p>
-<details><summary>Download today's backup</summary><form class="narrow" method="post" action="/admin/backup" data-download>${csrf(ctx)}<p>The file holds every customer's data. Keep it private.</p><div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button>Download</button></form></details>
+<p>${backup ? html`<b>Backup:</b> last made ${showTime(Number(backup), 'UTC')} UTC. The last seven are kept on the server. Download one each week too, and keep it somewhere else. If the server is ever lost, you give that file to a new copy of this app on its setup page. Photos in posts are not part of it.` : html`<b>Backup:</b> the first one is made within a minute of starting.`}</p>
+<details><summary>Download a backup</summary><form class="narrow" method="post" action="/admin/backup" data-download>${csrf(ctx)}<p>The file holds every customer's data and the keys of this app. Keep it private.</p><div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button>Download</button></form></details>
 <h2 class="after">Business</h2><div class="nums"><div><b>$${n(income)}</b>a month from plans, before fees</div><div><b>${n(paying.reduce((s, p) => s + p.n, 0))}</b>paying customers</div><div><b>${n(c("SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at>?", now))}</b>on a trial</div><div><b>${n(c('SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at>?', now - 7 * 86400000))}</b>new this week</div></div>
 <p>${PAID.map((k) => `${PLANS[k].name}: ${paying.find((p) => p.plan === k)?.n || 0}`).join(', ')}.</p>
 <h2>AI cost</h2><div class="nums"><div><b>${usd(today?.cost_micro)}</b>today, of a $${config.ai.dailyBudgetUsd} daily limit</div><div><b>${usd(spent)}</b>this month</div><div><b>${n(today?.calls)}</b>questions today</div><div><b>${n(today?.failures)}</b>AI failures today</div></div><p class="soft small">Worked out from the prices in your settings. Your AI account shows the real bill.</p>
 <h2>What stops answers</h2><p class="soft small">Open questions by reason, for all shops.</p><ul>${db.all("SELECT reason, count(*) n FROM questions WHERE status='open' GROUP BY reason ORDER BY n DESC").map((r) => html`<li>${REASONS[r.reason] || r.reason}: ${n(r.n)}</li>`)}</ul>
-<h2>Customers</h2><div class="scroll" role="region" aria-label="Customers" tabindex="0"><table><thead><tr><th>Email</th><th>Plan</th><th>Shops</th><th>Answers this month</th><th>AI cost</th><th>Joined</th><th><span class="sr">Free plan</span></th></tr></thead><tbody>${db.all('SELECT a.*, (SELECT count(*) FROM shops WHERE account_id=a.id) shops, u.answers used, u.cost_micro cost FROM accounts a LEFT JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.verified_at IS NOT NULL ORDER BY a.id DESC LIMIT 100', month).map((a) => html`<tr><td>${a.email}</td><td>${a.free ? 'Free' : a.plan_status === 'none' ? (a.trial_ends_at > now ? 'Trial' : 'Ended') : `${PLANS[a.plan].name}${a.plan_status === 'past_due' ? ', payment failed' : a.plan_cancels ? ', cancelling' : ''}`}</td><td>${a.shops}</td><td>${n(a.used)}</td><td>${usd(a.cost)}</td><td>${new Date(a.created_at).toISOString().slice(0, 10)}</td><td>${config.adminEmails.includes(a.email) ? '' : html`<form method="post" action="/admin/free/${a.id}">${csrf(ctx)}<button class="plain">${a.free ? 'End free plan' : 'Give free plan'}</button></form>`}</td></tr>`)}</tbody></table></div>
+<h2>Customers</h2><div class="scroll" role="region" aria-label="Customers" tabindex="0"><table><thead><tr><th>Email</th><th>Plan</th><th>Shops</th><th>Answers this month</th><th>AI cost</th><th>Joined</th><th><span class="sr">Free plan</span></th></tr></thead><tbody>${db.all('SELECT a.*, (SELECT count(*) FROM shops WHERE account_id=a.id) shops, u.answers used, u.cost_micro cost FROM accounts a LEFT JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.verified_at IS NOT NULL ORDER BY a.id DESC LIMIT 100', month).map((a) => html`<tr><td>${a.email}</td><td>${a.free ? 'Free' : a.plan_status === 'none' ? (a.trial_ends_at > now ? 'Trial' : 'Ended') : `${PLANS[a.plan].name}${a.plan_status === 'past_due' ? ', payment failed' : a.plan_cancels ? ', cancelling' : ''}`}</td><td>${a.shops}</td><td>${n(a.used)}</td><td>${usd(a.cost)}</td><td>${new Date(a.created_at).toISOString().slice(0, 10)}</td><td>${config.adminEmails.includes(a.email) ? '' : html`<form method="post" action="/admin/free/${a.id}">${csrf(ctx)}<button class="plain" name="give" value="${a.free ? 'no' : 'yes'}">${a.free ? 'End free plan' : 'Give free plan'}</button></form>`}</td></tr>`)}</tbody></table></div>
 <p class="soft small">Failed emails in the last 7 days: ${failedMail}. Payment messages that failed: ${c("SELECT count(*) n FROM events WHERE status='failed'")}.</p>
 ${c("SELECT count(*) n FROM events WHERE status='lost'") > 0 && note('bad', 'Someone paid for an account that no longer exists. Open Polar, find the newest customers, and refund or cancel the one without an account here.')}
 ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note('bad', `${n(c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'"))} customer(s) pay for a product in Polar that this app does not know, so they have no plan here. Put its number in POLAR_PRODUCT_STARTER, POLAR_PRODUCT_GROWTH or POLAR_PRODUCT_PRO, or move them to a known plan in Polar.`)}` }), status);
@@ -94,16 +94,31 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     app.setup.code();
     return page(sitePage(app, ctx, { title: 'Set up your app', index: false, script: true, bare: true, body: html`<div class="sheet"><h1>Your new app is running</h1>${note('bad', error)}${config.storageAtRisk
       ? html`<p>One thing first: give it a place to keep its data.</p><ol><li>In Railway, press and hold (or right-click) your service, and choose <b>Attach volume</b>.</li><li>Type <b>/data</b> as the mount path.</li><li>Wait for the app to start again, then reload this page.</li></ol>`
-      : html`<p>Make your own account. It is the only one that can change the app.</p>${app.setup.codeTooShort() && note('warn', 'Your SETUP_CODE has fewer than 6 characters, so it is not used. Make it longer, or use the code in your server\'s log.')}<form method="post" action="/setup"><div class="field"><label for="code">Setup code <span class="hint">${config.setupCode && !app.setup.codeTooShort() ? 'The SETUP_CODE you typed in your server\'s settings' : 'It is in your server\'s log, on the line with setup_code'}</span></label><input id="code" name="code" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200"></div><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="200" value="${email}"></div><div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div><button class="go">Start</button></form>`}</div>` }), status);
+      : html`<p>Make your own account. It is the only one that can change the app.</p>${app.setup.codeTooShort() && note('warn', 'Your SETUP_CODE has fewer than 8 characters, so it is not used. Make it longer, or use the code in your server\'s log.')}<form method="post" action="/setup"><div class="field"><label for="code">Setup code <span class="hint">${config.setupCode && !app.setup.codeTooShort() ? 'The SETUP_CODE you typed in your server\'s settings' : 'It is in your server\'s log, on the line with setup_code'}</span></label><input id="code" name="code" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200"></div><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="200" value="${email}"></div><div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div><button class="go">Start</button></form><details class="after"><summary>I have a backup of this app</summary><form data-restore><p>Everything comes back as it was, except photos in posts. You then sign in with your old email address and password.</p><div class="field"><label for="rcode">Setup code</label><input id="rcode" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200"></div><div class="field"><label for="rfile">Backup file</label><input id="rfile" type="file" required></div><button>Put this backup in place</button><p id="rnote" role="status"></p></form></details>`}</div>` }), status);
   };
+  // A new app can take over everything from a downloaded backup.
+  router.post('/setup/restore', async (ctx) => {
+    if (!app.setup.first()) throw new HttpError(409, 'This app already has an owner, so a backup can no longer be put in place here.');
+    if (config.storageAtRisk) throw new HttpError(422, 'Give the app a place to keep its data first.');
+    if (app.limiter.used(`setup:${ctx.ip}`) >= 10) throw new HttpError(429, 'Too many tries. Please wait an hour.');
+    let code = ''; try { code = decodeURIComponent(ctx.req.headers['x-setup-code'] || ''); } catch { /* not the code */ }
+    if (!app.setup.isCode(code)) { app.limiter.ok(`setup:${ctx.ip}`, 10, 3600000); ctx.req.resume(); throw new HttpError(422, 'That is not the setup code.'); }
+    const bad = await takeBackup(app, ctx.req);
+    if (bad) throw new HttpError(422, bad);
+    app.log('restore', { note: 'A backup was uploaded. The app starts again now.' });
+    setTimeout(() => app.restart?.(), 500);
+    return json({ ok: true });
+  });
   router.post('/setup', async (ctx) => {
     if (!app.setup.needed()) return redirect('/');
     if (config.storageAtRisk) return setupPage(ctx);
-    if (!app.limiter.ok(`setup:${ctx.ip}`, 10, 3600000) || !app.limiter.ok('setup', 40, 3600000)) throw new HttpError(429, 'Too many tries. Please wait an hour.');
     const f = await ctx.form(), email = say(f, 'email').toLowerCase(), password = f.get('password') || '';
     const error = !validEmail(email) ? 'Please check the email address.' : passwordProblem(password, email);
     if (error) return setupPage(ctx, { error, email }, 422);
-    const session = await app.setup.claim({ typed: say(f, 'code'), email, password });
+    // Ten wrong codes an hour from one place. Other people's wrong codes never keep the owner out.
+    if (app.limiter.used(`setup:${ctx.ip}`) >= 10) throw new HttpError(429, 'Too many tries. Please wait an hour.');
+    const session = await app.setup.claim({ typed: say(f, 'code'), email, password, base: ctx.base });
+    if (!session) app.limiter.ok(`setup:${ctx.ip}`, 10, 3600000);
     if (!session) return setupPage(ctx, { error: 'That is not the setup code.', email }, 422);
     return redirect('/admin?ok=setup', { 'set-cookie': app.auth.cookie(session) });
   });
@@ -147,7 +162,9 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     const url = `https://${host}`, bad = await app.setup.checkAddress(url);
     if (bad) return fail(ctx, bad);
     app.setup.save({ baseUrl: url });
-    return redirect(`${url}/login`);
+    await billing.moved();
+    // A normal page with a link, because browsers don't let a form lead straight to another address.
+    return page(sitePage(app, { path: '/' }, { title: 'Saved', index: false, bare: true, body: html`<div class="sheet"><h1>Your app has moved</h1><p>It now lives at <b>${url}</b>. The old address leads there too. Sign in once more at the new one.</p><p><a class="btn go" href="${url}/login">Open ${host}</a></p></div>` }));
   });
   router.post('/admin/payments', async (ctx) => {
     admin(ctx);
@@ -183,18 +200,19 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     return redirect(`/admin?ok=${open ? 'opened' : 'shut'}`);
   });
   router.post('/admin/free/:id', async (ctx) => {
-    admin(ctx); await ctx.form();
-    const a = /^\d{1,15}$/.test(ctx.params.id) ? db.get('SELECT id, free FROM accounts WHERE id=? AND is_system=0', Number(ctx.params.id)) : null;
+    admin(ctx);
+    const on = (await ctx.form()).get('give') === 'yes', a = /^\d{1,15}$/.test(ctx.params.id) ? db.get('SELECT id, free FROM accounts WHERE id=? AND is_system=0', Number(ctx.params.id)) : null;
     if (!a) throw new HttpError(404, 'There is no such account.');
-    db.run('UPDATE accounts SET free=? WHERE id=?', a.free ? 0 : 1, a.id);
-    return redirect(`/admin?ok=${a.free ? 'freeoff' : 'freeon'}`);
+    db.run('UPDATE accounts SET free=? WHERE id=?', on ? 1 : 0, a.id);
+    return redirect(`/admin?ok=${on ? 'freeon' : 'freeoff'}`);
   });
   router.post('/admin/accuracy', async (ctx) => {
     const a = admin(ctx); await ctx.form();
     if (!testing) {
       testing = true;
+      const ai = app.ai, which = config.ai.model;
       const save = (v) => db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ at: app.now(), ...v }));
-      app.accuracyTest = import('../../eval/run.js').then((m) => m.run({ ai: app.ai, print: () => {} }))
+      app.accuracyTest = import('../../eval/run.js').then((m) => m.run({ ai, model: `${ai.name}/${which}`, print: () => {} }))
         .then(({ right, unsafe, total, down, cost, problems, model }) => { if (app.closed) return; addCost(db, a.id, Math.round(cost * 1e6), app.now()); save({ right, unsafe, total, down, cost, problems, model }); })
         .catch((e) => { if (!app.closed) save({ error: String(e.message).slice(0, 200) }); }).finally(() => { testing = false; });
     }
@@ -206,7 +224,6 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     const a = admin(ctx), f = await ctx.form();
     if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
     if (!(await app.auth.checkPassword(a, f.get('password')))) return view(ctx, note('bad', 'That password is not right.'));
-    const file = app.jobs.backup();
-    return { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="backup-${dayKey(app.now())}.db"`, 'cache-control': 'no-store' }, body: fs.readFileSync(file) };
+    return { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="backup-${dayKey(app.now())}.db"`, 'cache-control': 'no-store' }, body: fullBackup(app) };
   });
 }

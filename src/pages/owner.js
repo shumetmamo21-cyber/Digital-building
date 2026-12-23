@@ -349,7 +349,7 @@ ${p.id && html`<form method="post" action="/app/s/${shop.id}/posts/${p.id}/delet
     const shop = own(ctx), p = row('posts', ctx.params.id, shop.id), ts = targetsOf(p.id);
     if (['draft', 'planned'].includes(p.status) && ts.every((t) => t.status === 'waiting' && !t.attempts)) return postForm(ctx, shop, { ...p, channels: ts.map((t) => t.channel_id) });
     return show(ctx, { title: 'Post', shop, tab: 'posts', body: html`<h1>Post</h1><p><span class="tag ${p.status}">${STATUS[p.status]}</span> Planned for ${showTime(p.due_at, shop.timezone)}</p>${p.photo && html`<img class="photo" alt="The photo in this post" src="/app/s/${shop.id}/photos/${p.photo}"><p class="soft small">Photos are kept for 90 days after a post went out. <a href="/app/s/${shop.id}/photos/${p.photo}" download>Save this photo</a></p>`}<div class="panel mid"><p class="body" id="post-body" dir="auto">${p.body}</p><button type="button" data-copy="#post-body">Copy the text</button></div>
-${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It repeats every week. <a href="/app/s/${shop.id}/posts/${p.next_id}">See the next one</a></p>`}<h2>Where it went</h2><ul class="items">${ts.map((t) => html`<li><b>${chName(t)}</b> <span class="tag ${t.status}">${T_STATUS[t.status]}</span>${t.done_at && html`<br><span class="soft small">${showTime(t.done_at, shop.timezone)}</span>`}${t.error && html`<p>${t.error}</p>`}</li>`)}</ul>
+${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It repeats every week. <a href="/app/s/${shop.id}/posts/${p.next_id}">See the next one</a></p>`}${p.repeats && !p.next_id && p.status !== 'planned' && html`<p>The weekly repeat has stopped. Press "Try again", or use this post again to start a new one.</p>`}<h2>Where it went</h2><ul class="items">${ts.map((t) => html`<li><b>${chName(t)}</b> <span class="tag ${t.status}">${T_STATUS[t.status]}</span>${t.done_at && html`<br><span class="soft small">${showTime(t.done_at, shop.timezone)}</span>`}${t.error && html`<p>${t.error}</p>`}</li>`)}</ul>
 <div class="row">${ts.some((t) => ['failed', 'unsure', 'missed'].includes(t.status)) && html`<form method="post" action="/app/s/${shop.id}/posts/${p.id}/retry" data-confirm="Post it again to the places that did not work?">${csrf(ctx)}<button class="go">Try again</button></form>`}<form method="post" action="/app/s/${shop.id}/posts/${p.id}/copy">${csrf(ctx)}<button>Use it again</button></form><form method="post" action="/app/s/${shop.id}/posts/${p.id}/delete" data-confirm="Delete this from your list? It stays in your channel.">${csrf(ctx)}<button class="plain danger">Delete from this list</button></form></div>` });
   });
   const savePost = (withId) => async (ctx) => {
@@ -363,7 +363,7 @@ ${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It
     if (lost) errors.unshift('Your photo is no longer here, because the page was open for a long time. Please add it again.');
     if (!old && db.get("SELECT count(*) n FROM posts WHERE shop_id=? AND status IN ('draft','planned')", shop.id).n >= 500) errors.push('You have 500 drafts and planned posts. Delete some first.');
     if (errors.length) return postForm(ctx, shop, v, errors, 422);
-    const id = posts.save(shop, old?.id, { text: v.body, photo: v.photo, channels: v.channels, due, repeats: v.repeats });
+    const id = posts.save(shop, old?.id, { text: v.body, photo: v.photo, channels: v.channels, due, repeats: v.repeats, idea: old?.status === 'draft' && old.due_at && v.date && v.time ? localToUtc(v.date, v.time, shop.timezone) : null });
     if (!id) return back(shop, `posts/${old.id}`, 'nopost');
     if (what === 'now') { setImmediate(() => { if (!app.closed) app.runPosts(); }); return back(shop, `posts/${id}`, 'retry'); }
     return back(shop, 'posts', due === undefined ? 'draft' : 'planned');
@@ -515,6 +515,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     const a = ctx.need(), f = await ctx.form();
     if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
     if (!(await auth.checkPassword(a, f.get('password')))) return accountPage(ctx, 'That password is not right, so nothing was deleted.', 422);
+    if (app.setup.isLastAdmin(a)) return accountPage(ctx, 'This account runs the whole app, so it can\'t be deleted here. Without it, nobody could manage the app.', 422);
     await billing.endNow(a);
     const shops = db.all('SELECT id FROM shops WHERE account_id=?', a.id);
     for (const s of shops) await app.bots.disconnect(s);

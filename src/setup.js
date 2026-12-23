@@ -1,7 +1,6 @@
 // Everything the app's owner fills in on the Setup page. It is kept encrypted in the database.
 // A value from the server's own settings always wins, so nothing here can lock out someone who manages the server.
-import crypto from 'node:crypto';
-import { decrypt, encrypt, hashPassword, randomToken, safeEqual } from './crypto.js';
+import { decrypt, encrypt, hashPassword, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
 
 const FIELDS = {
@@ -32,6 +31,7 @@ export function setup(app) {
   };
   const write = (v) => db.run("INSERT INTO settings(name,value) VALUES('setup',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", encrypt(config.secret, JSON.stringify(v)));
   const locked = (name) => config.fromEnv.has(FIELDS[name][0]);
+  const customers = () => !!db.get('SELECT 1 FROM accounts WHERE is_system=0 AND free=0 AND verified_at IS NOT NULL');
   const envAdmins = [...config.adminEmails];
   // The owner types this code once, so that a stranger who finds the new address first can't take it over.
   let code = config.setupCode, made = false, done = false;
@@ -42,7 +42,9 @@ export function setup(app) {
     apply() {
       const v = read();
       for (const [name, [, put]] of Object.entries(FIELDS)) if (v[name] !== undefined && !locked(name)) put(config, v[name]);
-      if (v.ai && !self.aiLocked()) Object.assign(config.ai, v.ai);
+      if (v.ai && !self.aiLocked()) for (const [k, x] of Object.entries(v.ai)) if (!config.fromEnv.has({ model: 'AI_MODEL', priceIn: 'AI_PRICE_IN', priceOut: 'AI_PRICE_OUT' }[k])) config.ai[k] = x;
+      // An app that already had customers before this setting existed stays open.
+      if (v.signupsOpen === undefined && !locked('signupsOpen') && customers()) config.signupsOpen = true;
       config.adminEmails = [...new Set([...envAdmins, ...(v.admin ? [v.admin] : [])])];
     },
     save(values) {
@@ -56,7 +58,10 @@ export function setup(app) {
       done = config.adminEmails.some((e) => db.get('SELECT 1 FROM accounts WHERE email=? AND verified_at IS NOT NULL', e));
       return !done;
     },
-    codeTooShort: () => !!config.setupCode && config.setupCode.length < 6,
+    // Only a new app leads everyone to the setup page. One with customers keeps working for them.
+    first: () => self.needed() && !customers(),
+    isLastAdmin: (account) => config.adminEmails.includes(account.email) && !db.all('SELECT email FROM accounts WHERE verified_at IS NOT NULL AND id!=?', account.id).some((a) => config.adminEmails.includes(a.email)),
+    codeTooShort: () => !!config.setupCode && config.setupCode.length < 8,
     // With no code in the server's settings, the app makes one and writes it to its log.
     code() {
       if (!code || self.codeTooShort()) {
@@ -64,16 +69,17 @@ export function setup(app) {
       }
       return code;
     },
-    async claim({ typed, email, password }) {
+    isCode: (typed) => safeEqual(sha256(String(typed ?? '').trim()), sha256(self.code())),
+    async claim({ typed, email, password, base }) {
       if (!self.needed()) throw new HttpError(409, 'This app is already set up. Sign in instead.');
-      if (!safeEqual(crypto.createHash('sha256').update(String(typed).trim()).digest('hex'), crypto.createHash('sha256').update(self.code().trim()).digest('hex'))) return null;
+      if (!self.isCode(typed)) return null;
       const hash = await hashPassword(password);
       return db.tx(() => {
         if (!self.needed()) throw new HttpError(409, 'This app is already set up. Sign in instead.');
         const now = app.now(), old = db.get('SELECT id FROM accounts WHERE email=?', email);
         if (old) { db.run('UPDATE accounts SET pass_hash=?, verified_at=coalesce(verified_at,?), free=1 WHERE id=?', hash, now, old.id); db.run('DELETE FROM sessions WHERE account_id=?', old.id); }
         else db.run('INSERT INTO accounts(email,pass_hash,verified_at,trial_ends_at,external_id,free,created_at) VALUES(?,?,?,?,?,1,?)', email, hash, now, now, 'acct_' + randomToken(12), now);
-        self.save({ admin: email, ...(locked('baseUrl') ? {} : { baseUrl: config.baseUrl }) });
+        self.save({ admin: email, ...(locked('baseUrl') ? {} : { baseUrl: config.baseUrl || base }) });
         return app.auth.start(db.get('SELECT id FROM accounts WHERE email=?', email).id);
       });
     },
@@ -81,7 +87,7 @@ export function setup(app) {
     async checkAddress(url) {
       try {
         const r = await app.fetch(`${url}/healthz`, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
-        if (r.headers.get('x-app-mark') === app.mark) return '';
+        if (r.headers.get('x-app-mark') === app.mark) return r.headers.get('x-app-host') === new URL(url).host ? '' : `${url} reaches this app, but something in between changes the address on the way, so its pages would not open. If you use Cloudflare or another service in front, switch its proxy off for this address, then try again.`;
       } catch { /* told below */ }
       return `${url} does not lead to this app yet. Finish the steps at your host and at the place where you bought the address. It can take up to a day before it works. Then try again.`;
     },

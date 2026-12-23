@@ -69,6 +69,14 @@ export function billing(app) {
     async setUp() {
       if (!config.polar.token) throw new HttpError(422, 'Connect Polar first.');
       return (async () => {
+        // Each plan that should exist is looked up with this token. That also proves the token works, and that it is the same Polar account.
+        for (const k of PAID) {
+          const id = products()[k];
+          if (!id || await api('GET', `/v1/products/${encodeURIComponent(id)}`, undefined, true)) continue;
+          if (config.polar.products[k]) throw new Error(`This Polar account has no product ${id}, which your server's settings name for ${PLANS[k].name}.`);
+          // Another Polar account: its plans and its messages are set up from the start.
+          db.run('DELETE FROM settings WHERE name IN (?,?,?)', `polar_${scope()}_${k}`, `polar_${scope()}_webhook`, `polar_${scope()}_webhook_id`);
+        }
         for (const k of PAID) {
           if (products()[k]) continue;
           const p = await api('POST', '/v1/products/', {
@@ -83,8 +91,15 @@ export function billing(app) {
           const w = await api('POST', '/v1/webhooks/endpoints', { url: `${config.baseUrl}/webhooks/polar`, name: config.appName, format: 'raw', events: EVENTS, api_version: VERSION });
           if (!w.secret) throw new Error('Polar returned no webhook secret');
           put(`polar_${scope()}_webhook`, encrypt(config.secret, w.secret));
+          if (w.id) put(`polar_${scope()}_webhook_id`, w.id);
         }
       })();
+    },
+    // After the app moves to a new web address, Polar sends its messages there. The old address keeps working for as long as it leads here.
+    async moved() {
+      const id = setting(`polar_${scope()}_webhook_id`);
+      if (!id || !config.polar.token) return;
+      await api('PATCH', `/v1/webhooks/endpoints/${encodeURIComponent(id)}`, { url: `${config.baseUrl}/webhooks/polar` }).catch((e) => app.log('polar_failed', { error: e.message }));
     },
 
     async checkout(account, plan) {

@@ -11,6 +11,7 @@ export class Limiter {
     if (this.hits.size > 50000) this.sweep();
     return h.n <= max;
   }
+  used(key) { const h = this.hits.get(key); return h && this.now() < h.until ? h.n : 0; }
   sweep() {
     const t = this.now();
     for (const [k, h] of this.hits) if (t >= h.until) this.hits.delete(k);

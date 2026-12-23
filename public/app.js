@@ -60,6 +60,18 @@
     drop.addEventListener('click', () => { set(''); img.removeAttribute('src'); note.textContent = 'Photo removed.'; });
     text.addEventListener('input', show); show();
   }
+  const back = $('form[data-restore]');
+  if (back) back.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const note = $('#rnote'), b = $('button', back);
+    b.disabled = true; note.textContent = 'Uploading. Keep this page open…';
+    try {
+      const r = await fetch('/setup/restore', { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-setup-code': encodeURIComponent($('#rcode').value) }, body: $('#rfile').files[0] });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error);
+      note.textContent = 'The backup is in place. The app starts again now. Open this page again in a minute, then sign in.';
+    } catch (x) { note.textContent = x.message || 'The upload did not work. Please try again.'; b.disabled = false; }
+  });
   const zone = $('select[data-guess-zone]');
   if (zone) {
     // Browsers and servers can use different names for one place, such as Kolkata and Calcutta. This compares what each name stands for.
