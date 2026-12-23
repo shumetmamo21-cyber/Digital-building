@@ -18,7 +18,7 @@ const day = (ms) => showTime(ms, 'UTC').replace(/, \d\d:\d\d$/, '');
 
 export function adminPlans(app, router, { admin }) {
   const { db, config, sale, testers, billing } = app;
-  const show = (ctx, title, body, status) => page(ownerPage(app, ctx, { title, body: html`<p><a href="/admin">Back to Admin</a></p><h1>${title}</h1>${body}` }), status);
+  const show = (ctx, title, body, status) => page(ownerPage(app, ctx, { title: status >= 400 ? `Error: ${title}` : title, body: html`<p><a href="/admin">Back to Admin</a></p><h1>${title}</h1>${body}` }), status);
 
   // ---- Plans for sale
   const pressed = {};
@@ -38,7 +38,7 @@ ${list.length > 0 && html`<ul class="items">${list.map((i) => html`<li><b>${i.by
     admin(ctx);
     const t = sale.test(), old = !t && sale.lastTest(), real = !['standin', 'none'].includes(app.ai.name);
     return show(ctx, 'Plans for sale', html`${note('bad', error)}<p>A plan can go on sale when its AI costs you at most ${percent(MOST)} of its price, also for a shop that uses everything. A plan that is off is not shown to new customers. People who already have it keep it.</p>
-<ul class="items">${PAID.map((k) => { const on = sale.on(k), m = sale.month(k), bad = sale.problem(k); return html`<li><b>${PLANS[k].name}, $${PLANS[k].price} a month</b><p><span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${m && html` At full use, its AI costs about ${usd(m.full)} a month, which is ${percent(m.full / 1e6 / PLANS[k].price)} of its price.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${on || !bad ? html`<form method="post" action="/admin/plans/${k}">${csrf(ctx)}<button class="${on ? '' : 'go'}" name="on" value="${on ? 'no' : 'yes'}">${on ? 'Take it off sale' : 'Put it on sale'}</button></form>` : ''}${on && yearBox(ctx, k)}</li>`; })}</ul>
+<ul class="items">${PAID.map((k) => { const on = sale.on(k), m = sale.month(k), bad = sale.problem(k); return html`<li><b>${PLANS[k].name}, $${PLANS[k].price} a month</b><p><span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${m && html` At full use, its AI costs about ${usd(m.full)} a month, which is ${percent(m.full / 1e6 / PLANS[k].price)} of its price.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${on || !bad ? html`<form method="post" action="/admin/plans/${k}">${csrf(ctx)}<button class="${on ? '' : 'go'}" name="on" value="${on ? 'no' : 'yes'}" aria-label="${on ? 'Take it off sale' : 'Put it on sale'}: ${PLANS[k].name}">${on ? 'Take it off sale' : 'Put it on sale'}</button></form>` : ''}${on && yearBox(ctx, k)}</li>`; })}</ul>
 ${inviteBox(ctx)}<h2 class="after">Cost test</h2><p>This asks the real AI ${Object.keys(SIZES).length * 3} questions about made-up shops, from few facts to the most each plan allows, all in Amharic. It costs you about 10 cents.</p>
 ${sale.running ? note('warn', 'The test is running. Refresh this page in a minute or two.') : real ? html`<form method="post" action="/admin/plans/test">${csrf(ctx)}<button class="${t && !t.error ? '' : 'go'}">Run the cost test</button></form>` : html`<p class="soft">Connect the AI first.</p>`}
 ${old?.at && note('warn', 'The last test was made with another AI or other prices. Please run it again.')}${t?.error && note('bad', `The test stopped: ${t.error}`)}

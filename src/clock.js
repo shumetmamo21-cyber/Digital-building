@@ -130,7 +130,9 @@ export function readTimes(text, { et = true, strict = false } = {}) {
     if (x.a && x.bare && !x.ap && !seat && !oc && /^[a-zà-ÿ-]+$/i.test(next[0]) && !/^(?:ganama|galgala|halkan|barii|waaree)/i.test(next[0]) && !/^\s*(?:in the|at|de la|du|da|de)\s/iu.test(rest)) x.a = undefined;
     x.std = !!oc && !/clock/i.test(oc[0]); if (x.h === 24 && x.bare) x.long = true;
     // "We close at 9" has no other sign of a time than the words before it.
-    const says = x.bare && ENDS.test(rest) && (/(?:open|clos|start|begin|end|serv|last|arrive|check)\p{L}*(?:\s+\p{L}+){0,3}\s+(?:at|from|until|till|by)\s*$/iu.test(before) || (strict && /(?:^|[\s,])(?:at|until|till|from|by|um|bis|ab|gegen|las|às|à|alle)\s*$/iu.test(before)));
+    const says = x.bare && ENDS.test(rest) && (/(?:open|clos|start|begin|end|serv|last|arrive|check)\p{L}*(?:\s+\p{L}+){0,3}\s+(?:at|from|until|till|by|before|after)\s*$/iu.test(before) || /(?:(?:^|[.;,!?\n]\s*)|\b(?:come|call|order|visit|deliver)\s+)(?:before|after)\s*$/iu.test(before) || (strict && /(?:^|[\s,])(?:at|until|till|from|by|um|bis|ab|gegen|las|às|à|alle)\s*$/iu.test(before)));
+    // "ከ9 በፊት": before and after a bare number are about the clock here.
+    if (!says && x.bare && !x.sep && x.h > 0 && x.h < 13 && /(?:^|[^\p{L}\p{M}])ከ$/u.test(before) && /^\s*(?:በፊት|በኋላ|በሁዋላ)(?![\p{L}\p{M}])/u.test(rest)) x.sa ||= true;
     x.shut = /(?:clos\p{L}+|until|till|last|hasta|bis|jusqu'à|até|schließ\p{L}+|cerramos|cierra\p{L}*|ferm\p{L}+|fecha\p{L}*)(?:\s+\p{L}+){0,3}\s*$/iu.test(before);
     x.mark = !!(x.ap || seat || oc || x.sa || (x.meal ? !x.bare : x.b) || x.a || (x.sep && x.sep !== '.') || x.mark0 || says); x.says = says;
   }

@@ -32,10 +32,12 @@ export function report(db, shop, now) {
 }
 export function reportMail(app, shop, account) {
   const r = report(app.db, shop, app.now()), n = r.now;
-  const at = `${app.config.baseUrl}/app/s/${shop.id}`;
+  const at = `${app.config.baseUrl}/app/s/${shop.id}`, o = app.orders.numbers(shop.id, app.now() - 7 * 86400000, app.now()), waits = app.orders.waiting(shop.id);
   const lines = [n.asked
     ? [N(n.asked, 'Visitors asked one question this week.', 'Visitors asked {1} questions this week.'), N(n.answered, 'The chat answered one from your facts.', 'The chat answered {1} from your facts.'), N(n.passed, 'It passed one to you.', 'It passed {1} to you.')].join(' ')
-    : shop.domains === '[]' ? T('Nobody asked a question this week. Put the link of your chat where customers see it: in your Telegram, Instagram or Facebook profile, or on a poster in your shop.') : T('Nobody asked a question this week. Check that the chat box shows on your website.')];
+    : o.all ? '' : shop.domains === '[]' ? T('Nobody asked a question this week. Put the link of your chat where customers see it: in your Telegram, Instagram or Facebook profile, or on a poster in your shop.') : T('Nobody asked a question this week. Check that the chat box shows on your website.')];
+  if (!lines[0]) lines.shift();
+  if (o.all) lines.push(`${N(o.all, 'Customers sent one request.', 'Customers sent {1} requests.')}${waits ? ` ${N(waits, 'One waits for your answer:', '{1} wait for your answer:')} ${at}/requests` : ''}`);
   if (r.before.asked) lines.push(N(r.before.asked, 'The week before, there was one question.', 'The week before, there were {1} questions.'));
   if (n.wrong) lines.push(N(n.wrong, 'Visitors marked one answer as wrong. Please check it.', 'Visitors marked {1} answers as wrong. Please check them.'));
   if (r.openCount) lines.push(`${N(r.openCount, 'One question is waiting for your reply:', '{1} questions are waiting for your reply:')}\n${r.open.map((q) => `- ${q.body.slice(0, 140)}`).join('\n')}`);

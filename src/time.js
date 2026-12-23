@@ -1,3 +1,4 @@
+import { ethiopian, showMinutes } from './clock.js';
 import { N, T, pageLang } from './i18n.js';
 // Turns a shop's local date and time into an exact moment, and back, in any time zone.
 const cache = new Map();
@@ -52,12 +53,15 @@ const NAMES = {
   am: { days: 'እሑድ ሰኞ ማክሰኞ ረቡዕ ሐሙስ ዓርብ ቅዳሜ', months: 'ጃንዩወሪ ፌብሩወሪ ማርች ኤፕሪል ሜይ ጁን ጁላይ ኦገስት ሴፕቴምበር ኦክቶበር ኖቬምበር ዲሴምበር' },
   om: { days: 'Dilbata Wiixata Kibxata Roobii Kamisa Jimaata Sanbata', months: 'Amajjii Guraandhala Bitootessa Ebla Caamsaa Waxabajjii Adoolessa Hagayya Fulbaana Onkoloolessa Sadaasa Muddee' },
 };
+// Readers of these two languages in Ethiopia count the hours from six, so "04:00" alone would be read as ten in the morning.
+const clock = (time, tz, l) => { if (!NAMES[l] || tz !== 'Africa/Addis_Ababa') return time; const [h, m] = time.split(':').map(Number); return `${showMinutes(h * 60 + m)} (${ethiopian(h * 60 + m, l)})`; };
+export const showClock = (ms, tz) => clock(localParts(ms, tz).time, tz, pageLang());
 const name = (l, what, i) => NAMES[l][what].split(' ')[i];
 const say = (ms, tz, how) => {
   const l = pageLang(), p = localParts(ms, tz), d = new Date(`${p.date}T00:00:00Z`);
   if (!NAMES[l]) return new Intl.DateTimeFormat('en-GB', { timeZone: tz, ...how }).format(ms);
   const day = `${how.weekday ? `${name(l, 'days', d.getUTCDay())}${how.month ? ', ' : ''}` : ''}${how.month ? `${name(l, 'months', d.getUTCMonth())} ${d.getUTCDate()}` : ''}`;
-  return `${day}${how.year ? `, ${d.getUTCFullYear()}` : ''}${how.hour ? `, ${p.time}` : ''}`;
+  return `${day}${how.year ? `, ${d.getUTCFullYear()}` : ''}${how.hour ? `, ${clock(p.time, tz, l)}` : ''}`;
 };
 export const showTime = (ms, tz) => say(ms, tz, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const showDay = (ms, tz) => say(ms, tz, { day: 'numeric', month: 'short', year: 'numeric' });

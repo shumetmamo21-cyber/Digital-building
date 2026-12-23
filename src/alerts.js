@@ -23,6 +23,7 @@ export const KINDS = {
   disk90: { title: 'The disk of your server is almost full', self: true, text: 'Make the volume of this app larger in Railway today. When it is full, no question, order or payment can be saved. The app has already deleted its older backups and kept the two newest.' },
   clock: { title: 'The clock of your server jumped', text: 'Look at the time below. If it is right, nothing is needed. If it is wrong, restart the app in Railway, and write to Railway if it stays wrong. For two days the app deletes nothing that is old, so nothing is lost by mistake.' },
   copy: { title: 'The copy to your outside storage failed', self: true, text: 'The app tries again every hour. Open "Backups away from the server" on Admin, and check that the storage still accepts your key.' },
+  held: { title: 'This app was brought back from a backup', self: true, text: 'Telegram bots, payments, planned posts and emails to customers wait, until you say on Admin that this is your real app.' },
   copy_wait: { title: 'Backups away from the server wait for you', self: true, text: 'This app was brought back from a copy. Open "Backups away from the server" on Admin and start them again, if this is now your real app.' },
   copy_old: { title: 'Your last outside copy is older than 7 days', self: true, text: 'If the server is lost now, everything since that copy is lost too. Open "Backups away from the server" on Admin.' },
 };

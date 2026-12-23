@@ -31,7 +31,11 @@ export function testers(app) {
       if (self.count() > MOST_TESTERS - 1 || !db.run(`UPDATE invites SET used_at=? WHERE id=? AND ${OPEN}`, app.now(), invite.id, app.now()).changes) throw new HttpError(403, 'This link was already used, or it has ended. Ask for a new one.');
       db.run('UPDATE accounts SET tester=1 WHERE id=?', accountId);
     },
-    keep: (id) => db.run('UPDATE accounts SET tester=2 WHERE id=? AND tester=1', id),
+    // Somebody who already paid with real money counts as a customer from here on.
+    keep(id) {
+      db.run('UPDATE accounts SET tester=2 WHERE id=? AND tester=1', id);
+      if (db.get('SELECT 1 FROM hand_plans WHERE account_id=? AND amount>0 AND removed_at IS NULL', id)) app.payers.paid(id);
+    },
   };
   return self;
 }

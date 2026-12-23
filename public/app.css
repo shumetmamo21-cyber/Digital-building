@@ -144,6 +144,7 @@ progress::-webkit-progress-bar{background:var(--sunk);border-radius:99px}progres
 .chart figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;color:var(--soft);font-size:.88rem;margin-top:8px}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline:8px 5px}.key .yes{background:var(--go)}.key .ask{background:var(--ask)}
 .steplist{list-style:none;padding:0;margin:0 0 var(--s4);max-width:760px;display:grid;gap:var(--s2)}
 .steplist li{display:flex;gap:14px;align-items:flex-start;margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r3);padding:16px 18px}
+.steplist h3{margin:0 0 2px;font-size:1rem;line-height:1.5}
 .steplist i{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--edge);font-style:normal;text-align:center;line-height:24px;font-weight:750}
 .steplist li>div{flex:1;min-width:0;overflow-wrap:anywhere}.steplist details{margin:4px 0 0}.steplist details form{margin-bottom:12px}
 .steplist .ok i{background:var(--go);border-color:var(--go);color:var(--go-ink)}.steplist .ok{box-shadow:none;background:none}

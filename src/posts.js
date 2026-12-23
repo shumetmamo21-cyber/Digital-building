@@ -149,6 +149,7 @@ export function planner(app) {
       return (self.running = (self.running || Promise.resolve()).catch(() => {}).then(() => self.work()));
     },
     async work() {
+      if (app.held()) return;
       for (let i = 0; i < 200 && !app.closing; i++) {
         const now = app.now();
         const t = db.tx(() => {

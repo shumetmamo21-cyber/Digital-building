@@ -24,7 +24,7 @@ import { GUIDES } from './pages/guides.js';
 import { KINDS } from './pages/kinds.js';
 import { seedDemo } from './demo.js';
 import { setup } from './setup.js';
-import { afterRestore, forgetKey } from './restore.js';
+import { afterRestore, forgetKey, isHeld } from './restore.js';
 import { bots } from './bot.js';
 import { orders } from './orders.js';
 import { alerts } from './alerts.js';
@@ -57,6 +57,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.setup.apply();
   app.ai = ai || app.makeAi();
   app.mailer = mailer(app);
+  app.held = () => isHeld(db);
   app.mail = (m) => app.mailer.queue(m);
   app.auth = auth(app);
   app.sale = sale(app);
@@ -140,6 +141,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (config.production && method === 'GET' && config.baseUrl && req.headers.host !== new URL(config.baseUrl).host) return redirect(config.baseUrl + p + ctx.url.search);
     ctx.sessionToken = cookies(req)[app.auth.cookieName] || '';
     ctx.account = app.auth.read(ctx.sessionToken);
+    // Somebody who comes back often stays signed in. Admins sign in again after 30 days, whatever they do.
+    if (ctx.account && !config.adminEmails.includes(ctx.account.email) && app.auth.longer(ctx.sessionToken)) ctx.extraHeaders = { 'set-cookie': app.auth.cookie(ctx.sessionToken) };
     // Pages travel packed. The token looks different on each page, so its length after packing tells nobody what it is.
     const mark = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
     ctx.csrf = mark && masked(mark);
@@ -156,7 +159,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       if (!ctx.account) throw method === 'GET' ? new SignIn() : new HttpError(401, 'Please sign in again.');
       return ctx.account;
     };
-    ctx.checkCsrf = (t) => { if (!ctx.account || !(safeEqual(unmasked(t || ''), mark) || safeEqual(t || '', mark))) throw new HttpError(403, 'This page is out of date. Go back, reload it, and try again.'); };
+    ctx.checkCsrf = (t) => { if (!ctx.account || !(safeEqual(unmasked(t || ''), mark) || safeEqual(t || '', mark))) throw new HttpError(403, 'This page is out of date. Go back and copy what you typed. Then reload the page, and paste it in again.'); };
     // A form has to come from our own pages. Other websites can't send one for a signed-in owner.
     // A mail program that turns helpful emails off by itself is the one exception. Its link carries its own proof, and it can do nothing else.
     if (method === 'POST' && !(p === '/emails/off' && !ctx.account)) {

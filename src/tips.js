@@ -29,7 +29,7 @@ export const tips = (app) => {
       return first('facts', (s) => n('SELECT count(*) n FROM facts WHERE shop_id=?', s) < 3, (s) => ({
         subject: T`${s.name}: what should your chat know?`, link: at(s, 'start?at=facts'),
         lines: [T('Your chat answers only from facts that you give it, and it has almost none yet.'), T('The quickest way: give the address of your website, or paste a price list or a message that you send often. You get a list to check, and nothing is saved before that.')],
-      })) || first('try', (s) => !s.tried_at, (s) => ({
+      })) || first('try', (s) => !s.tried_at && !s.live_at && !s.seen_at, (s) => ({
         subject: T`${s.name}: ask your chat something`, link: at(s, 'try'),
         lines: [T('Your chat has its first facts. Before customers see it, ask it two or three things that they would ask.'), T('You see which facts each answer used, so a wrong or a missing one is quick to find.')],
       })) || first('share', (s) => !s.seen_at && !s.live_at && !app.bots.get(s.id), (s) => ({

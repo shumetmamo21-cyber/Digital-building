@@ -2,15 +2,37 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { reportMail } from './report.js';
-import { dayKey, entitlement, monthKey } from './plans.js';
+import { GRACE_DAYS, dayKey, entitlement, monthKey } from './plans.js';
 import { localParts, showDay, weekKey, weekday } from './time.js';
 import { N, T, withLang } from './i18n.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 
+// When every question came because nothing answers just now, a reply teaches the chat nothing. The email says what helps.
+const why = (all) => {
+  const of = (...r) => all.every((q) => r.includes(q.reason));
+  return of('ended') ? T('Your plan or trial has ended, so the chat passes everything to you. You can still reply, or pick a plan:') : of('allowance') ? T('This month\'s AI answers are used up, so these came to you. Your facts may already say it:') : of('day', 'kept', 'budget') ? T('Today\'s AI answers were used up, so these came to you. The chat answers again tomorrow:') : of('ai_down', 'busy') ? T('The AI could not answer just then, so these came to you:') : '';
+};
 export function jobs(app) {
   const { db, config } = app;
   const self = {
+    // A card that failed is told by us too, in the owner's language: when it happens, and when the seven days are over.
+    cardMail() {
+      const now = app.now(), after = GRACE_DAYS * DAY;
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND free=0 AND paused_at IS NULL AND plan_status='past_due' AND past_due_at>?", now - after - 3 * DAY)) {
+        const p = entitlement(a, now), over = now >= a.past_due_at + after, key = `card_mail_${a.id}_${a.past_due_at}_${over ? 2 : 1}`;
+        // Somebody who also paid another way loses nothing now.
+        if (p.handEnds || db.get('SELECT 1 FROM settings WHERE name=?', key)) continue;
+        db.tx(() => {
+          db.run('INSERT INTO settings(name,value) VALUES(?,?)', key, String(now));
+          withLang(a.lang, () => app.mail({
+            to: a.email, subject: over ? T('Your plan is paused') : T('Your payment did not go through'),
+            body: [over ? T('Your payment did not go through for 7 days, so your plan is paused. Your chat passes each question to you, customers can\'t send orders or ask for a day, and planned posts don\'t go out.') : T`Your last payment did not go through. Your plan works until ${showDay(a.past_due_at + after, 'UTC')}.`, `${T('Update your card:')} ${config.baseUrl}/app/billing`].join('\n\n'),
+          }));
+        });
+      }
+      db.run("DELETE FROM settings WHERE name LIKE 'card_mail_%' AND CAST(value AS INTEGER)<?", now - 60 * DAY);
+    },
     // Tells an owner about new questions at most once an hour. While the email service is down, they gather for one email.
     questionMail() {
       const now = app.now();
@@ -24,7 +46,7 @@ export function jobs(app) {
           const list = fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n'), at = `${config.baseUrl}/app/s/${s.id}`;
           withLang(s.lang, () => app.mail({
             to: s.email, subject: fresh.length === 1 ? T`${s.name}: a question for you` : T`${s.name}: questions for you`,
-            body: [fresh.length === 1 ? T('Your chat passed this question to you:') : T('Your chat passed these questions to you:'), `\n${list}\n`, all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n` : '', `\n${T('Reply once, and the chat can answer it next time:')}\n${at}/questions\n\n${T('Turn these emails off:')} ${at}/settings`].join(''),
+            body: [fresh.length === 1 ? T('Your chat passed this question to you:') : T('Your chat passed these questions to you:'), `\n${list}\n`, all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n` : '', `\n${why(all) || T('Reply once, and the chat can answer it next time:')}\n${at}/questions\n\n${T('Turn these emails off:')} ${at}/settings`].join(''),
           }));
         });
       }
@@ -68,7 +90,7 @@ export function jobs(app) {
           db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
           withLang(a.lang, () => app.mail({
             to: a.email, subject: T('Your free trial ends soon'),
-            body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${T('After that, your chat still takes questions, but it passes each one to you instead of answering.')}\n\n${T('Pick a plan:')} ${config.baseUrl}/app/billing`,
+            body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.')}\n\n${T('Pick a plan:')} ${config.baseUrl}/app/billing`,
           }));
         });
       }
@@ -201,7 +223,7 @@ export function jobs(app) {
         if (app.now() - (self.looked || 0) >= 600000 || app.now() < self.looked) { self.looked = app.now(); await self.safely('disk', self.room); }
         await self.safely('polar', () => app.billing.work());
         await self.safely('bots', () => app.bots.check());
-        for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail']) await self.safely(n, self[n]);
+        for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail', 'cardMail']) await self.safely(n, self[n]);
         await self.safely('orders', () => app.orders.mail());
         await self.safely('letters', () => app.letters.work());
         await self.safely('tips', () => app.tips.work());

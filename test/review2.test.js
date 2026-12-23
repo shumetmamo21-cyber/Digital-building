@@ -41,9 +41,9 @@ test('lists of facts take every kind of Amharic colon', async (t) => {
   const s = await setup(t), o = await s.owner('o@example.com', { facts: [] }); await o.post(o.at('/facts/bulk'), { bulk: 'ማድረስ፦ በ2 ቀን\nየመላኪያ፡ዋጋ: 150 ብር\nሰዓት፥ 9 AM\nመክፈያ፡- ቴሌብር\nመመለስ፡ በ7 ቀን' });
   assert.deepEqual(s.db.all('SELECT topic, body FROM facts WHERE shop_id=? ORDER BY id', o.shopId).map((f) => [f.topic, f.body]), [['ማድረስ', 'በ2 ቀን'], ['የመላኪያ፡ዋጋ', '150 ብር'], ['ሰዓት', '9 AM'], ['መክፈያ', 'ቴሌብር'], ['መመለስ', 'በ7 ቀን']]);
 });
-test('"Finish setting up" stays finished', async (t) => {
-  const s = await setup(t), o = await s.owner(); assert.match((await o.get(o.at(''))).html, /Finish setting up/); await o.post(o.at('/try'), { q: 'How much is delivery?' }); await s.widget(o.shop(), 'ask', { question: 'How much is delivery?' }); assert.ok(!/Finish setting up/.test((await o.get(o.at(''))).html));
-  s.db.run('UPDATE sessions SET expires_at=expires_at+?', 200 * DAY); s.clock.t += 91 * DAY; s.app.jobs.cleanUp(); assert.equal(s.db.get('SELECT count(*) n FROM chats').n, 0); assert.ok(!/Finish setting up/.test((await o.get(o.at(''))).html));
+test('"Good next steps" stays finished', async (t) => {
+  const s = await setup(t), o = await s.owner(); assert.match((await o.get(o.at(''))).html, /Good next steps/); await o.post(o.at('/try'), { q: 'How much is delivery?' }); await s.widget(o.shop(), 'ask', { question: 'How much is delivery?' }); assert.ok(!/Good next steps/.test((await o.get(o.at(''))).html));
+  s.db.run('UPDATE sessions SET expires_at=expires_at+?', 200 * DAY); s.clock.t += 91 * DAY; s.app.jobs.cleanUp(); assert.equal(s.db.get('SELECT count(*) n FROM chats').n, 0); assert.ok(!/Good next steps/.test((await o.get(o.at(''))).html));
 });
 test('email waits out a full day without service, and a reminder only counts once it is sent', async (t) => {
   const s = await setup(t), o = await s.owner(); await o.post(o.at('/channels/reminder'), { network: 'facebook' }); const ch = String(s.db.get('SELECT id FROM channels').id); let code = 429; s.world.email = () => ({ status: code, body: {} });

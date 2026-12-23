@@ -56,7 +56,7 @@ test('two weeks are counted on the shop’s own clock, without the owner’s tri
 });
 test('the home page says what needs the owner, and is calm when nothing does', async (t) => {
   const s = await startApp(); t.after(s.stop); const o = await s.owner(), shop = o.shop();
-  let h = (await o.get(o.at(''))).html; assert.match(h, /<h1>Welcome<\/h1>/); assert.match(h, /Finish setting up/); assert.match(h, /Nobody asked anything in these two weeks/); assert.ok(!/Needs you now|Nothing needs you/.test(h));
+  let h = (await o.get(o.at(''))).html; assert.match(h, /<h1>Welcome<\/h1>/); assert.match(h, /Good next steps/); assert.match(h, /Nobody asked anything in these two weeks/); assert.ok(!/Needs you now|Nothing needs you/.test(h));
   await o.post(o.at('/try'), { q: 'How much is delivery?' }); await s.widget(shop, 'ask', { question: 'How much is delivery?' }); s.db.run('UPDATE shops SET seen_at=?, seen_origin=? WHERE id=?', s.clock.t, 'https://weyra.example', shop.id);
   h = (await o.get(o.at(''))).html; assert.match(h, /<h1>Home<\/h1>/); assert.match(h, /Nothing needs you right now/); assert.match(h, /A good next step/); assert.match(h, /1 answered, 0 passed on/);
   await s.widget(shop, 'ask', { question: 'Do you wrap gifts?' }); h = (await o.get(o.at(''))).html; assert.match(h, /Needs you now.*1 question is<?.*waiting for you/s); assert.ok(!/Nothing needs you/.test(h));

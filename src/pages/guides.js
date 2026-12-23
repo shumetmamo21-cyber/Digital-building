@@ -66,10 +66,10 @@ export const GUIDES = later({
   plans: {
     title: 'Plans and payments', about: 'Trials, changing your plan, cancelling, and failed payments.',
     body: () => html`<h2>What it costs</h2><p>The price of each plan, and what is in it, stands on the <a href="/pricing">Prices</a> page. Nothing is charged until you pick a plan yourself.</p>
-<h2>Free trial</h2><p>${TRIAL_DAYS} days and ${PLANS.trial.answers} AI answers, without a card. Nothing is charged when it ends. Your chat then passes every question to you.</p>
+<h2>Free trial</h2><p>${TRIAL_DAYS} days and ${PLANS.trial.answers} AI answers, without a card. Nothing is charged when it ends. Your chat then passes every question to you, customers can't send orders or ask for a day, and planned posts don't go out.</p>
 <h2>Start or change a plan</h2><p>Open <b>Plan</b> and pick one. Polar, the payment company, takes the payment on its own page. When you change plans in the middle of a month, Polar works out the difference.</p>
-<h2>Cancel</h2><p>Open <b>Plan</b>, then <b>Cancel, invoices and card</b>. The plan runs until the end of the time you paid for.</p>
-<h2>If a payment fails</h2><p>Your plan keeps working for 7 days while you update your card. After that, your chat passes every question to you until the payment goes through.</p>`,
+<h2>Cancel</h2><p>Open <b>Plan</b>, then <b>Cancel, invoices and card</b>. The plan runs until the end of the time you paid for.</p><p>When you can get a refund, stands in the <a href="/terms">terms</a>.</p>
+<h2>If a payment fails</h2><p>Your plan keeps working for 7 days while you update your card. After that, and until the payment goes through, your chat passes every question to you, customers can't send orders or ask for a day, and planned posts don't go out.</p>`,
   },
   account: {
     title: 'Your account and your emails', about: 'Your password, which emails you get, and your data.',
@@ -87,7 +87,7 @@ const plain = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&
 export const withPlaces = (body) => { let n = 0; return raw(String(body).replace(/<h2>/g, () => `<h2 id="p${++n}">`)); };
 const EMPTY = new Set('a if it its much many this that there have has am get so but by about does did an and are at be can do does for from how i in is it me my not of on or the to what when where which who why will with you your ምን እንዴት እና ነው የት መቼ ማን akkam akkamitti maal eessa yoom fi kan'.split(' '));
 // Words that owners use for something that the guides call by another name.
-const SAME = [['price', 'cost', 'costs', 'money', 'fee'], ['cancel', 'stop'], ['delete', 'remove', 'erase'], ['change', 'edit', 'correct', 'update'], ['phone', 'mobile', 'telegram'], ['wrong', 'mistake', 'bad', 'error'], ['order', 'request', 'buy', 'booking'], ['photo', 'picture', 'image'], ['website', 'site', 'wordpress', 'shopify', 'page'], ['qr', 'poster', 'print'], ['email', 'mail', 'emails', 'unsubscribe', 'spam', 'newsletter'], ['trial', 'free'], ['login', 'password', 'sign'], ['instagram', 'facebook', 'tiktok']];
+const SAME = [['telebirr', 'card', 'bank'], ['amharic', 'oromo', 'language', 'languages', 'translate'], ['price', 'cost', 'costs', 'money', 'fee'], ['cancel', 'stop'], ['delete', 'remove', 'erase'], ['change', 'edit', 'correct', 'update'], ['phone', 'mobile', 'telegram'], ['wrong', 'mistake', 'bad', 'error'], ['order', 'request', 'buy', 'booking'], ['photo', 'picture', 'image'], ['website', 'site', 'wordpress', 'shopify', 'page'], ['qr', 'poster', 'print'], ['email', 'mail', 'emails', 'unsubscribe', 'spam', 'newsletter'], ['trial', 'free'], ['login', 'password', 'sign'], ['instagram', 'facebook', 'tiktok']];
 const letters = (s) => s.toLowerCase().normalize('NFKC');
 // The parts of the guides that fit best, in the reader's language. Plain word matching: an ending more or less still fits.
 export function searchGuides(app, q) {

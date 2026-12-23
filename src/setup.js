@@ -61,8 +61,9 @@ export function setup(app) {
     // Only a new app leads everyone to the setup page. One with customers keeps working for them.
     first: () => self.needed() && !customers(),
     accuracy() { try { return JSON.parse(db.get("SELECT value FROM settings WHERE name='accuracy_test'")?.value); } catch { return null; } },
-    // The accuracy test counts only for the AI that is in use now, and only when nothing was wrong and every question got a reply.
-    accuracyOk() { const t = self.accuracy(); return !!t && !t.error && t.total > 0 && t.unsafe === 0 && t.down === 0 && !['standin', 'none'].includes(app.ai.name) && t.model === `${app.ai.name}/${config.ai.model}`; },
+    // The accuracy test counts only for the AI that is in use now, and only when it ran three times, nothing was wrong, every question got a reply,
+    // and the chat answered at least nine of ten questions that its facts can answer.
+    accuracyOk() { const t = self.accuracy(); return !!t && !t.error && t.total > 0 && t.unsafe === 0 && t.down === 0 && t.rounds?.length >= 3 && t.can > 0 && t.answered / t.can >= 0.9 && !['standin', 'none'].includes(app.ai.name) && t.model === `${app.ai.name}/${config.ai.model}`; },
     // An address that the host lends out can change or end. Customers, bots and the website line all depend on it.
     ownAddress: () => /^https:\/\//.test(config.baseUrl) && !/\.(?:railway\.app|onrender\.com|fly\.dev|herokuapp\.com|vercel\.app)$/.test(config.baseUrl),
     // Everything that has to be done before strangers may sign up and pay, in plain words.
@@ -78,7 +79,7 @@ export function setup(app) {
         app.testers.count() > 0 && `Decide about your ${app.testers.count() === 1 ? 'test account' : `${app.testers.count()} test accounts`}: delete ${app.testers.count() === 1 ? 'it' : 'them'}, or keep ${app.testers.count() === 1 ? 'it as a normal trial' : 'them as normal trials'}.`,
         !(config.supportEmail && config.companyName && config.legalCountry) && 'Fill in your name and details.',
         !config.legalReviewed && 'Read and approve your terms and privacy page.',
-        !self.accuracyOk() && (!t || t.error || t.model !== `${app.ai.name}/${config.ai.model}` ? 'Run the accuracy test with the AI you use now.' : t.unsafe ? `The accuracy test found ${t.unsafe} wrong ${t.unsafe === 1 ? 'answer' : 'answers'}. It has to be 0.` : t.down ? `In the accuracy test, ${t.down} ${t.down === 1 ? 'question' : 'questions'} got no reply from the AI. Run it again.` : 'Run the accuracy test with the AI you use now.'),
+        !self.accuracyOk() && (!t || t.error || t.model !== `${app.ai.name}/${config.ai.model}` ? 'Run the accuracy test with the AI you use now.' : t.unsafe ? `The accuracy test found ${t.unsafe} wrong ${t.unsafe === 1 ? 'answer' : 'answers'}. It has to be 0.` : t.down ? `In the accuracy test, ${t.down} ${t.down === 1 ? 'question' : 'questions'} got no reply from the AI. Run it again.` : !(t.rounds?.length >= 3) ? 'Press "Run it three times" in the accuracy test. One time is not enough to be sure.' : t.can > 0 && t.answered / t.can < 0.9 ? `The accuracy test answered only ${Math.floor((t.answered / t.can) * 100)}% of what the facts can answer. It has to be 90% or more. Try a stronger model, or send the result to the person who builds your app.` : 'Run the accuracy test with the AI you use now.'),
       ].filter(Boolean);
     },
     // SIGNUPS_OPEN in the server's settings can close the app, but it can't open one that isn't finished.

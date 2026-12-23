@@ -33,7 +33,8 @@ export function mailer(app) {
     if (cfg.provider === 'none') return;
     let lost = 0;
     for (;;) {
-      const m = db.get("SELECT * FROM outbox WHERE status='waiting' AND next_at<=? ORDER BY id LIMIT 1", app.now());
+      // A copy that is only tried out writes to its owner, and to nobody else.
+      const m = db.get(`SELECT * FROM outbox WHERE status='waiting' AND next_at<=? ${app.held?.() ? 'AND to_addr IN (SELECT value FROM json_each(?))' : ''} ORDER BY id LIMIT 1`, app.now(), ...(app.held?.() ? [JSON.stringify(app.config.adminEmails)] : []));
       if (!m) return;
       const now = app.now();
       // The email service remembers for a day what it already sent. After that, a second try could send the same news twice.

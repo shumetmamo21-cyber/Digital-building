@@ -166,7 +166,7 @@ test('the admin page is for the admin alone', async (t) => {
 test('public pages and safe headers', async (t) => {
   const s = await startApp(); t.after(s.stop);
   const b = s.browser();
-  for (const p of ['/', '/pricing', '/guides', '/guides/start', '/guides/facts', '/guides/website', '/guides/telegram', '/guides/posts', '/guides/plans', '/privacy', '/terms', '/login', '/signup', '/forgot', '/confirm?token=x']) {
+  for (const p of ['/', '/pricing', '/guides', '/guides/start', '/guides/facts', '/guides/website', '/guides/telegram', '/guides/posts', '/guides/plans', '/privacy', '/terms', '/login', '/signup', '/forgot']) {
     const r = await b.get(p); assert.equal(r.status, 200, p); assert.ok(!/undefined|\[object|NaN/.test(r.html), p); assert.equal(r.headers.get('x-frame-options'), 'DENY'); assert.ok(!/<script>|<style|style="/.test(r.html), p);
     for (const [, h] of r.html.matchAll(/(?:href|src)="(\/[^"#?]*)/g)) assert.ok([200, 303].includes((await b.get(h)).status), `${p} links to ${h}`);
   }

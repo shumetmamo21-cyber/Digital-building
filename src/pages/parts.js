@@ -20,6 +20,8 @@ export const mark = () => raw('<svg class="mark" viewBox="0 0 32 32" aria-hidden
 export const named = (label, name) => html` aria-label="${T`${T(label)}: ${String(name).slice(0, 120)}`}"`;
 // The language of a text that somebody wrote, so that a screen reader says it in the right voice.
 export const tongue = (s) => { const l = guessLang(String(s || '')); return l ? html` lang="${l}"` : ''; };
+// Ties the message at the top of the page to the field it speaks about.
+export const wrong = (yes) => yes ? raw(' aria-invalid="true" aria-describedby="said"') : '';
 export const num = (x) => Number(x).toLocaleString('en-US');
 
 // The top of a page: what it is, one line on what it is for, and what you can do here.

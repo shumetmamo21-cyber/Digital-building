@@ -49,6 +49,8 @@ export function billing(app) {
   const planOf = (productId) => { const i = itemFor(productId); return i && partsOf(i).plan; };
 
   const api = async (method, path, body, okMissing = false) => {
+    // A copy that is only tried out may read what Polar says, and changes nothing there.
+    if (method !== 'GET' && app.held()) throw new HttpError(503, 'This app was brought back from a backup, and payments wait until its owner says that it is the real one.');
     let res;
     try {
       res = await app.fetch(`${config.polar.apiUrl}${path}`, {
@@ -152,7 +154,7 @@ export function billing(app) {
       if (!app.sale.canBuy(account, plan, every)) throw new HttpError(404, 'This plan is not on sale.');
       if (account.tester === 1 && scope() !== 'sandbox') throw new HttpError(403, 'This is a test account, so it can only buy with practice payments. Real payments are connected now.');
       await settled();
-      if (!config.polar.token || !products()[item] || !secret()) throw new HttpError(503, 'Paid plans are not open yet.');
+      if (app.held() || !config.polar.token || !products()[item] || !secret()) throw new HttpError(503, 'Paid plans are not open yet.');
       const c = await friendly(() => api('POST', '/v1/checkouts/', {
         products: [products()[item]], customer_email: account.email, external_customer_id: account.external_id,
         success_url: `${config.baseUrl}/app/billing?paid=1`, return_url: `${config.baseUrl}/app/billing`, metadata: { plan: item },

@@ -14,7 +14,7 @@ import { createAi, costOf } from '../src/ai/index.js';
 import { largestAmharic, measured } from '../src/ai/measure.js';
 import { codeAt, base32 } from '../src/totp.js';
 import { readForm, seal, unseal } from '../src/outside.js';
-import { applyRestore } from '../src/restore.js';
+import { applyRestore, letGo } from '../src/restore.js';
 import { PLANS, dayKey } from '../src/plans.js';
 import { stopToday } from '../src/usage.js';
 
@@ -108,7 +108,7 @@ test('the app opens only when everything is done, and says what is missing', asy
   const { s, boss } = await withBoss(t); s.config.production = true; const c = s.config, open = () => boss.post('/admin/open', { open: 'yes' }); c.signupsOpen = false; s.config.fromEnv.delete('SIGNUPS_OPEN');
   // The made-up browser speaks plain http, so the address is looked at apart from the pages.
   const own = c.baseUrl; s.app.setup.ownAddress = ((real) => () => { const was = c.baseUrl; c.baseUrl = s.addr || own; try { return real(); } finally { c.baseUrl = was; } })(s.app.setup.ownAddress);
-  const missing = () => s.app.setup.missing().join(' '), test1 = (x) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], model: `anthropic/${c.ai.model}`, ...x }));
+  const missing = () => s.app.setup.missing().join(' '), test1 = (x) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], model: `anthropic/${c.ai.model}`, can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })), ...x }));
   let r = await open(); assert.equal(r.status, 422); assert.equal(c.signupsOpen, false); for (const x of ['Connect the AI.', 'Use a web address of your own.', 'Connect payments.', 'run the cost test', 'Fill in your name', 'Read and approve your terms', 'Run the accuracy test']) assert.ok(r.html.includes(x), x);
   s.app.ai = { ...s.app.ai, name: 'anthropic' }; c.companyName = 'Me'; c.legalCountry = 'Ethiopia'; c.supportEmail = 'me@example.com'; c.legalReviewed = true; s.app.billing.ready = () => true; costTest(s); let scope = 'sandbox'; const st = s.app.billing.status; s.app.billing.status = () => ({ ...st(), scope });
   for (const [a, ok] of [['https://x.up.railway.app', false], ['http://me.example', false], ['https://me.example', true]]) { s.addr = a; assert.equal(!/web address/.test(missing()), ok, a); }
@@ -195,9 +195,9 @@ test('the outside copy: tried, kept daily, and it brings everything back on a ne
   await b.raw('/setup/outside', { ...form, backupKey: 'AAAA-BBBB' }); assert.match(await until(), /backup key does not fit/); await b.raw('/setup/outside', form); assert.match(await until(), /is in place, with 1 photo\./); await n.app.close(); applyRestore(n.dir);
   const c2 = loadConfig({ DATA_DIR: n.dir }); c2.secret = ''; const back = createApp(c2, { now: () => s.clock.t, log: () => {} });
   for (const table of ['accounts', 'shops', 'facts', 'posts', 'targets', 'channels']) assert.deepEqual(back.db.all(`SELECT * FROM ${table} ORDER BY id`), s.db.all(`SELECT * FROM ${table} ORDER BY id`), table);
-  assert.equal(back.outside.settings().key, key); assert.deepEqual(back.alerts.open().map((a) => a.kind), ['copy_wait']);
+  assert.equal(back.outside.settings().key, key); assert.deepEqual(back.alerts.open().map((a) => a.kind).sort(), ['copy_wait', 'held']);
   // Trying a restore must never harm the copies of the app that is still running.
-  const files = new Map(store.files), folder = back.outside.settings().folder; assert.equal(back.outside.work(), undefined); back.outside.go(); assert.notEqual(back.outside.settings().folder, folder); await back.outside.work(); for (const [k, v] of files) assert.ok(store.files.get(k)?.equals(v), k); assert.equal(back.alerts.open().length, 0); assert.deepEqual(fs.readFileSync(path.join(n.dir, 'photos', String(o.shopId), name)), png); await back.close(); await n.world.close(); fs.rmSync(n.dir, { recursive: true, force: true });
+  const files = new Map(store.files), folder = back.outside.settings().folder; assert.equal(back.outside.work(), undefined); letGo(back); assert.equal(back.held(), false); assert.notEqual(back.outside.settings().folder, folder); await back.outside.work(); for (const [k, v] of files) assert.ok(store.files.get(k)?.equals(v), k); assert.equal(back.alerts.open().length, 0); assert.deepEqual(fs.readFileSync(path.join(n.dir, 'photos', String(o.shopId), name)), png); await back.close(); await n.world.close(); fs.rmSync(n.dir, { recursive: true, force: true });
 });
 test('a copy that fails is told, tried again each hour, and after 7 days without one there is a warning', async (t) => {
   const store = await fakeS3(); t.after(store.close); const { s, boss, sent } = await withBoss(t); await boss.post('/admin/outside', { ...store.form, password: PW }); await s.app.outside.running; const kinds = () => s.app.alerts.open().map((a) => a.kind).sort(), first = s.app.outside.lastAt();

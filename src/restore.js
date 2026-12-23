@@ -69,6 +69,17 @@ export const forgetKey = (db) => db.run('DELETE FROM settings WHERE name=?', NAM
 
 // The first start after a restore. Between the backup and now, the old server may have sent things that this data still calls waiting.
 // So nothing of that time goes out by itself again. Anything planned for later goes out as usual.
+// After that, everything that reaches people outside waits until the owner says that this is the real app.
+// Somebody who only tries out a copy must not take the bots, the payments and the emails away from the app that customers use.
+const HELD = 'held';
+export const isHeld = (db) => !!db.get('SELECT 1 FROM settings WHERE name=?', HELD);
+export function letGo(app) {
+  if (!isHeld(app.db)) return;
+  app.db.run('DELETE FROM settings WHERE name=?', HELD);
+  app.alerts.close('held');
+  app.outside.go();
+  app.billing.moved();
+}
 export function afterRestore(app) {
   const { db } = app, value = (n) => db.get('SELECT value FROM settings WHERE name=?', n)?.value, base = value(BASE), now = app.now();
   // The mark is only in downloaded files, so this also holds when someone put the file in place by hand.
@@ -87,10 +98,11 @@ export function afterRestore(app) {
     // The old server, or its copies, may still be needed. So this app never writes into the same folder, and waits until the owner says it is the real one.
     const { outside } = app.setup.get();
     if (outside) { app.setup.save({ outside: { ...outside, wait: true } }); db.run("DELETE FROM settings WHERE name IN ('outside_day','outside_at')"); app.alerts.raise('copy_wait'); }
+    db.run('INSERT OR REPLACE INTO settings(name,value) VALUES(?,?)', HELD, String(now));
+    app.alerts.raise('held');
     db.run('UPDATE bot_seen SET body=NULL');
-    // Each bot is connected again within a minute, since its secret may have changed.
+    // Each bot is connected again within a minute after that, since its secret may have changed.
     db.run("UPDATE bots SET hook_url=''");
     db.run('DELETE FROM settings WHERE name IN (?,?)', BASE, MADE);
   });
-  app.billing.moved();
 }

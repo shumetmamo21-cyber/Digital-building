@@ -250,6 +250,7 @@ export function bots(app) {
     },
     // Sends what is waiting. Different shops don't wait for each other, and the owner hears about a reply that can't be delivered.
     send() {
+      if (app.held()) return Promise.resolve();
       if (self.sending) { self.more = true; return self.sending; }
       const p = (self.sending = (async () => {
         do {
@@ -284,6 +285,7 @@ export function bots(app) {
     },
     // After the app moves to a new web address, each bot is pointed at it again.
     async check() {
+      if (app.held()) return;
       if (!config.baseUrl.startsWith('https://')) return;
       for (const x of db.all('SELECT b.*, s.key FROM bots b JOIN shops s ON s.id=b.shop_id WHERE b.hook_url NOT LIKE ? AND b.problem IS NULL LIMIT 50', `${config.baseUrl.replace(/[%_]/g, '')}/%`)) {
         // A new address can take a while before Telegram finds it, so this is tried again, with longer and longer pauses.

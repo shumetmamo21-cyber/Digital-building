@@ -43,6 +43,8 @@ export function auth(app) {
       return token;
     },
     read: (token) => (token ? db.get('SELECT a.* FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.hash=? AND s.expires_at>?', sha256(token), app.now()) : null),
+    // True when the time was made longer, at most once a day.
+    longer: (token) => db.run('UPDATE sessions SET expires_at=? WHERE hash=? AND expires_at<?', app.now() + SESSION, sha256(token), app.now() + SESSION - DAY).changes > 0,
     end: (token) => db.run('DELETE FROM sessions WHERE hash=?', sha256(token || '')),
 
     // Always ends the same way for the visitor, so nobody can use it to find out who has an account.
@@ -129,6 +131,7 @@ export function auth(app) {
       const t = makeToken(a.id, 'reset', DAY / 24);
       withLang(a.lang || lang(), () => app.mail({ to: email, until: app.now() + DAY / 24, subject: T`Reset your ${config.appName} password`, body: T`Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` }));
     },
+    canConfirm: (token) => !!findToken(token, 'confirm'),
     canReset: (token) => !!findToken(token, 'reset'),
     async reset(token, password) {
       // The link is looked up before the slow part, so that two quick presses both work.

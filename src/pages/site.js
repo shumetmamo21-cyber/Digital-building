@@ -2,7 +2,7 @@ import { html } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
 import { PLANS, TRIAL_DAYS, priceOf } from '../plans.js';
 import { csrf, note, sitePage, soloPage } from './layout.js';
-import { icon, menu } from './parts.js';
+import { icon, menu, wrong } from './parts.js';
 import { passwordProblem, validEmail } from '../auth.js';
 import { GUIDES, searchGuides, withPlaces } from './guides.js';
 import { KINDS, kindPage } from './kinds.js';
@@ -26,7 +26,7 @@ const shot = (kind, name, alt) => html`<figure class="${kind}"><img src="/shot-$
 export const langCookie = (config, l) => `lang=${l}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${config.baseUrl.startsWith('https') ? '; Secure' : ''}`;
 export function siteRoutes(app, router) {
   const { config, auth, limiter } = app;
-  const send = (ctx, o, status) => { const r = page(sitePage(app, ctx, o), status); r.body = app.invites.keep(ctx, r.body); return r; };
+  const send = (ctx, o, status) => { const r = page(sitePage(app, ctx, status >= 400 && status !== 403 ? { ...o, title: T`Error: ${T(o.title)}` } : o), status); r.body = app.invites.keep(ctx, r.body); return r; };
   const open = (ctx, o) => { app.numbers.visit(ctx); return send(ctx, o); };
   const fromOf = (v) => { const c = String(v || '').slice(0, 40); return app.invites.whose(c) ? c : ''; };
 
@@ -77,9 +77,9 @@ export function siteRoutes(app, router) {
   const reach = () => config.supportEmail && html`<div class="card" id="write"><h2>${icon('mail')} Still stuck? Write to us</h2><p>Say what you wanted to do, and what you saw instead. A picture of the screen helps.</p><p><a class="btn go" href="mailto:${config.supportEmail}?subject=${encodeURIComponent(T`Help with ${config.appName}`)}">Write an email</a></p><p class="soft small">${config.supportEmail}</p></div>`;
   router.get('/guides', (ctx) => {
     const q = String(ctx.query.get('q') || '').trim().slice(0, 100), hits = q ? searchGuides(app, q) : null;
-    return open(ctx, { title: T('Help'), index: !q, body: html`<div class="wrap prose"><h1>${q ? T`Help with "${q}"` : T('Help')}</h1>${!q && html`<p class="lead">Short guides, written for people who run a shop.</p>`}
+    return open(ctx, { title: q ? T`Help with "${q}"` : T('Help'), index: !q, body: html`<div class="wrap prose"><h1>${q ? T`Help with "${q}"` : T('Help')}</h1>${!q && html`<p class="lead">Short guides, written for people who run a shop.</p>`}
 <form class="find" role="search" method="get" action="/guides"><label class="sr" for="q">Search the guides</label><input id="q" name="q" type="search" maxlength="100" value="${q}" placeholder="Search, such as price, poster or cancel"><button class="go">${icon('search')}Search</button></form>
-${hits?.length > 0 && html`<p class="soft small" role="status">${N(hits.length, '{1} place fits', '{1} places fit')}</p><ul class="items">${hits.map((h) => html`<li><a class="whole" href="/guides/${h.guide}${h.at && `#${h.at}`}"><span><b>${h.title}</b><br><span class="soft small">${h.name}</span><br><span>${h.start}${h.hit && html`<mark>${h.hit}</mark>`}${h.end}</span></span></a></li>`)}</ul>`}
+${hits?.length > 0 && html`<p class="soft small" role="status">${N(hits.length, '{1} place fits', '{1} places fit')}</p><h2>${T('Results')}</h2><ul class="items">${hits.map((h) => html`<li><a class="whole" href="/guides/${h.guide}${h.at && `#${h.at}`}"><span><b>${h.title}</b><br><span class="soft small">${h.name}</span><br><span>${h.start}${h.hit && html`<mark>${h.hit}</mark>`}${h.end}</span></span></a></li>`)}</ul>`}
 ${hits?.length === 0 && html`<div class="note"><p><b>No guide says anything about that.</b> Try another word, or look through the list.</p></div>${reach()}`}
 ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}${hits?.length !== 0 && reach()}</div>` });
   });
@@ -133,9 +133,9 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   const slow = (ctx, what, max, ms = HOUR, extra = '') => { if (!limiter.ok(`${what}:${ctx.ip}:${extra}`, max, ms)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.'); };
   const emailOf = (f) => String(f.get('email') || '').trim().toLowerCase();
 
-  const signupForm = (ctx, { email = '', error = '', invite = '', from = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}${from && html`<div class="note" role="status"><p>You come with the link of another shop. It gets a free month when you have had a paid plan for ${WAIT_DAYS} days. For you, the price stays the same.</p></div>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}${from && html`<input type="hidden" name="from" value="${from}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"></div>
-<div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div>
-<label class="check"><input type="checkbox" name="agree" value="yes" required><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
+  const signupForm = (ctx, { email = '', error = '', bad = '', invite = '', from = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}${from && html`<div class="note" role="status"><p>You come with the link of another shop. It gets a free month when you have had a paid plan for ${WAIT_DAYS} days. For you, the price stays the same.</p></div>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}${from && html`<input type="hidden" name="from" value="${from}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"${wrong(bad === 'email')}></div>
+<div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"${wrong(bad === 'password')}></div>
+<label class="check"><input type="checkbox" name="agree" value="yes" required${wrong(bad === 'agree')}><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
 <button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? T('This private link was already used, or it has ended. Ask for a new one.') : T('New accounts are not open right now. Please come back soon.')}</p>`), status);
   router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : app.numbers.visit(ctx) || signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100), from: fromOf(ctx.query.get('from')) })));
   router.post('/signup', async (ctx) => {
@@ -143,7 +143,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '', token = String(f.get('invite') || '').slice(0, 100), open = app.setup.canSignUp(), invite = open ? null : app.testers.find(token);
     if (!open && !invite) throw new HttpError(403, token ? 'This private link was already used, or it has ended. Ask for a new one.' : 'New accounts are not open right now.');
     const error = !validEmail(email) ? T('Please check the email address.') : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? T('Please tick the box to agree to the terms.') : '');
-    if (error) return signupForm(ctx, { email, error, invite: open ? '' : token, from: fromOf(f.get('from')) }, 422);
+    if (error) return signupForm(ctx, { email, error, bad: !validEmail(email) ? 'email' : passwordProblem(password, email) ? 'password' : 'agree', invite: open ? '' : token, from: fromOf(f.get('from')) }, 422);
     // Many people can share one address on the internet, such as a whole mobile network. Only filled-in forms count here.
     slow(ctx, 'signup', 30);
     slow(ctx, 'signup-to', 4, HOUR, email);
@@ -153,8 +153,13 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     return send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup">Try again</a> and check the address.</p>`));
   });
 
-  const confirmForm = (ctx, token, error, status) => send(ctx, sheet('Confirm your email', html`${note('bad', error)}<form method="post" action="/confirm"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">The password you chose</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Confirm and sign in</button></form><p class="small">Forgot it? <a href="/signup">Sign up again</a> with the same address, and choose a new one.</p>`), status);
-  router.get('/confirm', (ctx) => confirmForm(ctx, ctx.query.get('token') || ''));
+  const confirmForm = (ctx, token, error, status) => send(ctx, sheet('Confirm your email', html`${note('bad', error)}<form method="post" action="/confirm"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">The password you chose</label><input id="password" name="password" type="password" autocomplete="current-password" required${wrong(error)}></div><button class="go">Confirm and sign in</button></form><p class="small">Forgot it? <a href="/signup">Sign up again</a> with the same address, and choose a new one.</p>`), status);
+  // A link that is over says so before somebody types their password.
+  router.get('/confirm', (ctx) => {
+    const token = ctx.query.get('token') || '';
+    if (!auth.canConfirm(token)) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.', '/login');
+    return confirmForm(ctx, token);
+  });
   router.post('/confirm', async (ctx) => {
     slow(ctx, 'confirm', 20);
     const f = await ctx.form(), token = f.get('token') || '';
@@ -165,7 +170,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
 
   // Only our own owner and admin pages, so a link can't send anyone elsewhere.
   const nextOf = (v) => (/^\/(?:app|admin)(?:\/[\w/-]*)?$/.test(v || '') ? v : '');
-  const loginForm = (ctx, { email = '', error = '', next = '' } = {}, status) => send(ctx, sheet('Sign in', html`${note('bad', error)}${ctx.query.get('ok') === 'closed' ? note('good', 'Your account and everything in it is deleted.') : ''}<form method="post" action="/login">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required value="${email}"></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Sign in</button></form><p class="small"><a href="/forgot">Forgot your password?</a></p><p class="small">New here? <a href="/signup">Start free</a></p>`), status);
+  const loginForm = (ctx, { email = '', error = '', next = '' } = {}, status) => send(ctx, sheet('Sign in', html`${note('bad', error)}${ctx.query.get('ok') === 'closed' ? note('good', 'Your account and everything in it is deleted.') : ''}<form method="post" action="/login">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required value="${email}"${wrong(error && !email)}></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required${wrong(error && email)}></div><button class="go">Sign in</button></form><p class="small"><a href="/forgot">Forgot your password?</a></p><p class="small">New here? <a href="/signup">Start free</a></p>`), status);
   router.get('/login', (ctx) => (ctx.account ? redirect(nextOf(ctx.query.get('next')) || '/app') : loginForm(ctx, { next: nextOf(ctx.query.get('next')) })));
   router.post('/login', async (ctx) => {
     const f = await ctx.form(), email = emailOf(f), next = nextOf(f.get('next'));
@@ -177,7 +182,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     if (!r.ok) return loginForm(ctx, { email, next, error: T('That email address and password do not match.') }, 401);
     return redirect(next || '/app', { 'set-cookie': auth.cookie(r.token) });
   });
-  const codeForm = (ctx, { token, next = '', error = '', good = '' }, status) => send(ctx, sheet('One more step', html`${note('bad', error)}${note('good', good)}<form method="post" action="/login/code"><input type="hidden" name="token" value="${token}">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="code">Code from your authenticator app <span class="hint">Or one of your recovery codes</span></label><input id="code" name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20"></div><button class="go">Sign in</button></form><details><summary class="small">I lost my phone and my recovery codes</summary><p class="small">Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then remove that setting, wait until the app has started once more, sign in, and turn two-step sign-in on again.</p></details>`), status);
+  const codeForm = (ctx, { token, next = '', error = '', good = '' }, status) => send(ctx, sheet('One more step', html`${note('bad', error)}${note('good', good)}<form method="post" action="/login/code"><input type="hidden" name="token" value="${token}">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="code">Code from your authenticator app <span class="hint">Or one of your recovery codes</span></label><input id="code" name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20"${wrong(error)}></div><button class="go">Sign in</button></form><details><summary class="small">I lost my phone and my recovery codes</summary><p class="small">Open the settings of your server, add TWO_STEP_OFF with your email address as its value, and wait until the app has started again. Then remove that setting, wait until the app has started once more, sign in, and turn two-step sign-in on again.</p></details>`), status);
   router.post('/login/code', async (ctx) => {
     const f = await ctx.form(), token = f.get('token') || '', next = nextOf(f.get('next'));
     slow(ctx, 'login', 30, HOUR / 4);
@@ -191,7 +196,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     if (validEmail(email) && limiter.ok(`forgot-to:${email}`, 3, HOUR)) auth.forgot(email);
     return send(ctx, sheet('Check your email', html`<p>If there is an account for that address, a link is on its way. It works for one hour.</p>`));
   });
-  const resetForm = (ctx, token, error, status) => send(ctx, sheet('Choose a new password', html`${note('bad', error)}<form method="post" action="/reset"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">New password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div><button class="go">Save and sign in</button></form>`), status);
+  const resetForm = (ctx, token, error, status) => send(ctx, sheet('Choose a new password', html`${note('bad', error)}<form method="post" action="/reset"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">New password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"${wrong(error)}></div><button class="go">Save and sign in</button></form>`), status);
   router.get('/reset', (ctx) => {
     const token = ctx.query.get('token') || '';
     if (!auth.canReset(token)) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one.', '/forgot');

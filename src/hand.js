@@ -106,7 +106,7 @@ export function hands(app) {
         if (a.plan_status !== 'none' || a.free || a.is_system || now - a.hand_until > SOON * DAY) return;
         const day = showDay(a.hand_until, 'UTC'), name = PLANS[a.hand_plan].name, free = self.free(id);
         withLang(a.lang, () => app.mail({ to: a.email, replyTo: config.supportEmail || null, subject: level === 3 ? T`Your ${name} plan has ended` : T`Your ${name} plan ends on ${showDay(a.hand_until, 'UTC')}`,
-          body: [level === 3 ? T('Your chat still takes questions, but it passes each one to you instead of answering.') : T('After that, your chat still takes questions, but it passes each one to you instead of answering.'),
+          body: [level === 3 ? T('Your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.') : T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.'),
             free ? T('To go on, pick a plan:') : config.supportEmail ? T`To go on, pay the same way as before and write to ${config.supportEmail}. You can also pay by card:` : T('To go on, pay the same way as before. You can also pay by card:'), `${config.baseUrl}/app/billing`].join('\n\n') }));
         if (level === 1 && !free) for (const to of config.adminEmails) app.mail({ to, subject: `${a.email}: the plan ends on ${day}`, body: `${a.email} has ${name}, paid another way, until ${day}. They got a reminder. When they have paid again, add it here:\n\n${config.baseUrl}/admin/account/${a.id}` });
       });

@@ -6,7 +6,7 @@ export const IDEM = () => Array.from({ length: 24 }, () => Math.floor(Math.rando
 export async function shop(t, o = {}) {
   const s = await startApp(o.app); t.after(s.stop); const b = await s.owner('owner@example.com', { zone: 'Africa/Addis_Ababa', ...o.owner });
   const add = (v) => b.post(b.at('/products/new'), { kid: '', kprice: '', kstock: '0', do: 'save', ...v }), kind = (name) => s.db.get("SELECT k.*, p.name product FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.name||CASE WHEN k.name='' THEN '' ELSE ', '||k.name END=?", name);
-  const fact = (name) => s.db.get('SELECT * FROM facts WHERE kind_id=?', kind(name)?.id ?? 0), on = (...asks) => b.post(b.at('/products/settings'), { asks, currency: 'ETB' });
+  const fact = (name) => s.db.get('SELECT * FROM facts WHERE kind_id=?', kind(name)?.id ?? 0), on = (...asks) => b.post(b.at('/products/settings'), { asks, currency: 'ETB', sure: 'ETB' });
   const order = (v, more) => s.widget(b.shop(), 'order', { lang: 'en', idem: IDEM(), kind: 'order', currency: 'ETB', name: 'Sara', phone: '0911 23 45 67', place: 'Bole, near the church', ...v }, more);
   return { s, o: b, db: s.db, add, kind, fact, on, order };
 }

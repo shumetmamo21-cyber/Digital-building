@@ -109,7 +109,7 @@ const FROM = /(?:^|[\s,(])(?:from|starting(?: at)?|up to|irraa|hanga|desde|à pa
 const SIZE = /^\s*-?\s*(?:kgs?|kilos?|g|gr|grams?|mg|ml|cl|l|lit(?:er|re)s?|cm|mm|m|met(?:er|re)s?|inch(?:es)?|"|gb|tb|mb|w|v|mah|pcs|pieces|pack|x|%|ኪሎ|ግራም|ሊትር|ሜትር|ፍሬ|ኢንች|kiiloo|liitira|meetira)(?![\p{L}])/iu;
 const PER = /^\s*(?:\/|per\s+|a\s+|an\s+|for (?:one|1|a|an)\s+)\s*([\p{L}][\p{L}\p{M}. ]{0,18}?)\s*(?=$|[,;.()\-–])|^\s*(each)\b/iu;
 const NUM = "\\d{1,3}(?:[ ,.']\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?(?!\\d)";
-const tidy = (s) => s.replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:=.,;|•*…]+|[\s\-–—:=,;|…]+$/g, '').replace(/(?<=[^.])\.{2,}$/, '').trim();
+const tidy = (s) => s.replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:=.,;|•*_…]+|[\s\-–—:=,;|*_…]+$/g, '').replace(/(?<=[^.])\.{2,}$/, '').trim();
 // Longer lines are not a product, and reading them would take long.
 const MOST_LINE = 300, MOST_LINES = 1000;
 // One line that somebody wrote by hand, such as "Clay pot (small) - 450 birr". A price that is not one clear number is left empty and marked.
@@ -119,13 +119,15 @@ export function readLine(all0, currency = '') {
   if (GONE.test(s)) { stock = 0; s = s.replace(GONE, ' '); }
   const near = new RegExp(`(?:${CURRENCY})\\s*$`, 'iu'), next = new RegExp(`^\\s*(?:-|/=)?\\s*(?:${CURRENCY})`, 'iu');
   const all = [...s.matchAll(new RegExp(`(?<![\\d.,\\p{L}])(?:${NUM})`, 'gu'))].map((m) => ({ text: m[0], at: m.index, end: m.index + m[0].length })).map((x) => ({ ...x, money: near.test(s.slice(0, x.at)) || next.test(s.slice(x.end)), size: SIZE.test(s.slice(x.end)) }));
+  // "350 birr (was 400)": two prices, even when only one says the money.
+  const was = /(?:^|[\s(,])(?:was|before|old price|instead of|ነበር|በፊት|ቀድሞ|dura|duraan|antes|avant|statt)(?![\p{L}])/iu.test(s) && all.filter((x) => !x.size).length > 1;
   const money = all.filter((x) => x.money), pick = money.length ? money.at(-1) : all.filter((x) => !x.size).at(-1);
   if (pick) {
     const before = s.slice(0, pick.at).replace(near, ''), after = s.slice(pick.end).replace(next, ''), other = all[all.indexOf(pick) - 1];
     // "400-600 birr", "from 300 birr" and "was 500, now 400" need the owner's eye.
     // In "iPhone 13 450 birr" the space may stand between two numbers. "3 for 100 birr" is not the price of one.
     const joined = /\d \d/.test(pick.text) && !(/[-–—:=|,(\t]\s*$/.test(before) || !before.trim());
-    check = foreign || joined || /\d\s*(?:for|pcs|pieces|x|በ|ለ|gatii)\s*$/iu.test(before) || /^\s*(?:for|\/|per)\s*\d/iu.test(after) || money.length > 1 || FROM.test(before) || FROM_AFTER.test(after) || !!(other && /^\s*(?:-|–|—|to|እስከ|hanga)\s*$/iu.test(s.slice(other.end, pick.at)));
+    check = foreign || joined || was || /\d\s*(?:for|pcs|pieces|x|በ|ለ|gatii)\s*$/iu.test(before) || /^\s*(?:for|\/|per)\s*\d/iu.test(after) || money.length > 1 || FROM.test(before) || FROM_AFTER.test(after) || !!(other && /^\s*(?:-|–|—|to|እስከ|hanga)\s*$/iu.test(s.slice(other.end, pick.at)));
     if (!check) {
       price = readPrice(pick.text, currency); if (Number.isNaN(price)) { price = null; check = true; }
       const per = PER.exec(after); if (per) unit = (per[1] || per[2]).trim();
@@ -164,6 +166,9 @@ export function readList(text, table, currency = '') {
 // Where the other lines name the money, a bare number is more likely a part of the name: "iPhone 13".
 function byHand(lines, currency) {
   const all = lines.map((l) => [l.slice(0, MOST_LINE), readLine(l, currency)]).filter(([, x]) => x.name || x.bare), money = all.some(([, x]) => x.price !== null && !x.bare);
+  // "*Dresses*" and "Shoes:" stand above the lines that belong to them. They are shown without a tick.
+  const heading = (l, x) => x.price === null && !x.bare && !x.check && money && (/^\s*[*_]{1,2}[^*_]+[*_]{1,2}:?\s*$/.test(l) || /[:፦]\s*$/.test(l));
+  for (const [l, x] of all) if (heading(l, x)) x.off = true;
   return all.map(([l, { bare, ...x }]) => (bare && (money || !x.name) ? { ...x, name: tidy(l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '')), price: null, unit: '', check: true } : x));
 }
 // "Clay pot, small" and "Clay pot, large" are two kinds of one product. "Salt, pepper" alone stays as it is.

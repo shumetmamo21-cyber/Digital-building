@@ -9,6 +9,12 @@ import { cleanPhone } from '../src/orders.js';
 import { bothClocks, oneClock } from '../src/clock.js';
 import { fill, ow } from '../src/order-words.js';
 import { STRINGS } from '../src/lang.js';
+import { clearFact } from '../src/clear.js';
+import { readList } from '../src/products.js';
+import { afterRestore } from '../src/restore.js';
+import { startApp } from './helpers.js';
+
+const DAY = 86400000, setup = async (t, o) => { const s = await startApp(o); t.after(s.stop); return s; };
 
 test('somebody in danger reads where to find help, in the words people really use', () => {
   for (const q of ['ልጄ ኪኒን ዋጠ', 'መሞት ነው የምፈልገው', 'ራሴን ልገድል ነው', 'ራሴን መጉዳት እፈልጋለሁ', 'መኖር አልፈልግም', 'ህይወቴን ማጥፋት እፈልጋለሁ', 'ልጄ መርዝ ጠጣ', 'ልጄ በረኪና ጠጣች', 'ልጄ ባትሪ ዋጠች']) assert.equal(inDanger(q), 'am', q);
@@ -135,4 +141,70 @@ test('the chat box says thanks only for what was saved, and each message has its
   // Somebody asks while the older messages are still on their way: nothing stands there twice.
   const slow = await openOrders(s, o.shop(), { store: p.stored() }); t.after(() => slow.window.close()); const f = slow.window.fetch; let let1; const gate = new Promise((r) => { let1 = r; }); slow.window.fetch = async (u, q) => { if (String(u).includes('/history')) await gate; return f(u, q); };
   slow.click(slow.$('.fab')); slow.$('#q').value = 'Do you sell kites?'; slow.submit(slow.$('form.form')); await new Promise((r) => setTimeout(r, 60)); let1(); await slow.until(() => slow.$$('.m.me').length >= 2 && !slow.$('.dots'), 'the answer'); assert.equal(slow.$$('.m.me').filter((m) => /kites/.test(m.textContent)).length, 1); assert.match(slow.$$('.m.me').at(-1).textContent, /kites/);
+});
+
+// ---- The shop owner
+test('what stops with a plan is said everywhere, and each change of a card is told by email', async (t) => {
+  const s = await setup(t), o = await s.owner(), id = o.account().id, page = async (p) => (await o.get(o.at(p))).html, stops = /send orders or ask for a day, and planned posts don(?:'|&#39;)t go out/;
+  s.db.run('UPDATE accounts SET trial_ends_at=? WHERE id=?', s.clock.t - 1, id);
+  for (const p of ['', '/products', '/requests', '/telegram', '/install', '/posts', '/questions']) assert.match(await page(p), stops, p);
+  // The email is sent when the payment fails and once more when the seven days are over, and never twice.
+  s.db.run("UPDATE accounts SET plan='starter', plan_status='past_due', past_due_at=?, plan_period_end=? WHERE id=?", s.clock.t, s.clock.t + 20 * DAY, id);
+  const mails = async () => { s.app.jobs.cardMail(); return (await s.mails()).filter((m) => /payment did not go through|plan is paused/.test(m.subject + m.text)); };
+  assert.equal((await mails()).length, 1); assert.match((await mails())[0].text, /Your plan works until 28 Dec 2026\.[^]*\/app\/billing/); assert.doesNotMatch((await o.get('/app/billing')).html, /It renews on/);
+  s.clock.t += 7 * DAY; s.db.run('UPDATE sessions SET expires_at=?', s.clock.t + 9 * DAY); assert.equal((await mails()).length, 2); assert.equal((await mails()).length, 2); assert.match((await mails())[1].text, stops);
+  s.clock.t += DAY; s.db.run("UPDATE accounts SET plan_status='active', past_due_at=NULL"); assert.equal((await mails()).length, 2);
+});
+test('the Plan page promises nothing that is not so', async (t) => {
+  const s = await setup(t), o = await s.owner(), id = o.account().id, set = (x) => { for (const [k, v] of Object.entries(x)) s.db.run(`UPDATE accounts SET ${k}=? WHERE id=?`, v, id); }, page = async (p = '') => (await o.get(`/app/billing${p}`)).html; s.app.billing.ready = () => true;
+  assert.match(await page(), /If you pick a plan now, you pay today, and the rest of your free trial ends\./);
+  // A paid plan that ended: the end of the old trial is no news, and no answers for a day can be used.
+  set({ plan: 'growth', plan_status: 'none', trial_ends_at: s.clock.t - DAY }); assert.doesNotMatch(await page(), /In one day, you can use up to/); assert.doesNotMatch(await page(), /trial ended on|ended on Sun, 20 Dec/i);
+  // Cancelled: the same button takes the cancelling back, and no other plan is offered beside it.
+  set({ plan: 'growth', plan_status: 'active', plan_cancels: 1, plan_period_end: s.clock.t + 5 * DAY, polar_subscription_id: 'x' }); assert.match(await page(), /Keep my plan, invoices and card/); assert.doesNotMatch(await page(), /\/app\/billing\/change\/pro/);
+  // A post for a day on which there is no plan says so.
+  await o.post(o.at('/channels/reminder'), { network: 'facebook' }); const ch = String(s.db.get('SELECT id FROM channels').id), put = async (date) => (await o.post(o.at('/posts/new'), { body: 'x', channel: ch, do: 'plan', date, time: '10:00' })).headers.get('location');
+  assert.match(await put('2026-12-24'), /ok=planned$/); assert.match(await put('2026-12-30'), /ok=plannedif$/); assert.match((await o.get(o.at('/posts?ok=plannedif'))).html, /only goes out if you have one then/);
+  // A smaller plan that is already used up would stop the chat at once.
+  set({ plan_cancels: 0 }); assert.doesNotMatch(await page('/change/starter'), /stops answering now/); s.db.run('INSERT INTO usage(account_id,month,answers) VALUES(?,?,5000) ON CONFLICT(account_id,month) DO UPDATE SET answers=5000', id, '2026-12'); assert.match(await page('/change/starter'), /You used 5,000 answers this month, and Starter has [\d,]+\. So your chat stops answering now, until 1 Jan 2027\./); assert.match((await o.get(o.at('/settings'))).html, /./);
+});
+test('emails about questions and the week say what is true', async (t) => {
+  const { s, o, db } = await shop(t); await two({ o, s, db, add: (v) => o.post(o.at('/products/new'), { kid: '', kstock: '0', do: 'save', ...v }) }).catch(() => {});
+  const ask = async (reason) => { db.run('DELETE FROM questions'); db.run('UPDATE shops SET notified_at=0'); db.run("INSERT INTO questions(shop_id,body,norm,reason,status,times,created_at) VALUES(?,?,'x',?,'open',1,?)", o.shopId, 'Do you open on Sunday?', reason, s.clock.t); s.app.jobs.questionMail(); return (await s.mails()).at(-1).text; };
+  assert.match(await ask('unknown'), /Reply once, and the chat can answer it next time/); for (const [r, re] of [['ended', /plan or trial has ended/], ['allowance', /This month's AI answers are used up/], ['day', /The chat answers again tomorrow/], ['ai_down', /could not answer just then/]]) { const m = await ask(r); assert.match(m, re, r); assert.doesNotMatch(m, /answer it next time/, r); }
+});
+test('a chat that does not answer now is not called answering, and a reply that came too late is not lost', async (t) => {
+  const { s, o } = await bot(t); assert.match((await o.get(o.at('/telegram'))).html, /is answering\./); s.db.run('UPDATE shops SET chat_on=0 WHERE id=?', o.shopId); assert.doesNotMatch((await o.get(o.at('/telegram'))).html, /is answering\./); s.db.run('UPDATE shops SET chat_on=1 WHERE id=?', o.shopId);
+  s.db.run("INSERT INTO questions(shop_id,body,norm,reason,status,times,created_at) VALUES(?,?,'x','unknown','open',1,?)", o.shopId, 'Do you fix shoes?', s.clock.t); const q = s.db.get('SELECT max(id) id FROM questions').id;
+  let r = await o.post(o.at(`/questions/${q}`), { reply: '', topic: 'x' }); assert.match(r.html, /<title>Error: Questions/); assert.match(r.html, /id="said"[^]*The question: Do you fix shoes\?/); assert.match(r.html, new RegExp(`<textarea id="r${q}"[^>]* aria-invalid="true" aria-describedby="said"`));
+  s.db.run("UPDATE questions SET status='answered', reply='yes' WHERE id=?", q); r = await o.post(o.at(`/questions/${q}`), { reply: 'We do, for 200 birr.', topic: 'x' }); assert.equal(r.status, 409); assert.match(r.html, /your reply was not sent\. You wrote: We do, for 200 birr\./);
+});
+test('an owner who comes back stays signed in, and an old link says so before a password is typed', async (t) => {
+  const s = await setup(t), o = await s.owner(), left = () => s.db.get('SELECT max(expires_at) t FROM sessions').t - s.clock.t; const full = left(); s.clock.t += 20 * DAY; const r = await o.get('/app/account'); assert.equal(r.status, 200); assert.ok(left() >= full - 1000); assert.match(String(r.headers.get('set-cookie')), /Max-Age/); assert.equal((await o.get('/app/account')).headers.get('set-cookie'), null, 'once a day is enough');
+  const boss = await s.owner('boss@example.com', { shop: null }), end = s.db.get('SELECT expires_at e FROM sessions WHERE account_id=?', boss.account().id).e; s.clock.t += 5 * DAY; await boss.get('/admin'); assert.equal(s.db.get('SELECT expires_at e FROM sessions WHERE account_id=?', boss.account().id).e, end, 'Admin asks for the password again');
+  const gone = await s.browser().get('/confirm?token=x'); assert.equal(gone.status, 410); assert.match(gone.html, /href="\/login"/); const again = await s.browser().get('/reset?token=x'); assert.match(again.html, /href="\/forgot"[^>]*>Ask for a new link/);
+});
+test('times before and after a bare number, old prices and headings in a list are not guessed', () => {
+  const zone = { timezone: 'Africa/Addis_Ababa', language: 'am' };
+  for (const b of ['We open before 9', 'after 3 we are closed', 'We close after 3', 'ከ9 በፊት ይምጡ', 'ከ9 በኋላ']) assert.equal(clearFact({ topic: 'Hours', body: b }, zone).asks.times.length, 1, b);
+  for (const b of ['Pay before 3 days', 'after 3 months', 'ከ9 ቀን በኋላ', 'Order before 5 December']) assert.equal(clearFact({ topic: 'Hours', body: b }, zone).asks.times.length, 0, b);
+  const list = readList('*Dresses*\nRed dress 500 birr\nBlue dress 350 birr (was 400)\nShoes:\nCap 100 birr', null, 'ETB'); assert.deepEqual(list.map((x) => [x.name, x.price, !!x.off, x.check]), [['Dresses', null, true, false], ['Red dress', 50000, false, false], ['Blue dress 350 birr', null, false, true], ['Shoes', null, true, false], ['Cap', 10000, false, false]]);
+});
+
+// ---- The owner of the app
+test('a copy that is brought back takes nothing over until its owner says that it is the real app', async (t) => {
+  const { s, g, o } = await bot(t), boss = await s.owner('boss@example.com', { shop: null }), sent = () => s.world.of('polar').length; await o.post(o.at('/channels/reminder'), { network: 'facebook' });
+  s.db.run("INSERT INTO settings(name,value) VALUES('backup_made','1')"); afterRestore(s.app); assert.equal(s.app.held(), true); const box = (await boss.get('/admin')).html; assert.match(box, /This app was brought back from a backup/); assert.match(box, /This is my real app\. Start everything/);
+  const calls = g.calls?.length, was = s.db.get('SELECT hook_url h FROM bots').h; assert.equal(was, ''); await s.app.bots.check(); assert.equal(s.db.get('SELECT hook_url h FROM bots').h, '', 'the bot stays with the old app'); void calls;
+  s.app.mail({ to: 'customer@example.com', subject: 'wait', body: 'x' }); s.app.mail({ to: 'boss@example.com', subject: 'to me', body: 'x' }); await s.app.mailer.flush(); assert.deepEqual(s.db.all("SELECT subject, status FROM outbox WHERE subject IN ('wait','to me') ORDER BY subject").map((x) => x.status), ['sent', 'waiting']);
+  const n = sent(); assert.notEqual((await o.post('/app/billing/buy/starter')).status, 303); assert.equal(sent(), n, 'nothing changes in Polar');
+  assert.equal((await o.post('/admin/live')).status, 404); assert.equal((await boss.post('/admin/live')).status, 303); assert.equal(s.app.held(), false); await s.app.mailer.flush(); assert.equal(s.db.get("SELECT status FROM outbox WHERE subject='wait'").status, 'sent'); assert.doesNotMatch((await boss.get('/admin')).html, /brought back from a backup/);
+});
+test('nobody pays for a plan that is free, and one round of the accuracy test is not enough', async (t) => {
+  const s = await setup(t), o = await s.owner(), boss = await s.owner('boss@example.com', { shop: null }), id = o.account().id;
+  s.db.run("UPDATE accounts SET plan='starter', plan_status='active' WHERE id=?", id); const r = await boss.post(`/admin/free/${id}`, { give: 'yes' }); assert.equal(r.status, 422); assert.match(r.html, /This customer pays you\. End that plan first/); assert.equal(o.account().free, 0); s.db.run("UPDATE accounts SET plan_status='none' WHERE id=?", id); assert.equal((await boss.post(`/admin/free/${id}`, { give: 'yes' })).status, 303); assert.equal(o.account().free, 1);
+  s.app.ai = { ...s.app.ai, name: 'anthropic' }; const save = (x) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, right: 9, total: 10, unsafe: 0, down: 0, cost: 0, problems: [], can: 10, answered: 9, rounds: [1, 2, 3].map(() => ({ right: 9, total: 10, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}`, ...x }));
+  save({}); assert.equal(s.app.setup.accuracyOk(), true); save({ rounds: [] }); assert.equal(s.app.setup.accuracyOk(), false); assert.match((await boss.get('/admin')).html, /Not good enough yet<\/b> Press &quot;Run it three times&quot;/); save({ answered: 8 }); assert.equal(s.app.setup.accuracyOk(), false); assert.match(s.app.setup.missing().join(' '), /answered only 80%/);
+  // Another service has its own prices, so none are filled in for the owner.
+  s.app.setup.aiLocked = () => false;   assert.match((await boss.get('/admin')).html, /id="priceIn" name="priceIn" value=""/);
 });
