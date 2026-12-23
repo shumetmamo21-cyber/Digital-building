@@ -29,15 +29,15 @@ export function billing(app) {
   const setting = (name) => db.get('SELECT value FROM settings WHERE name=?', name)?.value;
   const put = (name, value) => db.run('INSERT INTO settings(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value', name, value);
   // Test and live products are kept apart, so moving from one to the other needs no clean-up.
-  const scope = config.polar.apiUrl.includes('sandbox') ? 'sandbox' : 'live';
-  const products = () => Object.fromEntries(PAID.map((k) => [k, config.polar.products[k] || setting(`polar_${scope}_${k}`) || '']));
-  const secret = () => { if (config.polar.webhookSecret) return config.polar.webhookSecret; const s = setting(`polar_${scope}_webhook`); return s ? decrypt(config.secret, s) : ''; };
+  const scope = () => (config.polar.apiUrl.includes('sandbox') ? 'sandbox' : 'live');
+  const products = () => Object.fromEntries(PAID.map((k) => [k, config.polar.products[k] || setting(`polar_${scope()}_${k}`) || '']));
+  const secret = () => { if (config.polar.webhookSecret) return config.polar.webhookSecret; const s = setting(`polar_${scope()}_webhook`); return s ? decrypt(config.secret, s) : ''; };
   // Every product that was ever sold stays known, so a new price never cuts off the people who pay the old one.
-  const sold = () => { try { return JSON.parse(setting(`polar_${scope}_sold`) || '{}'); } catch { return {}; } };
+  const sold = () => { try { return JSON.parse(setting(`polar_${scope()}_sold`) || '{}'); } catch { return {}; } };
   const remember = () => {
     const all = sold(), before = Object.keys(all).length;
     for (const [k, id] of Object.entries(products())) if (id) all[id] ||= k;
-    if (Object.keys(all).length !== before) put(`polar_${scope}_sold`, JSON.stringify(all));
+    if (Object.keys(all).length !== before) put(`polar_${scope()}_sold`, JSON.stringify(all));
   };
   remember();
   const planOf = (productId) => PAID.find((k) => products()[k] === productId) || sold()[productId];
@@ -63,12 +63,12 @@ export function billing(app) {
 
   const self = {
     ready: () => !!config.polar.token && PAID.every((k) => products()[k]) && !!secret(),
-    status: () => ({ token: !!config.polar.token, products: products(), webhook: !!secret(), scope }),
+    status: () => ({ token: !!config.polar.token, products: products(), webhook: !!secret(), scope: scope() }),
 
     // Creates the three plans and the webhook in the owner's Polar account. Safe to press twice.
     async setUp() {
-      if (!config.polar.token) throw new HttpError(422, 'Set POLAR_ACCESS_TOKEN first.');
-      return friendly(async () => {
+      if (!config.polar.token) throw new HttpError(422, 'Connect Polar first.');
+      return (async () => {
         for (const k of PAID) {
           if (products()[k]) continue;
           const p = await api('POST', '/v1/products/', {
@@ -76,15 +76,15 @@ export function billing(app) {
             description: `${PLANS[k].answers.toLocaleString('en-US')} AI answers and ${PLANS[k].posts.toLocaleString('en-US')} posts a month, for ${PLANS[k].shops} website${PLANS[k].shops > 1 ? 's' : ''}.`,
             prices: [{ amount_type: 'fixed', price_amount: PLANS[k].price * 100, price_currency: 'usd' }], metadata: { plan: k },
           });
-          put(`polar_${scope}_${k}`, p.id);
+          put(`polar_${scope()}_${k}`, p.id);
         }
         remember();
         if (!secret()) {
           const w = await api('POST', '/v1/webhooks/endpoints', { url: `${config.baseUrl}/webhooks/polar`, name: config.appName, format: 'raw', events: EVENTS, api_version: VERSION });
           if (!w.secret) throw new Error('Polar returned no webhook secret');
-          put(`polar_${scope}_webhook`, encrypt(config.secret, w.secret));
+          put(`polar_${scope()}_webhook`, encrypt(config.secret, w.secret));
         }
-      });
+      })();
     },
 
     async checkout(account, plan) {

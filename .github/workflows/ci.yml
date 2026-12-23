@@ -45,9 +45,16 @@ jobs:
       - run: docker build -t app .
       - name: The container starts and answers
         run: |
-          docker run -d --name app -p 3000:3000 -e NODE_ENV=production -e BASE_URL=https://shop.example -e APP_SECRET=ci-only-secret-ci-only-secret-ci-only -e AI_PROVIDER=standin -e ALLOW_STANDIN_AI=true -e EMAIL_PROVIDER=log -e ADMIN_EMAILS=a@example.com -e TRUST_PROXY_HOPS=1 app
+          docker run -d --name app -p 3000:3000 -v appdata:/data -e BASE_URL=https://shop.example -e TRUST_PROXY_HOPS=1 -e SETUP_CODE=ci-setup-code app
           for i in $(seq 1 20); do curl -fs localhost:3000/healthz && break; sleep 1; done
-          curl -fs -H 'host: shop.example' localhost:3000/ | grep -q 'Start free'
+          H='-H host:shop.example'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $H localhost:3000/)" = 303
+          curl -fs $H localhost:3000/setup | grep -q 'Your new app is running'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $H -H 'origin: https://shop.example' --data-urlencode 'code=ci-setup-code' --data-urlencode 'email=ci@example.com' --data-urlencode 'password=a long ci password' localhost:3000/setup)" = 303
+          curl -fs $H localhost:3000/ | grep -q 'Start free'
+          docker restart app
+          for i in $(seq 1 20); do curl -fs localhost:3000/healthz && break; sleep 1; done
+          curl -fs $H localhost:3000/ | grep -q 'Start free'
           docker logs app
   # Saves the pictures of every screen on a branch of their own, so they can be looked at on GitHub without a computer.
   pictures:

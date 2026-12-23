@@ -1,7 +1,11 @@
 // The app owner's own page: is everything connected, how many customers, and what the AI costs.
 import fs from 'node:fs';
-import { html } from '../html.js';
+import { html, raw } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
+import { createAi } from '../ai/index.js';
+import { validEmail, passwordProblem } from '../auth.js';
+import { sitePage } from './layout.js';
+import { cleanDomain } from './owner.js';
 import { PAID, PLANS, dayKey, monthKey } from '../plans.js';
 import { REASONS } from '../answer.js';
 import { QUESTIONS } from '../../eval/questions.js';
@@ -21,47 +25,169 @@ export function adminRoutes(app, router) {
   const lastTest = () => { try { return JSON.parse(db.get("SELECT value FROM settings WHERE name='accuracy_test'")?.value); } catch { return null; } };
   const testBox = (ctx) => {
     const r = lastTest();
-    return html`<h2>Accuracy test</h2><p>This asks a made-up shop ${QUESTIONS.length} questions, in several languages, with many that must be passed on instead of guessed. It costs a few cents. Run it before you open, and again when you change the AI model.</p>
+    return html`<p>This asks a made-up shop ${QUESTIONS.length} questions, in several languages, with many that must be passed on instead of guessed. It costs a few cents. Run it before you open, and again when you change the AI model.</p>
 ${testing ? note('warn', 'The test is running. Refresh this page in a minute or two.') : html`<form method="post" action="/admin/accuracy">${csrf(ctx)}<button>Run the accuracy test</button></form>`}
 ${r?.error && note('bad', `The test stopped: ${r.error}`)}${r?.total > 0 && html`<p><b>${r.right} of ${r.total} right.</b> ${r.unsafe} told the visitor something wrong. ${r.total - r.right - r.unsafe} were passed on or missed when they could have been answered. ${r.down ? `${r.down} got no reply from the AI. ` : ''}Run on ${showTime(r.at, 'UTC')} UTC with ${r.model || 'the stand-in, which is not a real AI, so this says nothing about accuracy'}. Cost: $${r.cost.toFixed(3)}.</p>
 ${r.problems.length > 0 && html`<details><summary>See the ${r.problems.length} that were not right</summary><ul class="items">${r.problems.map((p) => html`<li><b dir="auto">${p.q}</b><p class="body" dir="auto">${p.said}</p><p class="soft small">${p.unsafe ? 'Wrong' : 'Careful miss'}: ${p.why}</p></li>`)}</ul></details>`}`}`;
   };
-  const view = (ctx, extra = '') => {
+  const view = (ctx, extra = '', status = 200) => {
     admin(ctx);
     const now = app.now(), month = monthKey(now), c = (sql, ...a) => db.get(sql, ...a).n, paying = db.all("SELECT plan, count(*) n FROM accounts WHERE plan_status!='none' GROUP BY plan");
     const income = paying.reduce((s, p) => s + PLANS[p.plan].price * p.n, 0), today = db.get('SELECT * FROM spend WHERE day=?', dayKey(now));
     const spent = db.get('SELECT sum(cost_micro) n FROM spend WHERE day LIKE ?', month + '%').n, polar = billing.status(), backup = db.get("SELECT value FROM settings WHERE name='last_backup'")?.value;
     const failedMail = c("SELECT count(*) n FROM outbox WHERE status='failed' AND created_at>?", now - 7 * 86400000), lastMailError = db.get("SELECT error FROM outbox WHERE error IS NOT NULL ORDER BY id DESC LIMIT 1")?.error;
-    const step = (ok, label, body) => html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><b>${label}</b><br>${body}</div></li>`;
+    const have = app.setup.get(), field = (id, label, value, more = '', hint = '') => html`<div class="field"><label for="${id}">${label}${hint && html` <span class="hint">${hint}</span>`}</label><input id="${id}" name="${id}" value="${value || ''}"${raw(more)}></div>`;
+    const secretField = (id, label, hint) => field(id, label, '', ' required autocomplete="off" spellcheck="false" maxlength="300"', hint);
     const act = (path, label) => html`<form method="post" action="${path}">${csrf(ctx)}<button>${label}</button></form>`;
-    return page(ownerPage(app, ctx, { title: 'Admin', body: html`<h1>Admin</h1>${extra}
-<h2>Ready to launch?</h2><ul class="steplist">
-${step(app.ai.name !== 'standin', 'AI', app.ai.name === 'standin' ? 'The stand-in is on. Set ANTHROPIC_API_KEY to use real AI.' : html`Using ${config.ai.model}. ${act('/admin/test-ai', 'Test it now')}`)}
-${step(config.email.provider === 'resend', 'Email', config.email.provider === 'resend' ? html`Sending from ${config.email.from}. ${act('/admin/test-mail', 'Send me a test')}${lastMailError && html`<span class="soft small">Last problem: ${lastMailError}</span>`}` : 'Email only goes to the log. Set RESEND_API_KEY and EMAIL_FROM.')}
-${step(billing.ready(), 'Payments', !polar.token ? 'Set POLAR_ACCESS_TOKEN, then come back here.' : billing.ready() ? html`Connected to Polar (${polar.scope}). Plans can be bought.` : html`Polar's key is set (${polar.scope}). Now make the three plans and the connection. ${act('/admin/polar', 'Create my plans in Polar')}`)}
-${step(config.supportEmail && config.companyName && config.legalCountry, 'Your details', config.supportEmail && config.companyName && config.legalCountry ? `${config.companyName}, ${config.legalCountry}, ${config.supportEmail}` : 'Set COMPANY_NAME, LEGAL_COUNTRY and SUPPORT_EMAIL. They show on the terms and privacy pages.')}
-${step(config.legalReviewed, 'Terms and privacy', config.legalReviewed ? 'You marked these as reviewed.' : html`The <a href="/terms">terms</a> and <a href="/privacy">privacy</a> pages say "Draft". Read them, fill in the parts in square brackets, then set LEGAL_REVIEWED=true.`)}
-${step(!!backup, 'Backup', backup ? html`Last made ${showTime(Number(backup), 'UTC')} UTC. The last seven are kept on the server. Save one somewhere else each week. Photos in posts are not part of it.` : 'The first one is made within a minute of starting.')}</ul>
+    // One step of the setup. The first one that isn't done is open.
+    let opened = false;
+    const step = (ok, label, done, body, always = '') => { const show = !ok && !opened; if (show) opened = true; return html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><b>${label}</b>${ok ? html`<br>${done}` : ''}${always}<details${show ? raw(' open') : ''}><summary>${ok ? 'Change' : 'Do this step'}</summary>${body}</details></div></li>`; };
+    const fixed = html`<p class="soft">This is set in your server's settings, so it can only be changed there.</p>`;
+    const aiOk = !['standin', 'none'].includes(app.ai.name), mailOk = config.email.provider === 'resend', detailsOk = !!(config.supportEmail && config.companyName && config.legalCountry), test = lastTest(), testOk = !!test && !test.error && test.unsafe === 0 && !!test.model;
+    return page(ownerPage(app, ctx, { title: 'Setup', body: html`<h1>${config.signupsOpen && aiOk && mailOk ? 'Admin' : 'Set up your app'}</h1>${extra}
+${config.storageAtRisk && note('bad', 'Your data is not safe yet. On Railway, add a volume to this service with the mount path /data. Without it, everything is lost at the next update.')}
+<ul class="steplist">
+${step(detailsOk, 'Your name and details', `${config.appName}, by ${config.companyName} in ${config.legalCountry}. Customers write to ${config.supportEmail}.`, html`<form class="narrow" method="post" action="/admin/details">${csrf(ctx)}${field('appName', 'Name of your app', config.appName, ' required maxlength="40"')}${field('companyName', 'Your own name, or your company', config.companyName, ' required maxlength="80"')}${field('legalCountry', 'Your country', config.legalCountry, ' required maxlength="60"')}${field('supportEmail', 'Email address for customers', config.supportEmail, ' type="email" required maxlength="200"')}<button class="go">Save</button></form>`)}
+${step(aiOk, 'AI', html`Using ${config.ai.model}. It stops for the day at $${config.ai.dailyBudgetUsd}.`, app.setup.aiLocked() ? fixed : html`<p>Open <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a>, make an account, add a little credit, then make an API key and paste it here. We try it at once.</p><form class="narrow" method="post" action="/admin/ai">${csrf(ctx)}<input type="hidden" name="kind" value="anthropic">${secretField('key', 'Claude API key', 'It starts with sk-ant-')}${field('budget', 'Most to spend in one day, in US dollars', config.ai.dailyBudgetUsd, ' type="number" min="0.5" max="1000" step="0.5" required')}<button class="go">Connect the AI</button></form>
+<details><summary>Use another AI service</summary><p>Any service that says it is "OpenAI-compatible" and can answer in JSON works.</p><form class="narrow" method="post" action="/admin/ai">${csrf(ctx)}<input type="hidden" name="kind" value="openai-compatible">${field('url', 'Address', config.ai.compatibleUrl, ' type="url" required maxlength="200" placeholder="https://api.example.com/v1"')}${secretField('key2', 'Key')}${field('model', 'Model', config.ai.provider === 'openai-compatible' ? config.ai.model : '', ' required maxlength="100"')}${field('priceIn', 'Price for a million tokens in, in dollars', config.ai.priceIn, ' type="number" min="0" step="0.001" required')}${field('priceOut', 'Price for a million tokens out', config.ai.priceOut, ' type="number" min="0" step="0.001" required')}<button>Connect this one</button></form></details>`, aiOk && act('/admin/test-ai', 'Test it now'))}
+${step(testOk, 'Accuracy test', `${test?.right} of ${test?.total} right, and nothing false was told.`, testBox(ctx))}
+${step(mailOk, 'Email', html`Sending from ${config.email.from}.${lastMailError && html` <span class="soft small">Last problem: ${lastMailError}</span>`}`, app.setup.locked('resendKey') ? fixed : html`<p>Customers need email to confirm their account. Open <a href="https://resend.com" target="_blank" rel="noopener">resend.com</a>, add your web address under Domains, and copy the records it shows to the place where you bought the address. Then make an API key.</p><form class="narrow" method="post" action="/admin/email">${csrf(ctx)}${secretField('resendKey', 'Resend API key', 'It starts with re_')}${field('emailFrom', 'Send from', config.email.from.replace(/.*<|>.*/g, ''), ' type="email" required maxlength="200"', 'An address that ends in your own web address, such as hello@example.com')}<button class="go">Send me a test and connect</button></form>`, mailOk && act('/admin/test-mail', 'Send me a test'))}
+${step(have.baseUrl && !/\.up\.railway\.app$/.test(config.baseUrl), 'Web address', config.baseUrl, app.setup.locked('baseUrl') ? fixed : html`<p>It is now <b>${config.baseUrl}</b>. To use your own, first add it at your host. On Railway, open Settings, then Networking, then Custom Domain, and copy the records it shows to the place where you bought the address. Keep the old address there too.</p><form class="narrow" method="post" action="/admin/address">${csrf(ctx)}${field('address', 'Your own web address', '', ' required maxlength="120" placeholder="example.com"')}<button class="go">Check and use it</button></form>`)}
+${step(billing.ready(), 'Payments', html`Connected to Polar${polar.scope === 'sandbox' ? ', for practice payments only' : ''}. Plans can be bought.`, app.setup.locked('polarToken') ? html`${fixed}${!billing.ready() && polar.token && act('/admin/polar', 'Create my plans in Polar')}` : html`<p>Open <a href="https://polar.sh" target="_blank" rel="noopener">polar.sh</a>, make an account and an organization, and finish its questions about you and your bank. Then make an access token that may read and write products, checkouts, subscriptions, customers, customer sessions and webhooks. We make your three plans there for you.</p><form class="narrow" method="post" action="/admin/payments">${csrf(ctx)}${secretField('polarToken', 'Polar access token')}<label class="check"><input type="checkbox" name="sandbox" value="yes"><span>This is from sandbox.polar.sh, for practice payments</span></label><button class="go">Connect and make my plans</button></form>`)}
+${step(config.legalReviewed, 'Terms and privacy', 'You read and approved these pages.', html`<p>Read your <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy page</a>. They say "Draft" until you approve them. They are a starting point, not legal advice, so let someone who knows the law read them too.</p><form class="narrow" method="post" action="/admin/legal">${csrf(ctx)}<div class="field"><label for="refunds">Your refund rule <span class="hint">One or two sentences. It goes into the terms.</span></label><textarea id="refunds" name="refunds" required maxlength="500" placeholder="You can ask for your money back within 14 days of your first payment.">${config.refunds}</textarea></div>${field('hosting', 'Hosting company, and the country of the server', config.hosting, ' required maxlength="120" placeholder="Railway, in the Netherlands"')}<label class="check"><input type="checkbox" name="read" value="yes" required><span>I read both pages, and they are right for my business</span></label><button class="go">Approve these pages</button></form>`)}
+${step(config.signupsOpen, 'Open to customers', 'New customers can sign up.', app.setup.locked('signupsOpen') ? fixed : config.signupsOpen ? html`<form method="post" action="/admin/open">${csrf(ctx)}<button name="open" value="no">Close new sign-ups</button></form>` : html`${aiOk && mailOk ? html`<p>${[!testOk && 'the accuracy test', !billing.ready() && 'payments', !config.legalReviewed && 'terms and privacy'].filter(Boolean).length ? `Not done yet: ${[!testOk && 'the accuracy test', !billing.ready() && 'payments', !config.legalReviewed && 'terms and privacy'].filter(Boolean).join(', ')}. You can open without these, but we suggest you finish them first.` : 'Everything is ready.'}</p><form method="post" action="/admin/open">${csrf(ctx)}<button class="go" name="open" value="yes">Open my app</button></form>` : html`<p>Connect the AI and email first.</p>`}`)}
+</ul>
+<p>${backup ? html`<b>Backup:</b> last made ${showTime(Number(backup), 'UTC')} UTC. The last seven are kept on the server. Save one somewhere else each week. Photos in posts are not part of it.` : html`<b>Backup:</b> the first one is made within a minute of starting.`}</p>
 <details><summary>Download today's backup</summary><form class="narrow" method="post" action="/admin/backup" data-download>${csrf(ctx)}<p>The file holds every customer's data. Keep it private.</p><div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button>Download</button></form></details>
-${testBox(ctx)}<h2 class="after">Business</h2><div class="nums"><div><b>$${n(income)}</b>a month from plans, before fees</div><div><b>${n(paying.reduce((s, p) => s + p.n, 0))}</b>paying customers</div><div><b>${n(c("SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at>?", now))}</b>on a trial</div><div><b>${n(c('SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at>?', now - 7 * 86400000))}</b>new this week</div></div>
+<h2 class="after">Business</h2><div class="nums"><div><b>$${n(income)}</b>a month from plans, before fees</div><div><b>${n(paying.reduce((s, p) => s + p.n, 0))}</b>paying customers</div><div><b>${n(c("SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at>?", now))}</b>on a trial</div><div><b>${n(c('SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at>?', now - 7 * 86400000))}</b>new this week</div></div>
 <p>${PAID.map((k) => `${PLANS[k].name}: ${paying.find((p) => p.plan === k)?.n || 0}`).join(', ')}.</p>
 <h2>AI cost</h2><div class="nums"><div><b>${usd(today?.cost_micro)}</b>today, of a $${config.ai.dailyBudgetUsd} daily limit</div><div><b>${usd(spent)}</b>this month</div><div><b>${n(today?.calls)}</b>questions today</div><div><b>${n(today?.failures)}</b>AI failures today</div></div><p class="soft small">Worked out from the prices in your settings. Your AI account shows the real bill.</p>
 <h2>What stops answers</h2><p class="soft small">Open questions by reason, for all shops.</p><ul>${db.all("SELECT reason, count(*) n FROM questions WHERE status='open' GROUP BY reason ORDER BY n DESC").map((r) => html`<li>${REASONS[r.reason] || r.reason}: ${n(r.n)}</li>`)}</ul>
-<h2>Customers</h2><div class="scroll" role="region" aria-label="Customers" tabindex="0"><table><thead><tr><th>Email</th><th>Plan</th><th>Shops</th><th>Answers this month</th><th>AI cost</th><th>Joined</th></tr></thead><tbody>${db.all('SELECT a.*, (SELECT count(*) FROM shops WHERE account_id=a.id) shops, u.answers used, u.cost_micro cost FROM accounts a LEFT JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.verified_at IS NOT NULL ORDER BY a.id DESC LIMIT 100', month).map((a) => html`<tr><td>${a.email}</td><td>${a.plan_status === 'none' ? (a.trial_ends_at > now ? 'Trial' : 'Ended') : `${PLANS[a.plan].name}${a.plan_status === 'past_due' ? ', payment failed' : a.plan_cancels ? ', cancelling' : ''}`}</td><td>${a.shops}</td><td>${n(a.used)}</td><td>${usd(a.cost)}</td><td>${new Date(a.created_at).toISOString().slice(0, 10)}</td></tr>`)}</tbody></table></div>
+<h2>Customers</h2><div class="scroll" role="region" aria-label="Customers" tabindex="0"><table><thead><tr><th>Email</th><th>Plan</th><th>Shops</th><th>Answers this month</th><th>AI cost</th><th>Joined</th><th><span class="sr">Free plan</span></th></tr></thead><tbody>${db.all('SELECT a.*, (SELECT count(*) FROM shops WHERE account_id=a.id) shops, u.answers used, u.cost_micro cost FROM accounts a LEFT JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.verified_at IS NOT NULL ORDER BY a.id DESC LIMIT 100', month).map((a) => html`<tr><td>${a.email}</td><td>${a.free ? 'Free' : a.plan_status === 'none' ? (a.trial_ends_at > now ? 'Trial' : 'Ended') : `${PLANS[a.plan].name}${a.plan_status === 'past_due' ? ', payment failed' : a.plan_cancels ? ', cancelling' : ''}`}</td><td>${a.shops}</td><td>${n(a.used)}</td><td>${usd(a.cost)}</td><td>${new Date(a.created_at).toISOString().slice(0, 10)}</td><td>${config.adminEmails.includes(a.email) ? '' : html`<form method="post" action="/admin/free/${a.id}">${csrf(ctx)}<button class="plain">${a.free ? 'End free plan' : 'Give free plan'}</button></form>`}</td></tr>`)}</tbody></table></div>
 <p class="soft small">Failed emails in the last 7 days: ${failedMail}. Payment messages that failed: ${c("SELECT count(*) n FROM events WHERE status='failed'")}.</p>
 ${c("SELECT count(*) n FROM events WHERE status='lost'") > 0 && note('bad', 'Someone paid for an account that no longer exists. Open Polar, find the newest customers, and refund or cancel the one without an account here.')}
-${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note('bad', `${n(c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'"))} customer(s) pay for a product in Polar that this app does not know, so they have no plan here. Put its number in POLAR_PRODUCT_STARTER, POLAR_PRODUCT_GROWTH or POLAR_PRODUCT_PRO, or move them to a known plan in Polar.`)}` }));
+${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note('bad', `${n(c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'"))} customer(s) pay for a product in Polar that this app does not know, so they have no plan here. Put its number in POLAR_PRODUCT_STARTER, POLAR_PRODUCT_GROWTH or POLAR_PRODUCT_PRO, or move them to a known plan in Polar.`)}` }), status);
   };
   router.get('/admin', (ctx) => view(ctx));
+  // Asks an AI two small questions: one it knows, and one it must not guess.
+  const tryAi = async (ai) => {
+    const shop = { id: 0, name: 'Test shop' }, facts = [{ id: 1, topic: 'Delivery', body: 'Delivery costs 150 birr and takes 2 days.' }], now = 'Monday 2026-01-05 10:00 (UTC)';
+    try {
+      const a = await ai.answer({ shop, facts, question: 'How much is delivery?', history: [], now }), b = await ai.answer({ shop, facts, question: 'Do you sell bicycles?', history: [], now });
+      return a.data.kind === 'answer' && a.data.answer.includes('150') && b.data.kind === 'unknown' ? '' : `The AI answered, but not as expected: ${a.data.kind}, "${a.data.answer}", then ${b.data.kind}. Try a stronger model.`;
+    } catch (e) {
+      const m = String(e.message);
+      return /\b401\b|authentication|invalid x-api-key/i.test(m) ? 'The AI service does not accept this key. Copy it again, or make a new one.' : /credit|billing|\b402\b/i.test(m) ? 'The key works, but the account has no credit yet. Add some, then try again.' : `The AI did not work: ${m.slice(0, 300)}`;
+    }
+  };
   router.post('/admin/test-ai', async (ctx) => {
     admin(ctx); await ctx.form();
-    const shop = { id: 0, name: 'Test shop' }, facts = [{ id: 1, topic: 'Delivery', body: 'Delivery costs 150 birr and takes 2 days.' }];
-    try {
-      const a = await app.ai.answer({ shop, facts, question: 'How much is delivery?', history: [], now: 'Monday 2026-01-05 10:00 (UTC)' });
-      const b = await app.ai.answer({ shop, facts, question: 'Do you sell bicycles?', history: [], now: 'Monday 2026-01-05 10:00 (UTC)' });
-      const ok = a.data.kind === 'answer' && a.data.answer.includes('150') && b.data.kind === 'unknown';
-      return view(ctx, note(ok ? 'good' : 'bad', ok ? 'The AI works. It answered a known question and refused to guess an unknown one.' : `The AI answered, but not as expected: ${a.data.kind}, "${a.data.answer}", then ${b.data.kind}.`));
-    } catch (e) { return view(ctx, note('bad', `The AI did not work: ${String(e.message).slice(0, 300)}`)); }
+    const bad = await tryAi(app.ai);
+    return view(ctx, note(bad ? 'bad' : 'good', bad || 'The AI works. It answered a known question and refused to guess an unknown one.'));
+  });
+
+  // ---- The steps of the setup
+  const say = (f, k, max = 200) => String(f.get(k) ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
+  const fail = (ctx, m) => view(ctx, note('bad', m), 422);
+  router.get('/setup', (ctx) => (app.setup.needed() ? setupPage(ctx) : redirect(ctx.isAdmin ? '/admin' : '/')));
+  const setupPage = (ctx, { error = '', email = '' } = {}, status) => {
+    app.setup.code();
+    return page(sitePage(app, ctx, { title: 'Set up your app', index: false, script: true, bare: true, body: html`<div class="sheet"><h1>Your new app is running</h1>${note('bad', error)}${config.storageAtRisk
+      ? html`<p>One thing first: give it a place to keep its data.</p><ol><li>In Railway, press and hold (or right-click) your service, and choose <b>Attach volume</b>.</li><li>Type <b>/data</b> as the mount path.</li><li>Wait for the app to start again, then reload this page.</li></ol>`
+      : html`<p>Make your own account. It is the only one that can change the app.</p>${app.setup.codeTooShort() && note('warn', 'Your SETUP_CODE has fewer than 6 characters, so it is not used. Make it longer, or use the code in your server\'s log.')}<form method="post" action="/setup"><div class="field"><label for="code">Setup code <span class="hint">${config.setupCode && !app.setup.codeTooShort() ? 'The SETUP_CODE you typed in your server\'s settings' : 'It is in your server\'s log, on the line with setup_code'}</span></label><input id="code" name="code" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200"></div><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="200" value="${email}"></div><div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div><button class="go">Start</button></form>`}</div>` }), status);
+  };
+  router.post('/setup', async (ctx) => {
+    if (!app.setup.needed()) return redirect('/');
+    if (config.storageAtRisk) return setupPage(ctx);
+    if (!app.limiter.ok(`setup:${ctx.ip}`, 10, 3600000) || !app.limiter.ok('setup', 40, 3600000)) throw new HttpError(429, 'Too many tries. Please wait an hour.');
+    const f = await ctx.form(), email = say(f, 'email').toLowerCase(), password = f.get('password') || '';
+    const error = !validEmail(email) ? 'Please check the email address.' : passwordProblem(password, email);
+    if (error) return setupPage(ctx, { error, email }, 422);
+    const session = await app.setup.claim({ typed: say(f, 'code'), email, password });
+    if (!session) return setupPage(ctx, { error: 'That is not the setup code.', email }, 422);
+    return redirect('/admin?ok=setup', { 'set-cookie': app.auth.cookie(session) });
+  });
+  router.post('/admin/details', async (ctx) => {
+    admin(ctx);
+    const f = await ctx.form(), v = { appName: say(f, 'appName', 40), companyName: say(f, 'companyName', 80), legalCountry: say(f, 'legalCountry', 60), supportEmail: say(f, 'supportEmail').toLowerCase() };
+    if (Object.values(v).some((x) => !x)) return fail(ctx, 'Please fill in all four boxes.');
+    if (/[<>"]/.test(v.appName)) return fail(ctx, 'Please use only letters, numbers and spaces in the name.');
+    if (!validEmail(v.supportEmail)) return fail(ctx, 'Please check the email address for customers.');
+    app.setup.save(v);
+    return redirect('/admin?ok=saved');
+  });
+  router.post('/admin/ai', async (ctx) => {
+    admin(ctx);
+    const f = await ctx.form(), other = f.get('kind') === 'openai-compatible', d = (k, def) => { const x = Number(f.get(k)); return f.get(k) && Number.isFinite(x) && x >= 0 ? x : def; };
+    if (app.setup.aiLocked()) return fail(ctx, 'The AI is set in your server\'s settings.');
+    const v = other ? { provider: 'openai-compatible', compatibleUrl: say(f, 'url').replace(/\/+$/, ''), compatibleKey: say(f, 'key2', 300), model: say(f, 'model', 100), priceIn: d('priceIn', 0.1), priceOut: d('priceOut', 0.5) } : { provider: 'anthropic', anthropicKey: say(f, 'key', 300), model: config.fromEnv.has('AI_MODEL') ? config.ai.model : 'claude-haiku-5-5', priceIn: config.fromEnv.has('AI_PRICE_IN') ? config.ai.priceIn : 0.1, priceOut: config.fromEnv.has('AI_PRICE_OUT') ? config.ai.priceOut : 0.5 };
+    if (other ? !v.compatibleUrl || !v.compatibleKey || !v.model : !v.anthropicKey) return fail(ctx, 'Please paste the key.');
+    if (other && !/^https:\/\/[^\s/]+/.test(v.compatibleUrl)) return fail(ctx, 'The address must start with https://');
+    const bad = await tryAi(createAi({ ...config.ai, ...v }, { fetch: (...a) => app.fetch(...a) }));
+    if (bad) return fail(ctx, `${bad} Nothing was saved.`);
+    app.setup.save({ ai: v, ...(other ? {} : { aiBudget: Math.min(1000, Math.max(0.5, d('budget', 5))) }) });
+    return view(ctx, note('good', 'The AI is connected. It answered a known question and refused to guess an unknown one.'));
+  });
+  router.post('/admin/email', async (ctx) => {
+    const a = admin(ctx), f = await ctx.form(), key = say(f, 'resendKey', 300), from = say(f, 'emailFrom').toLowerCase();
+    if (app.setup.locked('resendKey')) return fail(ctx, 'Email is set in your server\'s settings.');
+    if (!/^re_\w{6,}$/.test(key)) return fail(ctx, 'That does not look like a Resend key. It starts with re_');
+    if (!validEmail(from)) return fail(ctx, 'Please check the address to send from.');
+    const emailFrom = `${config.appName.replace(/[^\p{L}\p{M}\p{N} .&'-]/gu, '') || 'App'} <${from}>`, bad = await app.mailer.tryOut({ provider: 'resend', resendKey: key, from: emailFrom }, a.email);
+    if (bad) return fail(ctx, `${bad} Nothing was saved.`);
+    app.setup.save({ resendKey: key, emailFrom });
+    app.mailer.flush().catch(() => {});
+    return view(ctx, note('good', `Email is connected. A test is on its way to ${a.email}.`));
+  });
+  router.post('/admin/address', async (ctx) => {
+    admin(ctx);
+    if (app.setup.locked('baseUrl')) return fail(ctx, 'The web address is set in your server\'s settings.');
+    const typed = say(await ctx.form(), 'address', 120), host = cleanDomain(typed) && new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`).hostname;
+    if (!host) return fail(ctx, 'Please check the address. It should look like example.com.');
+    const url = `https://${host}`, bad = await app.setup.checkAddress(url);
+    if (bad) return fail(ctx, bad);
+    app.setup.save({ baseUrl: url });
+    return redirect(`${url}/login`);
+  });
+  router.post('/admin/payments', async (ctx) => {
+    admin(ctx);
+    const f = await ctx.form(), token = say(f, 'polarToken', 300);
+    if (app.setup.locked('polarToken')) return fail(ctx, 'Payments are set in your server\'s settings.');
+    if (token.length < 10) return fail(ctx, 'Please paste the token from Polar.');
+    const old = { token: config.polar.token, url: config.polar.apiUrl };
+    config.polar.token = token;
+    if (!config.fromEnv.has('POLAR_API_URL')) config.polar.apiUrl = f.get('sandbox') === 'yes' ? 'https://sandbox-api.polar.sh' : 'https://api.polar.sh';
+    try { await billing.setUp(); } catch (e) {
+      Object.assign(config.polar, { token: old.token, apiUrl: old.url });
+      app.log('polar_failed', { error: e.message });
+      return fail(ctx, `${/ 401/.test(e.message) ? 'Polar does not accept this token. Check that you copied all of it, and whether it is for practice (sandbox) or for real.' : / 403/.test(e.message) ? 'This token is not allowed to do everything we need. Make a new one, and switch on all the permissions listed here.' : `Polar did not accept the setup. ${e.message.slice(0, 200)}`} Nothing was saved.`);
+    }
+    app.setup.save({ polarToken: token, polarSandbox: f.get('sandbox') === 'yes' });
+    return redirect('/admin?ok=polar');
+  });
+  router.post('/admin/legal', async (ctx) => {
+    admin(ctx);
+    const f = await ctx.form(), refunds = say(f, 'refunds', 500), hosting = say(f, 'hosting', 120);
+    if (!refunds || !hosting) return fail(ctx, 'Please write your refund rule and your hosting company.');
+    if (!(config.supportEmail && config.companyName && config.legalCountry)) return fail(ctx, 'Fill in your name and details first. They are part of these pages.');
+    if (f.get('read') !== 'yes') return fail(ctx, 'Please tick the box once you have read both pages.');
+    app.setup.save({ refunds, hosting: hosting.replace(/\.$/, ''), legalReviewed: true, legalDate: new Date(app.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) });
+    return redirect('/admin?ok=saved');
+  });
+  router.post('/admin/open', async (ctx) => {
+    admin(ctx);
+    const open = (await ctx.form()).get('open') === 'yes';
+    if (app.setup.locked('signupsOpen')) return fail(ctx, 'This is set in your server\'s settings.');
+    if (open && (['standin', 'none'].includes(app.ai.name) || config.email.provider !== 'resend')) return fail(ctx, 'Connect the AI and email first.');
+    app.setup.save({ signupsOpen: open });
+    return redirect(`/admin?ok=${open ? 'opened' : 'shut'}`);
+  });
+  router.post('/admin/free/:id', async (ctx) => {
+    admin(ctx); await ctx.form();
+    const a = /^\d{1,15}$/.test(ctx.params.id) ? db.get('SELECT id, free FROM accounts WHERE id=? AND is_system=0', Number(ctx.params.id)) : null;
+    if (!a) throw new HttpError(404, 'There is no such account.');
+    db.run('UPDATE accounts SET free=? WHERE id=?', a.free ? 0 : 1, a.id);
+    return redirect(`/admin?ok=${a.free ? 'freeoff' : 'freeon'}`);
   });
   router.post('/admin/accuracy', async (ctx) => {
     const a = admin(ctx); await ctx.form();
@@ -75,7 +201,7 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     return redirect('/admin?ok=accuracy');
   });
   router.post('/admin/test-mail', async (ctx) => { const a = admin(ctx); await ctx.form(); app.mail({ to: a.email, subject: `${config.appName} test email`, body: 'Email works.' }); return redirect('/admin?ok=mailtest'); });
-  router.post('/admin/polar', async (ctx) => { admin(ctx); await ctx.form(); await billing.setUp(); return redirect('/admin?ok=polar'); });
+  router.post('/admin/polar', async (ctx) => { admin(ctx); await ctx.form(); try { await billing.setUp(); } catch (e) { if (e instanceof HttpError) throw e; app.log('polar_failed', { error: e.message }); return fail(ctx, `Polar did not accept this. ${e.message.slice(0, 200)}`); } return redirect('/admin?ok=polar'); });
   router.post('/admin/backup', async (ctx) => {
     const a = admin(ctx), f = await ctx.form();
     if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');

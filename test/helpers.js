@@ -35,7 +35,7 @@ export async function fakeWorld() {
   return w;
 }
 
-export async function startApp({ env = {}, ai, world } = {}) {
+export async function startApp({ env = {}, ai, world, before: self0 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shop-app-'));
   const w = world || (await fakeWorld());
   const clock = { t: START };
@@ -45,6 +45,7 @@ export async function startApp({ env = {}, ai, world } = {}) {
     PORT: String(port), BASE_URL: `http://127.0.0.1:${port}`, DATA_DIR: dir, APP_SECRET: 'test-secret-test-secret-test-secret', AI_PROVIDER: 'standin', EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_test', EMAIL_FROM: 'App <app@example.com>',
     RESEND_API_URL: `${w.url}/mail`, TELEGRAM_API_URL: `${w.url}/tg`, POLAR_API_URL: `${w.url}/polar`, ADMIN_EMAILS: 'boss@example.com', ...env,
   });
+  self0?.(config);
   const app = createApp(config, { now: () => clock.t, ai, log: (what, data) => logs.push({ what, ...data }) });
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   const base = config.baseUrl;

@@ -8,15 +8,15 @@ const WAITS = [1, 5, 20, 60, 240, 480, 720, 720, 1440].map((m) => m * 60000);
 export function mailer(app) {
   const { db, config } = app;
   const cfg = config.email;
-  async function deliver(m) {
+  async function deliver(m, use = cfg) {
     if (cfg.provider === 'log') {
       app.log('email', { to: m.to_addr, subject: m.subject, body: m.body });
       return;
     }
-    const res = await app.fetch(`${cfg.apiUrl}/emails`, {
+    const res = await app.fetch(`${use.apiUrl}/emails`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${cfg.resendKey}`, 'content-type': 'application/json', 'idempotency-key': m.idem },
-      body: JSON.stringify({ from: cfg.from, to: [m.to_addr], subject: m.subject, text: m.body, html: asHtml(m.body), ...(m.reply_to ? { reply_to: m.reply_to } : {}) }),
+      headers: { authorization: `Bearer ${use.resendKey}`, 'content-type': 'application/json', 'idempotency-key': m.idem },
+      body: JSON.stringify({ from: use.from, to: [m.to_addr], subject: m.subject, text: m.body, html: asHtml(m.body), ...(m.reply_to ? { reply_to: m.reply_to } : {}) }),
       signal: AbortSignal.timeout(15000),
     });
     if (res.ok) return;
@@ -26,6 +26,8 @@ export function mailer(app) {
   }
   let busy = null;
   const work = async () => {
+    // With no email service yet, mail waits here and goes out once one is connected.
+    if (cfg.provider === 'none') return;
     for (;;) {
       const m = db.get("SELECT * FROM outbox WHERE status='waiting' AND next_at<=? ORDER BY id LIMIT 1", app.now());
       if (!m) return;
@@ -48,6 +50,16 @@ export function mailer(app) {
       const now = app.now();
       db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id) VALUES(?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, randomToken(16), now, targetId);
       setImmediate(() => { if (!app.closed) this.flush().catch((e) => app.log('error', { error: String(e) })); });
+    },
+    // Tries new settings with one real email, before they are saved. Returns the problem in plain words, or ''.
+    async tryOut(use, to) {
+      try {
+        await deliver({ to_addr: to, subject: `${config.appName}: email works`, body: `This is the test email from ${config.appName}. Your email is connected.`, idem: randomToken(16) }, { ...cfg, ...use });
+        return '';
+      } catch (e) {
+        if (/ 40[13] /.test(e.message)) return /domain|verif/i.test(e.message) ? 'Resend has not confirmed your web address yet. Finish the records it shows under Domains, wait until it says Verified, then try again. The sending address must end in that same web address.' : 'Resend does not accept this key. Copy it again, or make a new one.';
+        return `The email did not go through. ${String(e.message).slice(0, 200)}`;
+      }
     },
     // One sender at a time, so a message is never sent twice.
     flush() {

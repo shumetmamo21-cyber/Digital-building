@@ -13,6 +13,7 @@ const DAY = 86400000;
 // Returns what an account may do right now. "active" is false when the trial or the plan has ended.
 export function entitlement(account, now) {
   if (account.is_system) return { key: 'system', ...PLANS.pro, name: 'System', answers: 3000, active: true };
+  if (account.free) return { key: 'free', ...PLANS.pro, name: 'Free plan', active: true };
   if (PAID.includes(account.plan)) {
     if (account.plan_status === 'active') return { key: account.plan, ...PLANS[account.plan], active: true };
     if (account.plan_status === 'past_due' && account.past_due_at && now < account.past_due_at + GRACE_DAYS * DAY) {

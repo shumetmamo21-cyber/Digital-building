@@ -12,6 +12,7 @@ h1{font-size:32px;margin-bottom:16px}h2{font-size:23px}h3{font-size:18px}
 p{margin:0 0 14px;max-width:66ch}
 a{color:var(--link)}
 ul,ol{margin:0 0 16px;padding-left:22px;max-width:66ch}li{margin-bottom:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .soft{color:var(--soft)}.small{font-size:15px}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px;border-radius:4px}
 .skip{position:absolute;left:-999px;top:8px;background:#fff;padding:10px 16px;z-index:9;border-radius:8px}.skip:focus{left:8px}
@@ -116,6 +117,7 @@ form.mid,.mid{max-width:640px}
 .steplist{list-style:none;padding:0;margin:0 0 30px;max-width:760px}
 .steplist li{display:flex;gap:13px;align-items:flex-start;border-top:1px solid var(--line);padding:13px 0;margin:0}
 .steplist i{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--edge);font-style:normal;text-align:center;line-height:22px;font-weight:800}
+.steplist li>div{flex:1}.steplist details{margin:4px 0 0}.steplist details form{margin-bottom:12px}
 .steplist .ok i{background:var(--ok);border-color:var(--ok);color:#fff}
 .bars{list-style:none;padding:0;max-width:720px}
 .bars li{padding:9px 0;margin:0}

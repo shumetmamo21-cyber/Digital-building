@@ -41,7 +41,10 @@ test('passwords and secrets', async () => {
 test('production refuses unsafe settings', () => {
   const good = { NODE_ENV: 'production', APP_SECRET: 'x'.repeat(40), BASE_URL: 'https://shop.example', ANTHROPIC_API_KEY: 'k', RESEND_API_KEY: 'r', EMAIL_FROM: 'a@b.co', ADMIN_EMAILS: 'Me@B.co', TRUST_PROXY_HOPS: '1' };
   assert.deepEqual(loadConfig(good).adminEmails, ['me@b.co']); assert.equal(loadConfig(good).ai.provider, 'anthropic');
-  for (const bad of [{ TRUST_PROXY_HOPS: '' }, { APP_SECRET: 'short' }, { BASE_URL: 'http://shop.example' }, { BASE_URL: 'https://shop.example/x' }, { ANTHROPIC_API_KEY: '' }, { AI_PROVIDER: 'standin' }, { RESEND_API_KEY: '' }, { ADMIN_EMAILS: '' }, { AI_PROVIDER: 'other' }, { AI_DAILY_BUDGET_USD: 'lots' }, { AI_PROVIDER: 'openai-compatible' }]) assert.throws(() => loadConfig({ ...good, ...bad }), JSON.stringify(bad));
+  for (const bad of [{ TRUST_PROXY_HOPS: '' }, { APP_SECRET: 'short' }, { BASE_URL: 'http://shop.example' }, { BASE_URL: 'https://shop.example/x' }, { AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: '' }, { AI_PROVIDER: 'standin' }, { EMAIL_FROM: '' }, { AI_PROVIDER: 'other' }, { AI_DAILY_BUDGET_USD: 'lots' }, { AI_PROVIDER: 'openai-compatible' }]) assert.throws(() => loadConfig({ ...good, ...bad }), JSON.stringify(bad));
+  // On Railway nothing has to be typed at all: the rest is filled in on the Setup page.
+  const r = loadConfig({ NODE_ENV: 'production', RAILWAY_ENVIRONMENT_ID: 'x', RAILWAY_PUBLIC_DOMAIN: 'a.up.railway.app', RAILWAY_VOLUME_MOUNT_PATH: '/data' }); assert.equal(r.baseUrl, 'https://a.up.railway.app'); assert.equal(r.dataDir, '/data'); assert.equal(r.ipHeader, 'x-real-ip'); assert.equal(r.storageAtRisk, false); assert.equal(r.ai.provider, 'none'); assert.equal(r.signupsOpen, false);
+  assert.equal(loadConfig({ NODE_ENV: 'production', RAILWAY_ENVIRONMENT_ID: 'x' }).storageAtRisk, true);
 });
 test('the limiter counts and forgets', () => {
   let t = 0; const l = new Limiter(() => t);

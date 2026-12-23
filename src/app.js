@@ -20,16 +20,22 @@ import { ownerRoutes } from './pages/owner.js';
 import { adminRoutes } from './pages/admin.js';
 import { sitePage } from './pages/layout.js';
 import { seedDemo } from './demo.js';
+import { setup } from './setup.js';
+import { ownSecret } from './config.js';
 import { safeEqual } from './crypto.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.db')), ai, now = Date.now, fetch: fetchFn = fetch, log } = {}) {
+  config.secret ||= ownSecret(config.dataDir);
   const app = { config, db, now, fetch: fetchFn, closed: false, closing: false };
   app.log = log || ((what, data) => console.log(JSON.stringify({ time: new Date().toISOString(), what, ...data })));
   app.limiter = new Limiter(now);
-  app.ai = ai || createAi(config.ai, { fetch: fetchFn });
+  app.makeAi = () => createAi(config.ai, { fetch: (...a) => app.fetch(...a) });
+  app.setup = setup(app);
+  app.setup.apply();
+  app.ai = ai || app.makeAi();
   app.mailer = mailer(app);
   app.mail = (m) => app.mailer.queue(m);
   app.auth = auth(app);
@@ -55,7 +61,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.assetVersion = crypto.createHash('sha256').update(files.get('/app.css').body).update(files.get('/app.js').body).digest('hex').slice(0, 10);
 
   const router = (app.router = new Router());
-  router.get('/healthz', () => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' }, body: 'ok' }; });
+  router.get('/healthz', () => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-app-mark': app.mark }, body: 'ok' }; });
   router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
   router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/guides', '/guides/start', '/guides/facts', '/guides/website', '/guides/telegram', '/guides/posts', '/guides/plans'].map((p) => `<url><loc>${config.baseUrl}${p}</loc></url>`).join('')}</urlset>` }));
   router.post('/webhooks/polar', async (ctx) => {
@@ -67,7 +73,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   ownerRoutes(app, router);
   adminRoutes(app, router);
 
-  const origin = new URL(config.baseUrl).origin;
+  const appMark = crypto.createHash('sha256').update('mark' + config.secret).digest('hex').slice(0, 24);
+  app.mark = appMark;
   const open = (p) => p.startsWith('/w/') || p.startsWith('/webhooks/') || p === '/healthz';
   const before = (ctx) => {
     const { req, method, path: p } = ctx;
@@ -78,6 +85,11 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       return req.headers['if-none-match'] === etag ? { status: 304, headers, body: '' } : { status: 200, headers, body: f.body };
     }
     if (open(p)) return null;
+    if (!config.baseUrl) {
+      const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
+      if (!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(host)) throw new HttpError(503, 'This app has no web address yet.');
+      config.baseUrl = `https://${host}`;
+    }
     // One address for everyone, so the sign-in cookie and the checks below always match.
     if (config.production && method === 'GET' && req.headers.host !== new URL(config.baseUrl).host) return redirect(config.baseUrl + p + ctx.url.search);
     ctx.sessionToken = cookies(req)[app.auth.cookieName] || '';
@@ -92,7 +104,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     // A form has to come from our own pages. Other websites can't send one for a signed-in owner.
     if (method === 'POST') {
       const from = req.headers.origin, site = req.headers['sec-fetch-site'];
-      if (from ? from !== origin : site !== 'same-origin') throw new HttpError(403, 'This form was not sent from our own page.');
+      if (from ? from !== new URL(config.baseUrl).origin : site !== 'same-origin') throw new HttpError(403, 'This form was not sent from our own page.');
     }
     ctx.form = async () => {
       if (!/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'That form could not be read.');
@@ -101,6 +113,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       if (ctx.account && !['/login', '/signup', '/confirm', '/forgot', '/reset'].includes(p)) ctx.checkCsrf(f.get('_csrf'));
       return f;
     };
+    // Until the owner has set the app up, every page leads to the setup page.
+    if (method === 'GET' && p !== '/setup' && !p.startsWith('/c/') && app.setup.needed()) return redirect('/setup');
     return null;
   };
   class SignIn extends HttpError { constructor() { super(303, 'Sign in'); } }

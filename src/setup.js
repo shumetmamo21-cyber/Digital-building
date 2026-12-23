@@ -1,0 +1,90 @@
+// Everything the app's owner fills in on the Setup page. It is kept encrypted in the database.
+// A value from the server's own settings always wins, so nothing here can lock out someone who manages the server.
+import crypto from 'node:crypto';
+import { decrypt, encrypt, hashPassword, randomToken, safeEqual } from './crypto.js';
+import { HttpError } from './http.js';
+
+const FIELDS = {
+  // name here: [name in the server's settings, how it is put in place]
+  appName: ['APP_NAME', (c, v) => { c.appName = v; }],
+  companyName: ['COMPANY_NAME', (c, v) => { c.companyName = v; }],
+  legalCountry: ['LEGAL_COUNTRY', (c, v) => { c.legalCountry = v; }],
+  supportEmail: ['SUPPORT_EMAIL', (c, v) => { c.supportEmail = v; }],
+  refunds: ['REFUNDS', (c, v) => { c.refunds = v; }],
+  hosting: ['HOSTING', (c, v) => { c.hosting = v; }],
+  legalDate: ['LEGAL_DATE', (c, v) => { c.legalDate = v; }],
+  legalReviewed: ['LEGAL_REVIEWED', (c, v) => { c.legalReviewed = v; }],
+  signupsOpen: ['SIGNUPS_OPEN', (c, v) => { c.signupsOpen = v; }],
+  baseUrl: ['BASE_URL', (c, v) => { c.baseUrl = v; }],
+  aiBudget: ['AI_DAILY_BUDGET_USD', (c, v) => { c.ai.dailyBudgetUsd = v; }],
+  resendKey: ['RESEND_API_KEY', (c, v) => { c.email.resendKey = v; c.email.provider = 'resend'; }],
+  emailFrom: ['EMAIL_FROM', (c, v) => { c.email.from = v; }],
+  polarToken: ['POLAR_ACCESS_TOKEN', (c, v) => { c.polar.token = v; }],
+  polarSandbox: ['POLAR_SERVER', (c, v) => { if (!c.fromEnv.has('POLAR_API_URL')) c.polar.apiUrl = v ? 'https://sandbox-api.polar.sh' : 'https://api.polar.sh'; }],
+};
+
+export function setup(app) {
+  const { db, config } = app;
+  const read = () => {
+    const v = db.get("SELECT value FROM settings WHERE name='setup'")?.value;
+    if (!v) return {};
+    try { return JSON.parse(decrypt(config.secret, v)); } catch { throw new Error('The saved setup cannot be read. APP_SECRET (or the file secret.key in the data folder) is not the one it was saved with. Put the old one back.'); }
+  };
+  const write = (v) => db.run("INSERT INTO settings(name,value) VALUES('setup',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", encrypt(config.secret, JSON.stringify(v)));
+  const locked = (name) => config.fromEnv.has(FIELDS[name][0]);
+  const envAdmins = [...config.adminEmails];
+  // The owner types this code once, so that a stranger who finds the new address first can't take it over.
+  let code = config.setupCode, made = false, done = false;
+  const self = {
+    locked,
+    aiLocked: () => ['AI_PROVIDER', 'ANTHROPIC_API_KEY'].some((k) => config.fromEnv.has(k)),
+    get: () => read(),
+    apply() {
+      const v = read();
+      for (const [name, [, put]] of Object.entries(FIELDS)) if (v[name] !== undefined && !locked(name)) put(config, v[name]);
+      if (v.ai && !self.aiLocked()) Object.assign(config.ai, v.ai);
+      config.adminEmails = [...new Set([...envAdmins, ...(v.admin ? [v.admin] : [])])];
+    },
+    save(values) {
+      write({ ...read(), ...values });
+      self.apply();
+      if (values.ai) app.ai = app.makeAi();
+    },
+    // True until the owner has an account. Once they do, it is never asked again while the app runs.
+    needed() {
+      if (done || !config.setupWanted) return false;
+      done = config.adminEmails.some((e) => db.get('SELECT 1 FROM accounts WHERE email=? AND verified_at IS NOT NULL', e));
+      return !done;
+    },
+    codeTooShort: () => !!config.setupCode && config.setupCode.length < 6,
+    // With no code in the server's settings, the app makes one and writes it to its log.
+    code() {
+      if (!code || self.codeTooShort()) {
+        if (!made) { made = true; code = randomToken(6).replace(/[-_]/g, 'x'); app.log('setup_code', { code, note: 'Type this code on the setup page of your new app.' }); }
+      }
+      return code;
+    },
+    async claim({ typed, email, password }) {
+      if (!self.needed()) throw new HttpError(409, 'This app is already set up. Sign in instead.');
+      if (!safeEqual(crypto.createHash('sha256').update(String(typed).trim()).digest('hex'), crypto.createHash('sha256').update(self.code().trim()).digest('hex'))) return null;
+      const hash = await hashPassword(password);
+      return db.tx(() => {
+        if (!self.needed()) throw new HttpError(409, 'This app is already set up. Sign in instead.');
+        const now = app.now(), old = db.get('SELECT id FROM accounts WHERE email=?', email);
+        if (old) { db.run('UPDATE accounts SET pass_hash=?, verified_at=coalesce(verified_at,?), free=1 WHERE id=?', hash, now, old.id); db.run('DELETE FROM sessions WHERE account_id=?', old.id); }
+        else db.run('INSERT INTO accounts(email,pass_hash,verified_at,trial_ends_at,external_id,free,created_at) VALUES(?,?,?,?,?,1,?)', email, hash, now, now, 'acct_' + randomToken(12), now);
+        self.save({ admin: email, ...(locked('baseUrl') ? {} : { baseUrl: config.baseUrl }) });
+        return app.auth.start(db.get('SELECT id FROM accounts WHERE email=?', email).id);
+      });
+    },
+    // A new web address is only saved when it really leads to this app. A wrong one would lock everyone out.
+    async checkAddress(url) {
+      try {
+        const r = await app.fetch(`${url}/healthz`, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+        if (r.headers.get('x-app-mark') === app.mark) return '';
+      } catch { /* told below */ }
+      return `${url} does not lead to this app yet. Finish the steps at your host and at the place where you bought the address. It can take up to a day before it works. Then try again.`;
+    },
+  };
+  return self;
+}

@@ -47,7 +47,11 @@ function compatible(cfg, fetchFn) {
 
 export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {}) {
   if (cfg.provider === 'standin') return standin();
-  const send = cfg.provider === 'anthropic' ? anthropic(cfg, anthropicOptions) : compatible(cfg, fetchFn);
+  if (cfg.provider === 'none') {
+    const no = () => Promise.reject(new AiError('No AI is connected yet'));
+    return { name: 'none', answer: no, check: no, post: no };
+  }
+  const send = cfg.provider === 'anthropic' ? anthropic(cfg, { fetch: fetchFn, ...anthropicOptions }) : compatible(cfg, fetchFn);
   const ask = async (system, user, schema) => {
     const { text, cost } = await send({ system, user, schema });
     try {

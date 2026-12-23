@@ -39,7 +39,9 @@ export function cookies(req) {
 }
 
 // The last addresses in X-Forwarded-For are the ones our own proxies wrote; earlier ones can be made up by the visitor.
-export function clientIp(req, hops) {
+export function clientIp(req, hops, header = '') {
+  const named = header && String(req.headers[header] || '').trim();
+  if (named && named.length <= 60) return named;
   if (hops > 0) {
     const seen = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (seen.length >= hops) return seen[seen.length - hops];
@@ -78,7 +80,7 @@ export function serve({ config, router, before, errorPage, log }) {
     let url, ctx;
     try {
       try { url = new URL(req.url, 'http://x'); } catch { throw new HttpError(400, 'That address is not valid.'); }
-      ctx = { req, method, url, path: url.pathname, query: url.searchParams, ip: clientIp(req, config.trustProxyHops) };
+      ctx = { req, method, url, path: url.pathname, query: url.searchParams, ip: clientIp(req, config.trustProxyHops, config.ipHeader) };
       out = await before(ctx);
       if (!out) {
         const { handler, params } = router.match(method, url.pathname);

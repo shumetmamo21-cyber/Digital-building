@@ -67,6 +67,9 @@ ALTER TABLE questions ADD COLUMN alone INTEGER NOT NULL DEFAULT 0;
 UPDATE questions SET alone=1 WHERE norm!='';
 -- The post place that a reminder email belongs to.
 ALTER TABLE outbox ADD COLUMN target_id INTEGER;
+`, `
+-- 1 for the app's owner, and for accounts the owner gives a free plan.
+ALTER TABLE accounts ADD COLUMN free INTEGER NOT NULL DEFAULT 0;
 `];
 
 export function openDb(file) {

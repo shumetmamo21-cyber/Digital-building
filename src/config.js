@@ -1,27 +1,45 @@
-// Reads every setting from environment variables, and refuses to start when one is unsafe.
+// Reads the settings. Most of them can be left out: the owner fills them in later on the Setup page (see setup.js).
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 
 const list = (v) => (v || '').split(',').map((s) => s.trim()).filter(Boolean);
 const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
 const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.test(v));
 
+// The app makes its own secret on the first start, and keeps it beside the database.
+export function ownSecret(dataDir) {
+  const file = path.join(dataDir, 'secret.key');
+  fs.mkdirSync(dataDir, { recursive: true });
+  try { fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  return fs.readFileSync(file, 'utf8').trim();
+}
+
 export function loadConfig(env = process.env) {
-  const production = env.NODE_ENV === 'production';
+  const production = env.NODE_ENV === 'production', railway = !!env.RAILWAY_ENVIRONMENT_ID;
   const c = {
     production,
     appName: env.APP_NAME || 'Melsi',
     companyName: env.COMPANY_NAME || '',
     legalCountry: env.LEGAL_COUNTRY || '',
     legalReviewed: bool(env.LEGAL_REVIEWED, false),
+    refunds: '',
+    hosting: railway ? 'Railway' : '',
     supportEmail: env.SUPPORT_EMAIL || '',
-    baseUrl: (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, ''),
+    baseUrl: (env.BASE_URL || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : production ? '' : `http://localhost:${env.PORT || 3000}`)).replace(/\/+$/, ''),
     port: num(env.PORT, 3000),
-    dataDir: path.resolve(env.DATA_DIR || './data'),
-    secret: env.APP_SECRET || (production ? '' : 'development-only-secret-do-not-use-in-production'),
+    dataDir: path.resolve(env.DATA_DIR || env.RAILWAY_VOLUME_MOUNT_PATH || './data'),
+    // On Railway, files outside a volume are lost at every update.
+    storageAtRisk: railway && !env.RAILWAY_VOLUME_MOUNT_PATH,
+    secret: env.APP_SECRET || '',
+    setupCode: env.SETUP_CODE || '',
+    setupWanted: production,
     adminEmails: list(env.ADMIN_EMAILS).map((s) => s.toLowerCase()),
     trustProxyHops: num(env.TRUST_PROXY_HOPS, 0),
+    // Railway writes the visitor's address in this header. Anywhere else, X-Forwarded-For is counted from the end.
+    ipHeader: (env.CLIENT_IP_HEADER || (railway && !env.TRUST_PROXY_HOPS ? 'x-real-ip' : '')).toLowerCase(),
     ai: {
-      provider: env.AI_PROVIDER || (env.ANTHROPIC_API_KEY ? 'anthropic' : production ? '' : 'standin'),
+      provider: env.AI_PROVIDER || (env.ANTHROPIC_API_KEY ? 'anthropic' : production ? 'none' : 'standin'),
       model: env.AI_MODEL || 'claude-haiku-5-5',
       anthropicKey: env.ANTHROPIC_API_KEY || '',
       compatibleUrl: (env.AI_COMPATIBLE_URL || '').replace(/\/+$/, ''),
@@ -35,7 +53,7 @@ export function loadConfig(env = process.env) {
       allowStandin: bool(env.ALLOW_STANDIN_AI, false),
     },
     email: {
-      provider: env.EMAIL_PROVIDER || (env.RESEND_API_KEY ? 'resend' : production ? '' : 'log'),
+      provider: env.EMAIL_PROVIDER || (env.RESEND_API_KEY ? 'resend' : production ? 'none' : 'log'),
       resendKey: env.RESEND_API_KEY || '',
       from: env.EMAIL_FROM || '',
       apiUrl: (env.RESEND_API_URL || 'https://api.resend.com').replace(/\/+$/, ''),
@@ -48,19 +66,20 @@ export function loadConfig(env = process.env) {
     },
     telegramApiUrl: (env.TELEGRAM_API_URL || 'https://api.telegram.org').replace(/\/+$/, ''),
     chatRetentionDays: num(env.CHAT_RETENTION_DAYS, 90),
-    signupsOpen: bool(env.SIGNUPS_OPEN, true),
+    // A new installation stays closed to customers until the owner opens it on the Setup page.
+    signupsOpen: bool(env.SIGNUPS_OPEN, !production),
+    fromEnv: new Set(Object.keys(env).filter((k) => env[k])),
   };
+  if (c.secret === '' && !production) c.secret = 'development-only-secret-do-not-use-in-production';
   const problems = [];
   if (production) {
-    if (c.secret.length < 32) problems.push('APP_SECRET must be at least 32 characters. Make one with: openssl rand -hex 32');
-    if (!/^https:\/\/[^/]+$/.test(c.baseUrl)) problems.push('BASE_URL must be your https address with no path, such as https://example.com');
-    if (!c.email.provider) problems.push('Set RESEND_API_KEY and EMAIL_FROM so people can confirm their email address. (EMAIL_PROVIDER=log only writes mail to the log.)');
-    if (c.ai.provider === 'standin' && !c.ai.allowStandin) problems.push('The stand-in AI is for tests. Set ANTHROPIC_API_KEY, or ALLOW_STANDIN_AI=true if you really want it.');
-    if (!c.ai.provider) problems.push('Set ANTHROPIC_API_KEY (or AI_PROVIDER=openai-compatible with AI_COMPATIBLE_URL and AI_COMPATIBLE_KEY).');
-    if (!env.TRUST_PROXY_HOPS) problems.push('Set TRUST_PROXY_HOPS to the number of proxies in front of the app: 1 on Railway, Render or behind one Caddy or nginx, and 0 with none. It decides whose address the limits count.');
-    if (!c.adminEmails.length) problems.push('Set ADMIN_EMAILS to your own email address, so you can open the admin page.');
+    if (c.secret && c.secret.length < 32) problems.push('APP_SECRET must be at least 32 characters. Leave it out, and the app makes one by itself.');
+    // With no address yet, the app takes the one it is first opened at. See app.js.
+    if (c.baseUrl && !/^https:\/\/[^/]+$/.test(c.baseUrl)) problems.push('BASE_URL must be your https address with no path, such as https://example.com');
+    if (c.ai.provider === 'standin' && !c.ai.allowStandin) problems.push('The stand-in AI is for tests. Leave out AI_PROVIDER, and connect a real AI on the Setup page.');
+    if (!env.TRUST_PROXY_HOPS && !c.ipHeader) problems.push('Set TRUST_PROXY_HOPS to the number of proxies in front of the app: 1 behind one Caddy, nginx or most hosts, and 0 with none. It decides whose address the limits count.');
   }
-  if (!['anthropic', 'openai-compatible', 'standin', ''].includes(c.ai.provider)) problems.push(`AI_PROVIDER "${c.ai.provider}" is not one of anthropic, openai-compatible, standin.`);
+  if (!['anthropic', 'openai-compatible', 'standin', 'none'].includes(c.ai.provider)) problems.push(`AI_PROVIDER "${c.ai.provider}" is not one of anthropic, openai-compatible, standin.`);
   if (c.ai.provider === 'anthropic' && !c.ai.anthropicKey) problems.push('AI_PROVIDER is anthropic but ANTHROPIC_API_KEY is empty.');
   if (c.ai.provider === 'openai-compatible' && (!c.ai.compatibleUrl || !c.ai.compatibleKey)) problems.push('AI_PROVIDER is openai-compatible, so AI_COMPATIBLE_URL and AI_COMPATIBLE_KEY are needed.');
   if (c.email.provider === 'resend' && (!c.email.resendKey || !c.email.from)) problems.push('RESEND_API_KEY and EMAIL_FROM are both needed to send email.');
