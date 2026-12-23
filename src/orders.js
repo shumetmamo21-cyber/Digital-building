@@ -2,11 +2,11 @@
 // Plain code checks everything and works out the total from the prices of that moment. The AI has no part in it.
 import { isDemo, isPaused } from './answer.js';
 import { ethiopian } from './clock.js';
-import { ethiopianDate, readDate } from './calendar.js';
+import { AM_SHOW, OM_SHOW, ethiopianDate, readDate } from './calendar.js';
 import { plainDigits } from './digits.js';
 import { fill, ow } from './order-words.js';
 import { entitlement } from './plans.js';
-import { WAY, amount, currencyOf, nameOf, productsOf, showPrice, withUnit } from './products.js';
+import { WAY, amount, currencyOf, nameOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
 import { localParts, showDay } from './time.js';
 import { N, T, later, pageLang, withLang } from './i18n.js';
 
@@ -14,20 +14,39 @@ const HOUR = 3600000, DAY = 24 * HOUR;
 export const MODES = ['order', 'visit', 'stay'];
 // A finished request loses its personal details after 30 days, and every other one after 90.
 export const KEEP = { finished: 30 * DAY, any: 90 * DAY };
-const WAITING = 5;
+// What one person may leave waiting, or ask for in a day, and what one shop gets in an hour.
+const WAITING = 5, IN_A_DAY = 10, SHOP_HOUR = 60;
+export const MOST_THINGS = 30;
+// What the shop can make of a request. Everything else is refused, whoever asks and from wherever.
+const NEXT = { new: ['confirmed', 'cancelled'], confirmed: ['done', 'cancelled'], done: ['confirmed'], cancelled: ['confirmed'] };
 export const STATUS = later({ new: 'New', confirmed: 'Confirmed', done: 'Done', cancelled: 'Cancelled' });
+export const ALONE = later('The customer\'s chat is no longer here, so please tell them yourself.');
 export const modesOf = (shop) => shop.asks.split(',').filter((m) => MODES.includes(m));
 
-// Numbers of bank cards have a check digit. Nothing that could be one is ever kept.
+// Numbers of bank cards have a check digit and begin with certain numbers. Nothing that could be one is ever kept.
 const luhn = (s) => [...s].reverse().reduce((n, d, i) => n + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][d] : Number(d)), 0) % 10 === 0;
-export const hasCard = (s) => [...plainDigits(s).matchAll(/\d(?:[ .-]?\d){12,18}/g)].some((m) => luhn(m[0].replace(/\D/g, '')));
+const CARD = /^(?:4(?:\d{12}|\d{15}|\d{18})|(?:5[1-5]|2[2-7])\d{14}|3[47]\d{13}|3[0689]\d{12}|35\d{14}|6[0-9]\d{14,17}|5[06-9]\d{14,17})$/;
+const isCard = (s) => CARD.test(s) && luhn(s);
+// A card can stand between other numbers, such as its end date or a phone number, and people write it in many ways.
+export function hasCard(s) {
+  for (const [run] of plainDigits(String(s)).matchAll(/\d+(?:[\s.,:;*_/|()\-–]{1,4}\d+)*/g)) {
+    const groups = run.match(/\d+/g);
+    if (groups.some((g) => { for (let i = 0; i + 13 <= g.length && i < 300; i++) for (let n = 13; n <= 19 && i + n <= g.length; n++) if (isCard(g.slice(i, i + n))) return true; return false; })) return true;
+    for (let i = 0; i < groups.length && i < 300; i++) for (let j = i, all = ''; j < groups.length && all.length < 19; j++) { all += groups[j]; if (all.length >= 13 && isCard(all)) return true; }
+  }
+  return false;
+}
 const line = (v, max) => String(typeof v === 'string' ? v : '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, max);
 // "0911 23 45 67" or "+251 911 234567". Returns '' for anything else.
 export function cleanPhone(v) {
   const s = plainDigits(line(v, 40)), digits = s.replace(/\D/g, '');
   return /^\+?[\d\s().\-/]+$/.test(s) && digits.length >= 7 && digits.length <= 15 ? s.replace(/\s+/g, ' ') : '';
 }
+// "+49 151…" and "00251…" are phone numbers from abroad, however long they are.
+const cardInPhone = (v) => { const s = plainDigits(line(v, 40)); return !(/^(?:\+|00)/.test(s) && s.replace(/\D/g, '').length <= 17) && hasCard(s); };
 const whole = (v, least, most) => (Number.isInteger(v) && v >= least && v <= most ? v : null);
+// Thirty long names still fit into one Telegram message.
+export const short = (s) => (s.length > 60 ? `${s.slice(0, 59)}…` : s);
 export const localTime = (t, lang) => { const [h, m] = t.split(':').map(Number), s = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; return ours(lang) ? `${s} (${ethiopian(h * 60 + m, lang)})` : ['en', 'ar'].includes(lang) ? s : t; };
 const ours = (lang) => lang === 'am' || lang === 'om';
 export const localDay = (d, lang) => { const ms = Date.parse(`${d}T00:00:00Z`); return ours(lang) ? `${ethiopianDate(readDate(d), lang)} (${withLang(lang, () => showDay(ms, 'UTC'))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(ms); };
@@ -48,37 +67,51 @@ export function orders(app) {
     },
     // What the part for ordering in the chat box needs. It is asked for only when somebody opens it.
     menu(shop, lang) {
-      const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date;
+      const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date, modes = self.open(shop);
       return {
-        modes: self.open(shop), text: ow(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
-        products: productsOf(db, shop.id).map((p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
+        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, i) => { const t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
+        products: (modes.length ? productsOf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
       };
     },
     // The picked things with today's names and prices. gone is true when one of them is sold out or no longer there.
     priced(shop, picked) {
-      const count = new Map(); let gone = false;
-      for (const x of (Array.isArray(picked) ? picked : []).slice(0, 60)) { const id = whole(x?.kind, 1, 1e15), n = whole(x?.count, 1, 99); if (id && n) count.set(id, Math.min(99, (count.get(id) || 0) + n)); }
-      const lines = [...count].slice(0, 30).flatMap(([id, n]) => {
+      const count = new Map(), all = Array.isArray(picked) ? picked : []; let gone = false, bad = all.length > 200;
+      // Nothing is left out or made smaller without a word.
+      for (const x of all.slice(0, 200)) { const id = whole(x?.kind, 1, 1e15), n = whole(x?.count, 1, 99), sum = n && (count.get(id) || 0) + n; if (id && n && sum <= 99) count.set(id, sum); else bad = true; }
+      if (count.size > MOST_THINGS) return { lines: [], gone, bad, many: true, total: null, open: 0 };
+      const lines = [...count].flatMap(([id, n]) => {
         const k = db.get('SELECT k.*, p.name product, p.unit FROM kinds k JOIN products p ON p.id=k.product_id WHERE k.id=? AND p.shop_id=?', id, shop.id);
         if (!k || !k.stock) { gone = true; return []; }
         return [{ kind_id: k.id, name: nameOf({ name: k.product }, k), unit: k.unit, price: k.price, count: n }];
       });
       const known = lines.filter((l) => l.price !== null);
-      return { lines, gone, total: known.length ? known.reduce((n, l) => n + l.price * l.count, 0) : null, open: lines.length - known.length };
+      return { lines, gone, bad, total: known.length ? known.reduce((n, l) => n + l.price * l.count, 0) : null, open: lines.length - known.length };
     },
     // Saves a request. Returns { order }, or { error } with the name of the words that say what is wrong.
     place(shop, chat, v, lang) {
       const W = ow(lang), now = app.now(), kind = String(v.kind || ''), idem = line(v.idem, 60);
       if (!self.open(shop).includes(kind)) return { error: 'shut' };
       if (!/^[\w-]{8,60}$/.test(idem)) return { error: 'badNumber' };
-      // A second press, or a request that the phone sent twice, brings back the first one.
-      const same = db.get('SELECT * FROM orders WHERE shop_id=? AND idem=?', shop.id, idem);
-      if (same) return same.chat_id === chat.id ? { order: same, again: true } : { error: 'badNumber' };
       const name = line(v.name, 80), phone = cleanPhone(v.phone), place = line(v.place, 200), note = line(v.note, 300);
-      if ([v.name, v.phone, v.place, v.note].some((x) => hasCard(String(x ?? '')))) return { error: 'noCards' };
+      if ([v.name, v.place, v.note].some((x) => hasCard(x ?? '')) || cardInPhone(v.phone)) return { error: 'noCards' };
+      // A second press, or a request that the phone sent twice, brings back the first one. When the customer corrected
+      // something in between, because the first answer never came, the shop gets it corrected.
+      const same = db.get('SELECT * FROM orders WHERE shop_id=? AND idem=?', shop.id, idem);
+      if (same) {
+        if (same.chat_id !== chat.id) return { error: 'badNumber' };
+        if (same.status !== 'new' || same.wiped_at || (same.name === name && same.phone === phone && same.place === place && same.note === note)) return { order: same, again: true };
+        if (!name) return { error: 'badName' };
+        if (!phone) return { error: 'badPhone' };
+        if (kind === 'order' && !place) return { error: 'badPlace' };
+        db.run('UPDATE orders SET name=?, phone=?, place=?, note=?, mailed_at=NULL WHERE id=?', name, phone, place, note, same.id);
+        app.bots?.orderNote(same.id);
+        return { order: self.get(shop.id, same.id), again: true };
+      }
       const picked = self.priced(shop, kind === 'order' ? v.lines : v.lines?.slice?.(0, 1));
+      if (picked.many) return { error: 'tooMany' };
+      if (picked.bad) return { error: 'badNumber' };
       if (kind === 'order' && !picked.lines.length && !picked.gone) return { error: 'badPick' };
-      if (picked.gone || (kind === 'order' && (v.total ?? null) !== picked.total)) return { error: 'changed', total: picked.total };
+      if (picked.gone || (kind === 'order' && ((v.total ?? null) !== picked.total || v.currency !== currencyOf(shop)))) return { error: 'changed', total: picked.total };
       const today = localParts(now, shop.timezone).date, day = /^\d{4}-\d\d-\d\d$/.test(v.day || '') && !Number.isNaN(Date.parse(`${v.day}T00:00:00Z`)) ? v.day : null, time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time || '') ? v.time : null;
       let nights = null, people = null;
       if (kind !== 'order') {
@@ -90,7 +123,10 @@ export function orders(app) {
       if (!name) return { error: 'badName' };
       if (!phone) return { error: 'badPhone' };
       if (kind === 'order' && !place) return { error: 'badPlace' };
-      if (db.get("SELECT count(*) n FROM orders WHERE chat_id=? AND status='new'", chat.id).n >= WAITING) return { error: 'many' };
+      // The same person is known by the chat or by the phone number.
+      const mine = db.all("SELECT status FROM orders WHERE shop_id=? AND (chat_id=? OR phone=?) AND (status='new' OR created_at>?) LIMIT 50", shop.id, chat.id, phone, now - DAY);
+      if (mine.filter((o) => o.status === 'new').length >= WAITING || mine.length >= IN_A_DAY) return { error: 'many' };
+      if (db.get('SELECT count(*) n FROM orders WHERE shop_id=? AND created_at>?', shop.id, now - HOUR).n >= SHOP_HOUR) return { error: 'slow' };
       const order = db.tx(() => {
         const number = (db.get('SELECT max(number) n FROM orders WHERE shop_id=?', shop.id).n || 100) + 1, asked = db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor' AND created_at>?", chat.id, now - DAY).n;
         const id = Number(db.run('INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,day,time,nights,people,total,open_price,currency,lang,asked,created_at,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', shop.id, chat.id, number, idem, kind, name, phone, place, note, kind === 'order' ? null : day, kind === 'visit' ? time : null, nights, people, kind === 'order' ? picked.total : null, kind === 'order' ? picked.open : 0, currencyOf(shop), lang, asked, now, now).lastInsertRowid);
@@ -104,9 +140,9 @@ export function orders(app) {
     },
     // What was asked for, in a few lines, without the customer's own details.
     sums(o, lang) {
-      const W = ow(lang), money = (x) => showPrice(x, o.currency, lang), lines = linesOf(o.id);
+      const W = ow(lang), money = (x) => showPrice(x, o.currency, lang), lines = linesOf(o.id), long = lines.length > 12;
       return [
-        ...lines.map((l) => (o.kind === 'order' ? `${l.count} × ${l.name}${l.price === null ? ` (${W.noPrice})` : `: ${money(l.price * l.count)}`}` : l.name)),
+        ...lines.map((l) => (o.kind === 'order' ? `${l.count} × ${long ? short(l.name) : l.name}${unitOf(l.unit) && ` (${l.unit})`}${l.price === null ? ` (${W.noPrice})` : `: ${money(l.price * l.count)}`}` : l.name)),
         o.day && `${o.kind === 'stay' ? W.arrive : W.day}: ${localDay(o.day, lang)}`, o.time && `${W.time}: ${localTime(o.time, lang)}`, o.nights && `${W.nights}: ${o.nights}`, o.people && `${W.people} ${o.people}`,
         o.total !== null && `${W.total}: ${money(o.total)}${o.open_price ? ` (${W.open})` : ''}`,
       ].filter(Boolean).join('\n');
@@ -117,17 +153,18 @@ export function orders(app) {
       db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES(?,'order',?,'order',?)", o.chat_id, text, app.now());
       db.run('UPDATE chats SET last_at=? WHERE id=?', app.now(), o.chat_id);
     },
-    // The shop moves a request on. The customer is told once for each change.
+    // The shop moves a request on. The customer is told once for each change. Returns 'told', 'alone' when the customer's chat
+    // is no longer here, or '' when nothing changed.
     setStatus(shop, o, status) {
-      if (!STATUS[status] || o.status === status) return false;
+      if (!NEXT[o.status]?.includes(status) || (status === 'confirmed' && (o.by_customer || o.wiped_at))) return '';
       const W = ow(o.lang), changed = db.tx(() => {
         // Only the state that was on the page can be changed, so two devices don't undo each other's work.
-        if (!db.run('UPDATE orders SET status=?, changed_at=?, by_customer=0 WHERE id=? AND shop_id=? AND status=?', status, app.now(), o.id, shop.id, o.status).changes) return false;
+        if (!db.run('UPDATE orders SET status=?, changed_at=?, by_customer=0 WHERE id=? AND shop_id=? AND status=?', status, app.now(), o.id, shop.id, o.status).changes) return '';
         const text = fill(W[{ new: 'saidNew', confirmed: 'saidConfirmed', done: 'saidDone', cancelled: 'saidCancelled' }[status]], o.number);
         self.tell(o, text);
         const chat = o.chat_id && db.get('SELECT tg_chat FROM chats WHERE id=?', o.chat_id);
         if (chat?.tg_chat) app.bots.queue(shop.id, chat.tg_chat, text, 'order', T`Request ${o.number}`);
-        return true;
+        return o.chat_id ? 'told' : 'alone';
       });
       return changed;
     },
@@ -158,12 +195,13 @@ export function orders(app) {
     // Everything the shop needs to know about a request, in the owner's language.
     forOwner(o, lang) {
       const mine = lang || pageLang();
-      return [`${T`Request ${o.number}`}`, self.sums(o, mine), [`${T('Name')}: ${o.name}`, `${T('Phone')}: ${o.phone}`, o.place && `${T('Place')}: ${o.place}`, o.note && `${T('Note')}: ${o.note}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
+      return [`${T`Request ${o.number}`}`, self.sums(o, mine), !o.wiped_at && [`${T('Name')}: ${o.name}`, `${T('Phone')}: ${o.phone}`, o.place && `${T('Place')}: ${o.place}`, o.note && `${T('Note')}: ${o.note}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
     },
     // Personal details go after a clear time. What was asked for and its value stay, for the report.
+    forget: (sql, ...values) => db.run(`UPDATE orders SET name='', phone='', place='', note='', wiped_at=? WHERE wiped_at IS NULL AND (${sql})`, app.now(), ...values).changes,
     wipe() {
       const now = app.now();
-      return db.run("UPDATE orders SET name='', phone='', place='', note='', wiped_at=? WHERE wiped_at IS NULL AND ((status IN ('done','cancelled') AND changed_at<?) OR created_at<?)", now, now - KEEP.finished, now - KEEP.any).changes;
+      return self.forget("(status IN ('done','cancelled') AND changed_at<?) OR created_at<?", now - KEEP.finished, now - KEEP.any);
     },
     waiting: (shopId) => db.get("SELECT count(*) n FROM orders WHERE shop_id=? AND status='new'", shopId).n,
     // For the report: how many, what became of them, and their value as the shop marked them. Each currency on its own.

@@ -9,7 +9,7 @@ import { TelegramError } from './telegram.js';
 import { entitlement } from './plans.js';
 import { plainWhy } from './why.js';
 import { botOrders, wantsOrder } from './bot-order.js';
-import { STATUS } from './orders.js';
+import { ALONE, STATUS } from './orders.js';
 import { T, later, withLang } from './i18n.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
@@ -153,8 +153,7 @@ export function bots(app) {
         await say(b, chat, `${shop.name}\n\n${shop.welcome || C.welcome}\n\n${C.ai}`, tips.length ? { reply_markup: { keyboard: tips, resize_keyboard: true, one_time_keyboard: true } } : {});
         return;
       }
-      const open = wantsOrder(text) || db.get('SELECT 1 FROM carts k JOIN chats c ON c.id=k.chat_id WHERE c.shop_id=? AND c.tg_chat=?', shopId, chat);
-      if (open && (await asking.message(b, shop, chatRow(shop, chat, isOwner), m, text, lang))) return;
+      if ((wantsOrder(text) || db.get('SELECT 1 FROM carts k JOIN chats c ON c.id=k.chat_id WHERE c.shop_id=? AND c.tg_chat=?', shopId, chat)) && (await asking.message(b, shop, chatRow(shop, chat, isOwner), m, text, lang))) return;
       if (!text || text.startsWith('/')) { await say(b, chat, C.placeholder); return; }
       if ([...text].length > 500) { await say(b, chat, C.long); return; }
       if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, C.slow); return; }
@@ -162,7 +161,6 @@ export function bots(app) {
       const row = chatRow(shop, chat, isOwner);
       const r = await ask(app, shop, row, text, lang);
       await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(${T('Only you see this.')} ${plainWhy(r.reason, r.why) || `${T(REASONS[r.reason])}.`} ${T("A customer's question would now come to you.")})` : ''), { keep: true });
-      if (open) await asking.again(b, shop, row, lang);
     },
 
     async ownerReply(shop, b, m, text) {
@@ -188,11 +186,12 @@ export function bots(app) {
         return;
       }
       if (b.owner_chat !== chat) return;
-      const [, to, orderId] = /^o:([xcd]):(\d{1,15})$/.exec(q.data || '') || [];
+      const [, to, orderId] = /^o:([xcdy]):(\d{1,15})$/.exec(q.data || '') || [];
       if (to) {
-        const o = app.orders.get(shopId, Number(orderId)), want = { c: 'confirmed', x: 'cancelled', d: 'done' }[to];
+        // Each button belongs to the state that the message showed. An older one changes nothing, and the message shows how it stands now.
+        const o = app.orders.get(shopId, Number(orderId)), [from, want] = { c: ['new', 'confirmed'], x: ['new', 'cancelled'], d: ['confirmed', 'done'], y: ['confirmed', 'cancelled'] }[to];
         if (!o) { await done(T('That request is no longer here.')); return; }
-        if (o.status !== want && !(want === 'confirmed' && o.status !== 'new')) app.orders.setStatus(shop, o, want);
+        if (o.status === from) app.orders.setStatus(shop, o, want);
         await self.orderNote(o.id, q.message.message_id);
         return;
       }
@@ -227,11 +226,11 @@ export function bots(app) {
     // A request in the owner's Telegram, with buttons to answer it. The same message changes when its state does.
     orderNote(id, messageId = 0) {
       const o = db.get('SELECT * FROM orders WHERE id=?', id), b = o && get(o.shop_id);
-      if (!b?.owner_chat || app.closing || (!messageId && !app.limiter.ok(`tg-order:${o.shop_id}`, 60, HOUR))) return null;
+      if (!b?.owner_chat || app.closing || (!messageId && !app.limiter.ok(`tg-order:${o.shop_id}`, 200, HOUR))) return null;
       const work = () => withLang(langOf(o.shop_id), async () => {
         const press = (text, to) => ({ text, callback_data: `o:${to}:${o.id}` });
-        const keys = o.status === 'new' ? [[press(T('Confirm'), 'c'), press(T("I can't"), 'x')]] : o.status === 'confirmed' ? [[press(T('It is done'), 'd'), press(T('Cancel it'), 'x')]] : [];
-        const text = !messageId && o.by_customer ? T`The customer took back request ${o.number}.` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : `${T(STATUS[o.status])}. ${T('The customer was told.')}`}\n\n${app.orders.forOwner(o)}`;
+        const keys = o.status === 'new' ? [[press(T('Confirm'), 'c'), press(T("I can't"), 'x')]] : o.status === 'confirmed' ? [[press(T('It is done'), 'd'), press(T('Cancel it'), 'y')]] : [];
+        const text = o.by_customer ? T`The customer took back request ${o.number}.` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : `${T(STATUS[o.status])}. ${o.chat_id ? T('The customer was told.') : T(ALONE)}`}\n\n${app.orders.forOwner(o)}`;
         if (!messageId) return say(b, b.owner_chat, text, o.by_customer ? {} : { reply_markup: { inline_keyboard: keys } });
         return app.telegram.call(tokenOf(b), 'editMessageText', { chat_id: b.owner_chat, message_id: messageId, text: text.slice(0, 4000), reply_markup: { inline_keyboard: keys } }).catch(() => {});
       });

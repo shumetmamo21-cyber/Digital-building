@@ -1,7 +1,7 @@
 // Reads a table file that a shop owner has: .csv, .tsv or .xlsx. Only the words and numbers in the cells, never a formula.
 import { inflateRawSync } from 'node:zlib';
 
-const MOST = { bytes: 2e6, part: 20e6, rows: 2000, columns: 30 };
+const MOST = { bytes: 2e6, part: 12e6, rows: 2000, columns: 30, cells: 100000 };
 export class SheetError extends Error {}
 
 // Which sign stands between the columns: the one that splits the first lines into the most columns.
@@ -11,15 +11,15 @@ function signOf(s) {
 }
 export function readCsv(s) {
   const text = s.replace(/^\ufeff/, ''), by = signOf(text), rows = [[]];
-  let cell = '', quoted = false;
-  const end = () => { rows.at(-1).push(cell.trim()); cell = ''; };
+  let cell = '', quoted = false, blank = true;
+  const end = () => { rows.at(-1).push(cell.trim()); cell = ''; blank = true; };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (quoted) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c; }
-    else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; }
+    else if (c === '"' && blank) { quoted = true; blank = false; cell = ''; }
     else if (c === by) end();
     else if (c === '\n') { end(); rows.push([]); if (rows.length > MOST.rows + 1) break; }
-    else if (c !== '\r') cell += c;
+    else if (c !== '\r') { cell += c; if (c.trim()) blank = false; }
   }
   end();
   return rows;
@@ -50,26 +50,51 @@ function unzip(buf) {
 }
 const SIGNS = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const plain = (s) => s.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(\w+));/gi, (all, hex, dec, name) => { const n = hex ? parseInt(hex, 16) : Number(dec); return name ? SIGNS[name] ?? all : n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; });
+// Goes through all tags of one name, once from the start to the end. A file whose tags never close can't keep the app busy.
+function* tags(xml, name) {
+  const from = `<${name}`, to = `</${name}>`;
+  for (let at = xml.indexOf(from); at >= 0;) {
+    const next = xml[at + from.length];
+    if (next !== '>' && next !== '/' && next !== ' ' && next !== '\n' && next !== '\r' && next !== '\t') { at = xml.indexOf(from, at + 1); continue; }
+    const open = xml.indexOf('>', at);
+    if (open < 0) return;
+    const alone = xml[open - 1] === '/', end = alone ? open + 1 : xml.indexOf(to, open);
+    if (end < 0) return;
+    yield { head: xml.slice(at + from.length, alone ? open - 1 : open), body: alone ? '' : xml.slice(open + 1, end), at, end: alone ? end : end + to.length };
+    at = xml.indexOf(from, alone ? end : end + to.length);
+  }
+}
+const first = (xml, name) => tags(xml, name).next().value;
 // The text of a cell, without the small print that says how a word is read.
-const words = (xml) => plain([...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join(''));
+function words(xml) {
+  let s = xml;
+  if (xml.includes('<rPh')) { let last = 0; s = ''; for (const r of tags(xml, 'rPh')) { s += xml.slice(last, r.at); last = r.end; } s += xml.slice(last); }
+  let out = '';
+  for (const t of tags(s, 't')) out += t.body;
+  return plain(out);
+}
 export function readXlsx(buf) {
   let open;
   try {
     open = unzip(buf);
-    const book = open('xl/workbook.xml'), id = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(book)?.[1], links = open('xl/_rels/workbook.xml.rels');
-    const target = id && [...links.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${id}"`))?.match(/Target="([^"]+)"/)?.[1];
+    const book = open('xl/workbook.xml'), id = /\br:id="([^"]{1,60})"/.exec(first(book, 'sheet')?.head || '')?.[1], links = open('xl/_rels/workbook.xml.rels');
+    let target = '';
+    if (id) for (const r of tags(links, 'Relationship')) if (r.head.includes(`Id="${id}"`)) { target = /Target="([^"]{1,200})"/.exec(r.head)?.[1]; break; }
     const sheet = open(target ? (target.startsWith('/') ? target.slice(1) : `xl/${target}`) : 'xl/worksheets/sheet1.xml');
     if (!sheet) throw new SheetError('damaged');
-    const shared = [...open('xl/sharedStrings.xml').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) => words(m[1])), rows = [];
-    for (const r of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    const shared = [], rows = [];
+    let cells = 0;
+    for (const x of tags(open('xl/sharedStrings.xml'), 'si')) { shared.push(words(x.body)); if (shared.length > MOST.cells) throw new SheetError('big'); }
+    for (const r of tags(sheet, 'row')) {
       const row = [];
-      for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-        const col = [...(/\br="([A-Z]{1,3})\d+"/.exec(c[1])?.[1] || '')].reduce((n, x) => n * 26 + x.charCodeAt(0) - 64, 0) - 1, at = col < 0 ? row.length : col;
+      for (const c of tags(r.body, 'c')) {
+        if (++cells > MOST.cells) throw new SheetError('big');
+        const col = [...(/\br="([A-Z]{1,3})\d{1,7}"/.exec(c.head)?.[1] || '')].reduce((n, x) => n * 26 + x.charCodeAt(0) - 64, 0) - 1, at = col < 0 ? row.length : col;
         if (at >= MOST.columns) continue;
-        const type = /\bt="(\w+)"/.exec(c[1])?.[1], v = /<v>([\s\S]*?)<\/v>/.exec(c[2] || '')?.[1] ?? '';
+        const type = /\bt="(\w{1,20})"/.exec(c.head)?.[1], v = first(c.body, 'v')?.body ?? '';
         while (row.length < at) row.push('');
         // Excel keeps 19.9 as 19.899999999999999.
-        row[at] = (type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? words(c[2] || '') : type === 'b' ? (v === '1' ? 'yes' : 'no') : type === 'str' ? plain(v) : v && Number.isFinite(Number(v)) ? String(Number(Number(v).toPrecision(12))) : '').trim();
+        row[at] = (type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? words(c.body) : type === 'b' ? (v === '1' ? 'yes' : 'no') : type === 'str' ? plain(v) : v && Number.isFinite(Number(v)) ? String(Number(Number(v).toPrecision(12))) : '').trim();
       }
       rows.push(row);
       if (rows.length > MOST.rows) break;

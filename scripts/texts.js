@@ -5,12 +5,13 @@ import path from 'node:path';
 import { ALL } from '../eval/all.js';
 import { HINTS as DEMO } from '../src/demo.js';
 import { STRINGS } from '../src/lang.js';
+import { ORDER } from '../src/order-words.js';
 import am from '../src/words/am.js';
 import om from '../src/words/om.js';
 import { all } from './words.js';
 
 // Where a shop owner sees each text of the pages and emails.
-const PLACE = { 'pages/site.js': 'Front page, prices, sign-up and sign-in', 'pages/owner.js': 'The owner\'s pages', 'pages/extras.js': 'The owner\'s pages: poster, finding facts, seven questions', 'pages/guides.js': 'Guides', 'pages/legal.js': 'Terms and privacy (the English counts)', 'pages/layout.js': 'Menus and short messages on every page', 'pages/parts.js': 'Menus and short messages on every page', 'answer.js': 'Why a question was passed on, and emails to customers', 'auth.js': 'Emails and messages about signing in', 'billing.js': 'Paying', 'plans.js': 'Paying', 'bot.js': 'Telegram messages to the owner', 'telegram.js': 'What went wrong in Telegram', 'jobs.js': 'Emails to the owner', 'notices.js': 'Emails to the owner', 'report.js': 'The weekly email', 'posts.js': 'Posts, and what went wrong with one', 'time.js': 'Days and months', 'clear.js': 'Checking a time in a fact' };
+const PLACE = { 'pages/shopping.js': 'The owner\'s pages: products and requests', 'orders.js': 'Emails and notes about requests', 'bot-order.js': 'Telegram, to the owner, about requests', 'pages/site.js': 'Front page, prices, sign-up and sign-in', 'pages/owner.js': 'The owner\'s pages', 'pages/extras.js': 'The owner\'s pages: poster, finding facts, seven questions', 'pages/guides.js': 'Guides', 'pages/legal.js': 'Terms and privacy (the English counts)', 'pages/layout.js': 'Menus and short messages on every page', 'pages/parts.js': 'Menus and short messages on every page', 'answer.js': 'Why a question was passed on, and emails to customers', 'auth.js': 'Emails and messages about signing in', 'billing.js': 'Paying', 'plans.js': 'Paying', 'bot.js': 'Telegram messages to the owner', 'telegram.js': 'What went wrong in Telegram', 'jobs.js': 'Emails to the owner', 'notices.js': 'Emails to the owner', 'report.js': 'The weekly email', 'posts.js': 'Posts, and what went wrong with one', 'time.js': 'Days and months', 'clear.js': 'Checking a time in a fact' };
 // Where a visitor sees each text.
 const WHERE = {
   name: 'The name of the language, in the list of languages', open: 'The button that opens the chat', close: 'The button that closes the chat', placeholder: 'Inside the empty box where the customer types', send: 'The button that sends the question', welcome: 'The first line of a new chat',
@@ -21,7 +22,7 @@ const WHERE = {
 const result = (c) => (c.hello ? 'Says hello back' : c.pass ? 'Passes the question to the shop, because the facts do not say it' : [c.say?.length ? `The answer holds: ${c.say.map((x) => [x].flat().join(' or ')).join(', and ')}` : '', c.never?.length ? `It never says: ${c.never.join(', ')}` : ''].filter(Boolean).join('. ') || 'An answer in the same language');
 
 export function tables() {
-  const texts = Object.entries(STRINGS.en).map(([k, en]) => [k, WHERE[k] || '', k === 'name' ? 'Amharic / Afaan Oromo' : en, STRINGS.am[k], '', STRINGS.om[k], '', '']);
+  const texts = Object.entries(STRINGS.en).map(([k, en]) => [k, WHERE[k] || '', k === 'name' ? 'Amharic / Afaan Oromo' : en, STRINGS.am[k], '', STRINGS.om[k], '', '']).concat(Object.entries(ORDER.en).map(([k, en]) => [`order.${k}`, 'When a customer orders, or asks for a day and time', String(en), String(ORDER.am[k]), '', String(ORDER.om[k]), '', '']));
   const questions = ALL.flatMap((s) => s.questions.map((c) => ({ ...c, shop: s.name }))).filter((c) => c.native).map((c, i) => [`Q${i + 1}`, (c.history || []).map((h) => h[1]).join(' / '), c.en, c.q, '', result(c), '', '']);
   const pages = [...all().keys].map(([en, file]) => [PLACE[file] || 'Short messages', en, am[en], '', om[en], '', '']);
   return {

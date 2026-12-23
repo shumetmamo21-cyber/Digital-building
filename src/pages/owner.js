@@ -319,7 +319,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     return show(ctx, { title: T('Chat'), shop, tab: 'chats', body: html`<h1>Chat</h1><p class="soft">${showTime(c.created_at, shop.timezone)} (${zoneName(shop.timezone)})${c.contact ? `. ${T`Wants replies at ${c.contact}`}` : ''}</p><div class="talk">${db.all('SELECT * FROM messages WHERE chat_id=? ORDER BY id', c.id).map((m) => {
       const ids = JSON.parse(m.fact_ids || '[]'), used = ids.map((i) => facts.get(i)).filter(Boolean), [reason, ...why] = (m.why || '').split('|'), told = reason ? plainWhy(reason, why.join('|')) || `${T(REASONS[reason] || reason)}.` : '';
       return html`<div class="${m.role} ${m.status || ''}" dir="auto">${m.body}${used.length > 0 && html`<details class="from"><summary>${T('From')} ${used.map((f) => f.topic).join(' · ')}</summary>${used.map((f) => html`<p class="body" dir="auto">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a>`)}</details>`}${ids.length > used.length && html`<small>It used a fact that was deleted since.</small>`}${told && html`<small>${told}</small>`}${m.helpful === 0 && html`<small><b>The visitor said this was wrong</b></small>`}${m.helpful === 1 && html`<small>The visitor said this was right</small>`}</div>`;
-    })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete" data-confirm="Delete this chat for good?">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form>` });
+    })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete" data-confirm="Delete this chat for good? The name, phone number and place in its requests are deleted too.">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form>` });
   });
   router.post('/app/s/:shop/chats/:id/delete', async (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
@@ -327,6 +327,8 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     db.tx(() => {
       // Its open questions go too, unless someone else asked the same.
       db.run('DELETE FROM questions WHERE id IN (SELECT question_id FROM askers WHERE chat_id=?) AND (SELECT count(*) FROM askers WHERE question_id=questions.id)=1', c.id);
+      // So do the name, number and place in its requests. What was ordered stays for the report.
+      app.orders.forget('chat_id=?', c.id);
       db.run('DELETE FROM chats WHERE id=?', c.id);
     });
     return back(shop, 'chats', 'deleted');

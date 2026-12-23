@@ -1,8 +1,9 @@
 // Ordering, or asking for a day, in a shop's Telegram bot. Everything is picked with buttons, so a time can't be read on the wrong clock.
 // What somebody picked is kept in the database, so a restart in the middle loses nothing.
 import { fill, ORDER, ow } from './order-words.js';
-import { cleanPhone, hasCard, localDay, localTime, modesOf } from './orders.js';
-import { currencyOf, productsOf, showPrice, withUnit } from './products.js';
+import { MOST_THINGS, cleanPhone, hasCard, localDay, localTime, modesOf, short } from './orders.js';
+import { STRINGS } from './lang.js';
+import { currencyOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
 import { ethiopianDate, readDate } from './calendar.js';
 import { randomToken } from './crypto.js';
 import { localParts } from './time.js';
@@ -19,17 +20,21 @@ export function botOrders(app, { say, call }) {
   const forget = (row) => db.run('DELETE FROM carts WHERE chat_id=?', row.id);
   const kindsNow = (shop) => productsOf(db, shop.id).flatMap((p) => p.kinds.filter((k) => k.stock).map((k) => ({ id: k.id, price: k.price, unit: p.unit, name: k.name ? `${p.name}, ${k.name}` : p.name })));
   const btn = (text, data) => ({ text: String(text).slice(0, 60), callback_data: data }), rows = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+  // A long name is made shorter, so that its price still fits on the button.
+  const priceBtn = (name, price, data) => btn(name.length + price.length > 60 ? `${name.slice(0, 59 - price.length)}…${price}` : name + price, data);
+  // One picked thing in a line, with what it costs.
+  const lineOf = (l, cur, W, lang) => `${l.count} × ${short(l.name)}${unitOf(l.unit) && ` (${l.unit})`}${l.price === null ? ` (${W.noPrice})` : `: ${showPrice(l.price * l.count, cur, lang)}`}`;
   const stop = (W) => [btn(W.stop, 'c:stop')];
 
   // The list with what is picked so far. It changes in place, so the chat doesn't fill up.
   const list = (shop, c, lang) => {
     const W = ow(lang), all = kindsNow(shop), cur = currencyOf(shop), money = (k) => (k.price === null ? '' : `: ${withUnit(showPrice(k.price, cur, lang), k.unit)}`), pages = Math.max(1, Math.ceil(all.length / PAGE)), at = Math.min(c.page || 0, pages - 1);
     const r = app.orders.priced(shop, Object.entries(c.lines).map(([k, n]) => ({ kind: Number(k), count: n })));
-    const text = [W.pick, r.lines.length ? r.lines.map((l) => `${l.count} × ${l.name}${l.price === null ? ` (${W.noPrice})` : `: ${showPrice(l.price * l.count, cur, lang)}`}`).join('\n') : W.tap, r.total !== null && `${W.total}: ${showPrice(r.total, cur, lang)}${r.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n\n');
-    const keys = all.slice(at * PAGE, at * PAGE + PAGE).flatMap((k) => { const n = c.lines[k.id]; return [[btn(`${k.name}${money(k)}`, `c:add:${k.id}`)], ...(n ? [[btn('−', `c:sub:${k.id}`), btn(n, `c:add:${k.id}`), btn('+', `c:add:${k.id}`)]] : [])]; });
+    const text = [W.pick, r.lines.length ? r.lines.map((l) => lineOf(l, cur, W, lang)).join('\n') : W.tap, r.total !== null && `${W.total}: ${showPrice(r.total, cur, lang)}${r.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n\n');
+    const keys = all.slice(at * PAGE, at * PAGE + PAGE).flatMap((k) => { const n = c.lines[k.id]; return [[priceBtn(k.name, money(k), `c:add:${k.id}`)], ...(n ? [[btn('−', `c:sub:${k.id}`), btn(n, `c:add:${k.id}`), btn('+', `c:add:${k.id}`)]] : [])]; });
     return { text, keyboard: [...keys, ...(pages > 1 ? [[...(at ? [btn(W.earlier, `c:page:${at - 1}`)] : []), ...(at < pages - 1 ? [btn(W.later, `c:page:${at + 1}`)] : [])]] : []), ...(r.lines.length ? [[btn(W.next, 'c:go')]] : []), stop(W)] };
   };
-  const input = (c, lang) => ({ kind: c.mode, idem: c.idem, name: c.name, phone: c.phone, place: c.place, day: c.day, time: c.time, nights: c.nights, people: c.people, total: c.total, lines: Object.entries(c.lines).map(([k, n]) => ({ kind: Number(k), count: n })), lang });
+  const input = (c, lang) => ({ kind: c.mode, idem: c.idem, name: c.name, phone: c.phone, place: c.place, day: c.day, time: c.time, nights: c.nights, people: c.people, total: c.total, currency: c.currency, lines: Object.entries(c.lines).map(([k, n]) => ({ kind: Number(k), count: n })), lang });
   // What is asked next, in this order.
   const STEPS = { order: ['pick', 'name', 'phone', 'place', 'check'], visit: ['what', 'day', 'time', 'name', 'phone', 'check'], stay: ['day', 'nights', 'people', 'name', 'phone', 'check'] };
   async function next(b, shop, row, c, lang) {
@@ -41,8 +46,8 @@ export function botOrders(app, { say, call }) {
     const W = ow(lang), today = localParts(app.now(), shop.timezone), chat = row.tg_chat, send = (text, keyboard, more = {}) => say(b, chat, before ? `${before}\n\n${text}` : text, { reply_markup: keyboard ? { inline_keyboard: keyboard } : { remove_keyboard: true }, ...more });
     if (c.step === 'pick') { const l = list(shop, c, lang); keep(row, c); return send(l.text, l.keyboard); }
     if (c.step === 'check') {
-      const r = app.orders.priced(shop, input(c).lines); c.total = r.total; keep(row, c);
-      const cur = currencyOf(shop), text = [W.check, [...r.lines.map((l) => (c.mode === 'order' ? `${l.count} × ${l.name}${l.price === null ? ` (${W.noPrice})` : `: ${showPrice(l.price * l.count, cur, lang)}`}` : l.name)), c.day && `${c.mode === 'stay' ? W.arrive : W.day}: ${localDay(c.day, lang)}`, c.time && `${W.time}: ${localTime(c.time, lang)}`, c.nights && `${W.nights}: ${c.nights}`, c.people && `${W.people} ${c.people}`, c.mode === 'order' && r.total !== null && `${W.total}: ${showPrice(r.total, cur, lang)}${r.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n'), [`${W.name}: ${c.name}`, `${W.phone}: ${c.phone}`, c.place && `${W.place} ${c.place}`].filter(Boolean).join('\n'), W.notice, W.keep].join('\n\n');
+      const r = app.orders.priced(shop, input(c).lines); const cur = currencyOf(shop); c.total = r.total; c.currency = cur; keep(row, c);
+      const text = [W.check, [...r.lines.map((l) => (c.mode === 'order' ? lineOf(l, cur, W, lang) : l.name)), c.day && `${c.mode === 'stay' ? W.arrive : W.day}: ${localDay(c.day, lang)}`, c.time && `${W.time}: ${localTime(c.time, lang)}`, c.nights && `${W.nights}: ${c.nights}`, c.people && `${W.people} ${c.people}`, c.mode === 'order' && r.total !== null && `${W.total}: ${showPrice(r.total, cur, lang)}${r.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n'), [`${W.name}: ${c.name}`, `${W.phone}: ${c.phone}`, c.place && `${W.place} ${c.place}`].filter(Boolean).join('\n'), W.notice, W.keep].join('\n\n');
       return send(text, [[btn(W.send, 'c:send')], stop(W)]);
     }
     keep(row, c);
@@ -72,35 +77,43 @@ export function botOrders(app, { say, call }) {
       }
       if (!c) return false;
       if (text === W.stop || text === '/stop' || text === '/cancel') { forget(row); await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
-      if (!['name', 'phone', 'place'].includes(c.step)) return false;
+      if (!['name', 'phone', 'place', 'check'].includes(c.step)) return false;
       const contact = c.step === 'phone' && typeof m.contact?.phone_number === 'string' ? m.contact.phone_number : '';
-      // Somebody may still ask something in between. The answer comes, and then the same step again.
-      if (!contact && (!text || text.startsWith('/') || (/[?？፧؟]\s*$/.test(text) && c.step !== 'phone'))) return false;
+      if (!contact && (!text || text.startsWith('/'))) return false;
+      // From here on, what somebody writes can hold their name, number or address. So it never goes to the AI, not even a question.
+      if (c.step === 'check' || (!contact && /[?？፧؟]\s*$/.test(text))) { await show(b, shop, row, c, lang, W.finish); return true; }
       const said = contact || text, bad = hasCard(said) ? 'noCards' : c.step === 'phone' ? (cleanPhone(said) ? '' : 'badPhone') : '';
       if (bad) { await show(b, shop, row, c, lang, W[bad]); return true; }
       c[c.step] = c.step === 'phone' ? cleanPhone(said) : said.slice(0, c.step === 'name' ? 80 : 200);
       await next(b, shop, row, c, lang);
       return true;
     },
-    // After a question in the middle of a request, the open step is asked again.
-    async again(b, shop, row, lang) { const c = cartOf(row); if (c && ['name', 'phone', 'place'].includes(c.step)) await show(b, shop, row, c, lang); },
     async pressed(b, shop, row, q, lang) {
       const W = ow(lang), [, what, value = ''] = /^c:(\w+)(?::(.+))?$/.exec(q.data) || [], chat = row.tg_chat, change = (text, keyboard) => call(b, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text, reply_markup: { inline_keyboard: keyboard || [] } }).catch(() => {});
-      if (what === 'back') { const o = /^\d{1,15}$/.test(value) && app.orders.takeBack(row, Number(value), lang); if (o) await say(b, chat, fill(W.tookBack, o.number)); return change(q.message.text || W.mine); }
+      // Takes the buttons away and leaves the words, whatever they say by now.
+      const quiet = () => call(b, 'editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+      if (what === 'back') { const o = /^\d{1,15}$/.test(value) && app.orders.takeBack(row, Number(value), lang); if (o) await say(b, chat, fill(W.tookBack, o.number)); return quiet(); }
       const c = cartOf(row);
-      if (what === 'stop' || !c) { forget(row); return change(W.stopped); }
+      // A second tap, or a button from before. The request may be with the shop already, so nothing is said about it here.
+      if (!c) return quiet();
+      if (what === 'stop') { forget(row); return change(W.stopped); }
       if (what === 'send') {
         if (c.step !== 'check') return;
         // The owner tries it like a customer, but no request comes of it.
         if (row.is_test) { forget(row); return change(T('This was only a try, so no request was saved. A customer sends it here, and it comes to you.')); }
         const r = app.orders.place(shop, row, input(c, lang), lang);
-        if (r.error === 'changed') { const now = new Set(kindsNow(shop).map((k) => String(k.id))); c.lines = Object.fromEntries(Object.entries(c.lines).filter(([k]) => now.has(k))); c.idem = randomToken(12); await change(q.message.text || W.check); return show(b, shop, row, { ...c, step: c.mode === 'order' ? 'pick' : 'day' }, lang, W.changed); }
+        if (r.error === 'changed') { const now = new Set(kindsNow(shop).map((k) => String(k.id))); c.lines = Object.fromEntries(Object.entries(c.lines).filter(([k]) => now.has(k))); c.idem = randomToken(12); await quiet(); return show(b, shop, row, { ...c, step: c.mode === 'order' ? 'pick' : 'day' }, lang, W.changed); }
         if (r.error === 'badDay' || r.error === 'badTime') return show(b, shop, row, { ...c, step: 'day' }, lang, W[r.error]);
-        forget(row); await change(q.message.text || W.check);
-        if (r.error) return say(b, chat, W[r.error]);
-        return say(b, chat, fill(W.sent, r.order.number), { keep: true, reply_markup: { inline_keyboard: [[btn(W.takeBack, `c:back:${r.order.id}`)]] } });
+        await quiet();
+        // What was picked stays when the customer only has to wait.
+        if (r.error === 'slow' || r.error === 'many') return show(b, shop, row, c, lang, W[r.error] || STRINGS[lang].slow);
+        if (r.error) { forget(row); return say(b, chat, W[r.error]); }
+        // The words that it arrived go out first. A stop in between then says it twice, and never not at all.
+        await say(b, chat, fill(W.sent, r.order.number), { keep: true, reply_markup: { inline_keyboard: [[btn(W.takeBack, `c:back:${r.order.id}`)]] } });
+        return forget(row);
       }
       if (c.step === 'pick' && ['add', 'sub', 'page'].includes(what) && /^\d{1,15}$/.test(value)) {
+        if (what === 'add' && !c.lines[value] && Object.keys(c.lines).length >= MOST_THINGS) { const l = list(shop, c, lang); return change(`${W.tooMany}\n\n${l.text}`, l.keyboard); }
         if (what === 'page') c.page = Number(value); else { const n = (c.lines[value] || 0) + (what === 'add' ? 1 : -1); if (n > 0 && n < 100 && (c.lines[value] || Object.keys(c.lines).length < 30)) c.lines[value] = n; else if (n < 1) delete c.lines[value]; }
         keep(row, c); const l = list(shop, c, lang); return change(l.text, l.keyboard);
       }

@@ -2,7 +2,7 @@
 // checks treat them like every other fact, and a new price counts with the next question.
 import { addFact, changeFact } from './facts.js';
 import { oneMark, plainDigits } from './digits.js';
-import { CURRENCY } from './money.js';
+import { CURRENCY, strangeMoney } from './money.js';
 
 // How a price is written in each currency. # is the number.
 export const MONEY = {
@@ -18,12 +18,20 @@ export const WAY = { de: 'de-DE', es: 'es-ES', pt: 'pt-BR', fr: 'fr-FR' };
 export const amount = (minor, lang = 'en') => (minor / 100).toLocaleString(WAY[lang] || 'en-US', minor % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).replace(/[\u202f\u00a0]/g, ' ');
 export const showPrice = (minor, currency, lang = 'en') => (currency === 'ETB' && lang === 'am' ? '# ብር' : currency === 'ETB' && lang === 'om' ? 'qarshii #' : MONEY[currency] || `# ${currency}`).replace('#', () => amount(minor, lang));
 const EACH = /^(?:each|piece|pcs?|one|item|unit|ፍሬ|እያንዳንዱ|አንዱ|tokko|tokkoon)\.?$/iu;
+export const unitOf = (unit) => (unit && !EACH.test(unit) ? unit : '');
 export const withUnit = (price, unit) => (!unit || EACH.test(unit) ? price : `${price} / ${unit}`);
 
+// True when a text names another currency than the shop's. "$12" is never 12 birr.
+const DOLLARS = new Set(['COP', 'ARS', 'CLP', 'MXN', 'CAD', 'AUD', 'NZD', 'SGD', 'USD']);
+export const otherMoney = (text, currency) => { const s = plainDigits(String(text ?? '')); return strangeMoney(s, `${showPrice(100, currency)} ${currency}${DOLLARS.has(currency) ? ' $' : ''}`) !== '' || (s.match(/\b[A-Z]{3}\b/g) || []).some((c) => MONEY[c] && c !== currency && readPrice(s) > 0); };
+// These have a thousand small coins, so "1.250" is one and a quarter.
+const THREE = new Set(['KWD', 'BHD', 'OMR', 'JOD']);
 // "1,250.50 birr" is 125050. Returns null for nothing, and NaN for something that is not one clear price.
-export function readPrice(text) {
-  const s = plainDigits(String(text ?? '')).replace(new RegExp(CURRENCY, 'giu'), ' ').replace(/[$€£¥₦₹₱₩]|\/=|\/-|\b[A-Z]{3}\b/g, ' ').trim().replace(/\s+/g, ' ');
+export function readPrice(text, currency = '') {
+  if (currency && otherMoney(text, currency)) return NaN;
+  let s = plainDigits(String(text ?? '')).replace(new RegExp(CURRENCY, 'giu'), ' ').replace(/[$€£¥₦₹₱₩]|\/=|\/-|\b[A-Z]{3}\b/g, ' ').trim().replace(/\s+/g, ' ');
   if (!s) return null;
+  if (THREE.has(currency) && /^\d+\.\d{3}$/.test(s)) { if (!s.endsWith('0')) return NaN; s = s.slice(0, -1); }
   const m = /^(\d{1,3}(?:([ ,.'])\d{3})(?:\2\d{3})*|\d+)(?:([.,])(\d{1,2}))?$/.exec(s);
   if (!m || (m[2] && m[2] === m[3])) return NaN;
   const n = Number(m[1].replace(/\D/g, '')) * 100 + Number((m[4] || '').padEnd(2, '0'));
@@ -44,13 +52,20 @@ export function factOf(shop, product, kind) {
   const about = product.about.trim(), end = about && !/[.!?።]$/.test(about) ? '.' : '';
   return { topic: nameOf(product, kind).slice(0, 120), body: [kind.stock ? (price ? `It costs ${price}. It is available.` : 'It is available.') : `It is sold out right now.${price && ` The price is ${price}.`}`, about && about + end].filter(Boolean).join(' ') };
 }
+// The price in such a fact, as it is written there.
+export const priceIn = (body) => /^(?:It costs (.+?)\. It is available\.|It is sold out right now\. The price is (.+?)\.(?= |$))/.exec(body)?.slice(1).find(Boolean) || '';
 export const factsOf = (shop, product, kinds) => kinds.map((k) => factOf(shop, product, k));
 function sync(db, shop, productId, now) {
   const p = db.get('SELECT * FROM products WHERE id=?', productId);
   for (const k of kindsOf(db, productId)) {
     const f = factOf(shop, p, k), old = db.get('SELECT * FROM facts WHERE kind_id=?', k.id);
     if (!old) db.run('UPDATE facts SET kind_id=? WHERE id=?', k.id, addFact(db, shop, f.topic, f.body, now));
-    else if (old.topic !== f.topic || old.body !== f.body) changeFact(db, shop, old, f.topic, f.body, now);
+    else if (old.topic !== f.topic || old.body !== f.body) {
+      // When only the stock changed, what the owner said about its price still holds: that this fact and another one are both right.
+      const held = old.topic === f.topic && priceIn(old.body) === priceIn(f.body) ? db.all('SELECT p.a, p.b FROM pairs p JOIN facts x ON x.id=p.a JOIN facts y ON y.id=p.b WHERE (p.a=? OR p.b=?) AND p.ok_at>=max(x.updated_at, y.updated_at)', old.id, old.id) : [];
+      changeFact(db, shop, old, f.topic, f.body, now);
+      for (const p of held) db.run('UPDATE pairs SET ok_at=? WHERE a=? AND b=?', now, p.a, p.b);
+    }
   }
 }
 // After the shop's currency changed, every price is written again.
@@ -95,8 +110,11 @@ const SIZE = /^\s*-?\s*(?:kgs?|kilos?|g|gr|grams?|mg|ml|cl|l|lit(?:er|re)s?|cm|m
 const PER = /^\s*(?:\/|per\s+|a\s+|an\s+|for (?:one|1|a|an)\s+)\s*([\p{L}][\p{L}\p{M}. ]{0,18}?)\s*(?=$|[,;.()\-–])|^\s*(each)\b/iu;
 const NUM = "\\d{1,3}(?:[ ,.']\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?(?!\\d)";
 const tidy = (s) => s.replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:=.,;|•*…]+|[\s\-–—:=,;|…]+$/g, '').replace(/(?<=[^.])\.{2,}$/, '').trim();
+// Longer lines are not a product, and reading them would take long.
+const MOST_LINE = 300, MOST_LINES = 1000;
 // One line that somebody wrote by hand, such as "Clay pot (small) - 450 birr". A price that is not one clear number is left empty and marked.
-export function readLine(line) {
+export function readLine(all0, currency = '') {
+  const line = all0.slice(0, MOST_LINE), foreign = !!currency && otherMoney(line, currency);
   let s = plainDigits(line).replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '').trim(), stock = 1, unit = '', price = null, check = false;
   if (GONE.test(s)) { stock = 0; s = s.replace(GONE, ' '); }
   const near = new RegExp(`(?:${CURRENCY})\\s*$`, 'iu'), next = new RegExp(`^\\s*(?:-|/=)?\\s*(?:${CURRENCY})`, 'iu');
@@ -105,15 +123,17 @@ export function readLine(line) {
   if (pick) {
     const before = s.slice(0, pick.at).replace(near, ''), after = s.slice(pick.end).replace(next, ''), other = all[all.indexOf(pick) - 1];
     // "400-600 birr", "from 300 birr" and "was 500, now 400" need the owner's eye.
-    check = money.length > 1 || FROM.test(before) || FROM_AFTER.test(after) || !!(other && /^\s*(?:-|–|—|to|እስከ|hanga)\s*$/iu.test(s.slice(other.end, pick.at)));
+    // In "iPhone 13 450 birr" the space may stand between two numbers. "3 for 100 birr" is not the price of one.
+    const joined = /\d \d/.test(pick.text) && !(/[-–—:=|,(\t]\s*$/.test(before) || !before.trim());
+    check = foreign || joined || /\d\s*(?:for|pcs|pieces|x|በ|ለ|gatii)\s*$/iu.test(before) || /^\s*(?:for|\/|per)\s*\d/iu.test(after) || money.length > 1 || FROM.test(before) || FROM_AFTER.test(after) || !!(other && /^\s*(?:-|–|—|to|እስከ|hanga)\s*$/iu.test(s.slice(other.end, pick.at)));
     if (!check) {
-      price = readPrice(pick.text); if (Number.isNaN(price)) { price = null; check = true; }
+      price = readPrice(pick.text, currency); if (Number.isNaN(price)) { price = null; check = true; }
       const per = PER.exec(after); if (per) unit = (per[1] || per[2]).trim();
       s = `${before} ${per ? after.slice(per[0].length) : after}`;
     }
   }
   const kind = /^(.*\S)\s*[([]([^()[\]]{1,40})[)\]]\s*$/u.exec(tidy(s));
-  return { name: tidy(kind ? kind[1] : s), kind: kind ? tidy(kind[2]) : '', price, unit, stock, about: '', check, ...(pick && !pick.money ? { bare: true } : {}) };
+  return { name: tidy(kind ? kind[1] : s), kind: kind ? tidy(kind[2]) : '', price, unit, stock, about: '', check, ...(foreign ? { other: true } : {}), ...(pick && !pick.money ? { bare: true } : {}) };
 }
 function columnsOf(rows) {
   const at = {}, first = rows[0];
@@ -126,24 +146,24 @@ function columnsOf(rows) {
   const long = rest.find((i) => rows.some((r) => (r[i] || '').length > 30)), kind = rest.find((i) => i !== long);
   return { at: { name, price, kind, about: long }, rows };
 }
-export function readRows(rows) {
+export function readRows(rows, currency = '') {
   const { at, rows: body } = columnsOf(rows);
   if (at.name === undefined) return [];
   return body.map((r) => {
-    const get = (k) => (at[k] === undefined ? '' : String(r[at[k]] || '').trim()), price = readPrice(get('price')), left = get('stock');
-    return { name: tidy(get('name')), kind: tidy(get('kind')), price: Number.isNaN(price) ? null : price, unit: get('unit').slice(0, 20), stock: GONE.test(left) || NO.test(left) || GONE.test(get('about')) ? 0 : 1, about: get('about').slice(0, 300), check: Number.isNaN(price) };
+    const get = (k) => (at[k] === undefined ? '' : String(r[at[k]] || '').trim().slice(0, MOST_LINE)), price = readPrice(get('price'), currency), other = !!currency && otherMoney(get('price'), currency), left = get('stock');
+    return { name: tidy(get('name')), kind: tidy(get('kind')), price: Number.isNaN(price) ? null : price, unit: get('unit').slice(0, 20), stock: GONE.test(left) || NO.test(left) || GONE.test(get('about')) ? 0 : 1, about: get('about').slice(0, 300), check: Number.isNaN(price), ...(other ? { other: true } : {}) };
   }).filter((x) => x.name);
 }
 // A pasted list: a table when it was copied out of one, and otherwise one product on each line.
-export function readList(text, table) {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+export function readList(text, table, currency = '') {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim()).slice(0, MOST_LINES);
   if (!lines.length) return [];
   const isTable = lines.some((l) => l.includes('\t')) || (/[,;]/.test(lines[0]) && lines[0].split(/[,;]/).filter((c) => Object.values(HEADS).some((re) => re.test(c.trim()))).length > 1);
-  return sameName(isTable ? readRows(table(text)) : byHand(lines));
+  return sameName(isTable ? readRows(table(text), currency) : byHand(lines, currency));
 }
 // Where the other lines name the money, a bare number is more likely a part of the name: "iPhone 13".
-function byHand(lines) {
-  const all = lines.map((l) => [l, readLine(l)]).filter(([, x]) => x.name || x.bare), money = all.some(([, x]) => x.price !== null && !x.bare);
+function byHand(lines, currency) {
+  const all = lines.map((l) => [l.slice(0, MOST_LINE), readLine(l, currency)]).filter(([, x]) => x.name || x.bare), money = all.some(([, x]) => x.price !== null && !x.bare);
   return all.map(([l, { bare, ...x }]) => (bare && (money || !x.name) ? { ...x, name: tidy(l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '')), price: null, unit: '', check: true } : x));
 }
 // "Clay pot, small" and "Clay pot, large" are two kinds of one product. "Salt, pepper" alone stays as it is.
@@ -153,10 +173,11 @@ export function sameName(items) {
   return items.map((x) => { const m = cut(x); return m && many.get(key(m[1])) > 1 ? { ...x, name: m[1].trim(), kind: m[2].trim() } : x; });
 }
 // Lines with the same name become one product. Two lines that say the same kind twice stay apart, so nothing is lost without a word.
+export const MOST_KINDS = 20;
 export function grouped(items) {
   const out = [];
   for (const x of items) {
-    const same = out.find((p) => oneMark(p.name).toLowerCase() === oneMark(x.name).toLowerCase() && p.unit === x.unit && p.kinds.every((k) => k.name && x.kind && k.name.toLowerCase() !== x.kind.toLowerCase()));
+    const same = out.find((p) => oneMark(p.name).toLowerCase() === oneMark(x.name).toLowerCase() && p.unit === x.unit && p.kinds.length < MOST_KINDS && p.kinds.every((k) => k.name && x.kind && k.name.toLowerCase() !== x.kind.toLowerCase()));
     const kind = { name: x.kind, price: x.price, stock: x.stock };
     if (same) { same.kinds.push(kind); same.about ||= x.about; } else out.push({ name: x.name, about: x.about, unit: x.unit, photo: null, kinds: [kind] });
   }

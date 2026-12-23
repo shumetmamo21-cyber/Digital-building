@@ -354,7 +354,7 @@ test('a customer orders in the chat box, the owner confirms it, and the customer
   // The owner pastes a price list, checks it, and lets customers order.
   await page.goto(s.base + o.at('/products')); await page.getByRole('link', { name: 'Add a whole list' }).first().click();
   await page.getByLabel('Your list').fill('Clay pot (small) - 450 birr\nClay pot (large) - 700 birr\nCoffee beans - 800 birr per kg'); await page.getByRole('button', { name: 'Read the list' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your list' })).toBeVisible(); await page.getByRole('button', { name: 'Save these products' }).click();
+  await expect(page.getByRole('heading', { name: /^Check these/ })).toBeVisible(); await page.getByRole('button', { name: 'Save these products' }).click();
   await expect(page.getByRole('heading', { name: 'Coffee beans' })).toBeVisible(); await page.getByRole('button', { name: 'Clay pot, large: mark as sold out' }).click(); await expect(page.getByRole('button', { name: 'Clay pot, large: mark as in stock again' })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Order products' }).check(); await page.getByRole('checkbox', { name: 'Order products' }).locator('xpath=ancestor::form').getByRole('button').click();
   await fits(page, 'products'); await accessible(page, 'products'); await shot(page, 'products');

@@ -105,7 +105,7 @@ async function sells(s, o, lang = 'en') {
   await o.post(o.at('/products/settings'), { asks: ['order', 'visit'], currency: 'ETB' });
   const kinds = s.db.all('SELECT k.id, k.price FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.shop_id=? AND k.stock=1 AND k.price IS NOT NULL ORDER BY k.id', o.shop().id), hex = (n) => String(n).padStart(24, 'a');
   s.db.run("UPDATE kinds SET stock=0 WHERE id IN (SELECT max(k.id) FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.shop_id=? GROUP BY p.id HAVING count(*)>1)", o.shop().id);
-  const send = async (n, v) => { const r = await s.widget(o.shop(), 'order', { lang, idem: hex(n), name: 'Sara', phone: '0911 23 45 67', ...v }); expect(r.status, JSON.stringify(r.data)).toBe(200); };
+  const send = async (n, v) => { const r = await s.widget(o.shop(), 'order', { lang, idem: hex(n), currency: 'ETB', name: 'Sara', phone: '0911 23 45 67', ...v }); expect(r.status, JSON.stringify(r.data)).toBe(200); };
   const [a, b] = [kinds[0], kinds.at(-1)];
   await send(1, { kind: 'order', place: 'Bole, the blue gate behind the church, second floor', note: 'Please call before you come.', total: a.price * 2 + b.price, lines: [{ kind: a.id, count: 2 }, { kind: b.id, count: 1 }] });
   await send(2, { kind: 'visit', day: '2026-12-23', time: '15:00', people: 2, lines: [] }); await send(3, { kind: 'order', place: 'Piassa', total: a.price, lines: [{ kind: a.id, count: 1 }] });

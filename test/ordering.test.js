@@ -86,3 +86,30 @@ test('a day and time in the chat box, in Amharic, and a stay from right to left'
   assert.ok(q.$('.pan').closest('[dir=rtl]')); assert.equal(q.$('#f-phone').dir, 'ltr');
   q.click(q.$('.bk')); assert.equal(q.$('.pan'), null); assert.equal(q.$('.log').hidden, false);
 });
+
+const start = async (t, asks, o2 = {}) => { const s = await startApp(); t.after(s.stop); const o = await s.owner('owner@example.com', { zone: 'Africa/Addis_Ababa' }); await stock(s, o, ...asks); const p = await openOrders(s, o.shop(), o2); t.after(() => p.window.close()); return { s, o, p }; };
+const pickOne = async (p) => { p.click(p.$('.acts button')); await p.until(() => p.$('.step'), 'the list'); p.click(p.$$('.step button').find((b) => b.textContent === '+')); p.click(p.$('.sum .go')); await p.until(() => p.$('#f-name'), 'the form'); p.type('name', 'Sara'); p.type('phone', '0911234567'); p.type('place', 'Bole'); };
+
+test('the order shows even when the next look-up fails, and a lost answer is made good', async (t) => {
+  const { s, p } = await start(t, ['order']), real = p.window.fetch; await pickOne(p);
+  // The shop saves the order, and its answer never comes. The customer corrects the number and presses again.
+  p.window.fetch = async (u, x) => { const r = await real(u, x); if (String(u).endsWith('/order')) throw new Error('lost'); return r; }; p.submit(p.$('.pan form')); await p.until(() => !p.$('.pan .err').hidden, 'a message'); assert.equal(orders(s), 1); p.type('phone', '0922000000');
+  p.window.fetch = async (u, x) => { if (String(u).endsWith('/updates')) throw new Error('lost'); return real(u, x); }; p.submit(p.$('.pan form')); await p.until(() => p.$('.m.order'), 'the words that it arrived'); assert.match(p.$('.m.order').textContent, /request 101 is with the shop/); assert.equal(orders(s), 1); assert.equal(s.db.get('SELECT phone FROM orders').phone, '0922000000');
+  // The same words don't come a second time with the next look-up.
+  p.window.fetch = real; p.click(p.$$('.acts button').at(-1)); await p.until(() => p.$('.pan .req button'), 'the list'); p.click(p.$('.pan .req button')); await p.until(() => p.$('.pan .tag.cancelled'), 'taken back'); await p.until(() => p.$$('.m.order').length === 2, 'the second line'); assert.equal(p.$$('.m.order').filter((m) => /is with the shop/.test(m.textContent)).length, 1);
+});
+test('two quick presses open it once, another tab goes on in the same chat, and the keyboard finds its place', async (t) => {
+  const { s, o, p } = await start(t, ['order']); p.click(p.$('.acts button')); p.click(p.$('.acts button')); await p.until(() => p.$('.pan'), 'the list'); await new Promise((r) => setTimeout(r, 100)); assert.equal(p.$$('.pan').length, 1); assert.equal(p.$$('.sum').length, 1);
+  p.click(p.$('.x')); p.click(p.$('.fab')); assert.equal(p.root.activeElement, p.$('.pan h2'), 'not a field that nobody can see'); p.click(p.$('.bk'));
+  // Another tab has started the chat in the meantime.
+  const first = await s.widget(o.shop(), 'ask', { question: 'How much is delivery?' }); p.window.localStorage.setItem(`shop-chat-${o.shop().key}`, JSON.stringify({ chat: first.data.chat })); await pickOne(p); p.submit(p.$('.pan form')); await p.until(() => p.$('.m.order'), 'the order'); assert.equal(s.db.get('SELECT count(*) n FROM chats').n, 1);
+});
+test('the shop turns ordering off while the page is open, and thirty things are the most', async (t) => {
+  const { s, o, p } = await start(t, ['order']), pot = s.db.get('SELECT product_id p FROM kinds').p; for (let i = 0; i < 31; i++) s.db.run('INSERT INTO kinds(product_id,name,price,stock,place) VALUES(?,?,1000,1,?)', pot, `n${i}`, i + 5);
+  p.click(p.$('.acts button')); await p.until(() => p.$('.step'), 'the list'); for (const b of p.$$('.step button').filter((x) => x.textContent === '+')) p.click(b); assert.match(p.$('.sum').textContent, /at most 30/); assert.equal(p.$$('.step output').filter((x) => x.textContent !== '0').length, 30); p.click(p.$('.bk'));
+  await o.post(o.at('/products/settings'), { asks: [], currency: 'ETB' }); p.click(p.$('.acts button')); await p.until(() => !p.$('.err').hidden, 'a message'); assert.match(p.$('.err').textContent, /doesn't take requests/); assert.equal(p.$('.pan'), null); assert.deepEqual((await s.widget(o.shop(), 'menu?lang=en')).data.products, [], 'and its products are not given out any more');
+});
+test('where people use the Ethiopian clock, a time and a day show both ways before they are sent', async (t) => {
+  const { s, p } = await start(t, ['visit'], { lang: 'am' }); p.click(p.$('.acts button')); await p.until(() => p.$('#f-day'), 'the form'); const times = [...p.$('#f-time').options].map((x) => x.textContent); assert.equal(times.length, 49); assert.ok(times.includes('2:30 AM (ከሌሊቱ 8:30)')); assert.ok(times.includes('8:30 AM (ከጠዋቱ 2:30)'));
+  p.type('day', '2027-01-07'); assert.equal(p.$('#f-day-both').textContent, 'ታኅሣሥ 29, 2019'); p.type('day', '2027-09-12'); assert.equal(p.$('#f-day-both').textContent, 'መስከረም 1, 2020'); assert.ok(s);
+});

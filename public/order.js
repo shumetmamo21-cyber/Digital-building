@@ -23,13 +23,13 @@
 .tag{display:inline-block;border-radius:10px;padding:3px 10px;font-size:14px;font-weight:650;background:var(--wait)}.tag.confirmed,.tag.done{background:var(--shop)}.tag.cancelled{background:var(--say);color:var(--soft)}
 .req{display:flex;flex-direction:column;gap:8px}.req p{white-space:pre-line;overflow-wrap:anywhere}.req button{align-self:flex-start;min-height:44px;border:1px solid var(--edge);border-radius:14px;background:none;padding:6px 16px;font-weight:600}`;
 
-  window.__shopOrder = ({ shadow, box, hide, el, icon, api, base, key, cfg, chat, sent, letters, fill = (s, v) => s.replace('{1}', v) }) => {
+  window.__shopOrder = ({ shadow, box, hide, el, icon, api, base, key, cfg, chat, keep, sent, letters, fill = (s, v) => s.replace('{1}', v) }) => {
     try { const s = new CSSStyleSheet(); s.replaceSync(CSS); shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, s]; } catch { shadow.append(el('style', null, CSS)); }
     let menu = null, idem = '', pan = null, foot = null;
     const picked = new Map(), typed = {};
     const fresh = () => { idem = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); };
     fresh();
-    const kinds = () => menu.products.flatMap((p) => p.kinds.map((k) => ({ ...k, full: k.name ? `${p.name}, ${k.name}` : p.name })));
+    const kinds = () => menu.products.flatMap((p) => p.kinds.map((k) => ({ ...k, full: k.name ? `${p.name}, ${k.name}` : p.name, per: p.per ? ` (${p.per})` : '' })));
     const money = (minor) => menu.money[0] + (minor / 100).toLocaleString(menu.way, minor % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).replace(/[\u202f\u00a0]/g, ' ') + menu.money[1];
     const total = () => { const on = kinds().filter((k) => picked.get(k.id) && k.price !== null); return on.length ? on.reduce((n, k) => n + k.price * picked.get(k.id), 0) : null; };
     const leave = () => { pan?.remove(); foot?.remove(); pan = foot = null; hide(false); };
@@ -42,6 +42,12 @@
       return pan;
     };
     const W = () => menu.text;
+    // "2027-01-07" is "ታኅሣሥ 29, 2019" in the Ethiopian calendar.
+    const local = (day) => {
+      if (!/^\d{4}-\d\d-\d\d$/.test(day)) return '';
+      const n = Date.parse(`${day}T00:00:00Z`) / 86400000 + 2440588 - 1723856, r = n % 1461, d = (r % 365) + 365 * Math.floor(r / 1460), m = Math.floor(d / 30);
+      return `${menu.months[m]} ${(d % 30) + 1}, ${4 * Math.floor(n / 1461) + Math.floor(r / 365) - Math.floor(r / 1460)}`;
+    };
 
     const goods = () => {
       const said = el('p', { role: 'status', 'aria-live': 'polite' }), next = el('button', { class: 'go', type: 'button', onclick: () => details('order') }, W().next);
@@ -52,7 +58,9 @@
       };
       const row = (p, k) => {
         const name = k.name ? `${p.name}, ${k.name}` : p.name, out = el('output', null, String(picked.get(k.id) || 0));
-        const move = (by) => () => { const n = Math.max(0, Math.min(99, (picked.get(k.id) || 0) + by)); if (n) picked.set(k.id, n); else picked.delete(k.id); out.textContent = n; fresh(); show(); };
+        const move = (by) => () => {
+          if (by > 0 && !picked.has(k.id) && picked.size >= menu.most) { said.replaceChildren(W().tooMany); return; }
+          const n = Math.max(0, Math.min(99, (picked.get(k.id) || 0) + by)); if (n) picked.set(k.id, n); else picked.delete(k.id); out.textContent = n; fresh(); show(); };
         return el('div', { class: 'kind' }, el('span', { dir: 'auto' }, k.name ? el('b', null, k.name) : null, el('span', { class: k.price === null ? 'soft' : '' }, k.shown || W().noPrice)),
           k.stock ? el('span', { class: 'step' }, el('button', { type: 'button', 'aria-label': fill(W().less, name), onclick: move(-1) }, '−'), out, el('button', { type: 'button', 'aria-label': fill(W().more, name), onclick: move(1) }, '+')) : el('span', { class: 'none' }, W().soldOut));
       };
@@ -65,25 +73,33 @@
     const field = (name, label, { hint = '', area = false, options, ...more } = {}) => {
       const id = `f-${name}`, input = options ? el('select', { id, ...more }, ...options.map(([v, t]) => el('option', { value: v }, t))) : el(area ? 'textarea' : 'input', { id, 'aria-describedby': hint ? `${id}-h` : null, ...more });
       input.value = typed[name] ?? (options ? '' : input.value);
-      input.addEventListener('input', () => { typed[name] = input.value; input.removeAttribute('aria-invalid'); });
+      // The shop gets a corrected name, phone number or place for the same request. Another day or thing is another request.
+      input.addEventListener('input', () => { typed[name] = input.value; input.removeAttribute('aria-invalid'); if (['day', 'time', 'nights', 'people', 'what'].includes(name)) fresh(); });
       return { name, input, node: el('div', { class: 'fd' }, el('label', { for: id }, label), hint ? el('small', { id: `${id}-h` }, hint) : null, input) };
     };
     const BAD = { badName: 'name', badPhone: 'phone', badPlace: 'place', badDay: 'day', badTime: 'time', badNumber: 'nights' };
     const details = (mode) => {
       const w = W(), order = mode === 'order', all = [];
       const add = (...a) => { const f = field(...a); all.push(f); return f.node; };
-      const list = order && el('div', { class: 'req' }, el('p', { dir: 'auto' }, kinds().filter((k) => picked.get(k.id)).map((k) => `${picked.get(k.id)} × ${k.full}: ${k.price === null ? w.noPrice : money(k.price * picked.get(k.id))}`).join('\n')), el('b', null, `${w.total}: ${total() === null ? '…' : money(total())}`), el('button', { type: 'button', onclick: goods }, w.change));
+      // Where people use the Ethiopian clock and calendar, a time is picked from a list that shows both clocks, and a day shows both dates.
+      const dayField = (label) => {
+        const f = field('day', label, { type: 'date', min: menu.today, max: menu.last, required: true }); all.push(f);
+        if (menu.months) { const both = el('small', { id: 'f-day-both', role: 'status' }), say = () => { both.textContent = local(f.input.value); }; f.input.setAttribute('aria-describedby', 'f-day-both'); f.input.addEventListener('input', say); say(); f.node.append(both); }
+        return f.node;
+      };
+      const list = order && el('div', { class: 'req' }, el('p', { dir: 'auto' }, kinds().filter((k) => picked.get(k.id)).map((k) => `${picked.get(k.id)} × ${k.full}${k.per}: ${k.price === null ? w.noPrice : money(k.price * picked.get(k.id))}`).join('\n')), el('b', null, `${w.total}: ${total() === null ? '…' : money(total())}`), el('button', { type: 'button', onclick: goods }, w.change));
       const can = kinds().filter((k) => k.stock), what = !order && can.length ? add('what', w.what, { options: [['', w.nothing], ...can.map((k) => [k.id, k.shown ? `${k.full}: ${k.shown}` : k.full])] }) : null;
-      const when = order ? null : el('div', { class: 'pair' }, add('day', mode === 'stay' ? w.arrive : w.day, { type: 'date', min: menu.today, max: menu.last, required: true }), mode === 'stay' ? add('nights', w.nights, { type: 'number', min: '1', max: '60', inputmode: 'numeric', required: true, value: '1' }) : add('time', w.time, { type: 'time', step: '900', required: true }), add('people', w.people, { type: 'number', min: '1', max: '99', inputmode: 'numeric', value: '1' }));
+      const when = order ? null : el('div', { class: 'pair' }, dayField(mode === 'stay' ? w.arrive : w.day), mode === 'stay' ? add('nights', w.nights, { type: 'number', min: '1', max: '60', inputmode: 'numeric', required: true, value: '1' }) : add('time', w.time, menu.times ? { options: [['', '…'], ...menu.times], required: true } : { type: 'time', step: '900', required: true }), add('people', w.people, { type: 'number', min: '1', max: '99', inputmode: 'numeric', value: '1' }));
       const err = el('p', { class: 'err', role: 'alert', hidden: true }), send = el('button', { class: 'go', type: 'submit' }, w.send);
       const form = el('form', { class: 'pan', style: null, novalidate: true, onsubmit: async (e) => {
         e.preventDefault(); if (send.disabled) return;
         send.disabled = true; err.hidden = true;
         const v = Object.fromEntries(all.map((f) => [f.name, f.input.value.trim()])), num = (x) => (x ? Number(x) : undefined);
         try {
-          const r = await api('order', { chat: chat(), lang: cfg.lang, idem, kind: mode, name: v.name, phone: v.phone, place: v.place, note: v.note, day: v.day, time: v.time, nights: num(v.nights), people: num(v.people), total: order ? total() : undefined, lines: order ? [...picked].map(([kind, count]) => ({ kind, count })) : v.what ? [{ kind: Number(v.what), count: 1 }] : [] });
+          const r = await api('order', { chat: chat(), lang: cfg.lang, idem, kind: mode, name: v.name, phone: v.phone, place: v.place, note: v.note, day: v.day, time: v.time, nights: num(v.nights), people: num(v.people), total: order ? total() : undefined, currency: menu.currency, lines: order ? [...picked].map(([kind, count]) => ({ kind, count })) : v.what ? [{ kind: Number(v.what), count: 1 }] : [] });
           picked.clear(); delete typed.note; fresh(); leave(); sent(r);
         } catch (x) {
+          if (x.chat) keep(x.chat);
           err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : cfg.text.error; err.hidden = false; send.disabled = false;
           const bad = all.find((f) => f.name === BAD[x.what]); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.focus(); }
           // The shop changed something while this customer was choosing. They see it before they send it again.
@@ -98,6 +114,8 @@
     const load = async () => { menu = await api(`menu?lang=${encodeURIComponent(cfg.lang)}`); };
     return async (what) => {
       await load();
+      // The shop may have turned this off while the page was open.
+      if (what !== 'mine' && !menu.modes.includes(what)) throw Object.assign(new Error('shut'), { say: menu.text.shut });
       if (what === 'mine') return mine((await api('requests', { chat: chat(), lang: cfg.lang })).requests);
       return what === 'order' ? goods() : details(what);
     };

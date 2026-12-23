@@ -1,7 +1,7 @@
 // Answers one visitor question from the shop's facts, or passes it to the shop's owner.
 import { oneMark } from './digits.js';
 import { askedTimes, forAi } from './clear.js';
-import { addFact, clearAll, clash, notePair } from './facts.js';
+import { addFact, clearAll, clash, notePair, sameThing } from './facts.js';
 import { checkAnswer, clean } from './guard.js';
 import { aboutHealth, inDanger } from './health.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
@@ -84,10 +84,15 @@ const within = (ms, work, late) => new Promise((resolve, reject) => {
 });
 
 // A product that is sold out is never talked about as if it could be bought. When the answer leaves that out, plain code adds it.
-const SOLD = /sold[ -]?out|out of stock|not available|unavailable|አልቋል|ያለቀ|አለቀ|የለም|የሉም|dhumat|hin jiru|agotad|épuisé|esgotad|ausverkauft|nicht verfügbar|no disponible|indisponible|indisponív|نفد|نفذ|غير متوفر/iu;
-function gone(db, { used, text }, byId, lang) {
-  const out = used.map((f) => byId.get(f.id)).filter((f) => f.kind_id && !db.get('SELECT stock FROM kinds WHERE id=?', f.kind_id)?.stock);
-  return out.length && !SOLD.test(text) ? `\n\n${t(lang, 'soldOut').replace('{1}', () => out.map((f) => f.topic).join(' · '))}` : '';
+// It counts as said only in a sentence that names the product. "Delivery is not available on Sunday" says nothing about the pot.
+const SOLD = /sold[ -]?out|out of stock|አልቋል|ያለቀ|አለቀ|dhumat|agotad|épuisé|esgotad|ausverkauft|نفد|نفذ/iu;
+function gone(db, shop, { used, text }, byId, lang) {
+  const said = text.split(/(?<=[.!?።؟])\s+|\n+/).filter((s) => SOLD.test(s)).join('\n').toLowerCase();
+  const out = sameThing(db, shop, [...byId.values()], used.map((f) => f.id)).filter((f) => {
+    const k = db.get('SELECT k.stock, k.name, p.name product FROM kinds k JOIN products p ON p.id=k.product_id WHERE k.id=?', f.kind_id);
+    return k && !k.stock && !(said.includes(k.product.toLowerCase()) && said.includes(k.name.toLowerCase()));
+  });
+  return out.length ? `\n\n${t(lang, 'soldOut').replace('{1}', () => out.map((f) => f.topic).join(' · '))}` : '';
 }
 
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
@@ -166,7 +171,7 @@ export async function decide(app, shop, question, history, uiLang) {
         if (c.data.supported !== true) return pass('checked', lang, String(c.data.reason || 'the second check did not agree').slice(0, 200));
       } catch (e) { return fault(e, lang, 'check', 'the second check did not run'); }
     }
-    const missing = clean(reply.missing).slice(0, 500), shown = result.shown + gone(db, result, byId, lang);
+    const missing = clean(reply.missing).slice(0, 500), shown = result.shown + gone(db, shop, result, byId, lang);
     return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
   } finally {
     done(failed ? 0 : cost);

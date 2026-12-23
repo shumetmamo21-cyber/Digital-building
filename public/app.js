@@ -73,7 +73,7 @@
     try {
       const r = await fetch(table.dataset.to, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': table.dataset.csrf }, body: f }), d = await r.json();
       if (!r.ok) throw new Error(d.error);
-      $('#list').value = d.list; note.textContent = w('The file is in the box below. Now press the button to check it.');
+      $('#list').value = d.list; note.textContent = d.note || w('The file is in the box below. Now press the button to check it.');
     } catch (e) { note.textContent = e.message || w('That did not work. Please try again.'); }
     table.value = '';
   });

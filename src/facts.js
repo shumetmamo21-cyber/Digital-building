@@ -41,6 +41,9 @@ const LASTS = /(?<![\d.,:])(\d{1,3})(?:\s*(?:-|–|to|እስከ|hanga|bis|à|a)\
 const DAYS = /sunday|monday|tuesday|wednesday|thursday|friday|saturday|እሁድ|እሑድ|ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ዓርብ|አርብ|ቅዳሜ|dilbata|wiixata|kibxata|roobii|kamisa|jimaata|sanbata/giu, OPEN = /\bopen\b|ክፍት|banaa|abiert|ouvert|abert|geöffnet|مفتوح/iu, SHUT = /\bclosed\b|ዝግ|cufaa|cerrad|fermé|fechad|geschlossen|مغلق/iu, ALL_DAYS = /every day|7 days|seven days|daily|በየቀኑ|ሁሌም|guyyaa hunda|todos los días|tous les jours|täglich/iu;
 const FREE = /(?<![\p{L}-])free(?![\p{L}-])|no charge|ነፃ|ነጻ|bilisa|gratis|gratuit|kostenlos|مجان/iu, ONLY = /\b(?:over|above|from|more than|orders? of|minimum)\b|በላይ|ol\b|más de|plus de|ab \d/iu;
 // What a fact is about, and what it says about it. "A small pot costs 450 birr" is about "small pot" and says 450.
+// The fact of a product is about its name and unit, and says its price. The words that plain code puts around them are no part of the subject.
+const SOLD = /^It costs (.+?)(?: per ([^.]{1,20}))?\. It is available\.|^It is sold out right now\. The price is (.+?)(?: per ([^.]{1,20}))?\.(?= |$)/;
+const ofProduct = (f, c) => { const m = SOLD.exec(f.body); return [{ topic: f.topic, body: m?.[2] || m?.[4] || '' }, { body: m?.[2] || m?.[4] || '', minutes: [], may: [] }, m ? amounts(m[1] || m[3]).map((x) => ({ ...x, at: 0, end: 0 })) : []]; };
 function parts(f, c, money) {
   const said = { m: new Set(), p: new Set(), t: new Set(), d: new Set(), l: new Set(), tel: new Set() }, spans = [];
   for (const x of money) { said[x.kind].add(x.v); spans.push([x.at, x.end]); }
@@ -63,6 +66,8 @@ const equal = (a, b) => a.size === b.size && [...a].every((x) => b.has(x)), apar
 export function disagree(f, g, onlySure = false) {
   const a = f.parts, b = g.parts, kinds = Object.keys(a.said), other = kinds.filter((k) => a.said[k].size && b.said[k].size && !equal(a.said[k], b.said[k]));
   if (a.only !== b.only) return '';
+  // Two products of the same shop are two things. Only the very same name twice is worth a look.
+  if (f.kind_id && g.kind_id) onlySure = true;
   if (equal(a.about, b.about) && other.length === 1 && (other[0] !== 'd' || (ENDS.test(f.body) && ENDS.test(g.body))) && a.said[other[0]].size === b.said[other[0]].size) return 'sure';
   if (onlySure) return '';
   const near = within(a.about, b.about) || within(b.about, a.about), differ = [...a.about, ...b.about].some((w) => /^\d|^(?:x{0,2}[sl]|m)$/.test(w) && a.about.has(w) !== b.about.has(w));
@@ -77,7 +82,7 @@ const NOW_ONLY = [[/\b(?:today|tonight|tomorrow)\b|ዛሬ|ነገ |har'a|\bboru\b
 // Reading a fact takes a moment, and this is asked before every answer. So each fact is read once, until it changes.
 const seenFacts = new WeakMap();
 function readOnce(f, c) {
-  if (!seenFacts.has(c)) { const p = parts(f, c, amounts(c.body)); seenFacts.set(c, { parts: p, key: [...p.about].sort().join(' '), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) }); }
+  if (!seenFacts.has(c)) { const p = f.kind_id ? parts(...ofProduct(f, c)) : parts(f, c, amounts(c.body)); seenFacts.set(c, { parts: p, key: [...p.about].sort().join(' '), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) }); }
   return seenFacts.get(c);
 }
 // Everything the owner should look at. `today` is a day on the shop's own clock.
@@ -115,6 +120,11 @@ export function clash(db, shop, rows, ids) {
     if (!(p?.ok_at >= Math.max(x.updated_at, y.updated_at))) return [x, y];
   }
   return null;
+}
+// Products that these facts are about without being the product's own fact, such as an older line that names the same thing.
+export function sameThing(db, shop, rows, ids) {
+  const all = rows.map((f) => ({ f, key: readOnce(f, clearFact(f, shop)).key })), keys = new Set(all.filter((x) => ids.includes(x.f.id)).map((x) => x.key));
+  return all.filter((x) => x.f.kind_id && keys.has(x.key)).map((x) => x.f);
 }
 // The AI saw while answering that these facts say different things.
 export function notePair(db, ids, now) {

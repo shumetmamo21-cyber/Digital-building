@@ -141,7 +141,7 @@ export function rewriteDates(text, list, got, unclear) {
 }
 
 // ---- Writing
-const AM_SHOW = ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜን'], OM_SHOW = ['Fuulbaana', 'Onkololeessa', 'Sadaasa', 'Muddee', 'Amajjii', 'Guraandhala', 'Bitootessa', 'Ebla', 'Caamsaa', 'Waxabajjii', 'Adooleessa', 'Hagayya', 'Qaammee'];
+export const AM_SHOW = ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜን'], OM_SHOW = ['Fuulbaana', 'Onkololeessa', 'Sadaasa', 'Muddee', 'Amajjii', 'Guraandhala', 'Bitootessa', 'Ebla', 'Caamsaa', 'Waxabajjii', 'Adooleessa', 'Hagayya', 'Qaammee'];
 export function ethiopianDate(x, lang) { const e = toEthiopian(x); return `${(lang === 'am' ? AM_SHOW : OM_SHOW)[e.m - 1]} ${e.d}${lang === 'om' ? ' A.L.I' : ''}`; }
 const SHOWN = new RegExp(`\\b(${MONTHS.join('|')}) (\\d{1,2})(?:, (\\d{4}))?(?! \\()`, 'g');
 // "January 7, 2027" becomes "January 7, 2027 (ታኅሣሥ 29)". `known` are the dates of the facts, which say the year when the text doesn't.

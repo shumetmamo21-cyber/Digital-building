@@ -130,19 +130,21 @@ export function widgetRoutes(app, router) {
   });
   router.post('/w/v1/:key/order', async (ctx) => {
     const shop = open(ctx);
-    limited(ctx, shop, 'order', 30, HOUR);
+    limited(ctx, shop, 'order', 60, HOUR);
     const b = await body(ctx), lang = pickLang(b.lang);
     if (!app.orders.open(shop).length) return json({ error: ow(lang).shut, what: 'shut' }, 403);
-    if (!limiter.ok(`orders:${shop.id}`, 120, HOUR)) throw new HttpError(429, 'Please wait a minute, then try again.');
     const had = chatOf(shop, b.chat);
     // The first answer got lost on the way, so this phone doesn't know its chat yet. The long secret of the request brings it back.
     const lost = !had && typeof b.idem === 'string' && b.idem.length >= 20 && db.get('SELECT c.* FROM orders o JOIN chats c ON c.id=o.chat_id WHERE o.shop_id=? AND o.idem=? AND c.tg_chat IS NULL', shop.id, b.idem);
-    if (lost) { const token = randomToken(24); db.run('UPDATE chats SET token_hash=? WHERE id=?', sha256(token), lost.id); return json({ chat: token, requests: app.orders.mine(lost, lang) }); }
-    const { chat, token } = had ? { chat: had, token: b.chat } : chatFor(shop, null), r = app.orders.place(shop, chat, b, lang);
+    let found = had && { chat: had, token: b.chat };
+    if (lost) { const token = randomToken(24); db.run('UPDATE chats SET token_hash=? WHERE id=?', sha256(token), lost.id); found = { chat: lost, token }; }
+    const { chat, token } = found || chatFor(shop, null), r = app.orders.place(shop, chat, b, lang);
     // A chat that was only made for this and holds nothing is not kept.
-    if (r.error && !had) db.run('DELETE FROM chats WHERE id=?', chat.id);
-    if (r.error) return json({ error: ow(lang)[r.error], what: r.error }, r.error === 'changed' ? 409 : 422);
-    return json({ chat: token, requests: app.orders.mine(chat, lang) });
+    if (r.error && !found) db.run('DELETE FROM chats WHERE id=?', chat.id);
+    // The new secret of a chat that was found again goes back in every case, or its owner would lose it.
+    if (r.error) return json({ error: ow(lang)[r.error] || STRINGS[lang].slow, what: r.error, ...(lost ? { chat: token } : {}) }, { changed: 409, slow: 429, shut: 403 }[r.error] || 422);
+    // The words that it arrived come with this answer, so they show even when the next look-up fails.
+    return json({ chat: token, message: db.get("SELECT id, role, body FROM messages WHERE chat_id=? AND role='order' ORDER BY id DESC LIMIT 1", chat.id), requests: app.orders.mine(chat, lang) });
   });
   router.post('/w/v1/:key/requests', async (ctx) => {
     const shop = open(ctx);

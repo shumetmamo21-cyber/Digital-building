@@ -13,13 +13,15 @@
   const load = () => { try { return JSON.parse(localStorage.getItem(store)) || {}; } catch { return mem || {}; } };
   const save = (v) => { mem = v; try { localStorage.setItem(store, JSON.stringify(v)); } catch { /* private mode: memory only */ } };
   let state = load();
+  // Another tab of the same shop may have started the chat in the meantime. Both then go on in the same one.
+  const current = () => { if (!state.chat) state = load(); return state; };
 
   const api = async (path, body) => {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 70000);
     try {
       const r = await fetch(`${base}/w/v1/${encodeURIComponent(key)}/${path}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal } : { signal: ctl.signal });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw Object.assign(new Error(data.error || 'failed'), { status: r.status, what: data.what });
+      if (!r.ok) throw Object.assign(new Error(data.error || 'failed'), { status: r.status, what: data.what, chat: data.chat });
       return data;
     } finally { clearTimeout(timer); }
   };
@@ -141,23 +143,26 @@ button{cursor:pointer}
     const close = el('button', { class: 'x', type: 'button', 'aria-label': T.close, onclick: () => shut() }, icon('M6 6l12 12M18 6L6 18'));
     // Products, a day and time, and the visitor's own requests. Their part of the box comes only when somebody presses one of these.
     const acts = el('div', { class: 'acts', hidden: true });
-    let order = null;
+    let order = null, opening = false;
     const goTo = async (what) => {
-      err.hidden = true;
+      // A second press while it loads would open it twice.
+      if (opening) return;
+      opening = true; err.hidden = true;
       try {
         order = order || await new Promise((ok, no) => {
           const s = document.createElement('script'); s.src = base + '/order.js'; s.async = true; if (tag.nonce) s.nonce = tag.nonce;
-          s.onload = () => ok(window.__shopOrder({ shadow, box, el, icon, api, base, key, cfg, letters, chat: () => state.chat, sent, hide: (on) => { for (const e of [log, acts, form, foot]) e.hidden = on; if (!on) { showActs(); down(); input.focus({ preventScroll: true }); } } })); s.onerror = () => { s.remove(); no(new Error('script')); }; document.head.append(s);
+          s.onload = () => ok(window.__shopOrder({ shadow, box, el, icon, api, base, key, cfg, letters, chat: () => current().chat, keep: (chat) => { state = { chat }; save(state); }, sent, hide: (on) => { for (const e of [log, acts, form, foot]) e.hidden = on; if (!on) { showActs(); down(); input.focus({ preventScroll: true }); } } })); s.onerror = () => { s.remove(); no(new Error('script')); }; document.head.append(s);
         });
         await order(what);
-      } catch { err.textContent = T.error; err.hidden = false; }
+      } catch (e) { err.textContent = e.say || T.error; err.hidden = false; }
+      opening = false;
     };
     let has = false;
     const showActs = () => {
       const list = [...(cfg.asks || []), ...(has ? [['mine', cfg.mine]] : [])];
       acts.replaceChildren(...list.map(([k, label]) => el('button', { type: 'button', onclick: () => goTo(k) }, label))); acts.hidden = !list.length;
     };
-    const sent = (r) => { if (r) { has = true; if (r.chat) { state = { chat: r.chat }; save(state); } showActs(); } log.querySelector('.sug')?.remove(); waiting = true; news().then(watch); };
+    const sent = (r) => { if (r) { has = true; if (r.chat) { state = { chat: r.chat }; save(state); } showActs(); } log.querySelector('.sug')?.remove(); if (r && r.message) add(r.message); news().catch(() => {}).then(watch); };
     const form = el('form', { class: 'form line', onsubmit: (e) => { e.preventDefault(); ask(input.value); } }, input, send);
     const foot = el('div', { class: 'foot' }, el('span', null, T.ai), cfg.badge ? el('a', { href: cfg.badge.url, target: '_blank', rel: 'noopener' }, cfg.badge.label) : null);
     const box = el('div', { class: 'box', role: inline ? 'region' : 'dialog', 'aria-label': cfg.name, hidden: !inline },
@@ -211,9 +216,10 @@ button{cursor:pointer}
     // Looks for the owner's reply while the box is open and a question is waiting.
     // Each start gets a number, so an older round that is still running stops by itself.
     let round = 0;
+    const shown = new Set(), add = (m) => { if (!shown.has(m.id)) { shown.add(m.id); bubble(m.role, m.body, 'auto', m.role === 'owner' ? T.reply : ''); } };
     const news = async () => {
       const r = await api('updates', { chat: state.chat, after: last });
-      for (const m of r.messages) if (m.id > last) { last = m.id; bubble(m.role, m.body, 'auto', m.role === 'owner' ? T.reply : ''); }
+      for (const m of r.messages) { last = Math.max(last, m.id); add(m); }
     };
     const watch = () => { const mine = ++round; waiting = true; clearTimeout(timer); timer = setTimeout(() => check(mine), 15000); };
     const check = async (mine) => {
@@ -233,7 +239,7 @@ button{cursor:pointer}
       dots.append(el('span', { class: 'dots', role: 'status' }, el('i'), el('i'), el('i'), el('span', { class: 'sr' }, T.thinking)));
       down();
       try {
-        const r = await api('ask', { chat: state.chat, question: q, lang: cfg.lang });
+        const r = await api('ask', { chat: current().chat, question: q, lang: cfg.lang });
         state = { chat: r.chat }; save(state);
         dots.remove();
         bubble(r.status === 'passed' ? 'passed' : '', r.answer, r.rtl ? 'rtl' : 'auto');
@@ -256,7 +262,7 @@ button{cursor:pointer}
       try {
         const h = await api('history', { chat: state.chat });
         for (const m of h.messages) {
-          last = Math.max(last, m.id);
+          last = Math.max(last, m.id); shown.add(m.id);
           bubble(m.role === 'visitor' ? 'me' : m.role === 'owner' || m.role === 'order' ? m.role : m.status === 'passed' ? 'passed' : '', m.body, 'auto', m.role === 'owner' ? T.reply : '');
           if (m.status === 'passed' || m.status === 'partial') waiting = true;
         }
@@ -266,7 +272,7 @@ button{cursor:pointer}
         if (waiting) watch();
       } catch (e) { if (e.status === 404) { state = {}; save(state); } suggest(); }
     };
-    const open = () => { isOpen = true; box.hidden = false; fab.hidden = true; if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); } start(); input.focus(); if (waiting) watch(); };
+    const open = () => { isOpen = true; box.hidden = false; fab.hidden = true; if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); } start(); (box.querySelector('.pan h2') || input).focus(); if (waiting) watch(); };
     const shut = () => { isOpen = false; box.hidden = true; fab.hidden = false; clearTimeout(timer); if (view) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); box.style.removeProperty('--tall'); box.style.removeProperty('--top'); } fab.focus(); };
     if (!inline) document.addEventListener('keydown', (e) => { if (isOpen && e.key === 'Escape' && !e.defaultPrevented) shut(); });
     if (inline) start();
