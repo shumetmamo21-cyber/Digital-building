@@ -2,7 +2,7 @@
 import { askedTimes, forAi } from './clear.js';
 import { addFact, clearAll, clash, notePair } from './facts.js';
 import { checkAnswer, clean } from './guard.js';
-import { aboutHealth } from './health.js';
+import { aboutHealth, inDanger } from './health.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
 import { localParts, weekday } from './time.js';
@@ -89,6 +89,8 @@ export async function decide(app, shop, question, history, uiLang) {
   const pass = (reason, lang = guess, why = '') => ({ status: 'passed', reason, text: t(lang, 'passed'), lang, factIds: [], used: [], why });
   // A paused account's chat says politely that it is closed. No question is collected.
   if (account.paused_at) return { status: 'closed', text: t(guess, 'off'), lang: guess, factIds: [], used: [] };
+  const danger = inDanger(question);
+  if (danger) return { ...pass('health', danger), text: t(danger, 'danger') };
   if (!account.verified_at) return pass('unverified');
   if (!entitlement(account, now).active) return pass('ended');
   const own = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id);

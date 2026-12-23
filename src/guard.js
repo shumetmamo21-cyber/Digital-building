@@ -4,7 +4,7 @@
 import { clearAnswer, clearFact, showAnswer } from './clear.js';
 import { plainDigits } from './digits.js';
 import { guessLang } from './lang.js';
-import { misread } from './meaning.js';
+import { dropSame, misread } from './meaning.js';
 import { CURRENCY, fullNumbers, strangeMoney } from './money.js';
 
 export { plainDigits };
@@ -150,7 +150,7 @@ export function reader(sources, more = []) {
   // No price or phone number is 200 letters or digits long. Such a run only takes time to read.
   const src = fullNumbers(plainDigits(sources.join('\n'))).replace(/[a-z0-9]{200,}/gi, ' ');
   const have = new Set([...numbers(src, true).flatMap((n) => [...n.any]), ...more.flatMap((m) => [clock(Math.floor(m / 60), m % 60)])]), phones = [...have].filter((v) => v.startsWith('tel')).map((v) => v.slice(3)), linkText = links(src);
-  return (text) => stands(text, src, have, phones, linkText);
+  return (text) => stands(dropSame(text, src), src, have, phones, linkText);
 }
 function stands(text, src, have, phones, linkText) {
   let body = fullNumbers(plainDigits(String(text)));
@@ -174,7 +174,7 @@ export function checkPost(text, facts, shop, extra = []) {
   const t = clean(text), lang = guessLang(t) || 'en', all = [...facts, ...extra.map((body, i) => ({ id: `idea${i}`, topic: '', body }))].map((f) => clearFact(f, shop));
   if (!t || t.length > 1000) return '';
   const c = clearAnswer(t, lang, all);
-  return c.bad || wrongly(c.text.replaceAll(shop.name, ' '), all.map(sourceOf), all.flatMap((f) => f.may)) ? '' : showAnswer(c.text, lang, c.known);
+  return c.bad || wrongly((c.check || c.text).replaceAll(shop.name, ' '), all.map(sourceOf), all.flatMap((f) => f.may)) ? '' : showAnswer(c.text, lang, c.known);
 }
 
 // The full check on one answer. `reply` is what the AI returned. `text` is the answer in the clear form, and `shown` is what the customer sees.
@@ -192,7 +192,7 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language) {
   if (c.bad) return { ok: false, why: c.bad };
   text = c.text;
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
-  const plain = shopName ? text.replaceAll(shopName, ' ') : text, sources = used.map(sourceOf);
+  const said = c.check || text, plain = shopName ? said.replaceAll(shopName, ' ') : said, sources = used.map(sourceOf);
   const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []));
   return bad ? { ok: false, why: bad } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }

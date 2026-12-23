@@ -1,8 +1,8 @@
 // Facts in a clear form. The owner's own words stay as they are. What the AI reads, and what answers are checked against, has every time
 // written as "8:30 AM" and every date as "January 7, 2027". What a time or a date means is kept with the fact, in minutes and in days.
-import { bothClocks, even, mayBe, ethiopian, oneClock, readTimes, readings, rewrite, settle, showMinutes, usesEthiopianClock } from './clock.js';
+import { bothClocks, even, mayBe, ethiopian, oneClock, readTimes, readings, spokenHours, rewrite, settle, showMinutes, usesEthiopianClock } from './clock.js';
 import { fullNumbers } from './money.js';
-import { MONTHS, bothCalendars, localYears, monthsIn, worldYears, dateReadings, dateText, dayOf, ethiopianDate, oneCalendar, readDate, readDates, rewriteDates, settleDates, showDate, toEthiopian } from './calendar.js';
+import { MONTHS, bothCalendars, joinDays, localYears, monthsIn, worldYears, dateReadings, dateText, dayOf, ethiopianDate, oneCalendar, readDate, readDates, rewriteDates, settleDates, showDate, toEthiopian } from './calendar.js';
 
 const ZONES = new Set(['Africa/Addis_Ababa', 'Africa/Asmara', 'Africa/Asmera']);
 export const inEthiopia = (shop) => ZONES.has(shop?.timezone);
@@ -63,7 +63,7 @@ const inEthiopian = (t, day) => { const e = toEthiopian(readDate(day)); return e
 export function says(minutes, days, times, dates, both = true) {
   const parts = [];
   times.forEach((t, i) => { if (minutes[i] !== null) parts.push({ at: t.at, text: minutes[i] === -1 ? `${t.raw} is not a time of day` : `${showMinutes(minutes[i])}${both ? ` (${ethiopian(minutes[i], 'am')})` : ''}`, to: !!t.from && minutes[i] !== -1 }); });
-  dates.forEach((t, i) => { if (days[i]) parts.push({ at: t.at, text: days[i].map((d) => `${showDate(readDate(d))}${both ? ` (${ethiopianDate(readDate(d), 'am')})` : ''}`).join(' to ') }); });
+  dates.forEach((t, i) => { if (days[i]) parts.push({ at: t.at, text: days[i].map((d) => `${showDate(readDate(d))}${both ? ` (${ethiopianDate(readDate(d), 'am')})` : ''}`).reduce((all, x, k, l) => (k ? all : joinDays(l, t)), '') }); });
   return parts.sort((a, b) => a.at - b.at).map((p, i) => `${i ? (p.to ? ' to ' : ', ') : ''}${p.text}`).join('');
 }
 export const factSays = (f, shop) => { const c = clearFact(f, shop); const { both, times, dates } = c.asks, read = both || dates.some((d) => d.name !== 'world') || times.some((t, i) => !t.ap && c.minutes[i] !== null); return read ? says(c.minutes, c.days, times, dates, both) : ''; };
@@ -91,13 +91,18 @@ export function clearAnswer(text, lang, facts) {
   const months = monthsIn(even(facts.map((f) => `${f.topic}\n${f.body}`).join('\n')), et), other = [...monthsIn(readDates(even(text), { et: local || et }).reduceRight((t, d) => `${t.slice(0, d.at)} ¦ ${t.slice(d.end)}`, even(text)), local || et)].filter((m) => !months.has(m));
   if (months.size && !months.unsure && other.length) return { bad: 'a month that is not in the facts' };
   if (!local) {
+    // The times and dates that were matched are written in the clear form for the checks that follow. The customer sees them as they were.
+    let check = s; const swaps = [];
     // Midnight, noon and words such as "de la noche" are times too. Each one that is certain has to stand in the facts.
-    const e = even(text), list = readTimes(e, { et: false }), got1 = settle(list, { both: false, opening: OPENING.test(e) }).got;
+    const e = spokenHours(even(text)), list = readTimes(e, { et: false, strict: true }), got1 = settle(list, { both: false, opening: OPENING.test(e) }).got;
     const told = facts.map((f) => `${f.topic}\n${f.body}`).join('\n');
     for (const [i, t] of list.entries()) if (got1[i] === null ? !t.loose && !t.maybeLong && !t.std.some((m) => have.includes(m)) && !told.includes(t.raw) : (t.word || t.named || t.part || t.said) && !have.includes(got1[i]) && !facts.some((f) => rawTimes(f).includes(t.raw.toLowerCase()))) return { bad: `time not in the facts: ${t.raw}` };
-    return { text: s, known };
+    list.forEach((t, i) => { const m = got1[i] !== null && have.includes(got1[i]) ? got1[i] : [...new Set(t.std.filter((x) => have.includes(x)))]; const v = Array.isArray(m) ? (m.length === 1 ? m[0] : null) : m; if (v !== null && !t.word) swaps.push([t.at, t.end, showMinutes(v)]); });
+    dates.forEach((d, i) => { if (d.name === 'num' && got[i]) swaps.push([d.at, d.end, joinDays(got[i].map((x) => showDate(readDate(x), !!d.y)), d)]); });
+    if (swaps.length) check = swaps.sort((a, b) => b[0] - a[0]).reduce((t, [a, b, v]) => `${t.slice(0, a)}${v}${/[\p{L}\d]/u.test(t[b] || '') ? ' ' : ''}${t.slice(b)}`, e);
+    return { text: s, check, known };
   }
-  if (got.length) s = dates.reduceRight((t, d, i) => { const days = got[i].map(readDate), show = days.map((x) => showDate(x, !!d.y || d.name !== 'world')).join(lang === 'am' ? ' እስከ ' : ' hanga '); return t.slice(0, d.at) + show + (/\s$/.test(t.slice(d.at, d.end)) ? ' ' : '') + t.slice(d.end); }, s);
+  if (got.length) s = dates.reduceRight((t, d, i) => { const days = got[i].map(readDate), show = days.map((x) => showDate(x, !!d.y || d.name !== 'world')); return t.slice(0, d.at) + joinDays(show, d, lang) + (/\s$/.test(t.slice(d.at, d.end)) ? ' ' : '') + t.slice(d.end); }, s);
   const times = readTimes(s), minutes = [];
   const numbers = facts.map((f) => f.body).join('\n');
   for (const t of times) {

@@ -55,12 +55,23 @@ Last updated: 23 December 2026
 - **150 people at once,** 2 questions each: all 300 answered, 95% within 14.3 seconds, 222 MB. This ran before the last fixes to the line.
 - The real AI may be slower or quicker, and a new AI account may allow fewer requests in a minute. That is looked at in Part B.
 
+## Stage 1: accuracy
+
+- **Ethiopian time.** A fact such as "ከጠዋቱ 2:30 እስከ ምሽቱ 1:00" is read by plain code as 8:30 AM to 7:00 PM. Answers in Amharic and Afaan Oromo show both clocks: "8:30 AM (ከጠዋቱ 2:30)". A time that can be either clock is asked about once, and customers are not told it before.
+- **Ethiopian dates**, dates in numbers and Ethiopian years, in the same way: "January 7, 2027 (ታኅሣሥ 29)".
+- **Prices as they are meant**: per kilo, "from", a range, an old price, "free over 1,000 birr", "25 ሺህ", and 60 kinds of money. "6 months" is never "6 years".
+- **Facts that disagree or are old** stand on the facts page, each with one button. While two facts surely disagree, no customer is told either of them.
+- **Questions about health** always go to the shop. Someone in danger first reads where to find help.
+- **Owners see** which facts an answer came from, and in plain words why a question went to them.
+- **The accuracy test** grew from 99 to 372 questions over seven made-up shops. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
+- **Not done:** the test with the real AI. It needs the AI key.
+
 ## Test results
 
-- Automatic tests: 211 of 211 pass.
-- Browser checks: 33 of 33 pass on GitHub: eleven journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
+- Automatic tests: 237 of 237 pass.
+- Browser checks: 36 of 36 pass on GitHub: twelve journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
 - The container builds, starts, is set up and restarts on GitHub.
-- Five strict reviews since the first version found 23, then 28, then 10, then 20, then 11 problems. All are fixed except one, which stands under "Later" in PLAN.md.
+- Seven strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20 problems. They were done by AI, not by people. All are fixed except one, which stands under "Later" in PLAN.md.
 - The data of the older version was opened with this one, and nothing was lost. The older version was also started once by hand on the newer data, and it ran.
 - A restore from an outside copy brought back every account, shop, fact, post and photo on an empty server. The storage was a stand-in that checks each signature.
 - The pictures of each screen were looked through. The newest ones are on the `pictures` branch.
@@ -69,7 +80,7 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Not tested yet
 
-- **Real AI answers.** There was no AI key, so a simple stand-in took its place. The accuracy test has 99 questions, and it has to be right three times. It is one press on the Setup page.
+- **Real AI answers.** There was no AI key, so a simple stand-in took its place. The accuracy test has 372 questions over seven made-up shops, and it has to be right three times. 60 of them are kept apart and are never tuned for. It is one press on the Setup page.
 - **How many tokens Amharic really takes.** There is no way to count them without an AI key. The app measures it by itself when you connect the AI, and shows it on Admin.
 - **A real outside storage and a real authenticator app.** The codes match the official test numbers.
 - **Real Telegram, Polar, Resend and Railway accounts.** Copies of these services were used, built from their own documents.

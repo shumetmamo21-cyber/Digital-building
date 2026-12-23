@@ -42,6 +42,10 @@ This makes wrong answers rare, not impossible.
 | `src/answer.js`, `src/guard.js`, `src/ai/` | Answers and their checks |
 | `src/posts.js`, `src/telegram.js` | The post planner |
 | `src/bot.js` | The shop's Telegram bot |
+| `src/clock.js`, `src/calendar.js`, `src/clear.js` | Both clocks and both calendars: each time and date of a fact in one clear form |
+| `src/meaning.js`, `src/money.js` | Prices as they are meant: per kilo, from, old price, conditions, and 60 kinds of money |
+| `src/facts.js`, `src/health.js` | Facts that disagree or are out of date, and questions about health |
+| `src/payers.js` | Tells the owner when the fifth real customer has paid |
 | `src/webpage.js` | Reads a page of a shop's website, to find facts in it |
 | `src/setup.js`, `src/restore.js` | The Setup page, backup and restore |
 | `src/billing.js`, `src/plans.js`, `src/usage.js` | Plans, Polar, and the fair daily AI limit |
@@ -52,7 +56,7 @@ This makes wrong answers rare, not impossible.
 | `src/outside.js` | The daily copy in outside storage, and bringing it back |
 | `src/pages/` | All pages, guides, terms and privacy |
 | `public/widget.js` | The chat box |
-| `eval/` | The accuracy questions |
+| `eval/` | The accuracy test: seven made-up shops and 372 questions. `eval/apart.js` holds 60 that nobody ever tunes for |
 | `scripts/load.js` | Many people asking at the same time, on a throwaway copy |
 | `scripts/texts.js` | The table of Amharic and Afaan Oromo texts for a native speaker |
 | `test/`, `test-browser/` | Tests |

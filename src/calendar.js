@@ -45,6 +45,11 @@ const ERA = '(?:\\s*(ዓ\\.?\\s?ም\\.?|ዓመተ ምህረት|እ\\.?\\s?ኤ\\.
 const PRE = '(?<![\\p{L}\\p{M}])((?:ከ|እስከ|በ|ለ|የ)?)', NOT = '(?![\\p{L}\\p{M}])';
 const dayFirst = new RegExp(`(?<![\\d.,:/-])${D}(?:${JOIN}${D})?\\s*(?:of |de |del |من )?(?<n>${MONTH})${NOT}\\.?${Y}${ERA}`, 'giu'), monthFirst = new RegExp(`${PRE}(?<n>${MONTH})${NOT}\\.?\\s*(?:ቀን\\s*)?${D}(?:${JOIN}${D}(?!\\s*(?:${MONTH})))?${Y}${ERA}`, 'giu'), iso = /(?<![\d/-])(\d{4})-(\d{2})-(\d{2})(?![\d/-])/g;
 
+// "ታህሳስ 28፣ 29 እና 30" and "Meskerem 1, 17": more than one day after an Ethiopian month.
+const etList = new RegExp(`${PRE}(?<n>${[...NAME].filter(([, v]) => v.kind === 'et').map(([k]) => k).sort((a, b) => b.length - a.length).join('|')})${NOT}\\.?\\s*(?:ቀን\\s*)?(\\d{1,2}(?:\\s*[,፣]\\s*\\d{1,2}(?!\\d|[.,:]\\d|\\s?(?:%|[ap]\\.?m|ሰዓት|ብር|birr|:)))+(?:${JOIN}\\d{1,2}(?!\\d|:))?)${Y}${ERA}`, 'giu');
+// How several days are joined: "1 and 17" are two days, and "1 to 17" is a time in between.
+const TWO = /(?:and|&|እና|fi|und|et|y|e|و|[,፣])\s*\d{1,2}(?!\d)/iu;
+export const joinDays = (days, t, lang = '') => { const [and, to] = lang === 'am' ? [' እና ', ' እስከ '] : lang === 'om' ? [' fi ', ' hanga '] : [' and ', ' to ']; return t.list ? [days.slice(0, -1).join(', '), days.at(-1)].filter(Boolean).join(and) : days.join(to); };
 // Finds each date with a day in it. `kind` is 'world', 'et', or 'om' when the name alone doesn't say which calendar it is.
 //   et     whether Ethiopian months can stand here. Outside Ethiopia "12 ter rue de la Paix" is an address
 //   zone   the shop's time zone. In America 7/1 is July 1, and nearly everywhere else January 7, so there such a date is left as it is
@@ -55,8 +60,9 @@ export function readDates(text, { et = true, zone = '' } = {}) {
     // "You may 3 times" holds no date.
     if (!n || !free(at, end) || (!et && n.kind === 'et' && /^(?:ter|tir|sene|hidar|hamle)$/i.test(m)) || (/^(?:may|march|mar|ter|tir|sene|et|jan|dec)$/.test(m) && raw.startsWith(m))) return;
     const e = (era || '').replace(/[.\s]/g, '').toUpperCase(), kind = /^(?:ዓም|ዓመተምህረት|EC|ALI)$/.test(e) && n.kind !== 'world' ? 'et' : /^(?:እኤአ|GC|ALA|ALF)$/.test(e) ? (n.kind === 'et' ? 'odd' : 'world') : n.kind;
-    out.push({ at, end, raw, m: n.m, kind, name: n.kind, days: [+d1, ...(d2 ? [+d2] : [])], y: y ? +y : null });
+    out.push({ at, end, raw, m: n.m, kind, name: n.kind, days: Array.isArray(d1) ? d1 : [+d1, ...(d2 ? [+d2] : [])], list: Array.isArray(d1) || (!!d2 && TWO.test(raw)), y: y ? +y : null });
   };
+  if (et) for (const m of text.matchAll(etList)) push(m[2], m[3].match(/\d{1,2}/g).map(Number), null, m[4], m[5], m.index + (m[1] || '').length, m.index + m[0].length, m[0].slice((m[1] || '').length).trim());
   for (const m of text.matchAll(monthFirst)) { const g = m.slice(1); push(g[1], g[2], g[3], g[4], g[5], m.index + (g[0] || '').length, m.index + m[0].length, m[0].slice((g[0] || '').length).trim()); }
   for (const m of text.matchAll(dayFirst)) { const g = m.slice(1); push(g[2], g[0], g[1], g[3], g[4], m.index, m.index + m[0].length, m[0].trim()); }
   for (const m of text.matchAll(iso)) if (free(m.index, m.index + 10) && isDate({ y: +m[1], m: +m[2], d: +m[3] })) out.push({ at: m.index, end: m.index + 10, raw: m[0], m: +m[2], kind: 'world', name: 'world', days: [+m[3]], y: +m[1], iso: true });
@@ -66,7 +72,7 @@ export function readDates(text, { et = true, zone = '' } = {}) {
     const end = m.index + m[0].length, e = (m[4] || '').replace(/[.\s]/g, '').toUpperCase(), y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
     if (free(m.index, end) && mo >= 1 && mo <= 13 && d >= 1 && d <= 31 && y > 1900 && y < 2100) out.push({ at: m.index, end, raw: m[0], m: mo, kind: /^(?:ዓም|EC|ALI)$/.test(e) ? 'et' : /^(?:እኤአ|GC|ALA|ALF)$/.test(e) || !et ? 'world' : 'num', name: 'num', days: [d], y });
   }
-  for (const m of text.matchAll(/(?<=\b(?:am|ab|bis|vom|zum|den|dem|und)\s)(\d{1,2})\.\s?(\d{1,2})\.(?!\d)/giu)) if (free(m.index, m.index + m[0].length) && isDate({ y: 2024, m: +m[2], d: +m[1] })) out.push({ at: m.index, end: m.index + m[0].length, raw: m[0], m: +m[2], kind: 'world', name: 'num', days: [+m[1]], y: null });
+  for (const m of text.matchAll(/geschlossen|geöffnet|uhr|feiertag|ferien|urlaub|offen/iu.test(text) ? /(?<![\d.,€$])(\d{1,2})\.\s?(\d{1,2})\.(?!\d)/giu : /(?<=\b(?:am|ab|bis|vom|zum|den|dem|und)\s)(\d{1,2})\.\s?(\d{1,2})\.(?!\d)/giu)) if (free(m.index, m.index + m[0].length) && isDate({ y: 2024, m: +m[2], d: +m[1] })) out.push({ at: m.index, end: m.index + m[0].length, raw: m[0], m: +m[2], kind: 'world', name: 'num', days: [+m[1]], y: null });
   for (const x of out) if (!x.y) {
     // "Since Tikimt 10" lies behind us. "ከጥቅምት 10 ጀምሮ" can be either.
     const b = text.slice(Math.max(0, x.at - 40), x.at), a = text.slice(x.end, x.end + 30);
@@ -74,7 +80,7 @@ export function readDates(text, { et = true, zone = '' } = {}) {
   }
   return out.sort((a, b) => a.at - b.at);
 }
-const NUMERIC = new RegExp(`(?<![\\d/.,-])(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4}|\\d{2}(?![\\d.]))(?![\\d/-]|[.,]\\d)${ERA}`, 'giu');
+const NUMERIC = new RegExp(`(?<![\\d/.,-])(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4}|(?<=\\/)\\d{2}(?![\\d.]))(?![\\d/-]|[.,]\\d)${ERA}`, 'giu');
 // The same day of the year that lies nearest: from a month ago to eleven months ahead.
 const nearest = (make, base, back = 31) => {
   const b = dayNumber(base), c = [-1, 0, 1].map((k) => make(k)).filter(Boolean).map((x) => [x, dayNumber(x) - b]).filter(([, n]) => n >= -back && n < 366 - back);
@@ -128,7 +134,7 @@ export function rewriteDates(text, list, got, unclear) {
   list.forEach((t, i) => {
     const days = got[i]?.map(readDate);
     out += text.slice(at, t.at);
-    out += !days ? unclear : t.name === 'world' ? text.slice(t.at, t.end) : days.map((x) => showDate(x)).join(/[\u1200-\u137f]/.test(t.raw) ? ' እስከ ' : t.name === 'om' ? ' hanga ' : ' to ') + (/\s$/.test(text.slice(t.at, t.end)) ? ' ' : '');
+    out += !days ? unclear : t.name === 'world' ? text.slice(t.at, t.end) : joinDays(days.map((x) => showDate(x)), t, /[\u1200-\u137f]/.test(t.raw) ? 'am' : t.name === 'om' ? 'om' : '') + (/\s$/.test(text.slice(t.at, t.end)) ? ' ' : '');
     at = t.end;
   });
   return out + text.slice(at);

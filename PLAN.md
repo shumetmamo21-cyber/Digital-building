@@ -2,7 +2,7 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Stage 1 of the plan of 23 December 2026, on the branch `stage-1`. That plan stands word for word at the end of this file. It replaces the old Phases 3 and 4 and holds Part B. **Exact next step:** see "Where the work stands" below.
+**Now:** Stage 2 of the plan of 23 December 2026, on the branch `stage-2`. That plan stands word for word at the end of this file. It replaces the old Phases 3 and 4 and holds Part B. **Exact next step:** see "Where the work stands" below.
 
 ## Phase 1: safe to open
 
@@ -31,7 +31,7 @@ Part A, without the owner's accounts:
 - [x] A5. 30 or more new accuracy questions, with a mark for a native speaker
 - [x] A6. 50 chats at the same time: wait times, errors, memory, and whether 24 at once is right. It was not: 100 at once now, 60 for one shop, and the others wait up to 15 seconds for their turn
 - [x] A7. One table of all Amharic and Afaan Oromo texts, as a file to fill in
-- [ ] Part A reviewed, green on GitHub and on main, and told to the owner
+- [x] Part A reviewed, green on GitHub and on main, and told to the owner
 
 Part B, with the owner, one small step at a time. Ask before each step that costs money:
 
@@ -51,13 +51,13 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 ## The stages
 
-- [ ] The fifth real customer has paid: the app alerts the owner that it is time for a native speaker and a lawyer. Test accounts, free plans and practice payments don't count
+- [x] The fifth real customer has paid: the app alerts the owner that it is time for a native speaker and a lawyer. Test accounts, free plans and practice payments don't count
 - [ ] **Stage 1: Accuracy**
-  - [ ] 1.1 Ethiopian time
-  - [ ] 1.2 Ethiopian dates, prices with units, ranges, "from" prices, old prices, conditions
-  - [ ] 1.3 Facts that disagree or are out of date, fixed with one press
-  - [ ] 1.4 Which facts an answer came from, and in "Try it" why a question was passed on
-  - [ ] 1.5 At least 300 questions over at least 6 shops, 60 of them kept apart
+  - [x] 1.1 Ethiopian time
+  - [x] 1.2 Ethiopian dates, prices with units, ranges, "from" prices, old prices, conditions
+  - [x] 1.3 Facts that disagree or are out of date, fixed with one press
+  - [x] 1.4 Which facts an answer came from, and in "Try it" why a question was passed on
+  - [x] 1.5 At least 300 questions over at least 6 shops, 60 of them kept apart
   - [ ] 1.6 The real AI: three times 0 wrong, at least 90% answered (needs the AI key)
 - [ ] **Stage 2: Premium design** (2.1 parts, 2.2 feeling, 2.3 logo, 2.4 all screens, 2.5 front page, 2.6 home, 2.7 movement and dark look, 2.8 speed, 2.9 for everyone, 2.10 three rounds of pictures)
 - [ ] **Stage 3: Languages** (3.1 better lines, 3.2 Amharic and Afaan Oromo everywhere, 3.3 translated back, 3.4 "Is this wording wrong?")
@@ -69,6 +69,18 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - [ ] The final report for the planner
 
 ## Where the work stands
+
+**Stage 1 is done, apart from 1.6**, which needs the AI key. **Exact next step:** Stage 2 on a branch `stage-2` made from main: write the design system in `public/app.css` and a private page `/admin/design`, then move each screen to it.
+
+### Stage 2, what "finished" means
+
+- One design system: colors, type, spacing, corners, shadows, icons, buttons, fields, cards, tables, empty pages, loading, errors and success. All parts stand on one private page on Admin, and each screen uses only these parts.
+- A look of its own, warm and calm, with quiet patterns from Ethiopian weaving. A logo, an app icon and a share picture that also work very small.
+- Every screen is redone: front page, prices, guides, sign-up, first use, owner pages, admin, emails, poster, error pages and the chat box.
+- A dark look for the owner's pages and the chat. Less movement for those who ask for it.
+- Measured on a slow phone connection: the front page's main content within 2.5 seconds, nothing jumps, and the chat box does not hold up the shop's website.
+- Checks for keyboard, screen reader, large text, contrast, touch size and right-to-left.
+- Pictures of every screen at 360, 390, 768 and 1440 pixels were looked at in three rounds, with short, long and Amharic text. What was found stands in PROGRESS.md.
 
 ### Stage 1, what "finished" means
 

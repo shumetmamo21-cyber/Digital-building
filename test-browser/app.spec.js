@@ -316,7 +316,7 @@ test('plans for sale, private links for testers and a sign-up with one of them',
 });
 
 test('an owner settles a time, a clash and an old date with one press each', async ({ page, s }) => {
-  const o = await s.owner('et@example.com', { facts: [['የሥራ ሰዓት', 'ከጠዋቱ 2:30 እስከ ምሽቱ 1:00 ክፍት ነን።'], ['Lunch', 'We are closed for lunch at 6:30.'], ['Small pot', 'A small pot costs 450 birr.'], ['Small pots', 'A small pot costs 500 birr.'], ['Holiday', 'We are closed on 1 March 2026.']] });
+  const o = await s.owner('et@example.com', { facts: [['የሥራ ሰዓት', 'ከጠዋቱ 2:30 እስከ ምሽቱ 1:00 ክፍት ነን።'], ['Lunch', 'We take a break at 6:30.'], ['Small pot', 'A small pot costs 450 birr.'], ['Small pots', 'A small pot costs 500 birr.'], ['Holiday', 'We are closed on 1 March 2026.']] });
   s.db.run("UPDATE shops SET timezone='Africa/Addis_Ababa'");
   // Until the owner has chosen, a customer gets neither of the two prices.
   await s.widget(o.shop(), 'ask', { question: 'How much is a small pot?' });

@@ -45,7 +45,7 @@ function parts(f, c, money) {
   for (const x of money) { said[x.kind].add(x.v); spans.push([x.at, x.end]); }
   const s = even(c.body);
   if (FREE.test(s)) said.m.add(0);
-  for (const m of s.matchAll(TEL)) { said.tel.add(m[0].replace(/\D/g, '').replace(/^0+/, '')); spans.push([m.index, m.index + m[0].length]); }
+  for (const m of s.matchAll(TEL)) { said.tel.add(m[0].replace(/\D/g, '').slice(-9)); spans.push([m.index, m.index + m[0].length]); }
   for (const m of s.matchAll(LASTS)) { said.l.add(`${m[1]}-${m[2] || ''}${m[3].slice(0, 3).toLowerCase()}`); spans.push([m.index, m.index + m[0].length]); }
   for (const x of readTimes(s)) spans.push([x.at, x.end]);
   for (const x of [...c.minutes.filter((m) => m !== null && m >= 0), ...c.may]) said.t.add(x);
@@ -54,15 +54,17 @@ function parts(f, c, money) {
   const all = `${/[?？፧؟]/.test(f.topic) ? '' : f.topic} ${rest.join('')}`.toLowerCase().normalize('NFKC').match(/[\p{L}\p{M}]+|\d+(?:[.,]\d+)?/gu) || [], trim = (w) => (/^[a-z]{3,}s$/.test(w) ? w.slice(0, -1) : w), full = new Set(all.map(trim)), key = new Set([...full].filter((w) => !SMALL.has(w) && !/^(?:free|charge|ነፃ|ነጻ|gratis|bilisa)$/.test(w)));
   return { said, about: key.size ? key : full, only: ONLY.test(s) && said.m.has(0) };
 }
+// Two days off are two days off. Only a beginning or an end can be said wrongly.
+const ENDS = /\b(?:ends?|until|till|starts?|begins?|from|valid|bis|hasta|jusqu|até|hanga)(?!\p{L})|እስከ|ጀምሮ/iu;
 const equal = (a, b) => a.size === b.size && [...a].every((x) => b.has(x)), apart = (a, b) => a.size > 0 && b.size > 0 && ![...a].some((x) => b.has(x)), within = (a, b) => [...a].every((x) => b.has(x));
 // 'sure' when both are about the very same thing and say one different thing about it. Then no customer is told either of them.
 // 'maybe' when one is about a part of the other, such as delivery and delivery in Bole. The owner sees it, and the chat goes on.
 export function disagree(f, g) {
   const a = f.parts, b = g.parts, kinds = Object.keys(a.said), other = kinds.filter((k) => a.said[k].size && b.said[k].size && !equal(a.said[k], b.said[k]));
   if (a.only !== b.only) return '';
-  if (equal(a.about, b.about) && other.length === 1 && a.said[other[0]].size === b.said[other[0]].size) return 'sure';
+  if (equal(a.about, b.about) && other.length === 1 && (other[0] !== 'd' || (ENDS.test(f.body) && ENDS.test(g.body))) && a.said[other[0]].size === b.said[other[0]].size) return 'sure';
   const near = within(a.about, b.about) || within(b.about, a.about), differ = [...a.about, ...b.about].some((w) => /^\d|^(?:x{0,2}[sl]|m)$/.test(w) && a.about.has(w) !== b.about.has(w));
-  if (near && !differ && other.length === 1 && other.some((k) => apart(a.said[k], b.said[k]))) return 'maybe';
+  if (near && !differ && other.length === 1 && other[0] !== 'd' && other.some((k) => apart(a.said[k], b.said[k]))) return 'maybe';
   const day = [...f.dayNames].some((d) => g.dayNames.has(d)), opens = (x) => OPEN.test(x.body) && !SHUT.test(x.body), shuts = (x) => SHUT.test(x.body) && !OPEN.test(x.body);
   const topical = [...a.about].filter((w) => b.about.has(w)).length > 0 || norm(f.topic) === norm(g.topic);
   return topical && [[f, g], [g, f]].some(([x, y]) => opens(x) && shuts(y) && (day || (ALL_DAYS.test(x.body) && y.dayNames.size > 0 && !y.parts.said.d.size))) ? 'maybe' : '';

@@ -18,14 +18,20 @@ const PARTS = [
   [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ከሰዓት|ከሰአት|ከሠዓት)$/u, 12, 18], [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ምሽት|ምሽቱ|ማታ|ማታው)$/u, 17, 24], [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ሌሊት|ሌሊቱ|ለሊት|ለሊቱ)$/u, 22, 30], [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ንጋት|ንጋቱ|ጎህ)$/u, 28, 31],
   [/^(?:ከ|በ|የ|ለ|እስከ)?እኩለ(?:ቀን|ቀኑ)$/u, 12, 12], [/^(?:ከ|በ|የ|ለ|እስከ)?እኩለ(?:ሌሊት|ለሊት|ሌሊቱ)$/u, 24, 24],
   [/^ganamaa?$/, 5, 11.99], [/^(?:galgalaa?|galgalli)$/, 17, 24], [/^halkan(?:ii?)?$/, 22, 30], [/^(?:barii|bariitti)$/, 28, 31], [/^waareebooda$/, 12, 18], [/^waareedura$/, 8, 11.99], [/^waaree$/, 12, 12],
-  [/^(?:morning|mornings|mañana|matin|manhã|morgens|vormittags|früh|صباحا|صباحًا|الصباح)$/, 0.01, 12], [/^(?:afternoon|afternoons|tarde|après-midi|nachmittags|ظهرا|ظهرًا|عصرا|عصرًا)$/, 12, 20], [/^(?:evening|evenings|soir|abends|مساء|مساءً|المساء)$/, 12.01, 24], [/^(?:night|nights|noche|noite|nuit|nachts|ليلا|ليلًا)$/, 18, 30],
+  [/^(?:mornings?)$/, 0.01, 12, 12, 5, 11.99], [/^(?:afternoons?)$/, 12, 18.5, 18.5, 12, 18], [/^(?:evenings?|tonight)$/, 16, 24, 24, 17, 24], [/^(?:nights?)$/, 18, 30, 30, 18, 24],
+  [/^(?:mañana|matin|manhã|morgens|vormittags|früh|صباحا|صباحًا|الصباح)$/, 0.01, 12], [/^(?:tarde|après-midi|nachmittags|ظهرا|ظهرًا|عصرا|عصرًا)$/, 12, 20], [/^(?:soir|abends|مساء|مساءً|المساء)$/, 12.01, 24], [/^(?:noche|noite|nuit|nachts|ليلا|ليلًا)$/, 18, 30],
 ];
+// A meal says the part of the day too: "dinner 6:00 to 10:00".
+const MEALS = [[/^(?:breakfast|ቁርስ|ciree|desayuno|petit-déjeuner|frühstück)$/iu, 5, 11.5], [/^(?:brunch)$/iu, 9, 15], [/^(?:lunch|ምሳ|laaqana|almuerzo|déjeuner|almoço|mittagessen)$/iu, 11, 15.5], [/^(?:dinner|supper|እራት|ራት|irbaata|cena|dîner|jantar|abendessen)$/iu, 17, 23.5]];
 const FIXED = { እኩለቀን: 720, እኩለሌሊት: 0, እኩለለሊት: 0, noon: 720, midday: 720, midnight: 0, mediodía: 720, mediodia: 720, medianoche: 0, midi: 720, minuit: 0, 'meio-dia': 720, 'meia-noite': 0, mittag: 720, mittags: 720, mitternacht: 0, 'منتصف الليل': 0, 'halkan walakkaa': 0, 'walakkaa halkanii': 0 };
 const partOf = (w) => PARTS.find(([re]) => re.test(w))?.slice(1);
 // "9 in the morning" and "9 de la mañana" are never said on the Ethiopian clock, also not in Addis Ababa.
 const LOCAL_PART = /[\u1200-\u137f]|^(?:ganama|galgal|halkan|barii|waaree)/;
 const sentence = (s, at) => { const a = Math.max(...['. ', '; ', '\n', '!', '?', '።', '፤'].map((c) => s.lastIndexOf(c, at - 1))) + 1, b = s.slice(at).search(/[.;!?]\s|[\n።፤]/); return s.slice(a, b < 0 ? s.length : at + b); };
-const inPart = (m, [from, to, toStd], std) => [m, m + DAY].some((x) => x >= from * HOUR && x <= ((std && toStd) || to) * HOUR);
+const inPart = (m, [from, to, toStd, eFrom, eTo], std) => [m, m + DAY].some((x) => x >= ((!std && eFrom) || from) * HOUR && x <= (std ? toStd || to : eTo || to) * HOUR);
+const ENGLISH = /^(?:morning|afternoon|evening|night|tonight)/;
+// The owner says which clock it is: "2:30 local time".
+const LOCAL_TIME = /local time|habesha|ethiopian (?:time|clock)|\bLT\b|በኢትዮጵያ (?:ሰዓት|ሰአት)|yeroo (?:itoophiyaa|biyyaa)/iu;
 
 // Makes one way of writing out of many: "2፡30", "ሁለት ሰዓት ተኩል" and "sa'aatii lama fi walakkaa" all become "2:30".
 export function even(text) {
@@ -59,13 +65,16 @@ const SPOKEN = [
   [new RegExp(`${B}halb ${H.de}${Z}`, 'giu'), (_, h) => at30(before(hourOf('de', h)))], [new RegExp(`${B}${H.de}(?= uhr${Z})`, 'giu'), (_, h) => String(hourOf('de', h))],
 ];
 const MAY_SPEAK = /half past|quarter|[ap]\.?m\b|o'?clock|morning|afternoon|evening|night|\blas? |heures?|\bh et|\b[àa]s |halb|uhr/iu;
+// In an answer, "we open at seven" has to be read too. There no other number word can stand at the end of a clause after "at".
+const LAST_WORD = [['en', 'at|until|till|from|by'], ['de', 'um|bis|ab|gegen'], ['es', 'a las|hasta las|desde las'], ['pt', 'às|até às|das'], ['fr', 'à']].map(([k, w]) => [new RegExp(`((?:^|[\\s,(])(?:${w})\\s+)(${HOURS[k].split(' ').join('|')})(?=\\s*(?:$|[.,;!?)]|(?:on|and|every|daily|to|until|uhr|am|y|e|und|et|bis|a las|às)(?!\\p{L})))`, 'giu'), k]);
+export const spokenHours = (s) => LAST_WORD.reduce((t, [re, k]) => t.replace(re, (_, a, w) => a + hourOf(k, w)), s);
 const inWords = (s) => (MAY_SPEAK.test(s) ? SPOKEN.reduce((t, [re, fn]) => t.replace(re, fn), s) : s);
 const TO = "(?:-|–|—|to|until|till|through|and|እስከ|hanga|bis|à|a|às|as|hasta|jusqu'à|até|إلى|الى|حتى)";
-const OPEN = /(?:^|[^\p{L}])(?:opens?|opening|closes?|closed|hours|working hours|lunch|breakfast|dinner|mon|tue|wed|thu|fri|sat|sun|\p{L}+day|weekdays?|weekends?|daily|geöffnet|öffnungszeiten|abiert\w*|horario|ouvert\w*|horaires?|abert\w*|horário)(?![\p{L}])|مفتوح|ክፍት|እንከፍታለን|ይከፈታል|እንሠራለን|እንሰራለን|የሥራ ሰዓት|የስራ ሰዓት|banaa|bananna|banama|hojjenna|hojii/iu;
+const OPEN = /(?:^|[^\p{L}])(?:opens?|opening|closes?|closed|hours|working hours|lunch|breakfast|dinner|mon|tue|wed|thu|fri|sat|sun|\p{L}+day|weekdays?|weekends?|daily|geöffnet|öffnungszeiten|abiert\w*|abrimos|cerramos|abre|cierra|lunes|martes|miércoles|jueves|viernes|sábado|domingo|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|segunda|terça|quarta|quinta|sexta|\p{L}+tag|ouvrons|fermons|öffnen|schließen|abrimos|fechamos|horario|ouvert\w*|horaires?|abert\w*|horário)(?![\p{L}])|مفتوح|ክፍት|እንከፍታለን|ይከፈታል|እንሠራለን|እንሰራለን|የሥራ ሰዓት|የስራ ሰዓት|banaa|bananna|banama|hojjenna|hojii/iu;
 // What may follow "open 9 to 5". Any other word makes it something else: "kids 5 to 12 pay half", "2 to 3 working days".
-const ENDS = /^\s*(?:$|[.,;:!?)(|/\n–—-]|(?:and|on|every|daily|each|except|only|mon|tue|wed|thu|fri|sat|sun|\p{L}+days?|\p{L}+tag|weekends?|all|for lunch|we|täglich|todos|tous|ክፍት|ላይ|hrs?|we're)(?![\p{L}]))/iu;
+const ENDS = /^\s*(?:$|[.,;:!?)(|/\n–—-]|(?:and|on|every|daily|each|except|only|mon|tue|wed|thu|fri|sat|sun|\p{L}+days?|\p{L}+tag|weekends?|all|for lunch|we|local|lt|ethiopian|täglich|todos|tous|y|e|et|und|o|ክፍት|ላይ|hrs?|we're)(?![\p{L}]))/iu;
 // "Room 2:30", "ratio 1:20" and "version 2.30" are no times.
-const NAMED = /(?:^|[^\p{L}])(?:rooms?|ratio|scale|versions?|v|sizes?|chapter|psalms?|table|no|nr|zimmer|chambre|habitación|quarto|ክፍል|ቁጥር|kutaa)\.?\s*$/iu;
+const NAMED = /(?:^|[^\p{L}])(?:ages?|aged|kids|children|years|rooms?|ratio|scale|versions?|v|sizes?|chapter|psalms?|table|no|nr|zimmer|chambre|habitación|quarto|ክፍል|ቁጥር|kutaa)\.?\s*$/iu;
 const UNIT = /^\s*(?:%|working|business|days?|weeks?|months?|years?|nights?|people|persons?|guests?|items?|birrs?|etb|usd|dollars|minutes?|hours?|metres?|meters?|kg|kilos?|ብር|ቀን|ቀናት|ሳምንት|ወር|ሰው|ሰዎች|ደቂቃ|ኪሎ|ሜትር)(?![\p{L}])/iu;
 // How long something takes, and not a time of day: "በ2 ሰዓት ውስጥ", "2 ሰዓታት", "24 ሰዓት", "sa'aatii 2 keessatti".
 const LASTS = new RegExp(`^\\s*${SEAT}?\\s*(?:ውስጥ|ይወስዳል|ይፈጃል|ያህል|ገደማ ይወስዳል|keessatti|keessa|fudhata|turti)`, 'u');
@@ -73,13 +82,23 @@ const LASTS = new RegExp(`^\\s*${SEAT}?\\s*(?:ውስጥ|ይወስዳል|ይፈ�
 // Finds each time in a text. `at` and `end` say which letters stand for it in even(text), and `can` lists what it can mean.
 //   sure   said for certain, by AM or PM, by 13:00 and later, or by the part of the day
 //   loose  a bare hour such as "2 ሰዓት", which can also be a length of time
-export function readTimes(text, { et = true } = {}) {
+//   strict  for answers: "at seven" and "um neun" count as times too, so that each of them is held against the facts
+export function readTimes(text, { et = true, strict = false } = {}) {
   // "Closed from 1 to 14 February" holds two days and no hours.
   const s = text, out = [], dates = readDates(s, { et });
   const words = (x) => x.toLowerCase().match(/[\p{L}\p{M}'-]+|\d|[^\s]/gu) || [];
   const re = /(?<![\d.,:/$€£+%#]|\d[ -]?(?=\d{3,}))(\d{1,2})(?:(:|\.|\s?h\s?|\s?uhr\s?)(\d{2}))?(?![\d:]|[.,]\d|\s?%)/giu;
   const all = [...s.matchAll(re)].map((m) => ({ at: m.index, h: +m[1], zero: m[1].length === 2 && m[1][0] === '0', sep: (m[2] || '').trim().toLowerCase(), min: m[3] ? +m[3] : 0, end: m.index + m[0].length, bare: !m[3] })).filter((x) => x.h <= 24 && x.min < 60 && !dates.some((d) => x.at < d.end && x.end > d.at));
+  // "Until midnight" names a time without a number. It can be the end of a range as well.
+  for (const m of s.matchAll(new RegExp(`(?<![\\p{L}\\p{M}-])((?:ከ|እስከ|በ|ለ)?)(${Object.keys(FIXED).join('|')})(?![\\p{L}\\p{M}-])`, 'giu'))) {
+    const at = m.index + m[1].length, end = m.index + m[0].length, v = FIXED[m[2].toLowerCase()];
+    if (all.some((x) => (x.h === 12 && !x.min && x.end <= at && /^\s*(?:o'clock\s*)?$/.test(s.slice(x.end, at))) || (x.at >= end && /^\s*$/.test(s.slice(end, x.at))))) continue;
+    all.push({ at, end, h: 12, min: 0, sep: '', bare: true, word: true, ap: v ? 'p' : 'a', mark: true });
+  }
+  all.sort((a, b) => a.at - b.at);
+  const german = /(?<!\p{L})uhr(?!\p{L})/iu.test(s);
   for (const x of all) {
+    if (x.word) continue;
     const after = s.slice(x.end, x.end + 40), before = s.slice(Math.max(0, x.at - 40), x.at);
     if (NAMED.test(before)) { x.long = true; continue; }
     const ap = /^\s*([ap])\.?\s?m\b\.?/iu.exec(after);
@@ -91,16 +110,25 @@ export function readTimes(text, { et = true } = {}) {
     x.sa = new RegExp(`(?:^|[^\\p{L}'])${SA}\\s*(?:gaafa\\s+)?$`, 'iu').test(before);
     x.long = !x.ap && (new RegExp(`^\\s*(?:ሰዓታት|ሰአታት|hours?|hrs?|horas|stunden)(?![\\p{L}])${x.bare ? '' : '\\s+(?:of|long|battery|to|per|a|de)(?![\\p{L}])'}`, 'iu').test(rest) || (seat || x.sa) && (LASTS.test(rest) || x.h === 24));
     x.maybeLong = x.bare && !x.ap && ((seat && (/(?:^|[^\p{L}])ለ$/u.test(before) || /^\s*በኋላ/u.test(rest.slice(seat[0].length)))) || (x.sa && /^\s*booda/iu.test(rest)));
+    // "De 9 a 18 horas" are hours of the day, and "2 horas" is a length of time.
+    if (x.long && /^\s*(?:horas?|hrs?)/i.test(rest) && (/(?:^|\s)(?:às|as|las)\s*$/i.test(before) || (x.h > 12 && /\d\s*(?:h|horas)?\s*(?:a|às|as|até|-|–)\s*$/i.test(before)))) x.long = false, x.mark0 = true;
+    // "ማሳጅ 1 ሰዓት 800 ብር": an hour of massage and its price.
+    if (seat && x.bare && /^\s*\d[\d,.]*\s*ብር/u.test(rest.slice(seat[0].length)) && !/(?:ከ|በ|እስከ)$/u.test(before)) x.long = true;
     if (seat) x.tail = seat[0].length; else if (oc) x.tail = oc[0].length;
     // The part of the day stands right before the time or right after it.
     const near = words(before.replace(new RegExp(`${SA}\\s*$`, 'iu'), '').replace(/(?:^|\s)(?:ከ|በ|ለ|at|a las|à|às|um|من|في|الساعة)\s*$/iu, ' ').replace(/በኋላ\s*$/u, '')), next = words(s.slice(x.end + (x.tail || 0), x.end + 40).replace(/^\s*(?:ላይ|in the|at|de la|du|da|de|في)\s+/iu, ' '));
     x.b = partOf(near.at(-1) || ''); x.a = partOf(next[0] || ''); x.far = !!((x.b && !LOCAL_PART.test(near.at(-1))) || (!x.b && x.a && !LOCAL_PART.test(next[0])));
+    if (x.far && ENGLISH.test((x.b ? near.at(-1) : next[0]) || '') && x.h !== 12) x.far = false, x.english = true;
+    if (!x.b && !x.a) { const w = near.filter((q) => !/^(?:from|is|at|at|between|served|time|menu|buffet|break|:|-|ከ|de|von|ab|um)$/iu.test(q)).at(-1) || '', meal = MEALS.find(([q]) => q.test(w)); if (meal) { x.b = meal.slice(1); x.meal = true; } }
     // "Monday morning 10 people" holds a number of people.
     if (x.b && x.bare && !x.ap && !seat && !oc && UNIT.test(rest)) x.b = undefined;
     // "7 nights" is no time, and "7 at night" is one.
     if (x.a && x.bare && !x.ap && !seat && !oc && /^[a-zà-ÿ-]+$/i.test(next[0]) && !/^(?:ganama|galgala|halkan|barii|waaree)/i.test(next[0]) && !/^\s*(?:in the|at|de la|du|da|de)\s/iu.test(rest)) x.a = undefined;
     x.std = !!oc && !/clock/i.test(oc[0]); if (x.h === 24 && x.bare) x.long = true;
-    x.mark = !!(x.ap || seat || oc || x.sa || x.b || x.a || (x.sep && x.sep !== '.'));
+    // "We close at 9" has no other sign of a time than the words before it.
+    const says = x.bare && ENDS.test(rest) && (/(?:open|clos|start|begin|end|serv|last|arrive|check)\p{L}*(?:\s+\p{L}+){0,3}\s+(?:at|from|until|till|by)\s*$/iu.test(before) || (strict && /(?:^|[\s,])(?:at|until|till|from|by|um|bis|ab|gegen|las|às|à|alle)\s*$/iu.test(before)));
+    x.shut = /(?:clos\p{L}+|until|till|last|hasta|bis|jusqu'à|até|schließ\p{L}+|cerramos|cierra\p{L}*|ferm\p{L}+|fecha\p{L}*)(?:\s+\p{L}+){0,3}\s*$/iu.test(before);
+    x.mark = !!(x.ap || seat || oc || x.sa || (x.meal ? !x.bare : x.b) || x.a || (x.sep && x.sep !== '.') || x.mark0 || says); x.says = says;
   }
   // "9 to 6 PM", "ከ2 እስከ 11 ሰዓት", and "open 9 to 6": the other end of a range is a time too.
   all.forEach((x, i) => {
@@ -108,10 +136,15 @@ export function readTimes(text, { et = true } = {}) {
     if (!y) return;
     const between = s.slice(x.end, y.at).replace(new RegExp(`^\\s*${SEAT}`, 'u'), ' ').toLowerCase().trim(), join = between.split(/\s+/).filter((w) => !partOf(w) && !['ከ', 'በ', 'ላይ', "sa'aatii", 'the', 'in', 'at'].includes(w)).join(' ');
     if (!new RegExp(`^${TO}$`, 'iu').test(join)) return;
+    // "8:30-12:30 and 1:30-5:30" are two ranges. Only "between 9 and 12" joins with "and".
+    if (/^(?:and|e|et|y|und|እና)$/iu.test(join) && !/(?:between|entre|zwischen|gidduu|መካከል)\s*(?:the\s+)?$/iu.test(s.slice(Math.max(0, x.at - 20), x.at))) return;
+    if (join === 'a' && !/(?:^|[\s(,;:])(?:de|desde|das?)\s*(?:las\s*)?$/iu.test(s.slice(Math.max(0, x.at - 12), x.at)) && !x.sep && !y.sep && !y.mark0) return;
     if (x.long || y.long) return;
     // "Open 9 to 5" has no sign of a time but the word before it, in the same sentence or in the subject above it.
-    const say = x.h >= 1 && y.h >= 1 && x.bare && y.bare && !x.mark && !y.mark && ENDS.test(s.slice(y.end)) && !UNIT.test(s.slice(y.end)) && (OPEN.test(sentence(s, x.at)) || OPEN.test(s.split('\n')[0]));
-    if ((x.mark || y.mark || say) && (x.mark || x.bare || x.sep) && (y.mark || y.bare || y.sep)) { x.mark = y.mark = true; x.to = y; y.from = x; if (x.bare !== y.bare) x.maybeLong = y.maybeLong = false; }
+    const dots = german && x.sep === '.' && y.sep === '.', hint = OPEN.test(sentence(s, x.at)) || OPEN.test(s.split('\n')[0]) || x.meal || (y.h > 12 && /(?:^|\s)(?:de|das?|von|from)\s*$/iu.test(s.slice(Math.max(0, x.at - 8), x.at)));
+    const say = dots || x.h >= 1 && y.h >= 1 && x.bare && y.bare && !x.mark && (!y.mark || y.word) && ENDS.test(s.slice(y.end)) && !UNIT.test(s.slice(y.end)) && hint;
+    if (x.word && !y.mark && !say) return;
+    if ((x.mark || (y.mark && (!y.word || say)) || say) && (x.mark || x.bare || x.sep) && (y.mark || y.bare || y.sep)) { x.mark = y.mark = true; x.to = y; y.from = x; if (x.bare !== y.bare) x.maybeLong = y.maybeLong = false; }
     if (y.from !== x) return;
     // "Between 9 and 12 in the morning": the word at the end is for both.
     if (!x.b && !x.a && y.a && y.far && !x.ap && x.h % 12 < (y.h % 12 || 12)) { x.b = y.a; x.far = true; }
@@ -120,11 +153,12 @@ export function readTimes(text, { et = true } = {}) {
   const day = all.some((x) => x.mark && !x.long && x.h > 12) && !all.some((x) => x.ap && !x.named);
   for (const x of all) {
     const pair = x.to || x.from, high = (o) => o && o.h > 12;
-    if (!x.mark || x.long || x.ap || x.b || x.a || x.h > 12) continue;
+    if (!x.mark || x.long || x.ap || (x.b && !x.meal) || x.a || x.h > 12) continue;
     x.exact = day && (high(pair) ? high(x.from) || x.h >= 5 : pair ? (x.to ? x.h >= 6 : pair.h >= 6 && x.h > pair.h) : x.h >= 7);
     x.zeros = !!(x.zero || pair?.zero) && (x.from || x).h >= 5;
   }
   const taken = new Set();
+  const DAYNAME = /mon|tue|wed|thu|fri|sat|sun|ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ዓርብ|አርብ|ቅዳሜ|እሁድ|እሑድ|wiixata|kibxata|roobii|kamisa|jimaata|sanbata|dilbata|lun|mar|mié|jue|vie|sáb|dom|mo|di|mi|do|fr|sa|so/iu;
   for (const x of all) {
     if (!x.mark || x.long) continue;
     // In "2:30 ጠዋት 1:00 ማታ" the word in the middle belongs to the first time.
@@ -133,17 +167,14 @@ export function readTimes(text, { et = true } = {}) {
     if (!x.b && x.a) taken.add(x);
     const at24 = (x.h % 24) * HOUR + x.min;
     const std = x.exact ? [at24] : x.ap ? [((x.h % 12) + (x.ap === 'p' ? 12 : 0)) * HOUR + x.min] : x.h > 12 || x.h === 0 ? [(x.h % 24) * HOUR + x.min] : [(x.h % 12) * HOUR + x.min, (x.h % 12) * HOUR + x.min + 720];
+    const local = et && !x.ap && LOCAL_TIME.test(s);
     const eth = x.ap || x.exact || x.std || x.far || x.h > 12 || x.h === 0 ? [] : [(x.h % 12) * HOUR + x.min + 360, ((x.h % 12) * HOUR + x.min + 1080) % DAY];
     const fit = (list) => (part ? list.filter((m) => inPart(m, part, list === std)) : list);
     if (x.ap && x.h > 12) x.ap = '';
-    out.push({ at: x.at, end: x.end + (x.tail || 0), raw: s.slice(x.at, x.end).trim(), std: fit(std), eth: fit(eth), any: { std, eth }, said: !!x.ap || !!x.exact || x.h > 12 || x.h === 0, ap: !!x.ap && !x.named, named: !!x.named, day24: x.zeros ? at24 : null, h: x.h % 12, part: !!part, loose: x.bare && !x.ap && !part && !x.to && !x.from, maybeLong: !!x.maybeLong, x });
-  }
-  // "Until midnight" names a time without a number.
-  for (const m of s.matchAll(new RegExp(`(?<![\\p{L}\\p{M}-])((?:ከ|እስከ|በ|ለ)?)(${Object.keys(FIXED).join('|')})(?![\\p{L}\\p{M}-])`, 'giu'))) {
-    const at = m.index + m[1].length, end = m.index + m[0].length;
-    if (all.some((x) => at < x.end && end > x.at)) continue;
-    if (all.some((x) => x.at >= end && /^\s*$/.test(s.slice(end, x.at)))) continue;
-    out.push({ at, end, raw: m[2], std: [FIXED[m[2].toLowerCase()]], eth: [], any: { std: [FIXED[m[2].toLowerCase()]], eth: [] }, said: true, ap: true, h: 0, part: false, loose: false, maybeLong: false, word: true, x: {} });
+    const good = [fit(std), fit(eth)]; if (local && good[1].length) good[0] = [];
+    // "3:00 (9:00 AM)" says one time twice.
+    x.twice = /^\s*\($/.test(s.slice(x.end + (x.tail || 0) , (all[all.indexOf(x) + 1]?.at) ?? 0).replace(/^\s*(?:in the )?\p{L}+(?=\s*\($)/iu, ''));
+    out.push({ at: x.at, end: x.end + (x.tail || 0), raw: s.slice(x.at, x.end).trim(), std: good[0], eth: good[1], shut: !!x.shut, twice: x.twice, day: DAYNAME.test(s.slice(all[all.indexOf(x) - 1]?.end ?? 0, x.at)), any: { std, eth }, said: !!x.ap || !!x.exact || x.h > 12 || x.h === 0, ap: !!x.ap && !x.named, word: !!x.word, named: !!x.named, day24: x.zeros ? at24 : null, h: x.h % 12, part: !!part, loose: x.bare && !x.ap && !part && !x.to && !x.from && !(strict && x.says), maybeLong: !!x.maybeLong, x });
   }
   out.sort((a, b) => a.at - b.at);
   for (const t of out) { t.to = out.find((o) => o.x === t.x.to); t.from = out.find((o) => o.x === t.x.from); }
@@ -155,6 +186,10 @@ const later = (a, b) => (b - a + DAY) % DAY;
 // The other end of a range. From the evening on, and up to a time in the morning, the nearest hour is meant: "9 PM to 2", "10 to 6 AM".
 // In between, "8 AM to 10" can be two hours or fourteen. Then nothing is chosen, and the owner is asked.
 function otherEnd(cands, known, isStart, t, o, opening, many) {
+  // "12 to 5 PM" starts at noon, and "2 to 6 PM" in the afternoon.
+  if (!isStart && o.ap && !o.word && known >= 720 && cands.length === 2 && cands[1] === cands[0] + 720 && t.h * 60 < known - 720 + (known === 720 ? 720 : 0)) { if (t.h < 6) return cands[1]; if (!opening && later(cands[1], known) <= 6 * HOUR) return cands[1]; }
+  // "Open 10 to midnight" can start in the morning or at night.
+  if (!isStart && known === 0 && opening) return null;
   const list = cands.map((m) => [m, (isStart ? later(known, m) : later(m, known)) || DAY]).sort((a, b) => a[1] - b[1]);
   if (list.length < 2) return list[0]?.[0] ?? null;
   const [near, next] = list;
@@ -177,6 +212,8 @@ export function settle(list, { clock = '', both = true, opening = false } = {}) 
     const c = [...pool[i].std.map((m) => [m, 'std']), ...pool[i].et.map((m) => [m, 'et'])];
     if (c.length === 1 && !t.maybeLong) { got[i] = c[0][0]; if ((t.said || t.part) && !t.word && !t.named) kinds.add(c[0][1]); }
   });
+  // "3:00 in the morning (9:00 AM)": the owner says it both ways.
+  list.forEach((t, i) => { if (got[i] === null && t.twice && got[i + 1] !== null && [...pool[i].std, ...pool[i].et].includes(got[i + 1])) got[i] = got[i + 1]; });
   const use = kinds.size === 1 ? [...kinds][0] : !both ? 'std' : clock;
   if (!use) return { got, clock: kinds.size ? 'mixed' : '' };
   const left = (i) => (pool[i][use].length ? pool[i][use] : pool[i][use === 'et' ? 'std' : 'et']);
@@ -193,8 +230,9 @@ export function mayBe(list, got) {
   return list.map((t, i) => {
     if (got[i] !== null) return [got[i]];
     const o = t.to || t.from, a = t.to ? t : t.from, z = t.to || t;
-    if (!o || t.maybeLong) return t.loose || t.maybeLong ? [] : t.std.slice(0, 1);
-    if (got[list.indexOf(o)] !== null) return t.std;
+    // "We close at 9" is in the evening, and "we open at 9" in the morning.
+    if (!o || t.maybeLong) return t.maybeLong || t.std.length < 2 ? t.std.slice(0, t.maybeLong ? 0 : 1) : t.shut && t.h >= 5 ? [t.std[1]] : t.h >= 5 && !t.shut ? [t.std[0]] : t.std;
+    if (got[list.indexOf(o)] !== null) return t.to && o.word && t.h >= 6 ? t.std.slice(0, 1) : t.std;
     return a.h >= 6 && z.h <= a.h ? [t.std[t.to ? 0 : 1] ?? t.std[0]] : t.std;
   });
 }
@@ -213,8 +251,11 @@ export function readings(list, { clock = '', both = true, first = 'et', again = 
     list.forEach((t, i) => {
       if (base.got[i] !== null) { r[i] = base.got[i]; return; }
       const from = c === 'et' && both ? [t.eth, t.any.eth, t.std] : [t.std, t.any.std, t.eth], cands = from.find((x) => x.length) || [], a = t.from ? r[list.indexOf(t.from)] : undefined, z = t.to ? base.got[list.indexOf(t.to)] : null;
+      const last = i > 0 && !t.from && !t.day && r[i - 1] >= 0 ? r[i - 1] : null;
       const known = a !== undefined && a >= 0 ? (m) => later(a, m) || DAY : z !== null && z !== undefined ? (m) => later(m, z) || DAY : null;
       if (known) { const w = (m) => known(m) + (opening && known(m) < 120 ? DAY : 0), l = [...cands].sort((x, y) => w(x) - w(y)); r[i] = l[far] ?? l[0]; }
+      // The second range of a day starts after the first one has ended.
+      else if (last !== null) r[i] = [...cands].sort((x, y) => later(last, x) - later(last, y))[0];
       else { const day = cands.find((m) => m >= 360 && m < 1080) ?? cands[0]; r[i] = night && cands.length > 1 ? cands.find((m) => m !== day) : day; }
     });
     add(r);

@@ -4,7 +4,7 @@
 export const STRINGS = {
   en: {
     name: 'English', open: 'Ask a question', close: 'Close chat', placeholder: 'Type your question', send: 'Send', welcome: 'Hello. What would you like to know?',
-    passed: "I don't know that one, so I've passed your question to the shop.", partial: "I've passed the rest of your question to the shop.",
+    passed: "I don't know that one, so I've passed your question to the shop.", partial: "I've passed the rest of your question to the shop.", danger: "I'm only a shop's chat, so I can't help with this, but someone can. Please call the emergency number of your country now, or talk to a person near you. Free helplines are at findahelpline.com.",
     contactAsk: 'Want the reply by email?', contactLabel: 'Your email address', contactSend: 'Save', contactThanks: 'Thanks. The shop can now email you the reply.', contactBad: 'Please check that email address.',
     reply: 'Reply from the shop', greeting: 'Hello. Ask me anything about the shop.', thanks: "You're welcome.",
     helpful: 'Was this right?', yes: 'Yes', no: 'No', noted: "Thanks. I've told the shop to check it.", notedYes: 'Thanks.',
@@ -13,7 +13,7 @@ export const STRINGS = {
   },
   am: {
     name: 'አማርኛ', open: 'ጥያቄ ይጠይቁ', close: 'ውይይቱን ዝጋ', placeholder: 'ጥያቄዎን ይጻፉ', send: 'ላክ', welcome: 'ሰላም። ምን ማወቅ ይፈልጋሉ?',
-    passed: 'ይህን አላውቅም፤ ስለዚህ ጥያቄዎን ለሱቁ አስተላልፌአለሁ።', partial: 'የቀረውን ጥያቄዎን ለሱቁ አስተላልፌአለሁ።',
+    passed: 'ይህን አላውቅም፤ ስለዚህ ጥያቄዎን ለሱቁ አስተላልፌአለሁ።', partial: 'የቀረውን ጥያቄዎን ለሱቁ አስተላልፌአለሁ።', danger: 'እኔ የሱቅ ውይይት ብቻ ስለሆንኩ በዚህ ልረዳዎት አልችልም፤ ሊረዳዎት የሚችል ሰው ግን አለ። እባክዎ አሁኑኑ ወደ አገርዎ የድንገተኛ አደጋ ቁጥር ይደውሉ፣ ወይም በአቅራቢያዎ ያለን ሰው ያነጋግሩ። ነፃ የእርዳታ መስመሮች findahelpline.com ላይ ይገኛሉ።',
     contactAsk: 'መልሱን በኢሜይል ይፈልጋሉ?', contactLabel: 'የኢሜይል አድራሻዎ', contactSend: 'አስቀምጥ', contactThanks: 'እናመሰግናለን። ሱቁ መልሱን በኢሜይል ሊልክልዎ ይችላል።', contactBad: 'እባክዎ የኢሜይል አድራሻውን ያረጋግጡ።',
     reply: 'ከሱቁ የተሰጠ መልስ', greeting: 'ሰላም። ስለ ሱቁ ማንኛውንም ነገር ይጠይቁኝ።', thanks: 'ምንም አይደለም።',
     helpful: 'ይህ ትክክል ነበር?', yes: 'አዎ', no: 'አይ', noted: 'እናመሰግናለን። ሱቁ እንዲያረጋግጠው ነግሬአለሁ።', notedYes: 'እናመሰግናለን።',
@@ -22,7 +22,7 @@ export const STRINGS = {
   },
   om: {
     name: 'Afaan Oromoo', open: 'Gaaffii gaafadhaa', close: 'Haasaa cufi', placeholder: 'Gaaffii keessan barreessaa', send: 'Ergi', welcome: 'Akkam. Maal beekuu barbaaddu?',
-    passed: "Kana hin beeku, kanaaf gaaffii keessan suuqichaaf dabarseera.", partial: 'Gaaffii keessan isa hafe suuqichaaf dabarseera.',
+    passed: "Kana hin beeku, kanaaf gaaffii keessan suuqichaaf dabarseera.", partial: 'Gaaffii keessan isa hafe suuqichaaf dabarseera.', danger: "Ani haasaa suuqii qofa, kanaaf kana irratti isin gargaaruu hin danda'u. Namni isin gargaaru garuu jira. Maaloo amma lakkoofsa balaa tasaa biyya keessanii bilbilaa, yookaan nama isinitti dhihoo jiru haasofsiisaa. Sarara gargaarsaa bilisaa findahelpline.com irratti argattu.",
     contactAsk: 'Deebii imeeliin barbaadduu?', contactLabel: 'Teessoo imeelii keessan', contactSend: "Olkaa'i", contactThanks: 'Galatoomaa. Suuqichi deebii imeeliin isiniif erguu dandaʼa.', contactBad: 'Maaloo teessoo imeelii mirkaneessaa.',
     reply: 'Deebii suuqichaa', greeting: 'Akkam. Waaʼee suuqichaa waan barbaaddan na gaafadhaa.', thanks: 'Rakkoo hin qabu.',
     helpful: 'Kun sirriidhaa?', yes: 'Eeyyee', no: 'Lakki', noted: 'Galatoomaa. Akka mirkaneessuuf suuqichatti himeera.', notedYes: 'Galatoomaa.',
@@ -31,7 +31,7 @@ export const STRINGS = {
   },
   es: {
     name: 'Español', open: 'Haz una pregunta', close: 'Cerrar el chat', placeholder: 'Escribe tu pregunta', send: 'Enviar', welcome: 'Hola. ¿Qué te gustaría saber?',
-    passed: 'Eso no lo sé, así que he pasado tu pregunta a la tienda.', partial: 'He pasado el resto de tu pregunta a la tienda.',
+    passed: 'Eso no lo sé, así que he pasado tu pregunta a la tienda.', partial: 'He pasado el resto de tu pregunta a la tienda.', danger: 'Solo soy el chat de una tienda y no puedo ayudarte con esto, pero hay quien sí puede. Llama ahora al número de emergencias de tu país o habla con alguien cercano. Hay líneas de ayuda gratuitas en findahelpline.com.',
     contactAsk: '¿Quieres la respuesta por correo?', contactLabel: 'Tu correo electrónico', contactSend: 'Guardar', contactThanks: 'Gracias. La tienda ya puede enviarte la respuesta por correo.', contactBad: 'Revisa ese correo electrónico, por favor.',
     reply: 'Respuesta de la tienda', greeting: 'Hola. Pregúntame lo que quieras sobre la tienda.', thanks: 'De nada.',
     helpful: '¿Es correcto?', yes: 'Sí', no: 'No', noted: 'Gracias. He avisado a la tienda para que lo revise.', notedYes: 'Gracias.',
@@ -40,7 +40,7 @@ export const STRINGS = {
   },
   fr: {
     name: 'Français', open: 'Poser une question', close: 'Fermer le chat', placeholder: 'Écrivez votre question', send: 'Envoyer', welcome: 'Bonjour. Que souhaitez-vous savoir ?',
-    passed: 'Je ne connais pas la réponse, alors j’ai transmis votre question à la boutique.', partial: 'J’ai transmis le reste de votre question à la boutique.',
+    passed: 'Je ne connais pas la réponse, alors j’ai transmis votre question à la boutique.', partial: 'J’ai transmis le reste de votre question à la boutique.', danger: 'Je ne suis que le chat d’une boutique et je ne peux pas vous aider pour cela, mais quelqu’un le peut. Appelez maintenant le numéro d’urgence de votre pays ou parlez à une personne proche. Des lignes d’écoute gratuites se trouvent sur findahelpline.com.',
     contactAsk: 'Voulez-vous la réponse par e-mail ?', contactLabel: 'Votre adresse e-mail', contactSend: 'Enregistrer', contactThanks: 'Merci. La boutique peut maintenant vous répondre par e-mail.', contactBad: 'Vérifiez cette adresse e-mail, s’il vous plaît.',
     reply: 'Réponse de la boutique', greeting: 'Bonjour. Posez-moi vos questions sur la boutique.', thanks: 'Je vous en prie.',
     helpful: 'Est-ce exact ?', yes: 'Oui', no: 'Non', noted: 'Merci. J’ai demandé à la boutique de vérifier.', notedYes: 'Merci.',
@@ -49,7 +49,7 @@ export const STRINGS = {
   },
   pt: {
     name: 'Português', open: 'Faça uma pergunta', close: 'Fechar o chat', placeholder: 'Escreva a sua pergunta', send: 'Enviar', welcome: 'Olá. O que gostaria de saber?',
-    passed: 'Essa eu não sei, por isso passei a sua pergunta à loja.', partial: 'Passei o resto da sua pergunta à loja.',
+    passed: 'Essa eu não sei, por isso passei a sua pergunta à loja.', partial: 'Passei o resto da sua pergunta à loja.', danger: 'Sou apenas o chat de uma loja e não posso ajudar com isso, mas há quem possa. Ligue agora para o número de emergência do seu país ou fale com alguém próximo. Há linhas de ajuda gratuitas em findahelpline.com.',
     contactAsk: 'Quer a resposta por e-mail?', contactLabel: 'O seu e-mail', contactSend: 'Guardar', contactThanks: 'Obrigado. A loja já pode enviar a resposta por e-mail.', contactBad: 'Verifique esse e-mail, por favor.',
     reply: 'Resposta da loja', greeting: 'Olá. Pergunte o que quiser sobre a loja.', thanks: 'De nada.',
     helpful: 'Está certo?', yes: 'Sim', no: 'Não', noted: 'Obrigado. Pedi à loja para verificar.', notedYes: 'Obrigado.',
@@ -58,7 +58,7 @@ export const STRINGS = {
   },
   de: {
     name: 'Deutsch', open: 'Frage stellen', close: 'Chat schließen', placeholder: 'Schreiben Sie Ihre Frage', send: 'Senden', welcome: 'Hallo. Was möchten Sie wissen?',
-    passed: 'Das weiß ich nicht, deshalb habe ich Ihre Frage an den Shop weitergegeben.', partial: 'Den Rest Ihrer Frage habe ich an den Shop weitergegeben.',
+    passed: 'Das weiß ich nicht, deshalb habe ich Ihre Frage an den Shop weitergegeben.', partial: 'Den Rest Ihrer Frage habe ich an den Shop weitergegeben.', danger: 'Ich bin nur der Chat eines Shops und kann dabei nicht helfen, aber es gibt Menschen, die es können. Bitte rufen Sie jetzt den Notruf Ihres Landes an oder sprechen Sie mit jemandem in Ihrer Nähe. Kostenlose Hilfetelefone finden Sie auf findahelpline.com.',
     contactAsk: 'Möchten Sie die Antwort per E-Mail?', contactLabel: 'Ihre E-Mail-Adresse', contactSend: 'Speichern', contactThanks: 'Danke. Der Shop kann Ihnen die Antwort jetzt per E-Mail schicken.', contactBad: 'Bitte prüfen Sie die E-Mail-Adresse.',
     reply: 'Antwort vom Shop', greeting: 'Hallo. Fragen Sie mich alles über den Shop.', thanks: 'Gern geschehen.',
     helpful: 'War das richtig?', yes: 'Ja', no: 'Nein', noted: 'Danke. Ich habe den Shop gebeten, das zu prüfen.', notedYes: 'Danke.',
@@ -67,7 +67,7 @@ export const STRINGS = {
   },
   ar: {
     name: 'العربية', open: 'اطرح سؤالاً', close: 'إغلاق المحادثة', placeholder: 'اكتب سؤالك', send: 'إرسال', welcome: 'مرحباً. ماذا تود أن تعرف؟',
-    passed: 'لا أعرف الإجابة، لذلك أرسلت سؤالك إلى المتجر.', partial: 'أرسلت بقية سؤالك إلى المتجر.',
+    passed: 'لا أعرف الإجابة، لذلك أرسلت سؤالك إلى المتجر.', partial: 'أرسلت بقية سؤالك إلى المتجر.', danger: 'أنا مجرد محادثة متجر ولا أستطيع المساعدة في هذا، لكن هناك من يستطيع. اتصل الآن برقم الطوارئ في بلدك أو تحدث إلى شخص قريب منك. تجد خطوط مساعدة مجانية على findahelpline.com.',
     contactAsk: 'هل تريد الرد عبر البريد الإلكتروني؟', contactLabel: 'بريدك الإلكتروني', contactSend: 'حفظ', contactThanks: 'شكراً. يمكن للمتجر الآن إرسال الرد إلى بريدك.', contactBad: 'يرجى التحقق من البريد الإلكتروني.',
     reply: 'رد من المتجر', greeting: 'مرحباً. اسألني أي شيء عن المتجر.', thanks: 'على الرحب والسعة.',
     helpful: 'هل هذا صحيح؟', yes: 'نعم', no: 'لا', noted: 'شكراً. طلبت من المتجر التحقق من ذلك.', notedYes: 'شكراً.',
