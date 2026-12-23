@@ -2,7 +2,8 @@
 import { esc } from './html.js';
 import { randomToken } from './crypto.js';
 
-const WAITS = [1, 5, 20, 60, 240].map((m) => m * 60000);
+// Tries for about three days, since a daily limit at the email service can take a whole day to reset.
+const WAITS = [1, 5, 20, 60, 240, 480, 720, 720, 1440].map((m) => m * 60000);
 
 export function mailer(app) {
   const { db, config } = app;
@@ -32,18 +33,20 @@ export function mailer(app) {
         await deliver(m);
         // The text is wiped once sent, since it can hold a sign-in link or a visitor's question.
         db.run("UPDATE outbox SET status='sent', body=NULL, error=NULL WHERE id=?", m.id);
+        if (m.target_id) app.posts.reminded(m.target_id, true);
       } catch (e) {
         const n = m.attempts + 1, wait = WAITS[m.attempts];
         const dead = e.final || wait === undefined;
         db.run('UPDATE outbox SET attempts=?, error=?, status=?, next_at=?, body=CASE WHEN ? THEN NULL ELSE body END WHERE id=?', n, String(e.message).slice(0, 300), dead ? 'failed' : 'waiting', app.now() + (wait || 0), dead ? 1 : 0, m.id);
+        if (dead && m.target_id) app.posts.reminded(m.target_id, false);
         app.log('email_failed', { id: m.id, attempt: n, error: String(e.message).slice(0, 300) });
       }
     }
   };
   return {
-    queue({ to, subject, body, replyTo = null }) {
+    queue({ to, subject, body, replyTo = null, targetId = null }) {
       const now = app.now();
-      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at) VALUES(?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, randomToken(16), now);
+      db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id) VALUES(?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, randomToken(16), now, targetId);
       setImmediate(() => { if (!app.closed) this.flush().catch((e) => app.log('error', { error: String(e) })); });
     },
     // One sender at a time, so a message is never sent twice.

@@ -16,9 +16,9 @@ export function jobs(app) {
       const now = app.now();
       for (const s of db.all(`SELECT s.*, a.email FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_questions=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND s.notified_at<=?
         AND EXISTS(SELECT 1 FROM questions q WHERE q.shop_id=s.id AND q.status='open' AND q.created_at>s.notified_at)`, now - HOUR)) {
-        const fresh = db.all("SELECT body, reason FROM questions WHERE shop_id=? AND status='open' AND created_at>? ORDER BY id LIMIT 10", s.id, s.notified_at);
+        const all = db.all("SELECT body, reason FROM questions WHERE shop_id=? AND status='open' AND created_at>? ORDER BY id", s.id, s.notified_at), fresh = all.slice(0, 10);
         db.run('UPDATE shops SET notified_at=? WHERE id=?', now, s.id);
-        app.mail({ to: s.email, subject: `${s.name}: ${fresh.length === 1 ? 'a question' : 'questions'} for you`, body: `Your chat passed ${fresh.length === 1 ? 'this' : 'these'} to you:\n${fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n')}\n\nReply once, and the chat can answer it next time:\n${config.baseUrl}/app/s/${s.id}/questions\n\nTurn these emails off: ${config.baseUrl}/app/s/${s.id}/settings` });
+        app.mail({ to: s.email, subject: `${s.name}: ${fresh.length === 1 ? 'a question' : 'questions'} for you`, body: `Your chat passed ${fresh.length === 1 ? 'this' : 'these'} to you:\n${fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n')}${all.length > 10 ? `\n- and ${all.length - 10} more` : ''}\n\nReply once, and the chat can answer it next time:\n${config.baseUrl}/app/s/${s.id}/questions\n\nTurn these emails off: ${config.baseUrl}/app/s/${s.id}/settings` });
       }
     },
     // Monday from 8 in the morning, in each shop's own time zone.
@@ -76,7 +76,7 @@ export function jobs(app) {
       db.run("DELETE FROM outbox WHERE status!='waiting' AND created_at<?", now - 30 * DAY);
       db.run("DELETE FROM events WHERE status!='waiting' AND created_at<?", now - 60 * DAY);
       db.run('DELETE FROM accounts WHERE verified_at IS NULL AND is_system=0 AND created_at<?', now - 14 * DAY);
-      for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 30 * DAY)) {
+      for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 90 * DAY)) {
         db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
         app.posts.dropPhoto(p.shop_id, p.photo);
       }

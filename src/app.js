@@ -26,7 +26,7 @@ const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.db')), ai, now = Date.now, fetch: fetchFn = fetch, log } = {}) {
-  const app = { config, db, now, fetch: fetchFn, closed: false };
+  const app = { config, db, now, fetch: fetchFn, closed: false, closing: false };
   app.log = log || ((what, data) => console.log(JSON.stringify({ time: new Date().toISOString(), what, ...data })));
   app.limiter = new Limiter(now);
   app.ai = ai || createAi(config.ai, { fetch: fetchFn });
@@ -50,6 +50,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     }
   };
   add(PUBLIC, '/');
+  // Older phones can't use the chat box's built-in style, so it is also served as a file.
+  files.set('/widget.css', { body: Buffer.from(/const CSS = `([\s\S]*?)`;/.exec(files.get('/widget.js').body.toString())[1]), type: TYPES['.css'] });
   app.assetVersion = crypto.createHash('sha256').update(files.get('/app.css').body).update(files.get('/app.js').body).digest('hex').slice(0, 10);
 
   const router = (app.router = new Router());
@@ -102,16 +104,22 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     return null;
   };
   class SignIn extends HttpError { constructor() { super(303, 'Sign in'); } }
-  const errorPage = (status, message, ctx) => (status === 303 ? redirect('/login') : page(sitePage(app, ctx || {}, { title: status === 404 ? 'Not found' : 'Something is wrong', index: false, body: html`<div class="sheet"><h1>${status === 404 ? 'Not found' : status === 429 ? 'Please wait' : status >= 500 ? 'Something went wrong' : "That didn't work"}</h1><p>${message}</p><p><a href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? 'Back to my shop' : 'Go to the front page'}</a></p></div>` }), status));
+  // After signing in, people land on the page they wanted, such as the post in an email.
+  const errorPage = (status, message, ctx) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? 'Not found' : 'Something is wrong', index: false, body: html`<div class="sheet"><h1>${status === 404 ? 'Not found' : status === 429 ? 'Please wait' : status >= 500 ? 'Something went wrong' : "That didn't work"}</h1><p>${message}</p><p><a href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? 'Back to my shop' : 'Go to the front page'}</a></p></div>` }), status));
 
   app.server = serve({ config, router, before, errorPage, log: app.log });
   app.close = async () => {
     if (app.closed) return;
     app.stopJobs?.();
+    app.closing = true;
     // Browsers can hold a connection open without using it. Running requests get five seconds, then everything is closed.
     const force = setTimeout(() => app.server.closeAllConnections(), 5000);
     await new Promise((r) => { app.server.close(r); app.server.closeIdleConnections(); });
     clearTimeout(force);
+    // A post that is being sent right now gets a few seconds, so its result is saved.
+    let wait;
+    await Promise.race([Promise.resolve(app.posts.running).catch(() => {}), new Promise((r) => { wait = setTimeout(r, 8000); })]);
+    clearTimeout(wait);
     app.closed = true;
     await app.mailer.flush().catch(() => {});
     db.close();

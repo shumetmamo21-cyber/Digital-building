@@ -92,9 +92,11 @@ button{cursor:pointer}
     const T = cfg.text, inline = inlineIn && document.getElementById(inlineIn);
     const host = document.createElement('div');
     host.setAttribute('data-shop-chat', '');
-    if (inline) host.style.cssText = 'display:block;height:100%;border-radius:inherit';
+    // Many shop themes, Shopify's among them, hide every empty box on the page. This box only looks empty to them.
+    host.style.setProperty('display', 'block', 'important');
+    if (inline) { host.style.height = '100%'; host.style.borderRadius = 'inherit'; }
     const shadow = host.attachShadow({ mode: 'open' });
-    try { const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); shadow.adoptedStyleSheets = [sheet]; } catch { shadow.append(el('style', null, CSS)); }
+    try { const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); shadow.adoptedStyleSheets = [sheet]; } catch { shadow.append(el('style', null, CSS), el('link', { rel: 'stylesheet', href: base + '/widget.css' })); }
     const root = el('div', { class: `root ${cfg.side === 'left' ? 'left' : ''} ${inline ? 'inline' : ''}`, dir: cfg.rtl ? 'rtl' : 'ltr', lang: cfg.lang });
     root.style.setProperty('--c', cfg.color);
     root.style.setProperty('--i', cfg.ink);
@@ -145,16 +147,18 @@ button{cursor:pointer}
       log.append(el('div', { class: 'sug' }, ...cfg.suggestions.map((s) => el('button', { type: 'button', onclick: () => ask(s) }, s))));
     };
     // Looks for the owner's reply while the box is open and a question is waiting.
-    const watch = () => { waiting = true; clearTimeout(timer); timer = setTimeout(check, 15000); };
-    const check = async () => {
-      if (!waiting || !isOpen || !state.chat) return;
+    // Each start gets a number, so an older round that is still running stops by itself.
+    let round = 0;
+    const watch = () => { const mine = ++round; waiting = true; clearTimeout(timer); timer = setTimeout(() => check(mine), 15000); };
+    const check = async (mine) => {
+      if (mine !== round || !waiting || !isOpen || !state.chat) return;
       if (!document.hidden) {
         try {
           const r = await api('updates', { chat: state.chat, after: last });
-          for (const m of r.messages) { last = Math.max(last, m.id); bubble('owner', m.body, 'auto', T.reply); }
+          for (const m of r.messages) if (m.id > last) { last = Math.max(last, m.id); bubble('owner', m.body, 'auto', T.reply); }
         } catch (e) { if (e.status === 404) { waiting = false; return; } }
       }
-      timer = setTimeout(check, 20000);
+      if (mine === round) timer = setTimeout(() => check(mine), 20000);
     };
     const ask = async (text) => {
       const q = text.trim();

@@ -28,8 +28,9 @@ export function widgetRoutes(app, router) {
     const shop = db.get('SELECT * FROM shops WHERE key=?', ctx.params.key);
     if (!shop) throw new HttpError(404, 'This chat does not exist.');
     const origin = ctx.req.headers.origin;
-    // A page on our own site sends no Origin header with a GET, so the browser's own "same-origin" mark is accepted there.
-    const ours = !origin && ctx.method === 'GET' && ctx.req.headers['sec-fetch-site'] === 'same-origin';
+    // A page on our own site sends no Origin header with a GET.
+    // Older phones send neither, and this address holds nothing secret, so a GET without an Origin is fine.
+    const ours = !origin && ctx.method === 'GET';
     if (!ours && !originAllowed(app, shop, origin)) throw new HttpError(403, 'This website is not on the shop’s list. The shop can add it under Settings.');
     if (origin) ctx.extraHeaders = { 'access-control-allow-origin': origin, vary: 'Origin' };
     return shop;
@@ -81,12 +82,16 @@ export function widgetRoutes(app, router) {
     let chat = chatOf(shop, b.chat), token = b.chat;
     // A very long chat goes on in a new one, so nobody is locked out.
     const contact = chat?.contact || null;
-    if (chat && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n >= 100) chat = null;
+    let before = null;
+    if (chat && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n >= 100) { before = chat.id; chat = null; }
     if (!chat) {
       token = randomToken(24);
       const now = app.now();
       const id = db.run('INSERT INTO chats(shop_id,token_hash,contact,created_at,last_at) VALUES(?,?,?,?,?)', shop.id, sha256(token), contact, now, now).lastInsertRowid;
       chat = db.get('SELECT * FROM chats WHERE id=?', id);
+      // Replies to earlier questions still reach this visitor.
+      if (before) db.run("INSERT OR IGNORE INTO askers(question_id,chat_id) SELECT a.question_id, ? FROM askers a JOIN questions q ON q.id=a.question_id WHERE a.chat_id=? AND q.status='open'", id, before);
+      if (!shop.live_at) db.run('UPDATE shops SET live_at=? WHERE id=?', now, shop.id);
     }
     const r = await ask(app, shop, chat, q, pickLang(b.lang));
     return json({ chat: token, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', canEmail: (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });

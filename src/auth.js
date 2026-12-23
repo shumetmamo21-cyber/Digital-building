@@ -52,7 +52,7 @@ export function auth(app) {
       }
       const now = app.now();
       let id = old?.id;
-      if (id) db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, id);
+      if (id) db.run('UPDATE accounts SET pass_hash=?, created_at=? WHERE id=?', hash, now, id);
       else {
         try {
           id = Number(db.run('INSERT INTO accounts(email,pass_hash,trial_ends_at,external_id,created_at) VALUES(?,?,?,?,?)', email, hash, now + TRIAL_DAYS * DAY, 'acct_' + randomToken(12), now).lastInsertRowid);
@@ -73,8 +73,11 @@ export function auth(app) {
       if (!(await checkPassword(password, a.pass_hash))) return null;
       const now = app.now();
       return db.tx(() => {
+        // Two presses can arrive together. The first one confirms, and the second one only signs in.
+        const fresh = db.get('SELECT verified_at FROM accounts WHERE id=?', a.id);
+        if (!fresh) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.');
         // The trial starts when the address is confirmed.
-        if (!a.verified_at) {
+        if (!fresh.verified_at) {
           const isNew = db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(a.email), now).changes;
           db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, isNew ? now + TRIAL_DAYS * DAY : now, a.id);
         }
@@ -98,8 +101,9 @@ export function auth(app) {
     },
     canReset: (token) => !!findToken(token, 'reset'),
     async reset(token, password) {
-      const hash = await hashPassword(password);
+      // The link is looked up before the slow part, so that two quick presses both work.
       const a = findToken(token, 'reset');
+      const hash = await hashPassword(password);
       if (!a) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one.');
       return db.tx(() => {
         db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, a.id);

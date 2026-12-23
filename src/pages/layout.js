@@ -9,21 +9,21 @@ const doc = (app, { title, body, head = '', solo = false, index = true }) => htm
 export const foot = (app) => html`<footer class="foot"><div class="wrap"><span>${app.config.companyName || app.config.appName}</span>
 <a href="/pricing">Prices</a><a href="/guides">Guides</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>${app.config.supportEmail && html`<a href="mailto:${app.config.supportEmail}">Email us</a>`}</div></footer>`;
 
-export function sitePage(app, ctx, { title, body, description, index = true }) {
+export function sitePage(app, ctx, { title, body, description, index = true, script = false }) {
   const inside = !!ctx.account;
   return doc(app, {
     title: title ? `${title} | ${app.config.appName}` : `${app.config.appName}: answers and posts for small shops`, index,
     head: description && html`<meta name="description" content="${description}">`,
     body: html`<a class="skip" href="#main">Skip to the page</a><header class="top"><div class="wrap"><a class="brand" href="/">${app.config.appName}</a>
 <nav aria-label="Main"><a href="/pricing">Prices</a><a href="/guides">Guides</a>${inside ? html`<a class="btn sun" href="/app">Open my shop</a>` : html`<a href="/login">Sign in</a><a class="btn sun" href="/signup">Start free</a>`}</nav></div></header>
-<main id="main">${body}</main>${foot(app)}`,
+<main id="main">${body}</main>${foot(app)}${script && html`<script src="/app.js?v=${app.assetVersion}" defer></script>`}`,
   });
 }
 
 export const note = (kind, text) => text && html`<div class="note ${kind}" role="${kind === 'bad' ? 'alert' : 'status'}"><p>${text}</p></div>`;
 const NOTES = {
   saved: 'Saved.', deleted: 'Deleted.', welcome: 'Your email address is confirmed. Start by telling the chat about your shop.', replied: 'Reply sent.', held: "Your reply is in the chat. Some emails did not go out, because today's limit for reply emails is reached.", sendingnow: 'A post is going out to that channel right now. Please try again in a minute.', learned: 'Reply sent, and saved as a fact. The chat can answer this next time.',
-  dismissed: 'Question removed.', planned: 'Your post is planned.', draft: 'Draft saved.', retry: 'Trying again now. Refresh in a moment to see how it went.', connected: 'Channel connected. You can post to it now.', reminder: 'Added. We will email you the text when it is time to post.',
+  dismissed: 'Question removed.', planned: 'Your post is planned.', draft: 'Draft saved.', again: 'Draft saved. A photo that is no longer kept has to be added again.', retry: 'Trying again now. Refresh in a moment to see how it went.', connected: 'Channel connected. You can post to it now.', reminder: 'Added. We will email you the text when it is time to post.',
   password: 'Your password is changed, and other devices are signed out.', plan: 'Your plan is changed.', polar: 'Your plans now exist in Polar, and payments are connected.', accuracy: 'The accuracy test has started. Refresh this page in a minute or two.', mailtest: 'Test email queued. Check your inbox in a minute.', closed: 'Your account and everything in it is deleted.', nopost: 'That post has already started going out, so it can no longer be changed.',
 };
 export const flash = (ctx) => note('good', NOTES[ctx.query.get('ok')]);

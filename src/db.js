@@ -58,6 +58,15 @@ ALTER TABLE accounts ADD COLUMN checkout_at INTEGER;
 ALTER TABLE accounts ADD COLUMN warned_plan TEXT;
 -- A one-way code of each address that had its free trial, so that deleting an account doesn't give a new one.
 CREATE TABLE trials(hash TEXT PRIMARY KEY, at INTEGER NOT NULL);
+`, `
+ALTER TABLE shops ADD COLUMN tried_at INTEGER;
+ALTER TABLE shops ADD COLUMN live_at INTEGER;
+ALTER TABLE channels ADD COLUMN removed_at INTEGER;
+-- 1 when the question was the first one in its chat, so that it means the same in any chat.
+ALTER TABLE questions ADD COLUMN alone INTEGER NOT NULL DEFAULT 0;
+UPDATE questions SET alone=1 WHERE norm!='';
+-- The post place that a reminder email belongs to.
+ALTER TABLE outbox ADD COLUMN target_id INTEGER;
 `];
 
 export function openDb(file) {

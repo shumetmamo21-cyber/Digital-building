@@ -25,7 +25,9 @@ export function telegram(app) {
     try {
       res = await app.fetch(`${app.config.telegramApiUrl}/bot${token}/${method}`, { method: 'POST', headers, body, signal: AbortSignal.timeout(30000) });
       data = await res.json();
-    } catch {
+    } catch (e) {
+      // When no connection was made at all, nothing can have been posted, so trying again is safe.
+      if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'].includes(e?.cause?.code)) throw new TelegramError('Telegram could not be reached.', { temporary: true });
       // The address holds the bot token, so the original error never goes into a message or a log.
       throw new TelegramError('Telegram did not answer.', { temporary: true, sure: false });
     }

@@ -18,7 +18,7 @@ export const NETWORKS = {
   whatsapp: { name: 'WhatsApp', why: 'WhatsApp has no official way to post to a status or channel for you.' },
 };
 export const STATUS = {
-  draft: 'Draft', planned: 'Planned', sending: 'Sending', sent: 'Posted', reminded: 'Reminder emailed', mixed: 'Posted, and reminder emailed', partly: 'Partly posted', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed',
+  draft: 'Draft', planned: 'Planned', sending: 'Sending', mailing: 'Emailing the reminder', sent: 'Posted', reminded: 'Reminder emailed', mixed: 'Posted, and reminder emailed', partly: 'Partly posted', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed',
 };
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 export function photoType(buf) {
@@ -37,14 +37,27 @@ export function planner(app) {
     const all = db.all('SELECT status FROM targets WHERE post_id=?', postId).map((t) => t.status);
     if (!all.length) return null;
     const has = (s) => all.includes(s);
-    const status = has('waiting') || has('sending') ? 'planned' : has('unsure') ? 'unsure' : all.every((s) => s === 'sent') ? 'sent' : all.every((s) => s === 'reminded') ? 'reminded' : all.every((s) => s === 'sent' || s === 'reminded') ? 'mixed' : has('sent') || has('reminded') ? 'partly' : has('missed') ? 'missed' : 'failed';
+    const status = has('waiting') || has('sending') || has('mailing') ? 'planned' : has('unsure') ? 'unsure' : all.every((s) => s === 'sent') ? 'sent' : all.every((s) => s === 'reminded') ? 'reminded' : all.every((s) => s === 'sent' || s === 'reminded') ? 'mixed' : has('sent') || has('reminded') ? 'partly' : has('missed') ? 'missed' : 'failed';
     db.run('UPDATE posts SET status=?, updated_at=? WHERE id=?', status, app.now(), postId);
     return status;
   };
+  const tell = (to, t, status, error) => app.mail({ to, subject: `${t.shop_name}: a post needs you`, body: `Your post to ${t.title} ${status === 'unsure' ? 'may or may not have gone out' : 'did not go out'}.\n\n${error}\n\nThe post:\n${t.body.slice(0, 300)}\n\nOpen it: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}` });
   const self = {
-    savePhoto(shopId, buf) {
+    photoBytes(shopId) {
+      const d = dir(shopId);
+      return fs.existsSync(d) ? fs.readdirSync(d).reduce((n, f) => n + fs.statSync(path.join(d, f)).size, 0) : 0;
+    },
+    // Returns the photo's name, null when it is not a photo, or '' when the shop has no room left.
+    savePhoto(shopId, buf, room = Infinity) {
       const type = photoType(buf);
       if (!type) return null;
+      // The oldest photos that were already posted make room first.
+      for (const p of db.all("SELECT id, photo FROM posts WHERE shop_id=? AND photo IS NOT NULL AND status IN ('sent','reminded','mixed') ORDER BY updated_at", shopId)) {
+        if (self.photoBytes(shopId) + buf.length <= room) break;
+        db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
+        self.dropPhoto(shopId, p.photo);
+      }
+      if (self.photoBytes(shopId) + buf.length > room) return '';
       fs.mkdirSync(dir(shopId), { recursive: true });
       const name = `${randomToken(16)}.${TYPES[type]}`;
       fs.writeFileSync(path.join(dir(shopId), name), buf, { mode: 0o600 });
@@ -85,7 +98,7 @@ export function planner(app) {
         if (old) db.run('UPDATE posts SET body=?, photo=?, status=?, due_at=?, updated_at=? WHERE id=?', text, photo, status, due ?? null, now, old.id);
         else id = Number(db.run('INSERT INTO posts(shop_id,body,photo,status,due_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)', shop.id, text, photo, status, due ?? null, now, now).lastInsertRowid);
         db.run('DELETE FROM targets WHERE post_id=?', id);
-        for (const c of channels) db.run('INSERT INTO targets(post_id,channel_id,next_at) SELECT ?, id, ? FROM channels WHERE id=? AND shop_id=?', id, due ?? null, c, shop.id);
+        for (const c of channels) db.run('INSERT INTO targets(post_id,channel_id,next_at) SELECT ?, id, ? FROM channels WHERE id=? AND shop_id=? AND removed_at IS NULL', id, due ?? null, c, shop.id);
         if (old?.photo && old.photo !== photo) self.dropPhoto(shop.id, old.photo);
         return id;
       });
@@ -102,15 +115,18 @@ export function planner(app) {
       const p = db.get('SELECT * FROM posts WHERE id=? AND shop_id=?', id, shop.id);
       if (!p) return false;
       const now = app.now();
-      const n = db.run("UPDATE targets SET status='waiting', error=NULL, attempts=0, next_at=? WHERE post_id=? AND status IN ('failed','unsure','missed')", now, id).changes;
+      const n = db.run("UPDATE targets SET status='waiting', error=NULL, attempts=0, next_at=? WHERE post_id=? AND status IN ('failed','unsure','missed') AND channel_id IN (SELECT id FROM channels WHERE removed_at IS NULL)", now, id).changes;
       if (!n) return false;
       db.run("UPDATE posts SET status='planned', due_at=? WHERE id=?", now, id);
       return true;
     },
 
     // Runs every few seconds. Claims one place at a time, so nothing is posted twice.
-    async run() {
-      for (let i = 0; i < 200; i++) {
+    run() {
+      return (self.running = (self.running || Promise.resolve()).catch(() => {}).then(() => self.work()));
+    },
+    async work() {
+      for (let i = 0; i < 200 && !app.closing; i++) {
         const now = app.now();
         const t = db.tx(() => {
           const x = db.get(`SELECT t.*, p.shop_id, p.body, p.photo, p.due_at, c.kind, c.title, c.chat_id, c.token_enc, s.name shop_name, s.account_id
@@ -130,16 +146,15 @@ export function planner(app) {
           db.run('UPDATE targets SET status=?, error=?, remote_id=?, done_at=? WHERE id=?', status, error, remote, app.now(), t.id);
           settle(t.post_id);
         });
-        if (['failed', 'unsure', 'missed'].includes(status)) {
-          app.mail({ to: account.email, subject: `${t.shop_name}: a post needs you`, body: `Your post to ${t.title} ${status === 'unsure' ? 'may or may not have gone out' : 'did not go out'}.\n\n${error}\n\nThe post:\n${t.body.slice(0, 300)}\n\nOpen it: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}` });
-        }
+        if (['failed', 'unsure', 'missed'].includes(status)) tell(account.email, t, status, error);
       };
       if (now - t.due_at > LATE) return end('missed', 'The app was not running at the planned time, so this post was held back. Post it now if it still makes sense.');
       if (!take(db, account, 'posts', now)) return end('failed', "Your plan has no posts left this month, or it has ended. See Plan and payments.");
       if (t.kind === 'reminder') {
         const net = NETWORKS[t.chat_id]?.name || t.title;
-        app.mail({ to: account.email, subject: `Time to post on ${net}: ${t.shop_name}`, body: `This is the post you planned for ${net}. ${config.appName} can't post there for you yet, so please post it by hand.\n\n${t.body}\n\n${t.photo ? `The photo and the text are here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n` : `Copy it from here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n`}` });
-        return end('reminded');
+        app.mail({ to: account.email, subject: `Time to post on ${net}: ${t.shop_name}`, body: `This is the post you planned for ${net}. ${config.appName} can't post there for you yet, so please post it by hand.\n\n${t.body}\n\n${t.photo ? `The photo and the text are here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n` : `Copy it from here: ${config.baseUrl}/app/s/${t.shop_id}/posts/${t.post_id}\n`}`, targetId: t.id });
+        // It only counts as sent once the email service took it. See reminded() below.
+        return db.tx(() => { db.run("UPDATE targets SET status='mailing' WHERE id=?", t.id); settle(t.post_id); });
       }
       try {
         const photo = t.photo ? self.readPhoto(t.shop_id, t.photo) : null;
@@ -159,11 +174,19 @@ export function planner(app) {
         end('failed', e.message);
       }
     },
+    reminded(targetId, ok) {
+      const t = db.get(`SELECT t.id, t.post_id, p.body, p.shop_id, c.title, s.name shop_name, s.account_id FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id WHERE t.id=? AND t.status='mailing'`, targetId);
+      if (!t) return;
+      db.tx(() => { db.run('UPDATE targets SET status=?, error=?, done_at=? WHERE id=?', ok ? 'reminded' : 'failed', ok ? null : 'The reminder email did not go through.', app.now(), t.id); settle(t.post_id); });
+      if (!ok) giveBack(db, t.account_id, 'posts', app.now());
+    },
     // After a crash, a place left as "sending" may have been posted. It is never sent again by itself.
     recover() {
-      for (const t of db.all("SELECT id, post_id FROM targets WHERE status='sending'")) {
-        db.run("UPDATE targets SET status='unsure', error=? WHERE id=?", 'The app stopped while sending this. Look in your channel first. If the post is missing, press Try again.', t.id);
+      for (const t of db.all("SELECT t.id, t.post_id, p.body, p.shop_id, c.title, s.name shop_name, a.email FROM targets t JOIN posts p ON p.id=t.post_id JOIN channels c ON c.id=t.channel_id JOIN shops s ON s.id=p.shop_id JOIN accounts a ON a.id=s.account_id WHERE t.status='sending'")) {
+        const why = 'The app stopped while sending this. Look in your channel first. If the post is missing, press Try again.';
+        db.run("UPDATE targets SET status='unsure', error=?, done_at=? WHERE id=?", why, app.now(), t.id);
         settle(t.post_id);
+        tell(t.email, t, 'unsure', why);
       }
     },
     settle,

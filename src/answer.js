@@ -20,11 +20,10 @@ export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null 
     // "And for two?" means something different in each chat. Only a full first question can be the same one somebody else asked.
     const words = norm(text), whole = words.split(' ').length >= 3 || words.length >= 10;
     const first = whole && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n <= 1;
-    const n = first ? words : '';
-    const same = reason === 'wrong' || !whole ? null : db.get("SELECT id FROM questions q WHERE shop_id=? AND norm=? AND status='open' AND reason!='wrong' AND (? OR EXISTS(SELECT 1 FROM askers WHERE question_id=q.id AND chat_id=?))", shop.id, words, first ? 1 : 0, chat.id);
+    const same = reason === 'wrong' || !whole ? null : db.get("SELECT id FROM questions q WHERE shop_id=? AND norm=? AND status='open' AND reason!='wrong' AND ((? AND alone=1) OR EXISTS(SELECT 1 FROM askers WHERE question_id=q.id AND chat_id=?))", shop.id, words, first ? 1 : 0, chat.id);
     let id = same?.id;
     if (id) db.run('UPDATE questions SET times=times+1 WHERE id=?', id);
-    else id = Number(db.run('INSERT INTO questions(shop_id,chat_id,body,norm,reason,wrong_answer,created_at) VALUES(?,?,?,?,?,?,?)', shop.id, chat.id, text, n, reason, wrongAnswer, now).lastInsertRowid);
+    else id = Number(db.run('INSERT INTO questions(shop_id,chat_id,body,norm,alone,reason,wrong_answer,created_at) VALUES(?,?,?,?,?,?,?,?)', shop.id, chat.id, text, words, first ? 1 : 0, reason, wrongAnswer, now).lastInsertRowid);
     db.run('INSERT OR IGNORE INTO askers(question_id,chat_id) VALUES(?,?)', id, chat.id);
     return id;
   });
@@ -32,6 +31,13 @@ export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null 
 
 let running = 0;
 const MOST_AT_ONCE = 24;
+// The chat box waits 70 seconds. The AI's two steps together get less, so the visitor always sees what really happened.
+const TOTAL_MS = 55000;
+const within = (ms, work, late) => new Promise((resolve, reject) => {
+  let over = false;
+  const timer = setTimeout(() => { over = true; reject(new Error('The AI took too long')); }, Math.max(0, ms));
+  work.then((r) => { clearTimeout(timer); if (over) late(r.cost); else resolve(r); }, (e) => { clearTimeout(timer); if (over) late(e.cost || 0); else reject(e); });
+});
 
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
 export async function decide(app, shop, question, history, uiLang) {
@@ -50,13 +56,14 @@ export async function decide(app, shop, question, history, uiLang) {
   if (!take(db, account, 'answers', now)) return pass('allowance');
 
   running++;
+  const until = Date.now() + (config.ai.totalMs || TOTAL_MS), late = (c) => { if (c && !app.closed) addCost(db, account.id, c, now, true); };
   let cost = 0, failed = false;
   try {
     const local = localParts(now, shop.timezone);
     const input = { shop, facts, question, history, now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})` };
     let reply;
     try {
-      const r = await ai.answer(input);
+      const r = await within(until - Date.now(), ai.answer(input), late);
       cost += r.cost;
       reply = r.data;
     } catch (e) {
@@ -79,7 +86,7 @@ export async function decide(app, shop, question, history, uiLang) {
     if (!result.ok) return pass('checked', lang, result.why);
     if (config.ai.doubleCheck) {
       try {
-        const c = await ai.check({ ...input, answer: result.text });
+        const c = await within(until - Date.now(), ai.check({ ...input, answer: result.text }), late);
         cost += c.cost;
         if (c.data.supported !== true) return pass('checked', lang, String(c.data.reason || 'the second check did not agree').slice(0, 200));
       } catch (e) {

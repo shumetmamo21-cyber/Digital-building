@@ -37,12 +37,37 @@ const WORDS = new Map([
   ...list('አንድ ሁለት ሦስት አራት አምስት ስድስት ሰባት ስምንት ዘጠኝ አስር'), ['ሶስት', 3], ['አሥር', 10], ['ሃያ', 20], ['ሠላሳ', 30], ['ሰላሳ', 30], ['ሃምሳ', 50], ['መቶ', 100],
   ...list('tokko lama sadii afur shan jaha torba saddeet sagal kudhan'), ['digdama', 20], ['soddoma', 30], ['shantama', 50], ['dhibba', 100],
 ]);
+const ORDINALS = new Map(list('first second third fourth fifth sixth seventh eighth ninth tenth'));
+const JOINERS = new Set(['and', 'y', 'et', 'e', 'und', 'fi']);
+// "one hundred and fifty" is 150, and "dhibba lama" (hundred two) is 200. Returns each number with the place of its last word.
+function wordNumbers(words) {
+  const out = [];
+  let total = 0, cur = 0, at = -1, last = '';
+  const flush = () => { if (at >= 0) out.push({ value: total + cur, first: at, end: endAt }); total = cur = 0; at = -1; last = ''; };
+  let endAt = -1;
+  words.forEach((w, i) => {
+    const v = WORDS.get(w);
+    if (v === undefined) { if (!(at >= 0 && JOINERS.has(w) && WORDS.has(words[i + 1]) && (cur || total) >= 20)) flush(); return; }
+    if (v < 100) {
+      if (last === 'dhibba' && v < 10) cur = cur - 100 + 100 * v;
+      else {
+        const low = cur % 100;
+        if (at >= 0 && !(low === 0 && (cur || total)) && !(low >= 20 && low % 10 === 0 && v < 10)) flush();
+        cur += v;
+      }
+    } else if (v === 100) { if (cur >= 100) flush(); cur = (cur || 1) * 100; } else { total += (cur || 1) * 1000; cur = 0; }
+    if (at < 0) at = i;
+    endAt = i; last = w;
+  });
+  flush();
+  return out;
+}
 const CURRENCIES = [
   ['usd', /\$|\b(?:usd|dollars?|dólar(?:es)?|doolaara)\b|ዶላር|دولار/iu], ['eur', /€|\b(?:eur|euros?)\b|ዩሮ|يورو/iu], ['gbp', /£|\b(?:gbp|pounds? sterling|livres? sterling)\b/iu],
-  ['etb', /\b(?:etb|birr|qarshi\w*)\b|ብር|بر(?!\p{L})/iu], ['jpy', /¥|\b(?:jpy|yen|cny|rmb|yuan)\b/iu], ['inr', /₹|\b(?:inr|rupees?)\b/iu], ['ngn', /₦|\b(?:ngn|naira)\b/iu], ['kes', /\b(?:kes|ksh|shillings?)\b/iu], ['brl', /\b(?:brl|reais)\b/iu],
+  ['etb', /\b(?:etb|birrs?|br|qarshi\w*)\b|ብር|بر(?!\p{L})/iu], ['jpy', /¥|\b(?:jpy|yen|cny|rmb|yuan)\b/iu], ['inr', /₹|\b(?:inr|rupees?)\b/iu], ['ngn', /₦|\b(?:ngn|naira)\b/iu], ['kes', /\b(?:kes|ksh|shillings?)\b/iu], ['brl', /\b(?:brl|reais)\b/iu],
 ];
 const PERCENT = '(?:%|percent\\b|per cent\\b|por ciento\\b|por cento\\b|pour cent\\b|prozent\\b|በመቶ|dhibbeentaa\\b|في المئة|بالمئة)';
-const UNIT = `(?:${PERCENT}|\\$|€|£|birr|dollars?|dólares|euros?|usd|qarshii|ብር|days?|weeks?|months?|years?|hours?|minutes?|días?|dias?|semanas?|meses|horas?|jours?|semaines?|mois|heures?|tage?n?|wochen?|monate?|stunden?|ቀን|ቀናት|ሳምንት|ወር|ሰዓት)`;
+const UNIT = `(?:${PERCENT}|\\$|€|£|birrs?|br|dollars?|dólares|euros?|usd|qarshii|ብር|days?|weeks?|months?|years?|hours?|minutes?|días?|dias?|semanas?|meses|horas?|jours?|semaines?|mois|heures?|tage?n?|wochen?|monate?|stunden?|ቀን|ቀናት|ሳምንት|ወር|ሰዓት)`;
 const clock = (h, m) => `t${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 const either = (h, m) => `amb${h % 12}:${String(m).padStart(2, '0')}`;
 const half = (h, letter) => (h % 12) + (letter.toLowerCase() === 'p' ? 12 : 0);
@@ -59,7 +84,7 @@ export function numbers(text, asFact = false) {
 
   // Phone numbers start with + or 0 and are only ever compared whole.
   cut(/(?<![\d.,:])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){5,}(?!\d)/g, (m) => { const d = digitsOf(m); if (d.length < 7) return false; add(m, 'tel' + d.replace(/^0+/, '')); });
-  cut(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${PERCENT}`, 'giu'), (m, n) => { const v = Number(n.replace(',', '.')); add(m, 'p' + v, ...(asFact ? ['n' + v] : [])); });
+  cut(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${PERCENT}`, 'giu'), (m, n) => { const v = Number(n.replace(',', '.')); add(m, 'p' + v); });
   // Opening hours such as "9 to 6 PM" and "9 bis 18 Uhr": the first hour gets its meaning from the second.
   cut(/(?<![\d.,:$€£])(\d{1,2})\s*(?:-|–|to|until|till|bis|à|a|às|as|hasta|and|und|et|y)\s*(\d{1,2})\s*(uhr\b|h\b|hrs?\b|o'clock|([ap])\.?\s?m\b\.?)/gi, (m, a, b, _, ap) => {
     if (+a > 24 || +b > 24) return false;
@@ -77,6 +102,12 @@ export function numbers(text, asFact = false) {
     add(m, clock(ap ? half(+h, ap) : +h, 0), ...(asFact ? ['n' + +h, either(+h, 0)] : []));
   });
   if (asFact) { if (/\b(?:noon|midday)\b/i.test(s)) add('noon', clock(12, 0), 'n12'); if (/\bmidnight\b/i.test(s)) add('midnight', clock(0, 0), 'n12'); }
+
+  cut(/(?<![\d.,:])(\d{1,2})\s*(?:o'clock\s*)?in the (morning|afternoon|evening)\b|(?<![\d.,:])(\d{1,2})\s*(?:o'clock\s*)?at night\b/gi, (m, h, part, night) => {
+    const x = +(h || night);
+    if (!x || x > 12) return false;
+    add(m, clock(half(x, part && /morning/i.test(part) ? 'a' : 'p'), 0), ...(asFact ? ['n' + x, either(x, 0)] : []));
+  });
 
   // Groups of three split by spaces: one large number ("1 500") or a list of sizes ("100 200 500").
   cut(/(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?![\d.,]\d|\d)/g, (m) => {
@@ -98,11 +129,18 @@ export function numbers(text, asFact = false) {
     found.push({ text: tok, any });
   });
   const low = s.toLowerCase();
-  if (asFact) for (const w of low.match(/[\p{L}\p{M}]+/gu) || []) { if (WORDS.has(w)) add(w, 'n' + WORDS.get(w)); }
-  else {
+  const words = low.match(/[\p{L}\p{M}]+|[^\s\p{L}\p{M}]/gu)?.filter((w) => w !== '-') || [], said = wordNumbers(words);
+  if (asFact) {
+    for (const x of said) add(words[x.first], 'n' + x.value);
+    for (const w of words) if (ORDINALS.has(w)) add(w, 'n' + ORDINALS.get(w));
+  } else {
     // In an answer, a number word counts when it stands with a unit, so "the large one" is left alone.
-    for (const m of low.matchAll(new RegExp(`([\\p{L}\\p{M}]+)[\\s-]+(${UNIT})(?![\\p{L}\\p{M}])`, 'giu'))) if (WORDS.has(m[1])) add(m[0], (new RegExp(PERCENT, 'iu').test(m[2]) ? 'p' : 'n') + WORDS.get(m[1]));
-    for (const m of low.matchAll(/(?:qarshii|guyyaa|torban|ji['ʼ’]a|saʼaatii)\s+([\p{L}]+)/gu)) if (WORDS.has(m[1])) add(m[0], 'n' + WORDS.get(m[1]));
+    const unit = new RegExp(`^${UNIT}(?![\\p{L}\\p{M}])`, 'iu'), percent = new RegExp(`^${PERCENT}`, 'iu');
+    for (const x of said) {
+      const next = words.slice(x.end + 1, x.end + 3).join(' '), text = words.slice(x.first, x.end + 1).join(' ');
+      if (unit.test(next)) add(text, (percent.test(next) ? 'p' : 'n') + x.value);
+      else if (/^(?:qarshii|guyyaa|torban|birr|ብር)$/.test(words[x.first - 1] || '')) add(text, 'n' + x.value);
+    }
   }
   return found;
 }

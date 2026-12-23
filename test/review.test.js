@@ -57,7 +57,7 @@ test('posts: a channel in use stays, an empty list is not "posted", and a mix sa
   const s = await setup(t), o = await s.owner(), at = o.at, run = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => setImmediate(r)); await s.app.posts.run(); } };
   s.world.telegram = ({ path }) => ({ body: { ok: true, result: path.endsWith('getMe') ? { id: 1, username: 'b' } : path.endsWith('getChat') ? { id: -100123, type: 'channel', title: 'C' } : path.endsWith('getChatMember') ? { status: 'administrator', can_post_messages: true } : { message_id: 5 } } });
   await o.post(at('/channels/telegram'), { token: `12345678:${'a'.repeat(35)}`, chat: '@myshop' }); await o.post(at('/channels/reminder'), { network: 'facebook' }); const [tg, fb] = s.db.all('SELECT id FROM channels ORDER BY id').map((c) => String(c.id));
-  await o.post(at('/posts/new'), { body: 'Both', channel: [tg, fb], do: 'now' }); await run(); const p = s.db.get('SELECT * FROM posts'); assert.equal(p.status, 'mixed'); assert.match((await o.get(at('/posts'))).html, /Posted, and reminder emailed/);
+  await o.post(at('/posts/new'), { body: 'Both', channel: [tg, fb], do: 'now' }); await run(); await s.app.mailer.flush(); const p = s.db.get('SELECT * FROM posts'); assert.equal(p.status, 'mixed'); assert.match((await o.get(at('/posts'))).html, /Posted, and reminder emailed/);
   s.db.run("UPDATE targets SET status='sending' WHERE channel_id=?", tg); assert.match((await o.post(at(`/channels/${tg}/delete`))).headers.get('location'), /sendingnow/); assert.equal(s.db.get('SELECT count(*) n FROM channels').n, 2);
   s.db.run('DELETE FROM targets'); s.db.run("UPDATE posts SET status='planned'"); s.app.posts.settle(p.id); assert.equal(s.db.get('SELECT status FROM posts').status, 'planned');
 });

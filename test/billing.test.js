@@ -103,6 +103,15 @@ test('a payment whose message is late is still found, and never goes on after th
   s.db.run("UPDATE accounts SET plan='trial', plan_status='none', polar_subscription_id=NULL WHERE external_id=?", who); await o.post('/app/account/delete', { password: 'correct horse battery' }); assert.equal(o.account(), undefined); assert.equal(p.subs.get('late').status, 'canceled');
   await s.event('subscription.active', who); assert.match((await boss.get('/admin')).html, /paid for an account that no longer exists/);
 });
+test('a new price keeps the customers who pay the old one, and deleting ends every plan', async (t) => {
+  const { s, p, boss, o } = await setup(t); await boss.post('/admin/polar'); const who = o.account().external_id; p.subs.set('s', { id: 's', who, product_id: 'prod_starter', status: 'active' }); await s.event('subscription.active', who); assert.equal(o.account().plan, 'starter');
+  s.config.polar.products.starter = 'prod_new_price'; await s.app.billing.refreshAll(); assert.equal(o.account().plan_status, 'active');
+  p.subs.get('s').product_id = 'prod_never_seen'; await s.app.billing.refreshAll(); assert.equal(o.account().plan_status, 'none'); assert.match((await boss.get('/admin')).html, /1 customer\(s\) pay for a product/); await o.post('/app/account/delete', { password: 'correct horse battery' }); assert.equal(p.subs.get('s').status, 'canceled');
+});
+test('after a failed payment and its seven days, the page says how to fix it', async (t) => {
+  const { s, p, boss, o } = await setup(t); await boss.post('/admin/polar'); const who = o.account().external_id; p.subs.set('s', { id: 's', who, product_id: 'prod_starter', status: 'active' }); await s.event('subscription.active', who); Object.assign(p.subs.get('s'), { status: 'past_due', past_due_at: new Date(s.clock.t).toISOString() }); await s.event('subscription.past_due', who); s.clock.t += 20 * DAY;
+  const h = (await o.get('/app/billing')).html; assert.match(h, /Starter<\/b>, \$19 a month\. It is paused/); assert.match(h, /Update your card<\/button>/); assert.ok(!/Free trial|Pick a plan/.test(h));
+});
 test('a plan that is too small for the shops is not sold', async (t) => {
   const { s, p, boss, o } = await setup(t); await boss.post('/admin/polar'); s.db.run("INSERT INTO shops(account_id,key,name,created_at) VALUES(?,'k2','Two',0)", o.account().id);
   const r = await o.post('/app/billing/buy/starter'); assert.equal(r.status, 422); assert.match(r.html, /Delete some first/); assert.equal(p.made.length, 0); assert.equal((await o.post('/app/billing/buy/growth')).status, 303);

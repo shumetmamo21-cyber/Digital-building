@@ -62,7 +62,7 @@ export function siteRoutes(app, router) {
   });
 
   // Accounts
-  const sheet = (title, body) => ({ title, index: false, body: html`<div class="sheet"><h1>${title}</h1>${body}</div>` });
+  const sheet = (title, body) => ({ title, index: false, script: true, body: html`<div class="sheet"><h1>${title}</h1>${body}</div>` });
   const HOUR = 3600000;
   const slow = (ctx, what, max, ms = HOUR, extra = '') => { if (!limiter.ok(`${what}:${ctx.ip}:${extra}`, max, ms)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.'); };
   const emailOf = (f) => String(f.get('email') || '').trim().toLowerCase();
@@ -93,16 +93,18 @@ export function siteRoutes(app, router) {
     return redirect('/app?ok=welcome', { 'set-cookie': auth.cookie(session) });
   });
 
-  const loginForm = (ctx, { email = '', error = '' } = {}, status) => send(ctx, sheet('Sign in', html`${note('bad', error)}${ctx.query.get('ok') === 'closed' ? note('good', 'Your account and everything in it is deleted.') : ''}<form method="post" action="/login"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required value="${email}"></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Sign in</button></form><p class="small"><a href="/forgot">Forgot your password?</a></p><p class="small">New here? <a href="/signup">Start free</a></p>`), status);
-  router.get('/login', (ctx) => (ctx.account ? redirect('/app') : loginForm(ctx)));
+  // Only our own owner and admin pages, so a link can't send anyone elsewhere.
+  const nextOf = (v) => (/^\/(?:app|admin)(?:\/[\w/-]*)?$/.test(v || '') ? v : '');
+  const loginForm = (ctx, { email = '', error = '', next = '' } = {}, status) => send(ctx, sheet('Sign in', html`${note('bad', error)}${ctx.query.get('ok') === 'closed' ? note('good', 'Your account and everything in it is deleted.') : ''}<form method="post" action="/login">${next && html`<input type="hidden" name="next" value="${next}">`}<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required value="${email}"></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Sign in</button></form><p class="small"><a href="/forgot">Forgot your password?</a></p><p class="small">New here? <a href="/signup">Start free</a></p>`), status);
+  router.get('/login', (ctx) => (ctx.account ? redirect(nextOf(ctx.query.get('next')) || '/app') : loginForm(ctx, { next: nextOf(ctx.query.get('next')) })));
   router.post('/login', async (ctx) => {
-    const f = await ctx.form(), email = emailOf(f);
+    const f = await ctx.form(), email = emailOf(f), next = nextOf(f.get('next'));
     slow(ctx, 'login', 30, HOUR / 4);
     if (!limiter.ok(`login-to:${email}`, 10, HOUR / 4)) throw new HttpError(429, 'Too many tries for this address. Please wait 15 minutes, or reset your password.');
     const r = await auth.signIn(email, f.get('password'));
-    if (r.unconfirmed) return loginForm(ctx, { email, error: 'Please confirm your email address first. We just sent you a new link.' }, 403);
-    if (!r.ok) return loginForm(ctx, { email, error: 'That email address and password do not match.' }, 401);
-    return redirect('/app', { 'set-cookie': auth.cookie(r.token) });
+    if (r.unconfirmed) return loginForm(ctx, { email, next, error: 'Please confirm your email address first. We just sent you a new link.' }, 403);
+    if (!r.ok) return loginForm(ctx, { email, next, error: 'That email address and password do not match.' }, 401);
+    return redirect(next || '/app', { 'set-cookie': auth.cookie(r.token) });
   });
   router.get('/forgot', (ctx) => send(ctx, sheet('Reset your password', html`<form method="post" action="/forgot"><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="username" required></div><button class="go">Email me a link</button></form>`)));
   router.post('/forgot', async (ctx) => {

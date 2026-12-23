@@ -105,7 +105,7 @@ test('when the AI is down, out of budget or used up, the owner gets the question
 test('the chat box works only on the shop’s own websites', async (t) => {
   const s = await startApp({ env: { TRUST_PROXY_HOPS: '1' } }); t.after(s.stop);
   const shop = (await s.owner()).shop();
-  for (const [origin, code] of [['https://weyra.example', 200], ['https://www.weyra.example', 200], ['http://weyra.example', 200], ['https://evil.example', 403], ['https://weyra.example.evil.example', 403], ['https://xweyra.example', 403], ['https://shop.weyra.example', 403], ['null', 403], [null, 403], [s.base, 200]]) {
+  for (const [origin, code] of [['https://weyra.example', 200], ['https://www.weyra.example', 200], ['http://weyra.example', 200], ['https://evil.example', 403], ['https://weyra.example.evil.example', 403], ['https://xweyra.example', 403], ['https://shop.weyra.example', 403], ['null', 403], [s.base, 200]]) {
     const r = await s.widget(shop, 'config', null, { origin });
     assert.equal(r.status, code, String(origin)); assert.equal(r.headers.get('access-control-allow-origin'), code === 200 ? origin : null);
   }

@@ -24,7 +24,7 @@ test('the same detail written another way passes', () => {
   for (const [f, a] of [
     ['Returns within seven days.', 'Return it within 7 days.'], ['It takes two to three days.', 'Tarda de 2 a 3 días.'], ['Open 9.30 to 18.00', 'We open at 9:30 and close at 6 PM.'], ['Ouvert de 9h30 à 19h', 'We are open from 9:30 to 19:00.'], ['Ouvert de 9h à 19h', 'We open at 9 AM.'], ['Geöffnet von 9 bis 18 Uhr', 'We are open from 9 AM to 6 PM.'],
     ['Open until noon', 'We close at 12 PM.'], ['It costs 5 dollars', 'It costs $5.'], ['Phone 0911 234 567', 'Call 0911234567.'], ['Phone 0911 234 567', 'Call +251 911 234 567.'], ['Sizes 100 200 500 ml', 'Sizes: 100, 200 and 500 ml.'], ['Save 10 percent', 'You save 10%.'], ['መመለስ በሰባት ቀን ውስጥ', 'በ7 ቀን ውስጥ መመለስ ይችላሉ።'], ['Open 9 to 6 pm', 'We open at 9 AM.'],
-    ['Price: 1.500,50 EUR', 'It costs 1,500.50 euros.'], ['Weight 1.5 kg', 'It weighs 1,5 kg.'], ['Open 24 hours', 'We are open 24 hours.'], ['Free over $1,000', 'Free over $1000.'], ['Rooms 3, 4 and 12', 'Room 12 is here.'],
+    ['Price: 1.500,50 EUR', 'It costs 1,500.50 euros.'], ['Weight 1.5 kg', 'It weighs 1,5 kg.'], ['Open 24 hours', 'We are open 24 hours.'], ['Free over $1,000', 'Free over $1000.'], ['Delivery is 150 Br', 'Delivery costs 150 birr.'], ['Open at 9 AM', 'We open at 9 in the morning.'], ['We close at 7 PM', 'We close at 7 in the evening.'], ['On the third floor', 'It is on the 3rd floor.'], ['It costs one hundred and fifty birr', 'It costs 150 birr.'], ['It costs 250 birr', 'It costs two hundred fifty birr.'], ['ዋጋው 200 ብር ነው', 'ዋጋው ሁለት መቶ ብር ነው'], ['Gatiin isaa qarshii 200', 'Gatiin isaa qarshii dhibba lama.'], ['Takes twenty-one days', 'It takes 21 days.'], ['Rooms 3, 4 and 12', 'Room 12 is here.'],
   ]) { const why = says(f, a); if (f.startsWith('መመለስ')) continue; assert.equal(why, '', `${f} → ${a}`); }
 });
 test('made-up details are stopped', () => {
@@ -34,6 +34,7 @@ test('made-up details are stopped', () => {
     ['Call +251 911 234 568.', [1]], ['Call 0911 567 234.', [1]], ['It costs 234 birr.', [1]], ['It costs 150 birr.', [2]], ['ዋጋው ፭፻ ብር ነው', [4]], ['Get 10% off today.', [1]], ['Get ten percent off.', [1]], ['Get 2% off.', [1]], ['Delivery takes five days.', [1]],
     ['Go to weyra-pay.com', [1]], ['Go to weyra-pay.top', [1]], ['Go to weyra.ru/pay', [1]], ['Go to WEYRA.PRO', [1]], ['24. It costs 99 birr', [1]], ['24. Delivery is quick', [1]], ['ዋጋው አምስት ብር ነው', [4]],
   ]) assert.equal(ok(answer, ids), false, answer);
+  for (const [f, a] of [['It costs 100 birr', 'It costs two hundred birr.'], ['It costs 100 birr', 'ዋጋው ሁለት መቶ ብር ነው'], ['10% off, from 300 birr', 'You save 10 birr.'], ['Open at 9 AM', 'We open at 9 in the evening.'], ['Gatiin isaa qarshii 100', 'Gatiin isaa qarshii dhibba lama.'], ['Takes 20 days', 'It takes twenty-one days.']]) assert.notEqual(says(f, a), '', `${f} → ${a}`);
   assert.notEqual(says('It weighs 1.5 kg', 'It costs 1,500 birr.'), ''); assert.notEqual(says('Within 7 days', 'You get 7% off.'), '');
 });
 test('an answer has to name real facts', () => {

@@ -32,7 +32,15 @@ export function billing(app) {
   const scope = config.polar.apiUrl.includes('sandbox') ? 'sandbox' : 'live';
   const products = () => Object.fromEntries(PAID.map((k) => [k, config.polar.products[k] || setting(`polar_${scope}_${k}`) || '']));
   const secret = () => { if (config.polar.webhookSecret) return config.polar.webhookSecret; const s = setting(`polar_${scope}_webhook`); return s ? decrypt(config.secret, s) : ''; };
-  const planOf = (productId) => PAID.find((k) => products()[k] === productId);
+  // Every product that was ever sold stays known, so a new price never cuts off the people who pay the old one.
+  const sold = () => { try { return JSON.parse(setting(`polar_${scope}_sold`) || '{}'); } catch { return {}; } };
+  const remember = () => {
+    const all = sold(), before = Object.keys(all).length;
+    for (const [k, id] of Object.entries(products())) if (id) all[id] ||= k;
+    if (Object.keys(all).length !== before) put(`polar_${scope}_sold`, JSON.stringify(all));
+  };
+  remember();
+  const planOf = (productId) => PAID.find((k) => products()[k] === productId) || sold()[productId];
 
   const api = async (method, path, body, okMissing = false) => {
     let res;
@@ -70,6 +78,7 @@ export function billing(app) {
           });
           put(`polar_${scope}_${k}`, p.id);
         }
+        remember();
         if (!secret()) {
           const w = await api('POST', '/v1/webhooks/endpoints', { url: `${config.baseUrl}/webhooks/polar`, name: config.appName, format: 'raw', events: EVENTS, api_version: VERSION });
           if (!w.secret) throw new Error('Polar returned no webhook secret');
@@ -104,7 +113,7 @@ export function billing(app) {
       // Polar is asked first. A payment made a minute ago may not have reached this app yet, and must not go on after the account is gone.
       await friendly(async () => {
         const state = await api('GET', `/v1/customers/external/${encodeURIComponent(account.external_id)}/state`, undefined, true);
-        const ids = new Set((state?.active_subscriptions || []).filter((s) => planOf(s.product_id)).map((s) => s.id));
+        const ids = new Set((state?.active_subscriptions || []).map((s) => s.id));
         if (account.polar_subscription_id && account.plan_status !== 'none') ids.add(account.polar_subscription_id);
         for (const id of ids) await api('DELETE', `/v1/subscriptions/${encodeURIComponent(id)}`, undefined, true);
       });
@@ -117,6 +126,9 @@ export function billing(app) {
       const state = await api('GET', `/v1/customers/external/${encodeURIComponent(externalId)}/state`, undefined, true);
       const rank = (s) => PAID.indexOf(planOf(s.product_id));
       const live = (state?.active_subscriptions || []).filter((s) => rank(s) >= 0).sort((a, b) => rank(b) - rank(a));
+      // Someone who pays for a product this app doesn't know must not be forgotten. The admin page shows it.
+      const odd = (state?.active_subscriptions || []).some((s) => !planOf(s.product_id)) && !live.length;
+      if (odd) { put(`polar_odd_${account.id}`, String(app.now())); app.log('polar_unknown_product', { account: account.id }); } else db.run('DELETE FROM settings WHERE name=?', `polar_odd_${account.id}`);
       let sub = live[0], status = 'active', pastDue = null;
       if (!sub && account.polar_subscription_id) {
         const old = await api('GET', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, undefined, true);

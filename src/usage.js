@@ -17,7 +17,8 @@ export function giveBack(db, accountId, what, now) {
 }
 export function addCost(db, accountId, micro, now, failed = false) {
   db.run('INSERT INTO spend(day,cost_micro,calls,failures) VALUES(?,?,1,?) ON CONFLICT(day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro, calls=calls+1, failures=failures+excluded.failures', dayKey(now), micro, failed ? 1 : 0);
-  db.run('INSERT INTO usage(account_id,month,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,month) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, monthKey(now), micro);
+  // The account can be deleted while the AI is still writing.
+  if (db.get('SELECT 1 FROM accounts WHERE id=?', accountId)) db.run('INSERT INTO usage(account_id,month,cost_micro) VALUES(?,?,?) ON CONFLICT(account_id,month) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro', accountId, monthKey(now), micro);
 }
 // The daily money limit protects the app's owner from a surprise AI bill.
 export const budgetLeft = (db, config, now) => (db.get('SELECT cost_micro FROM spend WHERE day=?', dayKey(now))?.cost_micro || 0) < config.ai.dailyBudgetUsd * 1e6;

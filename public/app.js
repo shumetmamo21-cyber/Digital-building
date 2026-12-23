@@ -10,7 +10,11 @@
   });
   for (const f of $$('form[data-confirm]')) f.addEventListener('submit', (e) => { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
   // One press, one request.
-  for (const f of $$('form')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) setTimeout(() => $$('button', f).forEach((b) => { b.disabled = true; }), 0); });
+  for (const f of $$('form')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) setTimeout(() => {
+    $$('button', f).forEach((b) => { b.disabled = true; });
+    // A download doesn't open a new page, so its button has to come back.
+    if ('download' in f.dataset) setTimeout(() => $$('button', f).forEach((b) => { b.disabled = false; }), 4000);
+  }, 0); });
   addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; }));
 
   const text = $('#post-text'), count = $('#post-count'), photo = $('#photo-name');
@@ -22,17 +26,32 @@
     };
     const file = $('#photo-file'), img = $('#photo-view'), drop = $('#photo-drop'), note = $('#photo-note');
     const set = (name, url) => { photo.value = name; img.hidden = drop.hidden = !name; if (url) img.src = url; show(); };
+    // Phone photos are often far bigger than any network shows. A smaller copy uploads faster, and saves mobile data.
+    const smaller = async (f) => {
+      if (f.size < 1e6) return f;
+      try {
+        const pic = await createImageBitmap(f), k = Math.min(1, 2048 / Math.max(pic.width, pic.height)), c = document.createElement('canvas');
+        c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k);
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(pic, 0, 0, c.width, c.height);
+        const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88));
+        return out && out.size < f.size ? out : f;
+      } catch { return f; }
+    };
     file.addEventListener('change', async () => {
       const f = file.files[0];
       if (!f) return;
       note.textContent = 'Uploading the photo…';
+      // Posting has to wait for the photo, or the post would go out without it.
+      const buttons = $$('button', text.form); buttons.forEach((b) => { b.disabled = true; });
       try {
-        if (f.size > 8e6) throw new Error('That photo is over 8 MB. Please pick a smaller one.');
-        const r = await fetch(file.dataset.to, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': file.dataset.csrf }, body: f });
+        const send = await smaller(f);
+        if (send.size > 8e6) throw new Error('That photo is over 8 MB. Please pick a smaller one.');
+        const r = await fetch(file.dataset.to, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': file.dataset.csrf }, body: send });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error);
         set(d.name, URL.createObjectURL(f)); note.textContent = 'Photo added.';
       } catch (e) { note.textContent = e.message || 'The photo did not upload. Please try again.'; }
+      buttons.forEach((b) => { b.disabled = false; });
       file.value = '';
     });
     drop.addEventListener('click', () => { set(''); img.removeAttribute('src'); note.textContent = 'Photo removed.'; });

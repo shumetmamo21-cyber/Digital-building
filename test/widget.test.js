@@ -99,3 +99,20 @@ test('Arabic runs from right to left, Amharic has its own labels, and a page can
   await b.until(() => b.$('.m'), 'the welcome');
   assert.ok(c.$('.fab'), 'the key can also stand in the address');
 });
+test('themes that hide empty boxes, such as Shopify’s, do not hide the chat', async (t) => {
+  const s = await startApp(); t.after(s.stop);
+  const o = await s.owner(), p = await openPage(s, o.shop(), { html: '<style>div:empty{display:none}</style>' }); t.after(() => p.window.close());
+  const host = p.window.document.querySelector('[data-shop-chat]');
+  assert.equal(host.style.getPropertyPriority('display'), 'important'); assert.equal(p.window.getComputedStyle(host).display, 'block');
+});
+test('a reply shows once, also when a new question starts during a look-up', async (t) => {
+  const s = await startApp(); t.after(s.stop);
+  const o = await s.owner(), p = await openPage(s, o.shop(), { attrs: 'data-open' }); t.after(() => p.window.close());
+  const timers = [], real = p.window.setTimeout; let asked = 0;
+  p.window.setTimeout = (f, ms) => (ms >= 15000 && ms <= 20000 ? timers.push(f) : real.call(p.window, f, ms));
+  const fetch1 = p.window.fetch; p.window.fetch = async (u, x) => { if (String(u).endsWith('/updates')) { asked++; await new Promise((r) => setTimeout(r, 300)); } return fetch1(u, x); };
+  await p.say('Do you wrap gifts?'); const first = timers.pop()(); await p.say('Do you sell old bicycles?');
+  await o.post(o.at(`/questions/${s.db.get('SELECT id FROM questions ORDER BY id').id}`), { reply: 'Yes, we do.' });
+  await first; const again = timers.splice(0); assert.equal(again.length, 1, 'one round at a time'); await again[0]();
+  assert.equal(p.$$('.m.owner').length, 1); assert.equal(asked, 2);
+});
