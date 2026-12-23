@@ -70,27 +70,28 @@ function wrongSpan(text, sources) {
   const bad = spans(text).find((x) => !have.has(x)); return bad ? `a length of time that is not in the facts: ${bad}` : '';
 }
 
+const JOINED = re(`^${JOIN}$`), ANDED = re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi|እና|و)\\s*${CUR}?\\s*$`), AFTER = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}`), MONEY = re(CUR), MONEY_A = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}|^\\s*\\p{Sc}`), MONEY_B = re(`${CUR}\\s*$`);
 // Every amount of money and every percentage in a text, with what the words around it say.
 export function amounts(text) {
   const s = even(text), out = [];
   const all = [...s.matchAll(new RegExp(`(?<![\\d.,:])(?:${NUM})(?![\\d:])`, 'gu'))].map((m) => ({ v: value(m[0]), at: m.index, end: m.index + m[0].length }));
-  const money = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}|^\\s*\\p{Sc}`), moneyB = re(`${CUR}\\s*$`), percent = /^\s*(?:%|percent|per cent|በመቶ|ፐርሰንት|por ciento|por cento|pour cent|prozent|بالمئة|في المئة)/iu, percentB = /dhibbeentaa\s*$/iu;
-  const has = re(`${CUR}`).test(s);
+  const percent = /^\s*(?:%|percent|per cent|በመቶ|ፐርሰንት|por ciento|por cento|pour cent|prozent|بالمئة|في المئة)/iu, percentB = /dhibbeentaa\s*$/iu;
+  const has = MONEY.test(s);
   for (const x of all) {
     const b = s.slice(Math.max(0, x.at - 45), x.at), a = s.slice(x.end, x.end + 45);
-    x.kind = percent.test(a) || percentB.test(b) ? 'p' : money.test(a) || moneyB.test(b) ? 'm' : has && (OLD_B.test(b) || OLD_A.test(a)) && x.v >= 10 && !/^\s*(?:days?|years?|ቀን|ዓመት|:|am|pm)/iu.test(a) ? 'm' : '';
+    x.kind = percent.test(a) || percentB.test(b) ? 'p' : MONEY_A.test(a) || MONEY_B.test(b) ? 'm' : has && (OLD_B.test(b) || OLD_A.test(a)) && x.v >= 10 && !/^\s*(?:days?|years?|ቀን|ዓመት|:|am|pm)/iu.test(a) ? 'm' : '';
     x.b = b; x.a = a;
   }
   all.forEach((x, i) => {
     const y = all[i + 1], between = y && s.slice(x.end, y.at);
     if (!y || !(x.kind || y.kind)) return;
-    if (re(`^${JOIN}$`).test(between) || (BETWEEN.test(x.b) && re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi|እና|و)\\s*${CUR}?\\s*$`).test(between))) { x.kind ||= y.kind; y.kind ||= x.kind; if (y.v > x.v) { x.hi = y.v; y.lo = x.v; } }
+    if (JOINED.test(between) || (BETWEEN.test(x.b) && ANDED.test(between))) { x.kind ||= y.kind; y.kind ||= x.kind; if (y.v > x.v) { x.hi = y.v; y.lo = x.v; } }
   });
   // "From $45 for short hair, up to $120" is a range as well.
   all.forEach((x, i) => { const y = all[i + 1]; if (y && x.kind === 'm' && y.kind === 'm' && x.hi === undefined && y.v > x.v && (FROM_B.test(x.b) || FROM_A.test(x.a)) && UP_B.test(y.b) && !/[.!?።]\s/.test(s.slice(x.end, y.at))) { x.hi = y.v; y.lo = x.v; x.wide = y.wide = true; } });
   for (const x of all) {
     if (!x.kind) continue;
-    const rest = x.a.replace(re(`^\\s*(?:-|/=)?\\s*${CUR}${E}`), ''), near = unitAfter.find(([, p, q]) => p.test(rest) || q.test(rest))?.[0] || unitBefore.find(([, p]) => p.test(x.b))?.[0] || '';
+    const rest = x.a.replace(AFTER, ''), near = unitAfter.find(([, p, q]) => p.test(rest) || q.test(rest))?.[0] || unitBefore.find(([, p]) => p.test(x.b))?.[0] || '';
     // The sentence it stands in, for conditions such as "free over 1,000 birr".
     const from = Math.max(...['.', '!', '?', '።', '\n', ';', '؛'].map((c) => s.lastIndexOf(c, x.at - 1))) + 1, ends = ['. ', '!', '?', '።', '\n', ';', '؛'].map((c) => s.indexOf(c, x.end)).filter((n) => n >= 0);
     const count = x.kind === 'm' ? countOf(s, x) : null, unit = !near && count?.n === 1 ? count.unit : count && count.n !== 1 && near === count.unit && unitBefore.some(([k, p]) => k === near && p.test(x.b)) ? '' : near;

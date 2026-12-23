@@ -147,7 +147,7 @@ export async function decide(app, shop, question, history, uiLang) {
     if (reply.kind !== 'answer') return pass('unknown', lang);
     const result = checkAnswer(reply, facts, shop, lang);
     if (!result.ok) return pass('checked', lang, result.why);
-    const two = clash(db, shop, now, result.used.map((f) => f.id));
+    const two = clash(db, shop, own, result.used.map((f) => f.id));
     if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
     if (config.ai.doubleCheck) {
       try {

@@ -59,10 +59,11 @@ const ENDS = /\b(?:ends?|until|till|starts?|begins?|from|valid|bis|hasta|jusqu|a
 const equal = (a, b) => a.size === b.size && [...a].every((x) => b.has(x)), apart = (a, b) => a.size > 0 && b.size > 0 && ![...a].some((x) => b.has(x)), within = (a, b) => [...a].every((x) => b.has(x));
 // 'sure' when both are about the very same thing and say one different thing about it. Then no customer is told either of them.
 // 'maybe' when one is about a part of the other, such as delivery and delivery in Bole. The owner sees it, and the chat goes on.
-export function disagree(f, g) {
+export function disagree(f, g, onlySure = false) {
   const a = f.parts, b = g.parts, kinds = Object.keys(a.said), other = kinds.filter((k) => a.said[k].size && b.said[k].size && !equal(a.said[k], b.said[k]));
   if (a.only !== b.only) return '';
   if (equal(a.about, b.about) && other.length === 1 && (other[0] !== 'd' || (ENDS.test(f.body) && ENDS.test(g.body))) && a.said[other[0]].size === b.said[other[0]].size) return 'sure';
+  if (onlySure) return '';
   const near = within(a.about, b.about) || within(b.about, a.about), differ = [...a.about, ...b.about].some((w) => /^\d|^(?:x{0,2}[sl]|m)$/.test(w) && a.about.has(w) !== b.about.has(w));
   if (near && !differ && other.length === 1 && other[0] !== 'd' && other.some((k) => apart(a.said[k], b.said[k]))) return 'maybe';
   const day = [...f.dayNames].some((d) => g.dayNames.has(d)), opens = (x) => OPEN.test(x.body) && !SHUT.test(x.body), shuts = (x) => SHUT.test(x.body) && !OPEN.test(x.body);
@@ -75,11 +76,11 @@ const NOW_ONLY = [[/\b(?:today|tonight|tomorrow)\b|ዛሬ|ነገ |har'a|harʼa|\
 // Reading a fact takes a moment, and this is asked before every answer. So each fact is read once, until it changes.
 const seenFacts = new WeakMap();
 function readOnce(f, c) {
-  if (!seenFacts.has(c)) seenFacts.set(c, { parts: parts(f, c, amounts(c.body)), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) });
+  if (!seenFacts.has(c)) { const p = parts(f, c, amounts(c.body)); seenFacts.set(c, { parts: p, key: [...p.about].sort().join(' '), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) }); }
   return seenFacts.get(c);
 }
 // Everything the owner should look at. `today` is a day on the shop's own clock.
-export function lookAt(db, shop, now, { codeOnly = false } = {}) {
+export function lookAt(db, shop, now) {
   const rows = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), out = { unclear: [], pairs: [], old: [] };
   if (!rows.length) return { ...out, n: 0 };
   const today = dayNumber(readDate(localParts(now, shop.timezone).date)), fresh = Math.max(...rows.map((f) => f.updated_at));
@@ -94,20 +95,26 @@ export function lookAt(db, shop, now, { codeOnly = false } = {}) {
   const said = new Map(db.all('SELECT p.* FROM pairs p JOIN facts f ON f.id=p.a WHERE f.shop_id=?', shop.id).map((p) => [`${p.a} ${p.b}`, p])), byId = new Map(all.map((f) => [f.id, f]));
   const done = new Set(), add = (a, b, how) => { const [x, y] = a.id < b.id ? [a, b] : [b, a], k = `${x.id} ${y.id}`; if (done.has(k)) return; done.add(k); const p = said.get(k); if (p?.ok_at && p.ok_at >= Math.max(x.updated_at, y.updated_at)) return; out.pairs.push(Object.assign([x, y], { how })); };
   const same = new Map(), index = new Map(), put = (map, k, f) => (map.has(k) ? map.get(k).push(f) : map.set(k, [f]));
-  for (const f of all) put(same, [...f.parts.about].sort().join(' '), f);
-  for (const list of same.values()) for (let i = 0; i < Math.min(list.length, 100); i++) for (let j = i + 1; j < Math.min(list.length, 100); j++) if (disagree(list[i], list[j]) === 'sure') add(list[i], list[j], 'sure');
-  if (!codeOnly) {
-    // Only facts that share a word of their subject are held against each other, so many facts take no long time.
-    for (const f of all) for (const w of new Set(norm(f.topic).split(' ').filter((x) => x.length > 1))) put(index, w, f);
-    for (const list of index.values()) if (list.length > 1 && list.length <= 60) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (disagree(list[i], list[j])) add(list[i], list[j], 'maybe');
-    for (const p of said.values()) if (p.by_ai && p.at >= Math.max(byId.get(p.a)?.updated_at ?? Infinity, byId.get(p.b)?.updated_at ?? Infinity) - 1 && byId.has(p.b)) add(byId.get(p.a), byId.get(p.b), 'ai');
-    out.pairs = out.pairs.slice(0, 20);
-  }
+  for (const f of all) put(same, f.key, f);
+  for (const list of same.values()) for (let i = 0; i < Math.min(list.length, 100); i++) for (let j = i + 1; j < Math.min(list.length, 100); j++) if (disagree(list[i], list[j], true) === 'sure') add(list[i], list[j], 'sure');
+  // Only facts that share a word of their subject are held against each other, so many facts take no long time.
+  for (const f of all) for (const w of new Set(norm(f.topic).split(' ').filter((x) => x.length > 1))) put(index, w, f);
+  for (const list of index.values()) if (list.length > 1 && list.length <= 60) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (disagree(list[i], list[j])) add(list[i], list[j], 'maybe');
+  for (const p of said.values()) if (p.by_ai && p.at >= Math.max(byId.get(p.a)?.updated_at ?? Infinity, byId.get(p.b)?.updated_at ?? Infinity) - 1 && byId.has(p.b)) add(byId.get(p.a), byId.get(p.b), 'ai');
+  out.pairs = out.pairs.slice(0, 20);
   return { ...out, fresh, n: out.unclear.length + out.pairs.length + out.old.length };
 }
 // The two facts that stand against each other behind an answer, until the owner has said which one is right. Only what plain code
 // finds counts here: if the AI's own word counted, a visitor could talk it into silencing a shop.
-export const clash = (db, shop, now, ids) => lookAt(db, shop, now, { codeOnly: true }).pairs.find((p) => p.some((f) => ids.includes(f.id)));
+export function clash(db, shop, rows, ids) {
+  const all = rows.map((f) => ({ f, read: readOnce(f, clearFact(f, shop)) }));
+  for (const a of all.filter((x) => ids.includes(x.f.id))) for (const b of all) {
+    if (a === b || a.read.key !== b.read.key || disagree({ ...a.f, ...a.read }, { ...b.f, ...b.read }, true) !== 'sure') continue;
+    const [x, y] = a.f.id < b.f.id ? [a.f, b.f] : [b.f, a.f], p = db.get('SELECT ok_at FROM pairs WHERE a=? AND b=?', x.id, y.id);
+    if (!(p?.ok_at >= Math.max(x.updated_at, y.updated_at))) return [x, y];
+  }
+  return null;
+}
 // The AI saw while answering that these facts say different things.
 export function notePair(db, ids, now) {
   const [a, b] = [...new Set(ids)].sort((x, y) => x - y);
