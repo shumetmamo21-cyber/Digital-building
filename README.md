@@ -45,12 +45,16 @@ This makes wrong answers rare, not impossible.
 | `src/webpage.js` | Reads a page of a shop's website, to find facts in it |
 | `src/setup.js`, `src/restore.js` | The Setup page, backup and restore |
 | `src/billing.js`, `src/plans.js`, `src/usage.js` | Plans, Polar, and the fair daily AI limit |
+| `src/sale.js`, `src/ai/price.js` | Which plans are for sale, and what each costs in AI |
+| `src/testers.js` | Private sign-up links |
 | `src/alerts.js`, `src/letters.js` | Alerts to the app's owner, and news to all account holders |
 | `src/totp.js` | Two-step sign-in |
 | `src/outside.js` | The daily copy in outside storage, and bringing it back |
 | `src/pages/` | All pages, guides, terms and privacy |
 | `public/widget.js` | The chat box |
 | `eval/` | The accuracy questions |
+| `scripts/load.js` | Many people asking at the same time, on a throwaway copy |
+| `scripts/texts.js` | The table of Amharic and Afaan Oromo texts for a native speaker |
 | `test/`, `test-browser/` | Tests |
 
 All data is in one SQLite file in `DATA_DIR`. Settings are listed in `.env.example`. It runs on two packages: Anthropic's, and one that draws codes to scan.

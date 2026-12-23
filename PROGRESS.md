@@ -26,12 +26,41 @@ Last updated: 23 December 2026
 - **Two-step sign-in** for admins, with recovery codes and a last way back through the server's settings.
 - **Outside copies:** a locked daily copy to S3 storage, photos included. A new server can take everything back from it.
 
+## New in Phase 2, Part A
+
+- **The same facts are paid for once.** The answer and its check now share one shape, so the check reads the facts from the AI's memory. How much this saves shows once the real AI is connected.
+- **Plans for sale:** each plan has its own switch on Admin. Growth and Pro start off. A plan can only go on sale after a cost test, and only when its AI costs at most 40% of its price.
+- **A cost alert** when a customer's AI passes 40% of what they pay, once a month for each. The shop goes on.
+- **Private links for testers,** five at most. They buy with practice payments only, and those never count as real.
+- **More visitors at the same time.** See below.
+- **Terms, privacy and price page:** the limit for one day, and the outside storage company when it is used. This is a draft until you approve it on the Setup page.
+- **44 new accuracy questions,** so 99 in all.
+- **A table of all Amharic and Afaan Oromo texts** for a native speaker. `node scripts/texts.js some-folder` makes it again.
+
+## Many people at the same time
+
+`node scripts/load.js` starts a separate copy of the app with made-up shops, and a stand-in AI that takes about 4 seconds for an answer and 3 for its check. It ran on 23 December 2026 on a computer with 4 cores, not on Railway.
+
+| | Before (24 at once) | Now |
+|---|---|---|
+| 50 people, 3 questions each | 72 of 150 answered, 78 passed to the shop | 150 of 150 answered |
+| Half waited at most | 7.4 seconds | 7.1 seconds |
+| 95% waited at most | 9.7 seconds | 9.8 seconds |
+| The longest wait | 9.9 seconds | 10.5 seconds |
+| Errors | 0 | 0 |
+| Memory at most | 147 MB | 159 MB |
+
+- **What the visitors beyond 24 saw before:** "I don't know that one, so I've passed your question to the shop", although the answer was there. So 24 was too low.
+- **Now:** 100 questions run at once, 60 for one shop. The next ones wait in a line for up to 15 seconds. Only after that does a question go to the shop.
+- **150 people at once,** 2 questions each: all 300 answered, 95% within 14.3 seconds, 222 MB. This ran before the last fixes to the line.
+- The real AI may be slower or quicker, and a new AI account may allow fewer requests in a minute. That is looked at in Part B.
+
 ## Test results
 
-- Automatic tests: 183 of 183 pass.
-- Browser checks: 30 of 30 pass on GitHub: ten journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
+- Automatic tests: 211 of 211 pass.
+- Browser checks: 33 of 33 pass on GitHub: eleven journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
 - The container builds, starts, is set up and restarts on GitHub.
-- Four strict reviews since the first version found 23, then 28, then 10, then 20 problems. All are fixed except one, which stands under "Later" in PLAN.md.
+- Five strict reviews since the first version found 23, then 28, then 10, then 20, then 11 problems. All are fixed except one, which stands under "Later" in PLAN.md.
 - The data of the older version was opened with this one, and nothing was lost. The older version was also started once by hand on the newer data, and it ran.
 - A restore from an outside copy brought back every account, shop, fact, post and photo on an empty server. The storage was a stand-in that checks each signature.
 - The pictures of each screen were looked through. The newest ones are on the `pictures` branch.
@@ -40,12 +69,12 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Not tested yet
 
-- **Real AI answers.** There was no AI key, so a simple stand-in took its place. The accuracy test has 55 questions, and 19 of them must be passed on instead of answered. It is one press on the Setup page.
+- **Real AI answers.** There was no AI key, so a simple stand-in took its place. The accuracy test has 99 questions, and it has to be right three times. It is one press on the Setup page.
 - **How many tokens Amharic really takes.** There is no way to count them without an AI key. The app measures it by itself when you connect the AI, and shows it on Admin.
 - **A real outside storage and a real authenticator app.** The codes match the official test numbers.
 - **Real Telegram, Polar, Resend and Railway accounts.** Copies of these services were used, built from their own documents.
 - **Amharic and Afaan Oromo wording.** A native speaker has to read it.
-- **Many customers at once.** No load test on a real server was done.
+- **Many customers at once on a real server.** The test above ran with a stand-in AI, on another computer than yours.
 - **The name.** No trademark check was done.
 
 ## Not in this version
@@ -57,4 +86,4 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Next
 
-See the checklist in [PLAN.md](PLAN.md). Phase 2 starts when the owner has brought the planner's answer.
+See the checklist in [PLAN.md](PLAN.md). Part B of Phase 2 is next, with the owner's own accounts.

@@ -34,10 +34,11 @@ Your new app opens on its own setup page. Type your code, your email and a passw
 |---|---|
 | **Your name and details** | The app's name, your name or company, country, and an email address for customers |
 | **AI** | A key from platform.claude.com, with a little credit on the account. Set a monthly limit there too. |
-| **Accuracy test** | One press. It asks 55 questions and costs a few cents. **Don't open if any answer told the visitor something wrong.** Tell me what it shows, and I can fix it. |
+| **Plans for sale** | Press **Run the cost test**. It costs about 10 cents, and shows what each plan costs you in AI. Growth and Pro start switched off. A plan can only be sold when its AI costs at most 40% of its price. |
+| **Accuracy test** | Press **Run it three times**. It asks 99 questions each time, and costs a few cents. **Don't open if any answer told the visitor something wrong.** Tell me what it shows, and I can fix it. |
 | **Email** | A free account at resend.com. It gives you a few records to add where you bought your web address. |
 | **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. |
-| **Payments** | An account at polar.sh. Paste one token, and your three plans are made for you. |
+| **Payments** | An account at polar.sh. Paste one token, and the plans you have on sale are made for you. For practice, use a token from sandbox.polar.sh and tick the box for practice. |
 | **Terms and privacy** | Read both pages, write your refund rule, then approve them. A lawyer's look is wise, because you sell worldwide. |
 | **Open to customers** | One press. It stays closed until all steps above are done, and says what is missing. The accuracy test must show 0 wrong answers, and every question must have got a reply. |
 
@@ -56,11 +57,13 @@ Two things to check first:
 
 ## 4. Try it yourself before you open
 
+While the app is closed, open **Testers** on Admin to make a private sign-up link. It works once, for one person, and ends after 7 days. Testers can buy a plan only while practice payments are connected. Before you open, the app asks you to delete or keep each test account.
+
 1. Make a test shop, answer the quick questions, and ask it things from your phone.
 2. Make a Telegram bot, connect it, and write to it as a customer would.
 3. Connect a private test channel, and post something.
 4. Read the Amharic and Afaan Oromo lines in the chat. No native speaker has checked them. Tell me what to change.
-5. Buy a plan once yourself, check that it turns on, then cancel it.
+5. With practice payments connected, buy a plan as a tester, check that it turns on, then cancel it. No real money moves.
 
 ## 5. Open
 

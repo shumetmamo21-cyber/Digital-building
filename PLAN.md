@@ -2,7 +2,7 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** Phase 2, Part A, on the branch `phase-2`. Phase 1 was accepted by the planner on 23 December 2026, at commit 15a8143. **Exact next step:** the first open task of Phase 2.
+**Now:** Phase 2. Part A is built, tested and checked. **Exact next step:** Part B, B1: the owner opens Railway. It costs $5 a month, so ask first. One small step at a time.
 
 ## Phase 1: safe to open
 
@@ -24,13 +24,13 @@ The planner split it in two parts. Their full answer is at the end of this file,
 
 Part A, without the owner's accounts:
 
-- [ ] A1. Both AI calls share one shape, so the second reads the facts from the cache. One-hour cache only when it is cheaper. Each kind of cache counted at its own price
-- [ ] A2. Each plan on or off for sale, Growth and Pro start off, the gate needs one plan on sale, one alert a month for an account that costs over 40% of what it pays
-- [ ] A3. Private sign-up links for testers, and practice payments that never count as real
-- [ ] A4. Terms, privacy and price page
-- [ ] A5. 30 or more new accuracy questions, with a mark for a native speaker
-- [ ] A6. 50 chats at the same time: wait times, errors, memory, and whether 24 at once is right
-- [ ] A7. One table of all Amharic and Afaan Oromo texts, as a file to fill in
+- [x] A1. Both AI calls share one shape, so the second reads the facts from the cache. One-hour cache only when it is cheaper. Each kind of cache counted at its own price
+- [x] A2. Each plan on or off for sale, Growth and Pro start off, the gate needs one plan on sale, one alert a month for an account that costs over 40% of what it pays
+- [x] A3. Private sign-up links for testers, and practice payments that never count as real
+- [x] A4. Terms, privacy and price page
+- [x] A5. 30 or more new accuracy questions, with a mark for a native speaker
+- [x] A6. 50 chats at the same time: wait times, errors, memory, and whether 24 at once is right. It was not: 100 at once now, 60 for one shop, and the others wait up to 15 seconds for their turn
+- [x] A7. One table of all Amharic and Afaan Oromo texts, as a file to fill in
 - [ ] Part A reviewed, green on GitHub and on main, and told to the owner
 
 Part B, with the owner, one small step at a time. Ask before each step that costs money:
@@ -65,6 +65,13 @@ Ideas that are not in the plan. Nothing here is built until the owner says yes.
 - The prices stay. No plan goes on sale until its AI cost, at full use with the largest facts allowed, is at most 40% of its price. If a plan is still too expensive after A1 and B2, tell the owner the numbers and suggest a smaller limit on facts. Never change limits or prices without them.
 - The new text in the terms and the privacy page is a draft until the owner approves it on the Setup page.
 - News emails: never twice, as built.
+
+## Decisions made in Phase 2, Part A
+
+- "At full use" means every answer of the month, spread evenly over 12 hours a day and over all shops of the plan, each with the most facts allowed. The page also shows the very worst case. The 40% rule looks at full use.
+- When a question makes the AI refuse, or reply in the wrong shape, it counts as an answer that was used. Otherwise one person could spend the shared AI money without end.
+- What runs right now counts for the day's AI limit before its real cost is known, a little high. So near the limit the app stops slightly early.
+- An AI service that does not say how much it used is counted high, never as free.
 
 ## Decisions made in Phase 1
 
