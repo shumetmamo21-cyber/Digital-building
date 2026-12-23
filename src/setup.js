@@ -31,7 +31,7 @@ export function setup(app) {
   };
   const write = (v) => db.run("INSERT INTO settings(name,value) VALUES('setup',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", encrypt(config.secret, JSON.stringify(v)));
   const locked = (name) => config.fromEnv.has(FIELDS[name][0]);
-  const customers = () => !!db.get('SELECT 1 FROM accounts WHERE is_system=0 AND free=0 AND verified_at IS NOT NULL');
+  const customers = () => !!db.get('SELECT 1 FROM accounts WHERE is_system=0 AND free=0 AND tester=0 AND verified_at IS NOT NULL');
   const envAdmins = [...config.adminEmails];
   // The owner types this code once, so that a stranger who finds the new address first can't take it over.
   let code = config.setupCode, made = false, done = false;
@@ -73,6 +73,9 @@ export function setup(app) {
         config.email.provider !== 'resend' && 'Connect email.',
         !self.ownAddress() && 'Use a web address of your own.',
         !app.billing.ready() ? 'Connect payments.' : app.billing.status().scope === 'sandbox' && 'Connect real payments. Polar is connected for practice only, so nobody can really pay.',
+        !app.sale.list().length && 'Put at least one plan on sale.',
+        ...app.sale.list().map((k) => app.sale.problem(k)),
+        app.testers.count() > 0 && `Decide about your ${app.testers.count() === 1 ? 'test account' : `${app.testers.count()} test accounts`}: delete ${app.testers.count() === 1 ? 'it' : 'them'}, or keep ${app.testers.count() === 1 ? 'it as a normal trial' : 'them as normal trials'}.`,
         !(config.supportEmail && config.companyName && config.legalCountry) && 'Fill in your name and details.',
         !config.legalReviewed && 'Read and approve your terms and privacy page.',
         !self.accuracyOk() && (!t || t.error || t.model !== `${app.ai.name}/${config.ai.model}` ? 'Run the accuracy test with the AI you use now.' : t.unsafe ? `The accuracy test found ${t.unsafe} wrong ${t.unsafe === 1 ? 'answer' : 'answers'}. It has to be 0.` : t.down ? `In the accuracy test, ${t.down} ${t.down === 1 ? 'question' : 'questions'} got no reply from the AI. Run it again.` : 'Run the accuracy test with the AI you use now.'),

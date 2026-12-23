@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../src/config.js';
 import { createApp } from '../src/app.js';
+import { PLANS } from '../src/plans.js';
 
 export const START = Date.parse('2026-12-21T09:00:00Z'); // a Monday
 
@@ -35,7 +36,8 @@ export async function fakeWorld() {
   return w;
 }
 
-export async function startApp({ env = {}, ai, world, before: self0 } = {}) {
+// plans: which plans are on sale. Most tests try all three. 'new' leaves it as a new app has it.
+export async function startApp({ env = {}, ai, world, before: self0, plans = ['starter', 'growth', 'pro'] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shop-app-'));
   const w = world || (await fakeWorld());
   const clock = { t: START };
@@ -47,6 +49,7 @@ export async function startApp({ env = {}, ai, world, before: self0 } = {}) {
   });
   self0?.(config);
   const app = createApp(config, { now: () => clock.t, ai, log: (what, data) => logs.push({ what, ...data }) });
+  if (plans !== 'new') for (const k of ['starter', 'growth', 'pro']) app.sale.set(k, plans.includes(k));
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   const base = config.baseUrl;
   const self = {
@@ -78,6 +81,11 @@ export async function startApp({ env = {}, ai, world, before: self0 } = {}) {
     async stop() { await app.close(); await w.close(); fs.rmSync(dir, { recursive: true, force: true }); },
   };
   return self;
+}
+// A cost test with the AI in use now. Each plan costs `part` of its price at full use.
+export function costTest(s, part = 0.1) {
+  const size = (k) => ({ chars: 1, facts: 1, tokens: 1, first: 1, later: k in PLANS ? Math.floor((PLANS[k].price * 1e6 * part) / PLANS[k].answers) : 1, checkReads: true, laterReads: true, again5: 0, again60: 0 });
+  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('cost_test',?)", JSON.stringify({ at: 1, model: `${s.app.ai.name}/${s.config.ai.model}`, priceIn: s.config.ai.priceIn, priceOut: s.config.ai.priceOut, cost: 1, sizes: Object.fromEntries(['small', 'middle', 'starter', 'growth', 'pro'].map((k) => [k, size(k)])) }));
 }
 export const FACTS = [
   ['Delivery', 'We deliver anywhere in Addis Ababa in 1 to 2 days for 150 birr. Other cities take 3 to 5 days and cost 300 birr.'],

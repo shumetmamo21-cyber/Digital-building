@@ -1,0 +1,75 @@
+// Two pages for the app's owner: what each plan costs in AI and which are for sale, and private links for testers.
+import { html } from '../html.js';
+import { HttpError, page, redirect } from '../http.js';
+import { MOST, percent } from '../sale.js';
+import { SIZES } from '../ai/price.js';
+import { PAID, PLANS, entitlement } from '../plans.js';
+import { removeAccount } from '../remove.js';
+import { LINK_DAYS, MOST_TESTERS } from '../testers.js';
+import { showTime } from '../time.js';
+import { addCost } from '../usage.js';
+import { csrf, note, ownerPage } from './layout.js';
+
+const n = (x) => Number(x || 0).toLocaleString('en-US');
+const usd = (micro, digits = 2) => `$${(micro / 1e6).toFixed(digits)}`;
+const day = (ms) => showTime(ms, 'UTC').replace(/, \d\d:\d\d$/, '');
+
+export function adminPlans(app, router, { admin }) {
+  const { db, config, sale, testers, billing } = app;
+  const show = (ctx, title, body, status) => page(ownerPage(app, ctx, { title, body: html`<p><a href="/admin">Back to Admin</a></p><h1>${title}</h1>${body}` }), status);
+
+  // ---- Plans for sale
+  const NAMES = { small: 'Few facts', middle: 'Some facts', ...Object.fromEntries(PAID.map((k) => [k, `The most on ${PLANS[k].name}`])) };
+  const plansPage = (ctx, error = '', status) => {
+    admin(ctx);
+    const t = sale.test(), old = !t && sale.lastTest(), real = !['standin', 'none'].includes(app.ai.name);
+    return show(ctx, 'Plans for sale', html`${note('bad', error)}<p>A plan can go on sale when its AI costs you at most ${percent(MOST)} of its price, also for a shop that uses everything. A plan that is off is not shown to new customers. People who already have it keep it.</p>
+<ul class="lines">${PAID.map((k) => { const on = sale.on(k), m = sale.month(k), bad = sale.problem(k); return html`<li><b>${PLANS[k].name}, $${PLANS[k].price} a month</b><p><span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${m && html` At full use, its AI costs about ${usd(m.full)} a month. That is <b>${percent(m.full / 1e6 / PLANS[k].price)}</b> of its price.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${on || !bad ? html`<form method="post" action="/admin/plans/${k}">${csrf(ctx)}<button class="${on ? '' : 'go'}" name="on" value="${on ? 'no' : 'yes'}">${on ? 'Take it off sale' : 'Put it on sale'}</button></form>` : ''}</li>`; })}</ul>
+<h2 class="after">Cost test</h2><p>This asks the real AI ${Object.keys(SIZES).length * 3} questions about made-up shops, from few facts to the most each plan allows, all in Amharic. It costs you about 10 cents.</p>
+${sale.running ? note('warn', 'The test is running. Refresh this page in a minute or two.') : real ? html`<form method="post" action="/admin/plans/test">${csrf(ctx)}<button class="${t && !t.error ? '' : 'go'}">Run the cost test</button></form>` : html`<p class="soft">Connect the AI first.</p>`}
+${old?.at && note('warn', 'The last test was made with another AI or other prices. Please run it again.')}${t?.error && note('bad', `The test stopped: ${t.error}`)}
+${t?.sizes && html`<p>Run on ${showTime(t.at, 'UTC')} UTC. The test cost ${usd(t.cost, 3)}.</p>${PAID.concat('small', 'middle').some((k) => !t.sizes[k].checkReads) && note('warn', 'The second check did not always reuse the facts of the first one, so answers cost more than they should. Please tell the person who builds your app.')}
+<div class="scroll" role="region" aria-label="Cost of one answer" tabindex="0"><table><thead><tr><th>One answer</th><th>Letters</th><th>Tokens</th><th>Quiet shop</th><th>Busy shop</th></tr></thead><tbody>${Object.keys(NAMES).map((k) => { const s = t.sizes[k]; return html`<tr><td>${NAMES[k]}</td><td>${n(s.chars)}</td><td>${n(s.tokens)}</td><td>${usd(s.first, 4)}</td><td>${usd(s.later, 4)}</td></tr>`; })}</tbody></table></div>
+<p class="soft small">Quiet: nobody asked in the last minutes, so the AI reads all facts again. Busy: it still has them ready.</p>
+<div class="scroll" role="region" aria-label="Cost of a plan in one month" tabindex="0"><table><thead><tr><th>Plan at full use</th><th>AI cost</th><th>Part of the price</th><th>At the very worst</th></tr></thead><tbody>${PAID.map((k) => { const m = sale.month(k); return html`<tr><td>${PLANS[k].name}: ${n(PLANS[k].answers)} answers</td><td>${usd(m.full)}</td><td>${percent(m.full / 1e6 / PLANS[k].price)}</td><td>${usd(m.worst)}, ${percent(m.worst / 1e6 / PLANS[k].price)}</td></tr>`; })}</tbody></table></div>
+<p class="soft small">Full use: every answer of the month, spread over 12 hours a day, and every shop of the plan has the most facts allowed. The very worst: the questions come so that the AI has to read all facts again as often as possible, day and night.</p>`}`, status);
+  };
+  router.get('/admin/plans', (ctx) => plansPage(ctx));
+  router.post('/admin/plans/test', async (ctx) => {
+    const a = admin(ctx); await ctx.form();
+    if (['standin', 'none'].includes(app.ai.name)) return plansPage(ctx, 'Connect the AI first.', 422);
+    if (!sale.running) app.costTest = sale.run().then((cost) => { if (cost && !app.closed) addCost(db, a.id, cost, app.now()); });
+    return redirect('/admin/plans');
+  });
+  router.post('/admin/plans/:plan', async (ctx) => {
+    admin(ctx);
+    const k = ctx.params.plan, on = (await ctx.form()).get('on') === 'yes';
+    if (!PAID.includes(k)) throw new HttpError(404, 'There is no such plan.');
+    const bad = on && sale.problem(k);
+    if (bad) return plansPage(ctx, bad, 422);
+    sale.set(k, on);
+    // In Polar the plan is made, brought back or put away. If that fails, nothing is sold that shouldn't be: this app asks Polar for each sale.
+    if (config.polar.token) try { if (on && !billing.ready()) await billing.setUp(); else await billing.shelve(); } catch (e) {
+      app.log('polar_failed', { error: e.message });
+      if (on) sale.set(k, false);
+      return plansPage(ctx, on ? 'Polar did not answer as expected, so the plan is still off. Please try again in a few minutes.' : 'The plan is off here. Polar did not answer, so the app tries again there tomorrow.', 502);
+    }
+    return redirect('/admin/plans?ok=saved');
+  });
+
+  // ---- Private links for testers
+  const testersPage = (ctx, error = '', link = '', status) => {
+    admin(ctx);
+    const all = testers.all(), links = testers.links(), open = app.setup.canSignUp(), full = all.length + links.length >= MOST_TESTERS;
+    return show(ctx, 'Testers', html`${note('bad', error)}${link && html`<div class="note good"><p><b>Send this link to one person.</b> It works once, and ends after ${LINK_DAYS} days. It is shown only now.</p></div><pre id="link">${link}</pre><div class="row"><button type="button" class="go" data-copy="#link">Copy the link</button></div>`}
+${open ? html`<p>Your app is open, so people sign up by themselves. Nobody needs a private link.</p>` : html`<p>While your app is closed, a private link lets one person make an account and try it. There can be ${MOST_TESTERS} test accounts at most. Testers can buy a plan only while Polar is connected for practice.</p>${full ? html`<p class="soft">You have ${MOST_TESTERS}, counting links that wait. Delete one, or cancel a link, to make room.</p>` : html`<form method="post" action="/admin/testers">${csrf(ctx)}<button class="${link ? '' : 'go'}">Make a private link</button></form>`}`}
+${links.length > 0 && html`<h2 class="after">Links that wait</h2><ul class="items">${links.map((l) => html`<li><p>Made on ${day(l.created_at)}, ends on ${day(l.expires_at)}.</p><form method="post" action="/admin/testers/cancel">${csrf(ctx)}<button name="id" value="${l.id}">Cancel this link</button></form></li>`)}</ul>`}
+${all.length > 0 && html`<h2 class="after">Test accounts</h2><p>Before you open your app, decide about each one.</p><ul class="items">${all.map((a) => html`<li><p><a href="/admin/account/${a.id}"><b>${a.email}</b></a><br>${a.verified_at ? entitlement(a, app.now()).name : 'Email not confirmed yet'}</p><div class="row"><form method="post" action="/admin/testers/keep">${csrf(ctx)}<button name="id" value="${a.id}">Keep as a normal trial</button></form><form method="post" action="/admin/testers/delete" data-confirm="Delete ${a.email} and everything in it for good?">${csrf(ctx)}<button class="danger" name="id" value="${a.id}">Delete</button></form></div></li>`)}</ul>`}`, status);
+  };
+  const id = async (ctx) => { admin(ctx); const v = (await ctx.form()).get('id'); return /^\d{1,15}$/.test(v || '') ? Number(v) : 0; };
+  router.get('/admin/testers', (ctx) => testersPage(ctx));
+  router.post('/admin/testers', async (ctx) => { admin(ctx); await ctx.form(); try { return testersPage(ctx, '', testers.create()); } catch (e) { if (e instanceof HttpError) return testersPage(ctx, e.message, '', e.status); throw e; } });
+  router.post('/admin/testers/cancel', async (ctx) => { testers.cancel(await id(ctx)); return redirect('/admin/testers?ok=saved'); });
+  router.post('/admin/testers/keep', async (ctx) => { testers.keep(await id(ctx)); return redirect('/admin/testers?ok=saved'); });
+  router.post('/admin/testers/delete', async (ctx) => { const a = db.get('SELECT * FROM accounts WHERE id=? AND tester=1', await id(ctx)); if (a) await removeAccount(app, a); return redirect('/admin/testers?ok=deleted'); });
+}

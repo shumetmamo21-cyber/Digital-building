@@ -1,6 +1,6 @@
 import { html, raw } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
-import { PAID, PLANS, TRIAL_DAYS } from '../plans.js';
+import { PLANS, TRIAL_DAYS } from '../plans.js';
 import { note, sitePage, soloPage } from './layout.js';
 import { passwordProblem, validEmail } from '../auth.js';
 import { GUIDES } from './guides.js';
@@ -10,11 +10,11 @@ const n = (x) => x.toLocaleString('en-US');
 // The demo shop's shelf, drawn for this app.
 const SHELF = raw(`<svg viewBox="0 0 400 128" aria-hidden="true"><rect y="92" width="400" height="36" fill="#d98a00"/><rect y="92" width="400" height="5" fill="#ffd061"/><ellipse cx="96" cy="94" rx="46" ry="5" fill="#a96700"/><path d="M84 18h22l-3 24c24 8 34 22 34 32 0 12-14 19-42 19S53 86 53 74c0-10 10-24 34-32z" fill="#3a2320"/><path d="M106 18l-3 24c24 8 34 22 34 32 0 12-14 19-42 19 22-6 26-34 6-49l-4-26z" fill="#22120f"/><path d="M80 14h30v7H80z" fill="#5a3932"/><path d="M57 60C36 52 32 40 26 34l9-3c6 9 14 14 30 17z" fill="#3a2320"/><path d="M106 28c30-4 42 18 28 38" fill="none" stroke="#3a2320" stroke-width="7"/><path d="M168 70h34l-5 22h-24zM212 70h34l-5 22h-24z" fill="#fff"/><path d="M170 77h30l-1 5h-28z" fill="#e6261f"/><path d="M214 77h30l-1 5h-28z" fill="#0a5cff"/><ellipse cx="322" cy="94" rx="40" ry="5" fill="#a96700"/><path d="M280 58h84l-24 17 12 18h-60l12-18z" fill="#c23b22"/><path d="M296 65h52M309 75h26M301 85h42" stroke="#ffd061" stroke-width="3" stroke-dasharray="7 5"/><path d="M272 58c24-6 40-22 46-44h8c6 22 22 38 46 44z" fill="#f4e2b8"/><path d="M291 49h62M307 35h30" stroke="#0a5cff" stroke-width="4" stroke-dasharray="9 6"/><path d="M317 8h10v7h-10z" fill="#c23b22"/></svg>`);
 
-const planCards = (button) => html`<div class="plans">${PAID.map((k) => {
+const planCards = (which, button) => (!which.length ? html`<p>No plan can be bought right now. Please come back soon.</p>` : html`<div class="plans">${which.map((k) => {
   const p = PLANS[k];
   return html`<section class="plan"><h3>${p.name}</h3><p class="price">$${p.price} <small>a month</small></p><ul>
 <li>${n(p.answers)} AI answers a month</li><li>${p.shops === 1 ? '1 shop, with' : `${p.shops} shops, each with`} a website chat and a Telegram bot</li><li>Up to ${n(p.facts)} facts for each shop</li><li>${n(p.posts)} posts a month</li><li>${p.channels} post channels for each shop</li>${p.hideBadge && html`<li>Hide our name in the chat box</li>`}</ul>${button(k)}</section>`;
-})}</div>`;
+})}</div>`);
 export { planCards };
 
 export function siteRoutes(app, router) {
@@ -37,14 +37,14 @@ export function siteRoutes(app, router) {
 <ul class="lines"><li><b>What it doesn't know comes to you</b>You get the question in your own Telegram.</li><li><b>Answer with a reply</b>The customer gets your words, and one press saves them as a fact.</li></ul></div></section>
 <section class="band"><div class="wrap split"><div><h2>Turn a common question into a post</h2><p>See what customers ask about most, make a post from the answer, and plan it for the right time.</p></div>
 <ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, let the AI write from a few words, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div></section>
-<section class="band"><div class="wrap"><h2>Prices</h2><p>Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(() => html`<a class="btn go" href="/signup">Start free</a>`)}</div></section>
+<section class="band"><div class="wrap"><h2>Prices</h2><p>Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn go" href="/signup">Start free</a>`)}</div></section>
 <script src="/widget.js" data-shop="${app.demoKey}" data-inline="demo-chat" async></script>`,
   }));
 
   router.get('/pricing', (ctx) => send(ctx, {
-    title: 'Prices', description: 'Plans from $19 a month, with a free trial.',
-    body: html`<div class="wrap band"><h1>Prices</h1><p>Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p>${planCards(() => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? 'See my plan' : 'Start free'}</a>`)}
-<div class="split"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, one shop can use up to a fifth of its month in one day, or ${PLANS.trial.day} answers during the trial.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
+    title: 'Prices', description: `Plans from $${Math.min(...(app.sale.list().length ? app.sale.list() : ['starter']).map((k) => PLANS[k].price))} a month, with a free trial.`,
+    body: html`<div class="wrap band"><h1>Prices</h1><p>Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? 'See my plan' : 'Start free'}</a>`)}
+<div class="split"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, there is also a limit for one day: a fifth of the month's answers, or ${PLANS.trial.day} answers during the trial. It is for your whole account, also when you have several shops.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
   }));
 
   router.get('/guides', (ctx) => send(ctx, { title: 'Guides', body: html`<div class="wrap prose"><h1>Guides</h1><ul class="lines">${Object.entries(GUIDES).map(([k, g]) => html`<li><b><a href="/guides/${k}">${g.title}</a></b>${g.about}</li>`)}</ul></div>` }));
@@ -69,19 +69,19 @@ export function siteRoutes(app, router) {
   const slow = (ctx, what, max, ms = HOUR, extra = '') => { if (!limiter.ok(`${what}:${ctx.ip}:${extra}`, max, ms)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.'); };
   const emailOf = (f) => String(f.get('email') || '').trim().toLowerCase();
 
-  const signupForm = (ctx, { email = '', error = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() ? html`${note('bad', error)}<form method="post" action="/signup"><div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"></div>
+  const signupForm = (ctx, { email = '', error = '', invite = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"></div>
 <div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div>
 <label class="check"><input type="checkbox" name="agree" value="yes" required><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
-<button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>New accounts are not open right now. Please come back soon.</p>`), status);
-  router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : signupForm(ctx)));
+<button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? 'This private link was already used, or it has ended. Ask for a new one.' : 'New accounts are not open right now. Please come back soon.'}</p>`), status);
+  router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100) })));
   router.post('/signup', async (ctx) => {
-    if (!app.setup.canSignUp()) throw new HttpError(403, 'New accounts are not open right now.');
     slow(ctx, 'signup', 10);
-    const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '';
+    const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '', token = String(f.get('invite') || '').slice(0, 100), open = app.setup.canSignUp(), invite = open ? null : app.testers.find(token);
+    if (!open && !invite) throw new HttpError(403, token ? 'This private link was already used, or it has ended. Ask for a new one.' : 'New accounts are not open right now.');
     const error = !validEmail(email) ? 'Please check the email address.' : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? 'Please tick the box to agree to the terms.' : '');
-    if (error) return signupForm(ctx, { email, error }, 422);
+    if (error) return signupForm(ctx, { email, error, invite: open ? '' : token }, 422);
     slow(ctx, 'signup-to', 4, HOUR, email);
-    await auth.signUp(email, password);
+    await auth.signUp(email, password, invite);
     return send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup">Try again</a> and check the address.</p>`));
   });
 

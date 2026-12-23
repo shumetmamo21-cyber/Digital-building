@@ -26,6 +26,8 @@ import { afterRestore, forgetKey } from './restore.js';
 import { bots } from './bot.js';
 import { alerts } from './alerts.js';
 import { rhythm } from './ai/cache.js';
+import { sale } from './sale.js';
+import { testers } from './testers.js';
 import { letters } from './letters.js';
 import { twoStep } from './totp.js';
 import { outside } from './outside.js';
@@ -48,6 +50,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.mailer = mailer(app);
   app.mail = (m) => app.mailer.queue(m);
   app.auth = auth(app);
+  app.sale = sale(app);
+  app.testers = testers(app);
   app.telegram = telegram(app);
   app.posts = planner(app);
   app.billing = billing(app);

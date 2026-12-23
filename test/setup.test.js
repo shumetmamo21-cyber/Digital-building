@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { startApp } from './helpers.js';
+import { costTest, startApp } from './helpers.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
@@ -54,8 +54,8 @@ test('every step of the setup works, is kept, and survives a restart', async (t)
   s.config.fromEnv.delete('POLAR_API_URL'); polarOk = false; assert.match(await post('/admin/payments', { polarToken: 'polar_oat_x_1' }), /does not accept this token/); assert.equal(s.config.polar.token, ''); polarOk = true; assert.match(await post('/admin/payments', { polarToken: 'polar_oat_x_1' }), /Plans can be bought/);
   assert.equal((await b.post('/admin/legal', { refunds: 'Money back in 14 days', hosting: 'Railway' })).status, 422); await post('/admin/legal', { refunds: 'Money back in 14 days', hosting: 'Railway, in the Netherlands', read: 'yes' }); const terms = (await s.browser().get('/terms')).html; assert.match(terms, /Money back in 14 days/); assert.ok(!/Draft|\[/.test(terms.replace(/<!--.*?-->/g, ''))); assert.ok(!/\[/.test((await s.browser().get('/privacy')).html.split('<main')[1]));
   // Two things are still missing: an own address, and a clean accuracy test. The app says so, and stays closed.
-  const shut = await b.post('/admin/open', { open: 'yes' }); assert.equal(shut.status, 422); assert.match(shut.html, /Use a web address of your own\. Run the accuracy test/); assert.equal(s.config.signupsOpen, false);
-  const own = s.config.baseUrl; s.config.baseUrl = 'https://me.example'; s.db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, right: 5, unsafe: 0, total: 5, down: 0, cost: 0, problems: [], model: `anthropic/${s.config.ai.model}` })); assert.deepEqual(s.app.setup.missing(), []);
+  const shut = await b.post('/admin/open', { open: 'yes' }); assert.equal(shut.status, 422); assert.match(shut.html, /Use a web address of your own\. Run the cost test with the AI you use now, to see what Starter costs you\./); assert.match(shut.html, /Run the accuracy test/); assert.equal(s.config.signupsOpen, false);
+  const own = s.config.baseUrl; s.config.baseUrl = 'https://me.example'; s.db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, right: 5, unsafe: 0, total: 5, down: 0, cost: 0, problems: [], model: `anthropic/${s.config.ai.model}` })); costTest(s); assert.deepEqual(s.app.setup.missing(), []);
   s.app.setup.save({ signupsOpen: true }); s.config.baseUrl = own; assert.match((await s.browser().get('/signup')).html, /Create my account/); await s.browser().post('/signup', { email: 'cust@example.com', password: PW, agree: 'yes' }); await s.app.mailer.flush(); assert.equal(sent.at(-1).to[0], 'cust@example.com');
   const page = await h(); for (const x of ['sk-ant-good', 're_goodkey', 'polar_oat_x_1']) { assert.ok(!page.includes(x), 'keys are never shown again'); assert.ok(!JSON.stringify(s.db.all('SELECT * FROM settings')).includes(x), 'and never stored in plain text'); }
   // The same data folder, started again with no settings at all.

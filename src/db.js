@@ -115,6 +115,14 @@ ALTER TABLE outbox ADD COLUMN sent_at INTEGER;
 ALTER TABLE outbox ADD COLUMN alert TEXT;
 -- What trials and the demo cost in one day. It stays when a trial is deleted, so deleting doesn't make room for more.
 ALTER TABLE spend ADD COLUMN free_micro INTEGER NOT NULL DEFAULT 0;
+`, `
+-- tester: 1 is a test account made with a private link, 2 was one and was kept as a normal trial.
+ALTER TABLE accounts ADD COLUMN tester INTEGER NOT NULL DEFAULT 0;
+-- Where the plan was bought: 'live' for real money, 'sandbox' for practice.
+ALTER TABLE accounts ADD COLUMN polar_scope TEXT;
+-- The month in which the app's owner was told that this account costs a lot of AI.
+ALTER TABLE accounts ADD COLUMN cost_told TEXT;
+CREATE TABLE invites(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, cancelled_at INTEGER);
 `];
 
 export const VERSION = MIGRATIONS.length;

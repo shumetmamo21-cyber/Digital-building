@@ -40,6 +40,10 @@ export function billing(app) {
     if (Object.keys(all).length !== before) put(`polar_${scope()}_sold`, JSON.stringify(all));
   };
   remember();
+  // Where the plans of today were bought was not kept before. The connection that exists says it.
+  db.run("UPDATE accounts SET polar_scope=? WHERE polar_scope IS NULL AND plan_status!='none'", setting('polar_sandbox_webhook') && !setting('polar_live_webhook') ? 'sandbox' : 'live');
+  // In practice mode every plan is made, so that testers can try them all. With real money, only those that are on sale.
+  const wanted = () => (scope() === 'sandbox' ? PAID : app.sale.list());
   const planOf = (productId) => PAID.find((k) => products()[k] === productId) || sold()[productId];
 
   const api = async (method, path, body, okMissing = false) => {
@@ -62,7 +66,7 @@ export function billing(app) {
   };
 
   const self = {
-    ready: () => !!config.polar.token && PAID.every((k) => products()[k]) && !!secret(),
+    ready: () => !!config.polar.token && wanted().every((k) => products()[k]) && !!secret(),
     status: () => ({ token: !!config.polar.token, products: products(), webhook: !!secret(), scope: scope() }),
 
     // Creates the three plans and the webhook in the owner's Polar account. Safe to press twice.
@@ -75,7 +79,7 @@ export function billing(app) {
         gone.push(k);
       }
       // Another Polar account. The plans of people who pay through the old one would end here, while it still charges them.
-      if (gone.length && db.get("SELECT 1 FROM accounts WHERE plan_status!='none'")) throw new HttpError(422, 'This token belongs to another Polar account, and you have customers who pay through the one you use now. Keep using that one, or end their plans in Polar first.');
+      if (gone.length && db.get("SELECT 1 FROM accounts WHERE plan_status!='none' AND coalesce(polar_scope,?)=?", scope(), scope())) throw new HttpError(422, 'This token belongs to another Polar account, and you have customers who pay through the one you use now. Keep using that one, or end their plans in Polar first.');
       const make = async (k) => (await api('POST', '/v1/products/', {
         name: `${config.appName} ${PLANS[k].name}`, recurring_interval: 'month',
         description: `${PLANS[k].answers.toLocaleString('en-US')} AI answers and ${PLANS[k].posts.toLocaleString('en-US')} posts a month, for ${PLANS[k].shops} shop${PLANS[k].shops > 1 ? 's' : ''}.`,
@@ -94,9 +98,26 @@ export function billing(app) {
         db.tx(() => { for (const k of gone) put(`polar_${scope()}_${k}`, ids[k]); save(); });
       }
       // The first time, each part is kept as soon as it is made, so pressing again after a problem makes nothing twice.
-      for (const k of PAID) if (!products()[k]) put(`polar_${scope()}_${k}`, await make(k));
+      for (const k of wanted()) if (!products()[k]) put(`polar_${scope()}_${k}`, await make(k));
       if (!secret()) (await listen())();
       remember();
+      await self.shelve();
+    },
+    // A plan that is off is put away in Polar too, so nobody can switch to it on Polar's own pages. People who have it keep it, and it keeps renewing.
+    async shelve() {
+      if (scope() !== 'live' || !config.polar.token) return;
+      for (const k of PAID) {
+        const id = products()[k], off = !app.sale.on(k), now = setting(`polar_live_${k}_off`) === '1';
+        if (!id || off === now) continue;
+        await api('PATCH', `/v1/products/${encodeURIComponent(id)}`, { is_archived: off });
+        put(`polar_live_${k}_off`, off ? '1' : '0');
+      }
+    },
+    // After practice, nothing that was bought with practice money counts any more. Real plans are never touched by practice mode.
+    align() {
+      if (scope() !== 'live') return;
+      const n = db.run("UPDATE accounts SET plan='trial', plan_status='none', plan_cancels=0, plan_period_end=NULL, past_due_at=NULL, polar_subscription_id=NULL, checkout_at=NULL, polar_scope=NULL WHERE polar_scope='sandbox'").changes;
+      if (n) app.log('practice_plans_ended', { accounts: n });
     },
     // After the app moves to a new web address, Polar sends its messages there. The old address keeps working for as long as it leads here.
     async moved() {
@@ -106,7 +127,8 @@ export function billing(app) {
     },
 
     async checkout(account, plan) {
-      if (!PAID.includes(plan)) throw new HttpError(404, 'There is no such plan.');
+      if (!app.sale.offered(account).includes(plan)) throw new HttpError(404, 'This plan is not on sale.');
+      if (account.tester === 1 && scope() !== 'sandbox') throw new HttpError(403, 'This is a test account, so it can only buy with practice payments. Real payments are connected now.');
       if (!self.ready()) throw new HttpError(503, 'Paid plans are not open yet.');
       const c = await friendly(() => api('POST', '/v1/checkouts/', {
         products: [products()[plan]], customer_email: account.email, external_customer_id: account.external_id,
@@ -116,7 +138,7 @@ export function billing(app) {
       return safeUrl(c.url);
     },
     async change(account, plan) {
-      if (!PAID.includes(plan) || !account.polar_subscription_id) throw new HttpError(404, 'There is no plan to change.');
+      if (!app.sale.offered(account).includes(plan) || !account.polar_subscription_id) throw new HttpError(404, 'There is no plan to change.');
       await friendly(() => api('PATCH', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, { product_id: products()[plan], proration_behavior: 'invoice' }));
       await self.refresh(account.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
     },
@@ -141,6 +163,9 @@ export function billing(app) {
     async refresh(externalId) {
       const account = db.get('SELECT * FROM accounts WHERE external_id=?', externalId);
       if (!account) return null;
+      // Practice mode says nothing about a plan that was bought with real money.
+      const where = scope();
+      if (where === 'sandbox' && account.polar_scope === 'live' && account.plan_status !== 'none') return account;
       const state = await api('GET', `/v1/customers/external/${encodeURIComponent(externalId)}/state`, undefined, true);
       const rank = (s) => PAID.indexOf(planOf(s.product_id));
       const live = (state?.active_subscriptions || []).filter((s) => rank(s) >= 0).sort((a, b) => rank(b) - rank(a));
@@ -155,9 +180,11 @@ export function billing(app) {
           pastDue = Date.parse(old.past_due_at || '') || account.past_due_at || app.now();
         }
       }
+      // The owner changed the connection while Polar was answering. What the old one said counts for nothing now.
+      if (scope() !== where) return db.get('SELECT * FROM accounts WHERE external_id=?', externalId);
       if (sub) {
-        db.run('UPDATE accounts SET plan=?, plan_status=?, plan_period_end=?, plan_cancels=?, past_due_at=?, polar_subscription_id=? WHERE id=?',
-          planOf(sub.product_id), status, Date.parse(sub.current_period_end || '') || null, sub.cancel_at_period_end ? 1 : 0, pastDue, sub.id, account.id);
+        db.run('UPDATE accounts SET polar_scope=?, plan=?, plan_status=?, plan_period_end=?, plan_cancels=?, past_due_at=?, polar_subscription_id=? WHERE id=?',
+          where, planOf(sub.product_id), status, Date.parse(sub.current_period_end || '') || null, sub.cancel_at_period_end ? 1 : 0, pastDue, sub.id, account.id);
       } else if (account.plan_status !== 'none') {
         db.run("UPDATE accounts SET plan_status='none', plan_cancels=0, past_due_at=NULL WHERE id=?", account.id);
       }
@@ -209,6 +236,7 @@ export function billing(app) {
     // A daily look at every paid account and every recent checkout, in case a message never arrived.
     async refreshAll() {
       if (!config.polar.token) return;
+      await self.shelve().catch((e) => app.log('polar_failed', { error: e.message }));
       for (const a of db.all("SELECT external_id FROM accounts WHERE plan_status!='none' OR checkout_at>?", app.now() - 30 * 86400000)) {
         await self.refresh(a.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
       }
@@ -220,5 +248,6 @@ export function billing(app) {
     if (test || (url.protocol === 'https:' && (url.hostname === 'polar.sh' || url.hostname.endsWith('.polar.sh')))) return url.href;
     throw new HttpError(502, 'The payment service gave an address this app does not trust.');
   };
+  self.align();
   return self;
 }

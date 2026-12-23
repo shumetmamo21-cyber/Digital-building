@@ -2,6 +2,7 @@ import { html, raw } from '../html.js';
 import { HttpError, json, page, readBody, redirect } from '../http.js';
 import { decrypt, encrypt, randomToken, sha256 } from '../crypto.js';
 import { PAID, PLANS, entitlement } from '../plans.js';
+import { removeAccount } from '../remove.js';
 import { usageOf } from '../usage.js';
 import { REASONS, ask, replyToQuestion } from '../answer.js';
 import { LANGS, STRINGS, pickLang } from '../lang.js';
@@ -464,7 +465,7 @@ ${full ? html`<div class="note"><p>Your plan allows ${one(p.channels, 'channel',
 <p>This month you used ${n(u.answers)} of ${n(p.answers)} AI answers, and ${n(u.posts)} of ${n(p.posts)} posts. The count starts again on the first day of the month. In one day, you can use up to ${n(p.day)} answers.</p>
 ${paying && !paused && html`<form method="post" action="/app/billing/portal">${csrf(ctx)}<button>Cancel, invoices and card</button></form>`}
 ${!ready && html`<div class="note"><p>Paid plans are not open yet.</p></div>`}
-${ready && planCards((k) => (paying && a.plan === k ? html`<b>This is your plan</b>` : paying ? html`<a class="btn" href="/app/billing/change/${k}">Change to ${PLANS[k].name}</a>` : html`<form method="post" action="/app/billing/buy/${k}">${csrf(ctx)}<button class="go">Choose ${PLANS[k].name}</button></form>`))}
+${ready && billing.status().scope === 'sandbox' && html`<div class="note"><p>Payments are in practice mode. No real money moves.</p></div>`}${ready && planCards(PAID.filter((k) => app.sale.offered(a).includes(k) || (paying && a.plan === k)), (k) => (paying && a.plan === k ? html`<b>This is your plan</b>` : paying ? html`<a class="btn" href="/app/billing/change/${k}">Change to ${PLANS[k].name}</a>` : html`<form method="post" action="/app/billing/buy/${k}">${csrf(ctx)}<button class="go">Choose ${PLANS[k].name}</button></form>`))}
 ${ready && html`<p class="soft small">Polar, a payment company, takes the payment on its own page. Tax may be added there.</p>`}` });
   });
   router.post('/app/billing/buy/:plan', async (ctx) => {
@@ -484,14 +485,14 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
   };
   router.get('/app/billing/change/:plan', (ctx) => {
     const a = ctx.need(), k = ctx.params.plan;
-    if (!PAID.includes(k) || a.plan_status === 'none' || a.plan === k) return redirect('/app/billing');
+    if (!app.sale.offered(a).includes(k) || a.plan_status === 'none' || a.plan === k) return redirect('/app/billing');
     const no = tooSmall(a, k);
     return show(ctx, { title: 'Change plan', body: html`<h1>Change to ${PLANS[k].name}?</h1>${no ? note('bad', no) : html`<p>Your plan changes from ${PLANS[a.plan].name} at $${PLANS[a.plan].price} to <b>${PLANS[k].name} at $${PLANS[k].price} a month</b>, before tax. It starts now. Polar works out the difference for the rest of this month and ${PLANS[k].price > PLANS[a.plan].price ? 'charges it to your card today' : 'takes it off what you pay next'}.</p><form method="post" action="/app/billing/change/${k}">${csrf(ctx)}<div class="row"><button class="go">Change my plan</button><a class="btn plain" href="/app/billing">Keep ${PLANS[a.plan].name}</a></div></form>`}` });
   });
   router.post('/app/billing/change/:plan', async (ctx) => {
     const a = ctx.need(), k = ctx.params.plan;
     await ctx.form();
-    if (!PAID.includes(k) || a.plan_status === 'none' || a.plan === k || tooSmall(a, k)) return redirect('/app/billing');
+    if (!app.sale.offered(a).includes(k) || a.plan_status === 'none' || a.plan === k || tooSmall(a, k)) return redirect('/app/billing');
     await billing.change(a, k);
     return redirect('/app/billing?ok=plan');
   });
@@ -526,11 +527,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
     if (!(await auth.checkPassword(a, f.get('password')))) return accountPage(ctx, 'That password is not right, so nothing was deleted.', 422);
     if (app.setup.isLastAdmin(a)) return accountPage(ctx, 'This account runs the whole app, so it can\'t be deleted here. Without it, nobody could manage the app.', 422);
-    await billing.endNow(a);
-    const shops = db.all('SELECT id FROM shops WHERE account_id=?', a.id);
-    for (const s of shops) await app.bots.disconnect(s);
-    db.tx(() => { db.run('DELETE FROM outbox WHERE to_addr=?', a.email); db.run('DELETE FROM accounts WHERE id=?', a.id); });
-    for (const s of shops) posts.dropShopPhotos(s.id);
+    await removeAccount(app, a);
     return redirect('/login?ok=closed', { 'set-cookie': auth.cookie('', 0) });
   });
 }

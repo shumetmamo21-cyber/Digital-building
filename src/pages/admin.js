@@ -13,6 +13,8 @@ import { showTime } from '../time.js';
 import { addCost } from '../usage.js';
 import { csrf, note, ownerPage } from './layout.js';
 import { adminTools } from './admin-tools.js';
+import { adminPlans } from './admin-plans.js';
+import { MOST, percent } from '../sale.js';
 import { measure, measured } from '../ai/measure.js';
 import { LINE, hasLine } from '../ai/index.js';
 
@@ -26,6 +28,7 @@ export function adminRoutes(app, router) {
   // The big accuracy test: every test question through the real checks, on a made-up shop. It runs in the background, since it takes a minute or more.
   let testing = false;
   const lastTest = app.setup.accuracy, tools = adminTools(app, router, { admin });
+  adminPlans(app, router, { admin });
   const testBox = (ctx) => {
     const r = lastTest();
     return html`<p>This asks a made-up shop ${QUESTIONS.length} questions, in several languages, with many that must be passed on instead of guessed. It costs a few cents. Run it before you open, and again when you change the AI model.</p>
@@ -35,7 +38,7 @@ ${r.problems.length > 0 && html`<details><summary>See the ${r.problems.length} t
   };
   const view = (ctx, extra = '', status = 200) => {
     admin(ctx);
-    const now = app.now(), month = monthKey(now), c = (sql, ...a) => db.get(sql, ...a).n, paying = db.all("SELECT plan, count(*) n FROM accounts WHERE plan_status!='none' GROUP BY plan");
+    const now = app.now(), month = monthKey(now), c = (sql, ...a) => db.get(sql, ...a).n, paying = db.all("SELECT plan, count(*) n FROM accounts WHERE plan_status!='none' AND coalesce(polar_scope,'live')='live' GROUP BY plan");
     const income = paying.reduce((s, p) => s + PLANS[p.plan].price * p.n, 0), today = db.get('SELECT * FROM spend WHERE day=?', dayKey(now));
     const spent = db.get('SELECT sum(cost_micro) n FROM spend WHERE day LIKE ?', month + '%').n, polar = billing.status(), backup = db.get("SELECT value FROM settings WHERE name='last_backup'")?.value;
     const failedMail = c("SELECT count(*) n FROM outbox WHERE status='failed' AND created_at>?", now - 7 * 86400000), lastMailError = db.get("SELECT error FROM outbox WHERE error IS NOT NULL ORDER BY id DESC LIMIT 1")?.error;
@@ -56,13 +59,14 @@ ${step(aiOk, 'AI', html`Using ${config.ai.model}. It stops for the day at $${con
 ${step(testOk, 'Accuracy test', `${test?.right} of ${test?.total} right, and nothing false was told.`, testBox(ctx))}
 ${step(mailOk, 'Email', html`Sending from ${config.email.from}.${lastMailError && html` <span class="soft small">Last problem: ${lastMailError}</span>`}`, app.setup.locked('resendKey') ? fixed : html`<p>Customers need email to confirm their account. Open <a href="https://resend.com" target="_blank" rel="noopener">resend.com</a>, add your web address under Domains, and copy the records it shows to the place where you bought the address. Then make an API key.</p><form class="narrow" method="post" action="/admin/email">${csrf(ctx)}${secretField('resendKey', 'Resend API key', 'It starts with re_')}${field('emailFrom', 'Send from', config.email.from.replace(/.*<|>.*/g, ''), ' type="email" required maxlength="200"', 'An address that ends in your own web address, such as hello@example.com')}<button class="go">Send me a test and connect</button></form>`, mailOk && act('/admin/test-mail', 'Send me a test'))}
 ${step(app.setup.ownAddress() && (have.baseUrl || app.setup.locked('baseUrl')), 'Web address', config.baseUrl, app.setup.locked('baseUrl') ? fixed : html`<p>It is now <b>${config.baseUrl}</b>. To use your own, first add it at your host. On Railway, open Settings, then Networking, then Custom Domain, and copy the records it shows to the place where you bought the address. Keep the old address there too.</p><form class="narrow" method="post" action="/admin/address">${csrf(ctx)}${field('address', 'Your own web address', '', ' required maxlength="120" placeholder="example.com"')}<button class="go">Check and use it</button></form>`)}
-${step(billing.ready(), 'Payments', html`Connected to Polar${polar.scope === 'sandbox' ? ', for practice payments only. Before you open, connect your real Polar account here' : '. Plans can be bought'}.`, app.setup.locked('polarToken') ? html`${fixed}${!billing.ready() && polar.token && act('/admin/polar', 'Create my plans in Polar')}` : html`<p>Open <a href="https://polar.sh" target="_blank" rel="noopener">polar.sh</a>, make an account and an organization, and finish its questions about you and your bank. Then make an access token that may read and write products, checkouts, subscriptions, customers, customer sessions and webhooks. We make your three plans there for you.</p><form class="narrow" method="post" action="/admin/payments">${csrf(ctx)}${secretField('polarToken', 'Polar access token')}<label class="check"><input type="checkbox" name="sandbox" value="yes"><span>This is from sandbox.polar.sh, for practice payments</span></label><button class="go">Connect and make my plans</button></form>`)}
+${step(app.sale.list().length > 0 && app.sale.list().every((k) => !app.sale.problem(k)), 'Plans for sale', `${app.sale.list().map((k) => PLANS[k].name).join(', ')}. The AI costs at most ${percent(MOST)} of the price.`, html`<p>${app.sale.list().length ? `On sale: ${app.sale.list().map((k) => PLANS[k].name).join(', ')}.` : 'No plan is on sale.'} See what each plan costs you, and choose which ones people can buy.</p><p><a class="btn" href="/admin/plans">Open plans for sale</a></p>`)}
+${step(billing.ready(), 'Payments', html`Connected to Polar${polar.scope === 'sandbox' ? ', for practice payments only. Before you open, connect your real Polar account here' : '. Plans can be bought'}.`, app.setup.locked('polarToken') ? html`${fixed}${!billing.ready() && polar.token && act('/admin/polar', 'Create my plans in Polar')}` : html`<p>Open <a href="https://polar.sh" target="_blank" rel="noopener">polar.sh</a>, make an account and an organization, and finish its questions about you and your bank. Then make an access token that may read and write products, checkouts, subscriptions, customers, customer sessions and webhooks. We make your plans there for you.</p><form class="narrow" method="post" action="/admin/payments">${csrf(ctx)}${secretField('polarToken', 'Polar access token')}<label class="check"><input type="checkbox" name="sandbox" value="yes"><span>This is from sandbox.polar.sh, for practice payments</span></label><button class="go">Connect and make my plans</button></form>`)}
 ${step(config.legalReviewed, 'Terms and privacy', 'You read and approved these pages.', html`<p>Read your <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy page</a>. They say "Draft" until you approve them. They are a starting point, not legal advice, so let someone who knows the law read them too.</p><form class="narrow" method="post" action="/admin/legal">${csrf(ctx)}<div class="field"><label for="refunds">Your refund rule <span class="hint">One or two sentences. It goes into the terms.</span></label><textarea id="refunds" name="refunds" required maxlength="500" placeholder="You can ask for your money back within 14 days of your first payment.">${config.refunds}</textarea></div>${field('hosting', 'Hosting company, and the country of the server', config.hosting, ' required maxlength="120" placeholder="Railway, in the Netherlands"')}<label class="check"><input type="checkbox" name="read" value="yes" required><span>I read both pages, and they are right for my business</span></label><button class="go">Approve these pages</button></form>`)}
 ${step(app.setup.canSignUp(), 'Open to customers', 'New customers can sign up.', app.setup.locked('signupsOpen') ? html`${fixed}${missing.length > 0 && html`<p>The app opens by itself when these are done:</p><ul>${missing.map((m) => html`<li>${m}</li>`)}</ul>`}` : config.signupsOpen ? html`<form method="post" action="/admin/open">${csrf(ctx)}<button name="open" value="no">Close new sign-ups</button></form>` : html`${!missing.length ? html`<p>Everything is ready.</p><form method="post" action="/admin/open">${csrf(ctx)}<button class="go" name="open" value="yes">Open my app</button></form>` : html`<p>This opens when these are done:</p><ul>${missing.map((m) => html`<li>${m}</li>`)}</ul>`}`)}
 </ul>
 ${app.setup.canSignUp() && config.production && missing.length > 0 && html`<div class="note warn"><p><b>Your app is open, but something is no longer right:</b></p><ul>${missing.map((m) => html`<li>${m}</li>`)}</ul></div>`}
 <h2>Keep it safe</h2><ul class="menu">${[['/admin/two-step', 'Two-step sign-in', app.twoStep.on(ctx.account) ? 'On' : 'Off. A stolen password is enough to get in'], ['/admin/alerts', 'Alerts in Telegram', have.alertBot?.chat ? 'On' : 'Off. Alerts come by email only'], ['/admin/outside', 'Backups away from the server', have.outside?.wait ? 'Waiting for you to start them again' : have.outside ? (app.outside.lastAt() ? `Last copy ${showTime(app.outside.lastAt(), 'UTC')} UTC` : 'Connected, no copy yet') : 'Off. Everything is on one disk']].map(([href, label, about]) => html`<li><a href="${href}"><b>${label}</b><span>${about}</span></a></li>`)}</ul>
-<h2>Customers</h2><ul class="menu"><li><a href="/admin/accounts"><b>Accounts</b><span>Find one, look at it, or pause it</span></a></li><li><a href="/admin/news"><b>Email all account holders</b><span>For important news, such as a new price</span></a></li></ul>
+<h2>Customers</h2><ul class="menu"><li><a href="/admin/accounts"><b>Accounts</b><span>Find one, look at it, or pause it</span></a></li><li><a href="/admin/news"><b>Email all account holders</b><span>For important news, such as a new price</span></a></li><li><a href="/admin/testers"><b>Testers</b><span>${app.testers.count() ? `${app.testers.count()} test ${app.testers.count() === 1 ? 'account' : 'accounts'}` : 'Let somebody try the app before it opens'}</span></a></li></ul>
 <p>${backup ? html`<b>Backup:</b> last made ${showTime(Number(backup), 'UTC')} UTC. The last seven are kept on the server. Download one each week too, and keep it somewhere else. If the server is ever lost, you give that file to a new copy of this app on its setup page. Photos in posts are not part of it.` : html`<b>Backup:</b> the first one is made within a minute of starting.`}</p>
 <details><summary>Download a backup</summary><form class="narrow" method="post" action="/admin/backup" data-download>${csrf(ctx)}<p>The file holds every customer's data and the keys of this app. Keep it private.</p><div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button>Download</button></form></details>
 <h2 class="after">Business</h2><div class="nums"><div><b>$${n(income)}</b>a month from plans, before fees</div><div><b>${n(paying.reduce((s, p) => s + p.n, 0))}</b>paying customers</div><div><b>${n(c("SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at>?", now))}</b>on a trial</div><div><b>${n(c('SELECT count(*) n FROM accounts WHERE is_system=0 AND verified_at>?', now - 7 * 86400000))}</b>new this week</div></div>
@@ -181,6 +185,7 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     const f = await ctx.form(), token = say(f, 'polarToken', 300);
     if (app.setup.locked('polarToken')) return fail(ctx, 'Payments are set in your server\'s settings.');
     if (token.length < 10) return fail(ctx, 'Please paste the token from Polar.');
+    if (f.get('sandbox') === 'yes' && db.get("SELECT 1 FROM accounts WHERE plan_status!='none' AND coalesce(polar_scope,'live')='live'")) return fail(ctx, 'You have customers who pay with real money, so practice payments can\'t be connected here. Nothing was changed.');
     const old = { token: config.polar.token, url: config.polar.apiUrl };
     config.polar.token = token;
     if (!config.fromEnv.has('POLAR_API_URL')) config.polar.apiUrl = f.get('sandbox') === 'yes' ? 'https://sandbox-api.polar.sh' : 'https://api.polar.sh';
@@ -191,6 +196,7 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
       return fail(ctx, `${/ 401/.test(e.message) ? 'Polar does not accept this token. Check that you copied all of it, and whether it is for practice (sandbox) or for real.' : / 403/.test(e.message) ? 'This token is not allowed to do everything we need. Make a new one, and switch on all the permissions listed here.' : `Polar did not accept the setup. ${e.message.slice(0, 200)}`} Nothing was saved.`);
     }
     app.setup.save({ polarToken: token, polarSandbox: f.get('sandbox') === 'yes' });
+    billing.align();
     return redirect('/admin?ok=polar');
   });
   router.post('/admin/legal', async (ctx) => {
@@ -208,6 +214,7 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
     if (app.setup.locked('signupsOpen')) return fail(ctx, 'This is set in your server\'s settings.');
     const missing = open ? app.setup.missing() : [];
     if (missing.length) return fail(ctx, `Your app can't open yet. ${missing.join(' ')}`);
+    if (open) app.testers.cancelAll();
     app.setup.save({ signupsOpen: open });
     return redirect(`/admin?ok=${open ? 'opened' : 'shut'}`);
   });

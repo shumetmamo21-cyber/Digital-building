@@ -113,6 +113,7 @@ export function jobs(app) {
         await self.safely('bots', () => app.bots.check());
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail']) await self.safely(n, self[n]);
         await self.safely('letters', () => app.letters.work());
+        await self.safely('sale', () => app.sale.check());
         await self.safely('alerts', () => app.alerts.check());
         // Not waited for: a copy of many photos takes a while.
         self.safely('outside', () => app.outside.work());

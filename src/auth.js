@@ -43,7 +43,8 @@ export function auth(app) {
     end: (token) => db.run('DELETE FROM sessions WHERE hash=?', sha256(token || '')),
 
     // Always ends the same way for the visitor, so nobody can use it to find out who has an account.
-    async signUp(email, password) {
+    // With a private link, the new account becomes a test account.
+    async signUp(email, password, invite = null) {
       const old = db.get('SELECT * FROM accounts WHERE email=?', email);
       const hash = await hashPassword(password);
       if (old?.verified_at) {
@@ -52,10 +53,14 @@ export function auth(app) {
       }
       const now = app.now();
       let id = old?.id;
-      if (id) db.run('UPDATE accounts SET pass_hash=?, created_at=? WHERE id=?', hash, now, id);
+      if (id) db.tx(() => { db.run('UPDATE accounts SET pass_hash=?, created_at=? WHERE id=?', hash, now, id); if (invite) app.testers.use(invite, id); });
       else {
         try {
-          id = Number(db.run('INSERT INTO accounts(email,pass_hash,trial_ends_at,external_id,created_at) VALUES(?,?,?,?,?)', email, hash, now + TRIAL_DAYS * DAY, 'acct_' + randomToken(12), now).lastInsertRowid);
+          id = db.tx(() => {
+            const made = Number(db.run('INSERT INTO accounts(email,pass_hash,trial_ends_at,external_id,created_at) VALUES(?,?,?,?,?)', email, hash, now + TRIAL_DAYS * DAY, 'acct_' + randomToken(12), now).lastInsertRowid);
+            if (invite) app.testers.use(invite, made);
+            return made;
+          });
         } catch (e) {
           if (/UNIQUE/.test(String(e))) return;
           throw e;

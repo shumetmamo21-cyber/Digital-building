@@ -79,7 +79,7 @@ function compatible(cfg, fetchFn) {
     const cost = costOf({ input_tokens: r.usage?.prompt_tokens, output_tokens: r.usage?.completion_tokens }, cfg);
     const choice = r.choices?.[0];
     if (choice?.finish_reason !== 'stop') throw Object.assign(new AiError(`The AI stopped early: ${choice?.finish_reason}`), { cost });
-    return { text: choice.message?.content || '', cost };
+    return { text: choice.message?.content || '', cost, tokens: tokensOf({ input_tokens: r.usage?.prompt_tokens, output_tokens: r.usage?.completion_tokens }) };
   };
 }
 
