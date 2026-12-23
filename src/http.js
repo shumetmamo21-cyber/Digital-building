@@ -115,7 +115,8 @@ export function serve({ config, router, before, errorPage, log }) {
     };
     if (config.production) headers['strict-transport-security'] = 'max-age=31536000';
     let body = Buffer.isBuffer(out.body) ? out.body : Buffer.from(out.body || '');
-    const packed = !headers['content-encoding'] && pack(req.headers['accept-encoding'], headers['content-type'], body, out.file);
+    // Admin pages repeat what was typed next to customers' addresses, so they are not packed.
+    const packed = !headers['content-encoding'] && !url?.pathname.startsWith('/admin') && pack(req.headers['accept-encoding'], headers['content-type'], body, out.file);
     if (packed) { body = packed.body; headers['content-encoding'] = packed.how; }
     if (TEXT.test(headers['content-type'] || '')) headers.vary = [headers.vary, 'Accept-Encoding'].filter(Boolean).join(', ');
     headers['content-length'] = body.length;

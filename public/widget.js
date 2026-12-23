@@ -50,11 +50,11 @@ button{cursor:pointer}
 .fab:hover{transform:translateY(-2px)}
 .left .fab{right:auto;left:18px}
 .fab svg{width:25px;height:25px;flex:none}
-.box{position:fixed;z-index:2147483001;right:18px;bottom:18px;width:392px;max-width:calc(100vw - 24px);height:min(640px,calc(100dvh - 36px));background:var(--bg);border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 70px -16px rgba(33,26,20,.45);display:flex;flex-direction:column;overflow:hidden;animation:up .22s cubic-bezier(.2,.7,.3,1)}
+.box{position:fixed;z-index:2147483001;right:18px;bottom:18px;width:392px;max-width:calc(100vw - 24px);height:640px;max-height:calc(100% - 36px);background:var(--bg);border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 70px -16px rgba(33,26,20,.45);display:flex;flex-direction:column;overflow:hidden;animation:up .22s cubic-bezier(.2,.7,.3,1)}
 .left .box{right:auto;left:18px}
 .inline{height:100%}
-.inline .box{position:static;width:100%;max-width:none;height:100%;min-height:420px;border:0;box-shadow:none;border-radius:inherit;animation:none}
-@media(max-width:480px){.root:not(.inline) .box{inset:var(--top,0) 0 auto;width:100%;max-width:none;height:var(--tall,100dvh);border:0;border-radius:0}}
+.inline .box{position:static;width:100%;max-width:none;max-height:none;height:100%;min-height:420px;border:0;box-shadow:none;border-radius:inherit;animation:none}
+@media(max-width:480px){.root:not(.inline) .box{inset:var(--top,0) 0 auto;width:100%;max-width:none;height:var(--tall,100%);max-height:none;border:0;border-radius:0}}
 .head{display:flex;align-items:center;gap:12px;padding:12px 10px 10px;padding-inline-start:16px;min-height:66px}
 .face{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;border:1px solid var(--rim);background:var(--c);color:var(--i);font-weight:750;font-size:19px;line-height:1}
 .head b{flex:1;font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -115,6 +115,8 @@ button{cursor:pointer}
     }
   };
 
+  // The first letter as a person sees it: a flag or a face made of several signs stays whole.
+  const first = (s) => { try { return [...new Intl.Segmenter().segment(s)][0]?.segment || ''; } catch { return [...s][0] || ''; } };
   const build = (cfg) => {
     const T = cfg.text, inline = inlineIn && document.getElementById(inlineIn);
     const host = document.createElement('div');
@@ -136,7 +138,7 @@ button{cursor:pointer}
     const fab = el('button', { class: 'fab', type: 'button', 'aria-haspopup': 'dialog', onclick: () => open() }, icon('M12 3.5 20.5 12 12 20.5l-1.6-1.6-4 1.6 1-4.2L3.5 12z'), T.open);
     const close = el('button', { class: 'x', type: 'button', 'aria-label': T.close, onclick: () => shut() }, icon('M6 6l12 12M18 6L6 18'));
     const box = el('div', { class: 'box', role: inline ? 'region' : 'dialog', 'aria-label': cfg.name, hidden: !inline },
-      el('div', { class: 'head' }, el('span', { class: 'face', 'aria-hidden': 'true' }, [...cfg.name.trim()][0] || ''), el('b', null, cfg.name), inline ? null : close), el('div', { class: 'weave' }), log, err,
+      el('div', { class: 'head' }, el('span', { class: 'face', 'aria-hidden': 'true' }, first(cfg.name.trim())), el('b', null, cfg.name), inline ? null : close), el('div', { class: 'weave' }), log, err,
       el('form', { class: 'form line', onsubmit: (e) => { e.preventDefault(); ask(input.value); } }, input, send),
       el('div', { class: 'foot' }, el('span', null, T.ai), cfg.badge ? el('a', { href: cfg.badge.url, target: '_blank', rel: 'noopener' }, cfg.badge.label) : null));
     root.append(box);
@@ -152,7 +154,13 @@ button{cursor:pointer}
       return m;
     };
     // On a phone, the box is as tall as what the keyboard leaves free, so the field and the last answer stay in view.
-    const view = window.visualViewport, fit = () => { box.style.setProperty('--tall', `${view.height}px`); box.style.setProperty('--top', `${view.offsetTop}px`); down(); };
+    const view = window.visualViewport, fit = () => {
+      // Somebody who zooms in to read keeps the box as it is.
+      if (view.scale > 1.01) return;
+      const end = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      box.style.setProperty('--tall', `${view.height}px`); box.style.setProperty('--top', `${view.offsetTop}px`);
+      if (end) down();
+    };
     let last = 0, waiting = false, busy = false, timer = 0, loaded = false, isOpen = !!inline;
     const rate = (id) => {
       const done = (text) => { row.replaceChildren(el('span', { role: 'status' }, text)); };
@@ -233,8 +241,8 @@ button{cursor:pointer}
         if (waiting) watch();
       } catch (e) { if (e.status === 404) { state = {}; save(state); } suggest(); }
     };
-    const open = () => { isOpen = true; box.hidden = false; fab.hidden = true; if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); } start(); input.focus(); if (waiting) watch(); };
-    const shut = () => { isOpen = false; box.hidden = true; fab.hidden = false; clearTimeout(timer); if (view) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); } fab.focus(); };
+    const open = () => { isOpen = true; box.hidden = false; fab.hidden = true; if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); } start(); input.focus(); if (waiting) watch(); };
+    const shut = () => { isOpen = false; box.hidden = true; fab.hidden = false; clearTimeout(timer); if (view) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); box.style.removeProperty('--tall'); box.style.removeProperty('--top'); } fab.focus(); };
     if (!inline) document.addEventListener('keydown', (e) => { if (isOpen && e.key === 'Escape' && !e.defaultPrevented) shut(); });
     if (inline) start();
     if (tag.hasAttribute('data-open') && !inline) open();

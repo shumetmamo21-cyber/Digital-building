@@ -37,7 +37,7 @@ import { ownSecret } from './config.js';
 import { masked, safeEqual, unmasked } from './crypto.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.db')), ai, now = Date.now, fetch: fetchFn = fetch, log } = {}) {
   config.secret ||= ownSecret(config.dataDir, !db.get("SELECT 1 FROM settings WHERE name='setup'") && !db.get('SELECT 1 FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL'));
@@ -136,7 +136,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       if (!ctx.account) throw method === 'GET' ? new SignIn() : new HttpError(401, 'Please sign in again.');
       return ctx.account;
     };
-    ctx.checkCsrf = (t) => { if (!ctx.account || !safeEqual(unmasked(t || ''), mark)) throw new HttpError(403, 'This page is out of date. Go back, reload it, and try again.'); };
+    ctx.checkCsrf = (t) => { if (!ctx.account || !(safeEqual(unmasked(t || ''), mark) || safeEqual(t || '', mark))) throw new HttpError(403, 'This page is out of date. Go back, reload it, and try again.'); };
     // A form has to come from our own pages. Other websites can't send one for a signed-in owner.
     if (method === 'POST') {
       const from = req.headers.origin, site = req.headers['sec-fetch-site'];
