@@ -46,7 +46,10 @@ This makes wrong answers rare, not impossible.
 | `src/meaning.js`, `src/money.js` | Prices as they are meant: per kilo, from, old price, conditions, and 60 kinds of money |
 | `src/facts.js`, `src/health.js` | Facts that disagree or are out of date, and questions about health |
 | `src/payers.js` | Tells the owner when the fifth real customer has paid |
-| `src/webpage.js` | Reads a page of a shop's website, to find facts in it |
+| `src/webpage.js` | Reads up to six pages of a shop's website, to find facts in them |
+| `src/ready.js` | Ready questions for each kind of shop, and which of them its facts cover |
+| `src/tips.js` | The three helpful emails of the free trial |
+| `src/pages/path.js` | The guided path of a new shop |
 | `src/setup.js`, `src/restore.js` | The Setup page, backup and restore |
 | `src/billing.js`, `src/plans.js`, `src/usage.js` | Plans, Polar, and the fair daily AI limit |
 | `src/sale.js`, `src/ai/price.js` | Which plans are for sale, and what each costs in AI |
