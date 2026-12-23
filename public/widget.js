@@ -52,6 +52,7 @@ button{cursor:pointer}
 .fab svg{width:25px;height:25px;flex:none}
 .box{position:fixed;z-index:2147483001;right:18px;bottom:18px;width:392px;max-width:calc(100vw - 24px);height:min(640px,calc(100dvh - 36px));background:var(--bg);border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 70px -16px rgba(33,26,20,.45);display:flex;flex-direction:column;overflow:hidden;animation:up .22s cubic-bezier(.2,.7,.3,1)}
 .left .box{right:auto;left:18px}
+.inline{height:100%}
 .inline .box{position:static;width:100%;max-width:none;height:100%;min-height:420px;border:0;box-shadow:none;border-radius:inherit;animation:none}
 @media(max-width:480px){.root:not(.inline) .box{inset:var(--top,0) 0 auto;width:100%;max-width:none;height:var(--tall,100dvh);border:0;border-radius:0}}
 .head{display:flex;align-items:center;gap:12px;padding:12px 10px 10px;padding-inline-start:16px;min-height:66px}

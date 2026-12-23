@@ -3,11 +3,11 @@ import { icon, mark } from './parts.js';
 
 // The look that the owner picked for their own pages. Without one, the pages follow the phone or computer.
 export const lookOf = (ctx) => /(?:^|;\s*)look=(light|dark)(?:;|$)/.exec(ctx?.req?.headers.cookie || '')?.[1] || '';
-const doc = (app, { title, body, head = '', solo = false, index = true, own = null, look = null, lang = 'en' }) => html`<!doctype html>
+const doc = (app, { title, body, head = '', solo = false, index = true, own = null, look = null, site = false, lang = 'en' }) => html`<!doctype html>
 <html lang="${lang}"${(own || look) && html` class="own"${(look || lookOf(own)) && look !== 'auto' && html` data-look="${look || lookOf(own)}"`}`}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>${index ? '' : raw('<meta name="robots" content="noindex">')}
 <link rel="preload" href="/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=${app.assetVersion}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/app.webmanifest"><meta name="theme-color" content="#f7f4ee">${head}</head>
-<body${solo ? raw(' class="solo"') : ''}>${body}</body></html>`;
+<body${solo ? raw(' class="solo"') : site ? raw(' class="site"') : ''}>${body}</body></html>`;
 const brand = (app, href) => html`<a class="brand" href="${href}">${mark()}<span>${app.config.appName}</span></a>`;
 
 export const foot = (app) => html`<footer class="foot"><div class="hem"></div><div class="wrap">${brand(app, '/')}
@@ -16,7 +16,7 @@ export const foot = (app) => html`<footer class="foot"><div class="hem"></div><d
 export function sitePage(app, ctx, { title, body, description, index = true, script = false, bare = false }) {
   const inside = !!ctx.account, name = title ? `${title} | ${app.config.appName}` : `${app.config.appName}: answers and posts for small shops`;
   return doc(app, {
-    title: name, index,
+    title: name, index, site: true,
     head: html`${description && html`<meta name="description" content="${description}"><meta property="og:title" content="${name}"><meta property="og:description" content="${description}"><meta property="og:image" content="${app.config.baseUrl}/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`}`,
     body: html`<a class="skip" href="#main">Skip to the page</a><header class="top"><div class="wrap">${brand(app, '/')}
 ${!bare && html`<nav aria-label="Main"><a class="wide" href="/guides">Guides</a><a href="/pricing">Prices</a>${inside ? html`<a class="btn go" href="/app">Open my shop</a>` : html`<a class="wide" href="/login">Sign in</a><a class="btn go" href="/signup">Start free</a>`}</nav>`}</div><div class="hem"></div></header>
@@ -38,18 +38,26 @@ export const flash = (ctx) => note('good', NOTES[ctx.query.get('ok')]);
 export const csrf = (ctx) => html`<input type="hidden" name="_csrf" value="${ctx.csrf}">`;
 
 export const signOut = (ctx, pic = false) => html`<form class="inline" method="post" action="/logout">${csrf(ctx)}<button>${pic && icon('out')}Sign out</button></form>`;
-export const bar = (app, ctx, shop = null) => html`<header class="bar${shop ? ' inshop' : ''}"><div class="wrap">${shop ? html`<a class="brand" href="/app" aria-label="${app.config.appName}">${mark()}</a><p class="shopname">${shop.name}</p>` : brand(app, '/app')}<nav aria-label="Account"><a href="/app/billing">Plan</a><a href="/app/account">Account</a>${ctx.isAdmin && html`<a href="/admin">Admin</a>`}<a href="/guides">Help</a>${signOut(ctx)}</nav></div></header>`;
+export const bar = (app, ctx, at = null) => html`<header class="bar${at ? ' inshop' : ''}"><div class="wrap">${at ? html`<a class="brand" href="${at.admin ? '/admin' : '/app'}" aria-label="${at.admin ? 'Admin' : app.config.appName}">${mark()}</a><p class="shopname">${at.name}</p>${at.admin && html`<a class="back" href="/app">My shop</a>`}` : brand(app, '/app')}<nav aria-label="Account"><a href="/app/billing">Plan</a><a href="/app/account">Account</a>${ctx.isAdmin && html`<a href="/admin">Admin</a>`}<a href="/guides">Help</a>${signOut(ctx)}</nav></div></header>`;
 
 export function ownerPage(app, ctx, { title, body, shop, tab }) {
+  // The plan and the account belong to the whole account. With one shop, they keep its menu, so nobody loses the way back.
+  const own = !shop && /^\/app\/(billing|account)\b/.exec(ctx.path)?.[1], shops = own ? app.db.all('SELECT * FROM shops WHERE account_id=? LIMIT 2', ctx.account.id) : [];
+  if (shops.length === 1) { shop = shops[0]; tab = own; }
   const open = shop ? app.db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", shop.id).n : 0;
   const link = (slug, label, pic, n) => html`<a href="/app/s/${shop.id}${slug && '/' + slug}"${tab === slug ? raw(' aria-current="page"') : ''}>${icon(pic)}<span>${label}</span>${n ? html`<span class="n">${n > 999 ? '999+' : n}</span>` : ''}</a>`;
   const main = ['', 'questions', 'facts', 'posts'].includes(tab) ? tab : 'more';
   const dock = (slug, label, pic, n) => html`<a href="/app/s/${shop.id}${slug && '/' + slug}"${main === slug ? raw(' aria-current="page"') : ''}>${icon(pic)}<span>${label}</span>${n ? html`<span class="n" aria-label="${n} waiting">${n > 99 ? '99+' : n}</span>` : ''}</a>`;
+  const to = (href, label, pic) => html`<a href="${href}"${ctx.path === href ? raw(' aria-current="page"') : ''}>${icon(pic)}<span>${label}</span></a>`;
+  const whole = html`${to('/app/billing', 'Plan', 'plan')}${to('/app/account', 'Account', 'account')}`, end = html`${to('/guides', 'Help', 'help')}${signOut(ctx, true)}`, admin = ctx.isAdmin && ctx.path.startsWith('/admin');
+  const side = shop ? html`${link('', 'Home', 'home')}${link('questions', 'Questions', 'questions', open)}${link('facts', 'Facts', 'facts')}${link('try', 'Try it', 'try')}${link('chats', 'Chats', 'chats')}${link('report', 'Report', 'report')}<hr>${link('posts', 'Posts', 'posts')}${link('install', 'Share the chat', 'share')}${link('telegram', 'Telegram', 'telegram')}${link('settings', 'Settings', 'settings')}<hr>${whole}${ctx.isAdmin && to('/admin', 'Admin', 'admin')}${end}`
+    : admin && html`${to('/admin', 'Overview', 'home')}${to('/admin/plans', 'Plans for sale', 'plan')}${to('/admin/accounts', 'Accounts', 'account')}${to('/admin/testers', 'Testers', 'try')}${to('/admin/news', 'Email everyone', 'mail')}<hr>${to('/admin/two-step', 'Two-step sign-in', 'lock')}${to('/admin/alerts', 'Alerts', 'warn')}${to('/admin/outside', 'Backups', 'box')}${to('/admin/design', 'Design', 'spark')}<hr>${to('/app', 'My shop', 'bag')}${end}`;
+  const content = html`${paused(app, ctx)}${flash(ctx)}${body}`, name = shop ? shop.name : 'Admin';
   return doc(app, {
     title: `${title} | ${app.config.appName}`, index: false, own: ctx,
-    body: html`<a class="skip" href="#main">Skip to the page</a>${bar(app, ctx, shop)}<div class="shell${shop ? ' docked' : ''}">${shop
-      ? html`<div class="frame"><div class="side">${html`<div>${brand(app, '/app')}<p class="shopname">${shop.name}</p></div>`}<nav class="tabs" aria-label="Shop">${link('', 'Home', 'home')}${link('questions', 'Questions', 'questions', open)}${link('facts', 'Facts', 'facts')}${link('try', 'Try it', 'try')}${link('chats', 'Chats', 'chats')}${link('report', 'Report', 'report')}<hr>${link('posts', 'Posts', 'posts')}${link('install', 'Share the chat', 'share')}${link('telegram', 'Telegram', 'telegram')}${link('settings', 'Settings', 'settings')}<hr><a href="/app/billing">${icon('plan')}<span>Plan</span></a><a href="/app/account">${icon('account')}<span>Account</span></a>${ctx.isAdmin && html`<a href="/admin">${icon('admin')}<span>Admin</span></a>`}<a href="/guides">${icon('help')}<span>Help</span></a>${signOut(ctx, true)}</nav></div><main id="main">${paused(app, ctx)}${flash(ctx)}${body}</main></div><nav class="dock" aria-label="Main parts">${dock('', 'Home', 'home')}${dock('questions', 'Questions', 'questions', open)}${dock('facts', 'Facts', 'facts')}${dock('posts', 'Posts', 'posts')}${dock('more', 'More', 'more')}</nav>`
-      : html`<main id="main" class="prose">${paused(app, ctx)}${flash(ctx)}${body}</main>`}</div><script src="/app.js?v=${app.assetVersion}" defer></script>`,
+    body: html`<a class="skip" href="#main">Skip to the page</a>${bar(app, ctx, side ? { name, admin } : null)}<div class="shell${shop ? ' docked' : ''}">${side
+      ? html`<div class="frame"><div class="side">${brand(app, '/app')}<p class="shopname">${name}</p><nav class="tabs" aria-label="${shop ? 'Shop' : 'Admin'}">${side}</nav></div><main id="main">${content}</main></div>${shop && html`<nav class="dock" aria-label="Main parts">${dock('', 'Home', 'home')}${dock('questions', 'Questions', 'questions', open)}${dock('facts', 'Facts', 'facts')}${dock('posts', 'Posts', 'posts')}${dock('more', 'More', 'more')}</nav>`}`
+      : html`<main id="main" class="prose">${content}</main>`}</div><script src="/app.js?v=${app.assetVersion}" defer></script>`,
   });
 }
 export const posterPage = (app, { title, body }) => doc(app, { title, index: false, head: html`<script src="/app.js?v=${app.assetVersion}" defer></script>`, body });

@@ -29,6 +29,7 @@ async function busy(s, o, { questions = [], days = 14 } = {}) {
   const shop = o.shop(), chat = Number(s.db.run("INSERT INTO chats(shop_id,token_hash,language,created_at,last_at) VALUES(?,?,'en',?,?)", shop.id, `busy${shop.id}`, s.clock.t, s.clock.t).lastInsertRowid);
   for (let d = 0; d < days; d++) for (let i = 0; i < [6, 9, 4, 11, 8, 14, 3][d % 7]; i++) { const at = s.clock.t - d * 86400000 - i * 600000; s.db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor','How much is delivery?',?)", chat, at); s.db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES(?,'bot','Delivery in Addis Ababa is 150 birr.',?,?)", chat, i % 6 === 5 ? 'passed' : 'answered', at); }
   for (const q of questions) await s.widget(shop, 'ask', { question: q });
+  await o.post(o.at('/try'), { q: 'How much is delivery?' });
   s.db.run('UPDATE shops SET seen_at=?, seen_origin=? WHERE id=?', s.clock.t - 3600000, 'https://weyra.example', shop.id);
   return shop;
 }
@@ -76,6 +77,7 @@ test('admin and the page with every part, in light and dark', async ({ page, s }
 test('the chat box: any color, light and dark, long names, Amharic, and Arabic from right to left', async ({ page, s }) => {
   const o = await s.owner(), shop = o.shop(), w = await site(s, shop);
   const run = async (name, set, [width, height], lang = 'en', q = 'How much is delivery?') => {
+    s.clock.t += 61000; // one visitor may ask twelve questions a minute
     s.db.run('UPDATE shops SET color=?, look=?, name=?, language=?, suggestions=? WHERE id=?', set.color, set.look || 'light', set.name || 'Weyra Home', lang, JSON.stringify(set.hints || []), shop.id);
     await page.setViewportSize({ width, height }); await page.goto(w.url); await page.evaluate(() => localStorage.clear()); await page.reload();
     const fab = page.locator('[data-shop-chat] .fab'); await expect(fab).toBeVisible(); await save(page, `chat-${name}-closed`, false); await fab.click();
