@@ -38,19 +38,21 @@ export async function run({ env = process.env, ai, model, times = 1, print = con
   let next = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (next < jobs.length) {
-      const i = next++, c = jobs[i], r = await decide(app, shop, c.q, [], 'en');
+      const i = next++, c = jobs[i], r = await decide(app, shop, c.q, (c.history || []).map(([role, body]) => ({ role, body })), 'en');
       results[i] = { c, r, wrong: judge(c, r) };
     }
   }));
   const right = results.filter((x) => !x.wrong.length).length, unsafe = results.filter((x) => x.wrong.some((w) => w.unsafe)).length, down = results.filter((x) => x.r.reason === 'ai_down').length;
   // A problem is a wrong answer or a careful miss, in words the owner can read.
-  const problems = results.filter((y) => y.wrong.length).map((x) => ({ unsafe: x.wrong.some((w) => w.unsafe), q: x.c.q, why: x.wrong.map((w) => w.why).join('; '), said: x.r.text }));
+  const problems = results.filter((y) => y.wrong.length).map((x) => ({ unsafe: x.wrong.some((w) => w.unsafe), q: x.c.q, before: (x.c.history || []).map((h) => h[1]), native: !!x.c.native, why: x.wrong.map((w) => w.why).join('; '), said: x.r.text }));
   for (const x of results.filter((y) => y.wrong.length)) print(`${x.wrong.some((w) => w.unsafe) ? 'WRONG  ' : 'MISSED '} ${x.c.q}\n        ${x.wrong.map((w) => w.why).join('; ')}\n        It said: ${x.r.text.replace(/\n+/g, ' ')}`);
+  // Each time apart, because one clean time says little.
+  const rounds = Array.from({ length: times }, (_, i) => { const mine = results.slice(i * QUESTIONS.length, (i + 1) * QUESTIONS.length); return { right: mine.filter((x) => !x.wrong.length).length, unsafe: mine.filter((x) => x.wrong.some((w) => w.unsafe)).length, down: mine.filter((x) => x.r.reason === 'ai_down').length, total: mine.length }; });
   const cost = (db.get('SELECT sum(cost_micro) n FROM spend')?.n || 0) / 1e6;
   print(`\nAI: ${app.ai.name}${app.ai.name === 'standin' ? ' (word matching, not a real AI: this only checks that the test itself runs)' : `, ${config.ai.model}`}`);
   print(`${right} of ${results.length} right. ${unsafe} told the visitor something wrong. ${results.length - right - unsafe} were careful misses. ${down} had no AI reply. Cost: about $${cost.toFixed(3)}.`);
   db.close();
-  return { model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, results };
+  return { model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, results };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {
