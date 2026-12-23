@@ -5,6 +5,7 @@ import { bothClocks, ethiopian, even, readTimes, readings, settle, showMinutes }
 import { readDates, settleDates, toEthiopian, toWorld } from '../src/calendar.js';
 import { askedTimes, choices, clearFact } from '../src/clear.js';
 import { checkAnswer, checkPost } from '../src/guard.js';
+import { notePair } from '../src/facts.js';
 import { aboutHealth } from '../src/health.js';
 import { misread } from '../src/meaning.js';
 import { plainWhy } from '../src/why.js';
@@ -142,4 +143,11 @@ test('when the fifth real customer has paid, the app’s owner hears that people
   const s = await startApp(); t.after(s.stop); await s.owner('boss@example.com', { shop: null }); const pay = (e, o = {}) => { const id = s.db.run("INSERT INTO accounts(email,pass_hash,verified_at,plan,plan_status,trial_ends_at,external_id,created_at,tester,free) VALUES(?,'x',1,'starter','active',0,?,0,?,?)", e, e, o.tester || 0, o.free || 0).lastInsertRowid; s.app.payers.paid(id); return id; }, told = () => s.app.alerts.open().some((a) => a.kind === 'review');
   for (let i = 0; i < 4; i++) pay(`c${i}@example.com`); pay('t@example.com', { tester: 1 }); s.app.payers.paid(s.db.get("SELECT id FROM accounts WHERE email='c1@example.com'").id); s.app.payers.paid(s.db.get("SELECT id FROM accounts WHERE email='boss@example.com'").id); assert.equal(s.app.payers.count(), 4); assert.equal(told(), false);
   s.db.run("DELETE FROM accounts WHERE email='c0@example.com'"); pay('kept@example.com', { tester: 2 }); assert.equal(s.app.payers.count(), 5); assert.equal(told(), true); assert.match((await s.mails()).at(-1).text, /native speaker.*lawyer/s); assert.equal(s.db.get("SELECT count(*) n FROM outbox WHERE alert='review'").n, 1); pay('c9@example.com'); assert.equal(s.db.get("SELECT count(*) n FROM outbox WHERE alert='review'").n, 1);
+});
+test('while two facts disagree, a customer gets neither price, and one press ends it', async (t) => {
+  const s = await startApp(); t.after(s.stop); const o = await s.owner('a@example.com', { facts: [['Small pot', 'A small pot costs 450 birr.'], ['Small pots', 'A small pot costs 500 birr.'], ['Delivery', 'Delivery costs 90 birr.']] }), shop = o.shop(), q = async (x) => { await s.widget(shop, 'ask', { question: x }); return s.db.get("SELECT * FROM messages WHERE role='bot' ORDER BY id DESC LIMIT 1"); };
+  let m = await q('How much is a small pot?'); assert.equal(m.status, 'passed'); assert.match(m.why, /^disagree/); assert.ok(!/450|500/.test(m.body)); assert.equal((await q('How much is delivery?')).status, 'answered');
+  const [a, b] = s.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id); await o.post(o.at(`/facts/${b.id}/keep`), { other: String(a.id) }); m = await q('How much is a small pot?'); assert.equal(m.status, 'answered'); assert.match(m.body, /500/);
+  // The AI's own word does not silence a fact. A visitor could talk it into that.
+  const c = s.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id); notePair(s.db, [c[0].id, c[1].id], s.now?.() ?? Date.now()); assert.equal((await q('How much is delivery?')).status, 'answered');
 });

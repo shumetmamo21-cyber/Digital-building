@@ -20,6 +20,7 @@ const WORDS = new Map([
   ...list('tokko lama sadii afur shan jaha torba saddeet sagal kudhan'), ['digdama', 20], ['soddoma', 30], ['shantama', 50], ['dhibba', 100],
 ]);
 const ORDINALS = new Map(list('first second third fourth fifth sixth seventh eighth ninth tenth'));
+const EACH = /^(?:kilos?|kg|kiiloo|kiiloogiraama|ኪሎ|ኪሎግራም|met(?:er|re)s?|ሜትር|meetira|lit(?:er|re)|ሊትር|liitira|metro|mètre|litro|litre|quilo|cup|ሲኒ|pair|ጥንድ|pack|packet|ፓኬት|እሽግ|piece|ፍሬ|person|ሰው|nama|night|ሌሊት|አዳር|halkan|noche|nuit|noite|nacht)$/iu;
 const JOINERS = new Set(['and', 'y', 'et', 'e', 'und', 'fi']);
 // "one hundred and fifty" is 150, and "dhibba lama" (hundred two) is 200. Returns each number with the place of its last word.
 function wordNumbers(words) {
@@ -119,6 +120,8 @@ export function numbers(text, asFact = false) {
     // In an answer, a number word counts when it stands with a unit, so "the large one" is left alone.
     const unit = new RegExp(`^${UNIT}(?![\\p{L}\\p{M}])`, 'iu'), percent = new RegExp(`^${PERCENT}`, 'iu');
     for (const x of said) {
+      // "One kilo is 900 birr" is another way to say "per kilo". src/meaning.js checks that the facts say per what.
+      if (x.value === 1 && (EACH.test(words[x.first - 1] || '') || EACH.test(words[x.end + 1] || ''))) continue;
       const next = words.slice(x.end + 1, x.end + 3).join(' '), text = words.slice(x.first, x.end + 1).join(' ');
       if (unit.test(next)) add(text, (percent.test(next) ? 'p' : 'n') + x.value);
       else if (/^(?:qarshii|guyyaa|torban|birr|ብር)$/.test(words[x.first - 1] || '')) add(text, 'n' + x.value);

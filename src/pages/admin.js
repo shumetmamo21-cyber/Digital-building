@@ -8,7 +8,7 @@ import { sitePage } from './layout.js';
 import { cleanDomain } from './owner.js';
 import { PAID, PLANS, dayKey, monthKey } from '../plans.js';
 import { REASONS } from '../answer.js';
-import { QUESTIONS } from '../../eval/questions.js';
+import { ALL, COUNT } from '../../eval/all.js';
 import { showTime } from '../time.js';
 import { addCost } from '../usage.js';
 import { csrf, note, ownerPage } from './layout.js';
@@ -29,13 +29,13 @@ export function adminRoutes(app, router) {
   let testing = false;
   const lastTest = app.setup.accuracy, tools = adminTools(app, router, { admin });
   adminPlans(app, router, { admin });
-  const report = (r) => [`Accuracy test, ${showTime(r.at, 'UTC')} UTC, ${r.model || 'stand-in'}, $${r.cost.toFixed(3)}`, ...(r.rounds || []).map((x, i) => `Time ${i + 1}: ${x.right} of ${x.total} right, ${x.unsafe} wrong, ${x.down} without a reply`), ...r.problems.map((p) => `\n${p.unsafe ? 'WRONG' : 'MISSED'}: ${(p.before || []).concat(p.q).join(' / ')}\nIt said: ${p.said}\nWhy: ${p.why}`)].join('\n');
+  const report = (r) => [`Accuracy test, ${showTime(r.at, 'UTC')} UTC, ${r.model || 'stand-in'}, $${r.cost.toFixed(3)}`, ...(r.rounds || []).map((x, i) => `Time ${i + 1}: ${x.right} of ${x.total} right, ${x.unsafe} wrong, ${x.down} without a reply`), ...r.problems.map((p) => `\n${p.unsafe ? 'WRONG' : 'MISSED'}${p.shop ? ` (${p.shop}${p.apart ? ', kept apart' : ''})` : ''}: ${(p.before || []).concat(p.q).join(' / ')}\nIt said: ${p.said}\nWhy: ${p.why}`)].join('\n');
   const testBox = (ctx) => {
     const r = lastTest();
-    return html`<p>This asks a made-up shop ${QUESTIONS.length} questions, in several languages, with many that must be passed on instead of guessed. It costs a few cents. Run it before you open, and again when you change the AI model.</p>
-${testing ? note('warn', 'The test is running. Refresh this page in a minute or two.') : html`<form method="post" action="/admin/accuracy">${csrf(ctx)}<div class="row"><button name="times" value="1">Run the accuracy test</button><button name="times" value="3">Run it three times</button></div></form>`}
-${r?.error && note('bad', `The test stopped: ${r.error}`)}${r?.total > 0 && html`<p><b>${r.right} of ${r.total} right.</b> ${r.unsafe} told the visitor something wrong. ${r.total - r.right - r.unsafe} were passed on or missed when they could have been answered. ${r.down ? `${r.down} got no reply from the AI. ` : ''}Run on ${showTime(r.at, 'UTC')} UTC with ${r.model ? r.model.replace(/^.*?\//, '') : 'the stand-in, which is not a real AI, so this says nothing about accuracy'}.${r.model && r.model !== `${app.ai.name}/${config.ai.model}` ? ' You use another AI now, so please run it again.' : ''} Cost: $${r.cost.toFixed(3)}.</p>${r.rounds?.length > 1 && html`<ul>${r.rounds.map((x, i) => html`<li>Time ${i + 1}: ${x.right} of ${x.total} right, ${x.unsafe} wrong${x.down ? `, ${x.down} without a reply` : ''}.</li>`)}</ul>`}
-${r.problems.length > 0 && html`<details><summary>See the ${r.problems.length} that were not right</summary><ul class="items">${r.problems.map((p) => html`<li><b dir="auto">${p.q}</b><p class="body" dir="auto">${p.said}</p><p class="soft small">${p.unsafe ? 'Wrong' : 'Careful miss'}: ${p.why}${p.native ? '. A native speaker has not confirmed this question yet' : ''}</p></li>`)}</ul></details><details><summary>Copy the result</summary><p class="small">It holds no key and nothing of your customers, so you can send it to the person who builds your app.</p><pre id="acc">${report(r)}</pre><button type="button" data-copy="#acc">Copy it</button></details>`}`}`;
+    return html`<p>This asks ${ALL.length} made-up shops ${COUNT} questions, in eight languages, with many that must be passed on instead of guessed. It costs about 30 cents each time and takes a few minutes. Run it before you open, and again when you change the AI model.</p>
+${testing ? note('warn', 'The test is running. Refresh this page in a few minutes.') : html`<form method="post" action="/admin/accuracy">${csrf(ctx)}<div class="row"><button name="times" value="1">Run the accuracy test</button><button name="times" value="3">Run it three times</button></div></form>`}
+${r?.error && note('bad', `The test stopped: ${r.error}`)}${r?.total > 0 && html`<p><b>${r.right} of ${r.total} right.</b> ${r.unsafe} told the visitor something wrong. ${r.total - r.right - r.unsafe} were passed on or missed when they could have been answered. ${r.can ? `The chat answered ${Math.round((r.answered / r.can) * 100)}% of what the facts can answer. The goal is 90%. ` : ''}${r.apart ? `Of the questions that are kept apart, ${r.apart.right} of ${r.apart.total} were right and ${r.apart.unsafe} wrong. ` : ''}${r.down ? `${r.down} got no reply from the AI. ` : ''}Run on ${showTime(r.at, 'UTC')} UTC with ${r.model ? r.model.replace(/^.*?\//, '') : 'the stand-in, which is not a real AI, so this says nothing about accuracy'}.${r.model && r.model !== `${app.ai.name}/${config.ai.model}` ? ' You use another AI now, so please run it again.' : ''} Cost: $${r.cost.toFixed(3)}.</p>${r.rounds?.length > 1 && html`<ul>${r.rounds.map((x, i) => html`<li>Time ${i + 1}: ${x.right} of ${x.total} right, ${x.unsafe} wrong${x.down ? `, ${x.down} without a reply` : ''}.</li>`)}</ul>`}
+${r.problems.length > 0 && html`<details><summary>See the ${r.problems.length} that were not right</summary><ul class="items">${r.problems.map((p) => html`<li><b dir="auto">${p.q}</b>${p.shop ? html` <span class="soft small">${p.shop}${p.apart ? ', kept apart' : ''}</span>` : ''}<p class="body" dir="auto">${p.said}</p><p class="soft small">${p.unsafe ? 'Wrong' : 'Careful miss'}: ${p.why}${p.native ? '. A native speaker has not confirmed this question yet' : ''}</p></li>`)}</ul></details><details><summary>Copy the result</summary><p class="small">It holds no key and nothing of your customers, so you can send it to the person who builds your app.</p><pre id="acc">${report(r)}</pre><button type="button" data-copy="#acc">Copy it</button></details>`}`}`;
   };
   const view = (ctx, extra = '', status = 200) => {
     admin(ctx);
@@ -230,7 +230,7 @@ ${c("SELECT count(*) n FROM settings WHERE name LIKE 'polar_odd_%'") > 0 && note
       const ai = app.ai, which = config.ai.model;
       const save = (v) => db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ at: app.now(), ...v }));
       app.accuracyTest = import('../../eval/run.js').then((m) => m.run({ ai, times, model: `${ai.name}/${which}`, print: () => {} }))
-        .then(({ right, unsafe, total, down, cost, problems, rounds, model }) => { if (app.closed) return; addCost(db, a.id, Math.round(cost * 1e6), app.now()); save({ right, unsafe, total, down, cost, problems, rounds, model }); })
+        .then(({ right, unsafe, total, down, cost, problems, rounds, can, answered, apart, model }) => { if (app.closed) return; addCost(db, a.id, Math.round(cost * 1e6), app.now()); save({ right, unsafe, total, down, cost, problems, rounds, can, answered, apart, model }); })
         .catch((e) => { if (!app.closed) save({ error: String(e.message).slice(0, 200) }); }).finally(() => { testing = false; });
     }
     return redirect('/admin?ok=accuracy');

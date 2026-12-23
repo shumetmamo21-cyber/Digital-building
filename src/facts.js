@@ -50,7 +50,7 @@ const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}
 const NOW_ONLY = [[/\b(?:today|tonight|tomorrow)\b|ዛሬ|ነገ |har'a|harʼa|\bboru\b|\bhoy\b|aujourd'hui|\bhoje\b|\bheute\b|اليوم/iu, 2], [/\bthis (?:week|weekend)\b|በዚህ ሳምንት|torban kana|esta semana|cette semaine|diese woche|هذا الأسبوع/iu, 7], [/\bthis month\b|በዚህ ወር|ji'a kana|este mes|ce mois|este mês|diesen monat|هذا الشهر/iu, 31]];
 
 // Everything the owner should look at. `today` is a day on the shop's own clock.
-export function lookAt(db, shop, now) {
+export function lookAt(db, shop, now, { codeOnly = false } = {}) {
   const rows = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), out = { unclear: [], pairs: [], old: [] };
   if (!rows.length) return { ...out, n: 0 };
   const today = dayNumber(readDate(localParts(now, shop.timezone).date)), fresh = Math.max(...rows.map((f) => f.updated_at));
@@ -67,11 +67,14 @@ export function lookAt(db, shop, now) {
   const index = new Map();
   for (const f of all) for (const w of words(f.topic)) { if (!index.has(w)) index.set(w, []); index.get(w).push(f); }
   const done = new Set(), add = (a, b) => { const [x, y] = a.id < b.id ? [a, b] : [b, a], k = `${x.id} ${y.id}`; if (done.has(k)) return; done.add(k); const p = said.get(k); if (p?.ok_at && p.ok_at >= Math.max(x.updated_at, y.updated_at)) return; out.pairs.push([x, y]); };
-  for (const p of said.values()) if (p.by_ai && p.at >= Math.max(byId.get(p.a)?.updated_at ?? Infinity, byId.get(p.b)?.updated_at ?? Infinity) - 1 && byId.has(p.b)) add(byId.get(p.a), byId.get(p.b));
+  if (!codeOnly) for (const p of said.values()) if (p.by_ai && p.at >= Math.max(byId.get(p.a)?.updated_at ?? Infinity, byId.get(p.b)?.updated_at ?? Infinity) - 1 && byId.has(p.b)) add(byId.get(p.a), byId.get(p.b));
   for (const list of index.values()) if (list.length > 1 && list.length <= 60) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (disagree(list[i], list[j])) add(list[i], list[j]);
-  out.pairs = out.pairs.slice(0, 20);
+  if (!codeOnly) out.pairs = out.pairs.slice(0, 20);
   return { ...out, fresh, n: out.unclear.length + out.pairs.length + out.old.length };
 }
+// The two facts that stand against each other behind an answer, until the owner has said which one is right. Only what plain code
+// finds counts here: if the AI's own word counted, a visitor could talk it into silencing a shop.
+export const clash = (db, shop, now, ids) => lookAt(db, shop, now, { codeOnly: true }).pairs.find((p) => p.some((f) => ids.includes(f.id)));
 // The AI saw while answering that these facts say different things.
 export function notePair(db, ids, now) {
   const [a, b] = [...new Set(ids)].sort((x, y) => x - y);

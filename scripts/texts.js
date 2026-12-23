@@ -2,7 +2,7 @@
 //   node scripts/texts.js some-folder
 import fs from 'node:fs';
 import path from 'node:path';
-import { QUESTIONS } from '../eval/questions.js';
+import { ALL } from '../eval/all.js';
 import { HINTS as DEMO } from '../src/demo.js';
 import { STRINGS } from '../src/lang.js';
 
@@ -17,7 +17,7 @@ const result = (c) => (c.hello ? 'Says hello back' : c.pass ? 'Passes the questi
 
 export function tables() {
   const texts = Object.entries(STRINGS.en).map(([k, en]) => [k, WHERE[k] || '', k === 'name' ? 'Amharic / Afaan Oromo' : en, STRINGS.am[k], '', STRINGS.om[k], '', '']);
-  const questions = QUESTIONS.filter((c) => c.native).map((c, i) => [`Q${i + 1}`, (c.history || []).map((h) => h[1]).join(' / '), c.en, c.q, '', result(c), '', '']);
+  const questions = ALL.flatMap((s) => s.questions.map((c) => ({ ...c, shop: s.name }))).filter((c) => c.native).map((c, i) => [`Q${i + 1}`, (c.history || []).map((h) => h[1]).join(' / '), c.en, c.q, '', result(c), '', '']);
   return {
     texts: [['Name (please leave)', 'Where people see it', 'English', 'Amharic now', 'Better Amharic (leave empty if it is right)', 'Afaan Oromo now', 'Better Afaan Oromo (leave empty if it is right)', 'Notes'], ...texts],
     questions: [['Number (please leave)', 'Said before', 'What it means in English', 'The question a customer types', 'How would a real customer type it? (leave empty if it is right)', 'The right result', 'Is that result right? (yes, or what is wrong)', 'Notes'], ...questions,

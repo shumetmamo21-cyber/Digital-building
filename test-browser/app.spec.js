@@ -314,3 +314,33 @@ test('plans for sale, private links for testers and a sign-up with one of them',
   await expect.poll(() => s.db.get("SELECT count(*) n FROM accounts WHERE tester=1").n).toBe(1); await other.close();
   await look('/admin/testers', 'testers-one'); await look('/admin', 'admin-with-tester');
 });
+
+test('an owner settles a time, a clash and an old date with one press each', async ({ page, s }) => {
+  const o = await s.owner('et@example.com', { facts: [['የሥራ ሰዓት', 'ከጠዋቱ 2:30 እስከ ምሽቱ 1:00 ክፍት ነን።'], ['Lunch', 'We are closed for lunch at 6:30.'], ['Small pot', 'A small pot costs 450 birr.'], ['Small pots', 'A small pot costs 500 birr.'], ['Holiday', 'We are closed on 1 March 2026.']] });
+  s.db.run("UPDATE shops SET timezone='Africa/Addis_Ababa'");
+  // Until the owner has chosen, a customer gets neither of the two prices.
+  await s.widget(o.shop(), 'ask', { question: 'How much is a small pot?' });
+  expect(s.db.get("SELECT status FROM messages WHERE role='bot' ORDER BY id DESC LIMIT 1").status).toBe('passed');
+  await signIn(page, s, o);
+  await page.goto(s.base + o.at('/facts'));
+  await expect(page.getByText('The chat says: 8:30 AM').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Please look at these/ })).toBeVisible();
+  await fits(page, 'look'); await accessible(page, 'look'); await shot(page, 'look');
+  await page.getByRole('button', { name: '12:30 PM', exact: false }).first().click();
+  await expect(page.getByText('Lunch: what do you mean?')).toHaveCount(0);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Keep this one' }).last().click();
+  await expect(page.getByText('These two may disagree')).toHaveCount(0);
+  await page.getByRole('button', { name: 'It is still right' }).click();
+  await expect(page.getByRole('heading', { name: /^Please look at/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Not right?' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Which time is it?' })).toBeVisible();
+  await fits(page, 'which-time'); await accessible(page, 'which-time'); await shot(page, 'which-time');
+  // The person behind the shop tries the chat, and sees where each answer came from.
+  await s.widget(o.shop(), 'ask', { question: 'How much is a small pot?' });
+  const chat = s.db.get('SELECT id FROM chats ORDER BY id DESC').id;
+  await page.goto(s.base + o.at(`/chats/${chat}`));
+  await page.locator('details.from summary').first().click();
+  await expect(page.locator('details.from').first()).toContainText('A small pot costs 500 birr.');
+  await fits(page, 'chat-with-facts'); await accessible(page, 'chat-with-facts'); await shot(page, 'chat-with-facts');
+});

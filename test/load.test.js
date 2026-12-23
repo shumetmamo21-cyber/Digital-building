@@ -5,7 +5,8 @@ import { AT_ONCE } from '../src/answer.js';
 import { LANGS, STRINGS } from '../src/lang.js';
 import { load } from '../scripts/load.js';
 import { tables } from '../scripts/texts.js';
-import { QUESTIONS } from '../eval/questions.js';
+import { ALL } from '../eval/all.js';
+const QUESTIONS = ALL.flatMap((s) => s.questions);
 
 test('fifty people at the same time all get an answer, on a real copy of the app', async () => {
   const r = await load({ people: 50, each: 2, ms: 400, print: () => {} });

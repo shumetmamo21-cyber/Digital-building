@@ -1,6 +1,6 @@
 // Answers one visitor question from the shop's facts, or passes it to the shop's owner.
 import { askedTimes, forAi } from './clear.js';
-import { addFact, clearAll, notePair } from './facts.js';
+import { addFact, clearAll, clash, notePair } from './facts.js';
 import { checkAnswer, clean } from './guard.js';
 import { aboutHealth } from './health.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
@@ -145,6 +145,8 @@ export async function decide(app, shop, question, history, uiLang) {
     if (reply.kind !== 'answer') return pass('unknown', lang);
     const result = checkAnswer(reply, facts, shop, lang);
     if (!result.ok) return pass('checked', lang, result.why);
+    const two = clash(db, shop, now, result.used.map((f) => f.id));
+    if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
     if (config.ai.doubleCheck) {
       try {
         const c = await within(until - Date.now(), ai.check({ ...input, answer: result.text }), late);

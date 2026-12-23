@@ -1,5 +1,6 @@
 // Times of day in facts and answers. Many people in Ethiopia count the hours from 6 AM, so 2:30 in the morning is 8:30 AM.
 // This is plain code, so the AI never has to turn one clock into the other. A time is kept in minutes after midnight.
+import { readDates } from './calendar.js';
 import { plainDigits } from './digits.js';
 
 const DAY = 1440, HOUR = 60;
@@ -37,6 +38,7 @@ export function even(text) {
 }
 const TO = "(?:-|–|—|to|until|till|through|and|እስከ|hanga|bis|à|a|às|as|hasta|jusqu'à|até|إلى|الى|حتى)";
 const OPEN = /(?:^|[^\p{L}])(?:opens?|opening|closes?|closed|hours|working)(?![\p{L}])|ክፍት|እንከፍታለን|ይከፈታል|እንሠራለን|እንሰራለን|የሥራ ሰዓት|የስራ ሰዓት|banaa|bananna|banama|hojjenna|hojii/iu;
+const UNIT = /^\s*(?:%|days?|weeks?|months?|years?|nights?|people|persons?|guests?|items?|birrs?|etb|usd|dollars|minutes?|hours?|metres?|meters?|kg|kilos?|ብር|ቀን|ቀናት|ሳምንት|ወር|ሰው|ሰዎች|ደቂቃ|ኪሎ|ሜትር)(?![\p{L}])/iu;
 // How long something takes, and not a time of day: "በ2 ሰዓት ውስጥ", "2 ሰዓታት", "24 ሰዓት", "sa'aatii 2 keessatti".
 const LASTS = new RegExp(`^\\s*${SEAT}?\\s*(?:ውስጥ|ይወስዳል|ይፈጃል|ያህል|ገደማ ይወስዳል|keessatti|keessa|fudhata|turti)`, 'u');
 
@@ -44,10 +46,11 @@ const LASTS = new RegExp(`^\\s*${SEAT}?\\s*(?:ውስጥ|ይወስዳል|ይፈ�
 //   sure   said for certain, by AM or PM, by 13:00 and later, or by the part of the day
 //   loose  a bare hour such as "2 ሰዓት", which can also be a length of time
 export function readTimes(text) {
-  const s = text, out = [];
+  // "Closed from 1 to 14 February" holds two days and no hours.
+  const s = text, out = [], dates = readDates(s);
   const words = (x) => x.toLowerCase().match(/[\p{L}\p{M}'-]+|\d|[^\s]/gu) || [];
   const re = /(?<![\d.,:/$€£+%#]|\d[ -]?(?=\d{3,}))(\d{1,2})(?:(:|\.|\s?h\s?|\s?uhr\s?)(\d{2}))?(?![\d:]|[.,]\d|\s?%)/giu;
-  const all = [...s.matchAll(re)].map((m) => ({ at: m.index, h: +m[1], sep: (m[2] || '').trim().toLowerCase(), min: m[3] ? +m[3] : 0, end: m.index + m[0].length, bare: !m[3] })).filter((x) => x.h <= 24 && x.min < 60);
+  const all = [...s.matchAll(re)].map((m) => ({ at: m.index, h: +m[1], sep: (m[2] || '').trim().toLowerCase(), min: m[3] ? +m[3] : 0, end: m.index + m[0].length, bare: !m[3] })).filter((x) => x.h <= 24 && x.min < 60 && !dates.some((d) => x.at < d.end && x.end > d.at));
   for (const x of all) {
     const after = s.slice(x.end, x.end + 40), before = s.slice(Math.max(0, x.at - 40), x.at);
     const ap = /^\s*([ap])\.?\s?m\b\.?/iu.exec(after);
@@ -60,6 +63,8 @@ export function readTimes(text) {
     // The part of the day stands right before the time or right after it.
     const near = words(before.replace(new RegExp(`${SA}\\s*$`, 'iu'), '').replace(/(?:^|\s)(?:ከ|በ|ለ|at|a las|à|às|um|من|في|الساعة)\s*$/iu, ' ').replace(/በኋላ\s*$/u, '')), next = words(s.slice(x.end + (x.tail || 0), x.end + 40).replace(/^\s*(?:ላይ|in the|at|de la|du|da|de|في)\s+/iu, ' '));
     x.b = partOf(near.at(-1) || ''); x.a = partOf(next[0] || '');
+    // "7 nights" is no time, and "7 at night" is one.
+    if (x.a && x.bare && !x.ap && !seat && !oc && /^[a-zà-ÿ-]+$/i.test(next[0]) && !/^(?:ganama|galgala|halkan|barii|waaree)/i.test(next[0]) && !/^\s*(?:in the|at|de la|du|da|de)\s/iu.test(rest)) x.a = undefined;
     x.mark = !!(x.ap || seat || oc || x.sa || x.b || x.a || (x.sep && x.sep !== '.'));
   }
   // "9 to 6 PM", "ከ2 እስከ 11 ሰዓት", and "open 9 to 6": the other end of a range is a time too.
@@ -69,7 +74,7 @@ export function readTimes(text) {
     const between = s.slice(x.end, y.at).replace(new RegExp(`^\\s*${SEAT}`, 'u'), ' ').toLowerCase().trim(), join = between.split(/\s+/).filter((w) => !partOf(w) && !['ከ', 'በ', 'ላይ', "sa'aatii", 'the', 'in', 'at'].includes(w)).join(' ');
     if (!new RegExp(`^${TO}$`, 'iu').test(join)) return;
     if (x.long || y.long) return;
-    const say = OPEN.test(s) && x.bare && y.bare && !x.mark && !y.mark && x.h >= 1 && y.h >= 1;
+    const say = OPEN.test(s) && x.bare && y.bare && !x.mark && !y.mark && x.h >= 1 && y.h >= 1 && !UNIT.test(s.slice(y.end));
     if ((x.mark || y.mark || say) && (x.mark || x.bare || x.sep) && (y.mark || y.bare || y.sep)) { x.mark = y.mark = true; x.to = y; y.from = x; if (x.bare !== y.bare) x.maybeLong = y.maybeLong = false; }
   });
   const taken = new Set();

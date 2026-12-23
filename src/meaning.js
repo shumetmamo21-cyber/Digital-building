@@ -24,7 +24,7 @@ const FROM_B = re(`(?:${W}(?:from|start(?:s|ing)?(?: at| from)?|beginning at|beg
 const FROM_A = re(`^\\s*${CUR}?\\s*(?:ጀምሮ|ይጀምራል|ይጀምራሉ|የሚጀምር|irraa\\s+(?:eegala|eegalee|jalqaba|jalqabee|kaasee|ka'a)|and up|upwards?|onwards?|y más|et plus|\\+)`);
 const UP_B = re(`(?:${W}(?:up to|at most|max(?:imum)?(?: of)?|no more than|hasta|jusqu'à|até|bis zu|höchstens|maximal|hanga|حتى|تصل إلى|يصل إلى)|እስከ)\\s*${CUR}?\\s*$`);
 const OLD_B = re(`(?:${W}(?:was|were|previously|formerly|old price(?: was| is)?|original(?:ly| price)?(?: was)?|regular(?:ly| price)?|instead of|down from|reduced from|used to (?:be|cost)|before:?|duraan|kan duraa|dura|antes(?: costaba| era)?|en vez de|en lugar de|costaba|avant|au lieu de|ancien prix|coûtait|em vez de|custava|früher|statt|vorher|kostete|كان|كانت|بدلا من|بدلاً من|سابقا)|የቀድሞ ዋጋው?|የድሮ ዋጋው?|ቀድሞ|በፊት)\\s*:?\\s*(?:is|was|era|était)?\\s*${CUR}?\\s*$`);
-const OLD_A = re(`^\\s*${CUR}?\\s*(?:ነበር|ነበረ|የነበረው|የነበረ|ture|before|previously|formerly|antes|avant|früher|vorher|سابقا|سابقاً)${E}`);
+const OLD_A = re(`^\\s*${CUR}?\\s*(?:ይልቅ|ምትክ|ፋንታ|ነበር|ነበረ|የነበረው|የነበረ|ture|before|previously|formerly|antes|avant|früher|vorher|سابقا|سابقاً)${E}`);
 const OVER_B = re(`(?:${W}(?:over|above|more than|at least|from|exceeding|minimum(?: of)?|más de|a partir de|plus de|dès|à partir de|mais de|acima de|über|ab|أكثر من|فوق|تزيد عن))\\s*${CUR}?\\s*$`);
 const OVER_A = re(`^\\s*${CUR}?\\s*(?:በላይ|እና ከዚያ በላይ|or more|and (?:over|above|more)|irra caal\\w*|ol|o más|ou plus|ou mais|oder mehr|أو أكثر|فأكثر)${E}`);
 const FREE = re(`(?<!feel )(?<![\\p{L}-])free(?![\\p{L}-])|no charge|ነፃ|ነጻ|bilisa|tola|gratis|gratuit|grátis|gratuito|kostenlos|kostenfrei|مجان`);
@@ -69,7 +69,7 @@ export function misread(answer, sources) {
       if (f.old !== x.old) return f.old ? `${x.v} is the old price` : `${x.v} is not an old price`;
       if (f.hi !== undefined && !has(f.hi) && !x.from) return `the price goes up to ${f.hi}`;
       if (f.lo !== undefined && !has(f.lo) && !x.upto) return `the price starts at ${f.lo}`;
-      if (f.from && !x.from && !f.over) return `${x.v} is the lowest price, not the price`;
+      if (f.from && !x.from && !x.over && x.hi === undefined) return `${x.v} is the lowest price, not the price`;
       if (f.upto && !x.upto) return `${x.v} is the most, not the exact number`;
       if (f.unit && !unitIn(text, f.unit)) return `${x.v} is a price per ${f.unit}`;
       if (!f.unit && x.unit) return `the facts don't say that ${x.v} is per ${x.unit}`;
