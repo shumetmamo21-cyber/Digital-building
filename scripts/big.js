@@ -20,7 +20,7 @@ export async function big({ shops = SHOPS, messages = MESSAGES, print = console.
     const shop = put("INSERT INTO shops(account_id,key,name,timezone,created_at,seen_at,live_at,reported_week,step,trade) VALUES(?,?,?,'Africa/Addis_Ababa',?,?,?,'2000-W01','done','crafts')");
     const fact = put('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)'), chat = put('INSERT INTO chats(shop_id,token_hash,language,created_at,last_at) VALUES(?,?,?,?,?)');
     const said = put("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)"), told = put("INSERT INTO messages(chat_id,role,body,status,fact_ids,helpful,created_at) VALUES(?,'bot',?,?,?,?,?)");
-    const question = put('INSERT INTO questions(shop_id,body,reason,status,times,created_at,closed_at) VALUES(?,?,?,?,1,?,?)'), day = put('INSERT INTO days(account_id,day,answers,cost_micro) VALUES(?,?,?,?)'), use = put('INSERT INTO usage(account_id,month,answers,cost_micro) VALUES(?,?,?,?)');
+    const question = put('INSERT INTO questions(shop_id,body,norm,reason,status,times,created_at,closed_at) VALUES(?1,?2,?2,?3,?4,1,?5,?6)'), day = put('INSERT INTO days(account_id,day,answers,cost_micro) VALUES(?,?,?,?)'), use = put('INSERT INTO usage(account_id,month,answers,cost_micro) VALUES(?,?,?,?)');
     const boss = account('boss@example.com', now - 99 * DAY, 'trial', 'none', 0, 'boss', null, now - 99 * DAY), owners = [];
     const chats = Math.ceil(messages / shops / 6);
     for (let i = 0; i < shops; i++) db.tx(() => {
@@ -32,7 +32,7 @@ export async function big({ shops = SHOPS, messages = MESSAGES, print = console.
       for (let d = 0; d < 60; d++) day(a, new Date(now - d * DAY).toISOString().slice(0, 10), 30, 9000);
       use(a, new Date(now).toISOString().slice(0, 7), 900, 270000);
     });
-    db.raw.exec('ANALYZE');
+    db.raw.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     const count = db.get('SELECT count(*) n FROM messages').n; out.file = Math.round(fs.statSync(path.join(dir, 'app.db')).size / 1048576);
     print(`${shops} shops, ${count.toLocaleString('en-US')} messages, a file of ${out.file} MB. Made in ${Math.round((Date.now() - t0) / 1000)} s.`);
     await new Promise((r) => { app.server.listen(0, '127.0.0.1', r); });
