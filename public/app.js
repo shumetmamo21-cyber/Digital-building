@@ -3,10 +3,13 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   // The words this file puts on a page, in the language of the page.
   const words = JSON.parse(document.body.dataset.words || '{}'), w = (s, n = '') => (words[s] || s).replace('{1}', n);
+  const live = $('#live'), say = (s) => { if (live) { live.textContent = ''; setTimeout(() => { live.textContent = s; }, 50); } };
+  // After a form was sent, the page is new, and a screen reader starts at the top. This puts it at what came of it.
+  const said = $('[data-said]'); if (said) { said.tabIndex = -1; said.focus({ preventScroll: !!location.hash }); }
   for (const b of $$('[data-copy]')) b.addEventListener('click', async () => {
     const from = $(b.dataset.copy), text = 'value' in from ? from.value : from.textContent, old = b.textContent;
-    try { await navigator.clipboard.writeText(text); b.textContent = w('Copied'); } catch {
-      const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = w('Selected. Now copy it');
+    try { await navigator.clipboard.writeText(text); b.textContent = w('Copied'); say(w('Copied')); } catch {
+      const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = w('Selected. Now copy it'); say(w('Selected. Now copy it'));
     }
     setTimeout(() => { b.textContent = old; }, 2500);
   });
@@ -18,17 +21,20 @@
     if ('download' in f.dataset) setTimeout(() => $$('button', f).forEach((b) => { b.disabled = false; }), 4000);
   }, 0); });
   // Work that takes a while says so, where the button was.
-  for (const f of $$('form[data-wait]')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) { const b = $('button', f); b.dataset.old = b.textContent; b.textContent = f.dataset.wait; } });
+  for (const f of $$('form[data-wait]')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) { const b = $('button', f); b.dataset.old = b.textContent; b.textContent = f.dataset.wait; say(f.dataset.wait); } });
   for (const b of $$('[data-print]')) b.addEventListener('click', () => print());
   addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; if (b.dataset.old) b.textContent = b.dataset.old; }));
 
   const text = $('#post-text'), count = $('#post-count'), photo = $('#photo-name'), file = $('#photo-file');
   if (file) {
+    let near = 0;
     const show = () => {
       if (!count) return;
       const max = photo.value ? 1024 : 4096, left = max - text.value.length;
       count.textContent = left >= 0 ? w('{1} characters left', left.toLocaleString('en-US')) : w('{1} characters too long for Telegram', -left);
       count.classList.toggle('danger', left < 0);
+      // Said when it gets close and when it is too long, and not at every letter.
+      const now = left < 0 ? 2 : left <= 100 ? 1 : 0; if (now !== near && now) say(count.textContent); near = now;
     };
     const img = $('#photo-view'), drop = $('#photo-drop'), note = $('#photo-note');
     const set = (name, url) => { photo.value = name; img.hidden = drop.hidden = !name; if (url) img.src = url; show(); };
@@ -62,7 +68,7 @@
       buttons.forEach((b) => { b.disabled = false; });
       file.value = '';
     });
-    drop.addEventListener('click', () => { set(''); img.removeAttribute('src'); note.textContent = w('Photo removed.'); });
+    drop.addEventListener('click', () => { set(''); img.removeAttribute('src'); note.textContent = w('Photo removed.'); file.focus(); });
     if (text) { text.addEventListener('input', show); show(); }
   }
   // A table file is turned into lines on the server, and put into the box to be checked.

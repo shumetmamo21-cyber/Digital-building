@@ -7,7 +7,7 @@ import { ask } from '../answer.js';
 import { pickLang } from '../lang.js';
 import { coverage } from '../ready.js';
 import { N, T, later } from '../i18n.js';
-import { csrf, note } from './layout.js';
+import { closed, csrf, note } from './layout.js';
 import { icon, menu } from './parts.js';
 
 export const STEPS = ['shop', 'facts', 'try', 'share'];
@@ -43,7 +43,7 @@ ${r && answerPart(shop, r, q)}<div class="row after">${go(ctx, shop, 'share', r 
   };
   const sharePage = (ctx, shop) => {
     const at = `/app/s/${shop.id}`, link = `${config.baseUrl}/c/${shop.key}`, few = known(shop) < 3;
-    return html`${way('share', shop)}<h1>Show it to your customers</h1><p class="lead">Your chat has a page of its own. Share its link, and customers can ask right away.</p>${few && html`<div class="note warn"><p><b>Your chat knows almost nothing yet.</b> Until you add a few facts, it passes each question to you. <a href="${at}/start?at=facts">Add facts first</a></p></div>`}
+    return html`${way('share', shop)}<h1>Show it to your customers</h1>${closed(shop)}<p class="lead">Your chat has a page of its own. Share its link, and customers can ask right away.</p>${few && html`<div class="note warn"><p><b>Your chat knows almost nothing yet.</b> Until you add a few facts, it passes each question to you. <a href="${at}/start?at=facts">Add facts first</a></p></div>`}
 <div class="card"><h2>${icon('share')} Your link</h2><pre id="link">${link}</pre><div class="row"><button type="button" class="go" data-copy="#link">Copy the link</button><a class="btn" href="/c/${shop.key}" target="_blank">Open it</a></div><p>Put it in your Telegram, Instagram or Facebook profile, or send it to a customer.</p></div>
 <h2>More places</h2>${menu([[`${at}/install`, 'Put it on your website', 'One line to paste', 'web'], [`${at}/telegram`, 'Answer on Telegram', 'A bot of your own', 'telegram'], [`${at}/poster`, 'Print a poster', 'Customers scan it with their phone', 'print']])}
 <div class="row after">${go(ctx, shop, 'done', T('Finish'))}</div>`;

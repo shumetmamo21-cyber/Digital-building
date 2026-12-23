@@ -69,7 +69,7 @@ export function siteRoutes(app, router) {
   });
   router.get('/pricing', (ctx) => open(ctx, {
     title: T('Prices'), description: T`Plans from $${Math.min(...(app.sale.list().length ? app.sale.list() : ['starter']).map((k) => PLANS[k].price))} a month, with a free trial.`,
-    body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p><h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? T('See my plan') : T('Start free')}</a>`, { years: app.sale.years() })}
+    body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p>${config.supportEmail && html`<p>No card that works abroad? You can pay another way. Write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a>.</p>`}<h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? T('See my plan') : T('Start free')}</a>`, { years: app.sale.years() })}
 <div class="split top-in"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, there is also a limit for one day: a fifth of the month's answers, or ${PLANS.trial.day} answers during the trial. It is for your whole account, also when you have several shops.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the time you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
   }));
 
@@ -139,11 +139,13 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
 <button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? T('This private link was already used, or it has ended. Ask for a new one.') : T('New accounts are not open right now. Please come back soon.')}</p>`), status);
   router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : app.numbers.visit(ctx) || signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100), from: fromOf(ctx.query.get('from')) })));
   router.post('/signup', async (ctx) => {
-    slow(ctx, 'signup', 10);
+    slow(ctx, 'signup-try', 60);
     const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '', token = String(f.get('invite') || '').slice(0, 100), open = app.setup.canSignUp(), invite = open ? null : app.testers.find(token);
     if (!open && !invite) throw new HttpError(403, token ? 'This private link was already used, or it has ended. Ask for a new one.' : 'New accounts are not open right now.');
     const error = !validEmail(email) ? T('Please check the email address.') : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? T('Please tick the box to agree to the terms.') : '');
     if (error) return signupForm(ctx, { email, error, invite: open ? '' : token, from: fromOf(f.get('from')) }, 422);
+    // Many people can share one address on the internet, such as a whole mobile network. Only filled-in forms count here.
+    slow(ctx, 'signup', 30);
     slow(ctx, 'signup-to', 4, HOUR, email);
     // Mail to one address is limited from everywhere together, so this form can't be used to flood a stranger.
     if (!limiter.ok(`signup-mail:${email}`, 10, 24 * HOUR)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.');
@@ -151,7 +153,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     return send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup">Try again</a> and check the address.</p>`));
   });
 
-  const confirmForm = (ctx, token, error, status) => send(ctx, sheet('Confirm your email', html`${note('bad', error)}<form method="post" action="/confirm"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">The password you chose</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Confirm and sign in</button></form>`), status);
+  const confirmForm = (ctx, token, error, status) => send(ctx, sheet('Confirm your email', html`${note('bad', error)}<form method="post" action="/confirm"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">The password you chose</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="go">Confirm and sign in</button></form><p class="small">Forgot it? <a href="/signup">Sign up again</a> with the same address, and choose a new one.</p>`), status);
   router.get('/confirm', (ctx) => confirmForm(ctx, ctx.query.get('token') || ''));
   router.post('/confirm', async (ctx) => {
     slow(ctx, 'confirm', 20);
@@ -192,7 +194,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   const resetForm = (ctx, token, error, status) => send(ctx, sheet('Choose a new password', html`${note('bad', error)}<form method="post" action="/reset"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">New password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div><button class="go">Save and sign in</button></form>`), status);
   router.get('/reset', (ctx) => {
     const token = ctx.query.get('token') || '';
-    if (!auth.canReset(token)) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one.');
+    if (!auth.canReset(token)) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one.', '/forgot');
     return resetForm(ctx, token);
   });
   router.post('/reset', async (ctx) => {

@@ -13,11 +13,13 @@ import { PageError, cleanDomain, isShared, readPage, readSite } from '../webpage
 import { coverage, everyQuestion } from '../ready.js';
 import { goTo, way } from './path.js';
 import { report } from '../report.js';
-import { csrf, note, posterPage, signOut } from './layout.js';
+import { closed, csrf, note, posterPage, signOut } from './layout.js';
 import { head, icon, menu } from './parts.js';
 import { qrOf } from './admin-tools.js';
 
 
+// The AI is asked for no more than this in one go.
+const MOST_FOUND = 40;
 export function extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf }) {
   const { db, config, posts } = app;
   const insert = (shop, topic, body) => addFact(db, shop, topic, body, app.now());
@@ -73,7 +75,7 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
   router.get('/app/s/:shop/facts/start', (ctx) => quickPage(ctx, own(ctx)));
   router.post('/app/s/:shop/facts/start', async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), ready = everyQuestion(), typed = Object.fromEntries(ready.map((q) => [q.key, text(f, q.key, 1500)])), rows = ready.map((q) => [q.topic, typed[q.key]]).filter(([, b]) => b);
-    if (!rows.length) return quickPage(ctx, shop, typed, T('Please answer at least one question, or press Skip.'), 422);
+    if (!rows.length) return quickPage(ctx, shop, typed, shop.step ? T('Please answer at least one question, or press Back.') : T('Please answer at least one question, or press Skip.'), 422);
     const error = await addAll(ctx, shop, rows);
     if (error) return quickPage(ctx, shop, typed, T`${error} Nothing was saved yet.`, 422);
     if (shop.step) { goTo(db, shop, 'try'); return back(shop, 'start?at=try', 'saved'); }
@@ -107,7 +109,7 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
     const r = await job(ctx, () => app.ai.facts({ shop, text: source }));
     if (r.problem) return findPage(ctx, shop, { error: r.problem, typed: url ? '' : source, url }, 422);
     // Every number, price and link has to stand in the text it came from. What fails is left out, and the page says so.
-    const all = (Array.isArray(r.data.facts) ? r.data.facts : []).slice(0, 40).map((x) => ({ topic: clean(x?.topic).replace(/\s+/g, ' ').slice(0, 120), body: clean(x?.fact).slice(0, 1500) })).filter((x) => x.topic && x.body);
+    const all = (Array.isArray(r.data.facts) ? r.data.facts : []).slice(0, MOST_FOUND).map((x) => ({ topic: clean(x?.topic).replace(/\s+/g, ' ').slice(0, 120), body: clean(x?.fact).slice(0, 1500) })).filter((x) => x.topic && x.body);
     const wrong = reader([source]), good = all.filter((x) => !wrong(`${x.topic}\n${x.body}`)), dropped = all.length - good.length;
     if (!good.length) return findPage(ctx, shop, { error: T('No facts were found in it. Try a text with prices, times or rules in it.'), typed: url ? '' : source, url }, 422);
     if (url) db.run("UPDATE shops SET domains=? WHERE id=? AND domains='[]'", shop.domains, shop.id);
@@ -115,7 +117,7 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
     const mine = saved(shop), left = good.filter((x) => !mine.has(same(x))).map((x) => ({ ...x, from: pages.length > 1 ? cameFrom(x, pages) : '' }));
     if (!left.length) return findPage(ctx, shop, { error: T('Everything in it stands in your facts already.'), typed: url ? '' : source, url }, 422);
     const old = waiting(shop), had = new Set(left.map(same)), more = old ? old.facts.filter((x) => !had.has(same(x)) && !mine.has(same(x))).slice(0, 90 - left.length) : [];
-    db.run('INSERT INTO finds(shop_id,data,at) VALUES(?,?,?) ON CONFLICT(shop_id) DO UPDATE SET data=excluded.data, at=excluded.at', shop.id, JSON.stringify({ facts: [...left, ...more], dropped, pages: pages.map((p) => p.path) }), Math.max(app.now(), (old?.at || 0) + 1));
+    db.run('INSERT INTO finds(shop_id,data,at) VALUES(?,?,?) ON CONFLICT(shop_id) DO UPDATE SET data=excluded.data, at=excluded.at', shop.id, JSON.stringify({ facts: [...left, ...more], dropped, full: all.length >= MOST_FOUND, pages: pages.map((p) => p.path) }), Math.max(app.now(), (old?.at || 0) + 1));
     return back(shop, 'facts/check');
   });
   const same = (x) => `${x.topic}\n${x.body}`, saved = (shop) => new Set(db.all('SELECT topic, body FROM facts WHERE shop_id=?', shop.id).map(same));
@@ -132,7 +134,7 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
     // Another tab may hold an older list. What was typed there is shown again as it was typed.
     const own = !typed || (list && String(list.at) === typed.get('list')), { dropped, pages, at } = own ? list : { dropped: 0, pages: [], at: typed.get('list') || '' };
     const facts = own ? list.facts : Array.from({ length: 100 }, (_, i) => i).filter((i) => typed.has(`b${i}`)).map((i) => ({ i, topic: '', body: '' })), rows = facts.map((x, i) => [x, x.i ?? i]).filter(([x]) => typed || !mine.has(same(x))), topics = new Set(db.all('SELECT topic FROM facts WHERE shop_id=?', shop.id).map((f) => f.topic.toLowerCase())), val = (i, k, was) => typed?.get(`${k}${i}`) ?? was, on = new Set(typed ? typed.getAll('use') : rows.map(([, i]) => String(i)));
-    return show(ctx, { title: T('Check the facts'), shop, tab: shop.step ? '' : 'facts', body: html`${shop.step && way('facts', shop)}<h1>${N(rows.length, 'Check this fact', 'Check these {1} facts')}</h1><p>Untick or change what isn't right. Nothing is saved until you press the button.</p>${note('bad', error)}${pages.length > 1 && html`<p class="soft small">${T`These pages of your website were read: ${listed(pages)}`}</p>`}${dropped > 0 && note('warn', N(dropped, '{1} fact was left out, because a number or link in it did not match your text.', '{1} facts were left out, because a number or link in them did not match your text.'))}<form class="mid" method="post" action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<input type="hidden" name="list" value="${at}"><ul class="items">${rows.map(([x, i]) => html`<li><label class="check"><input type="checkbox" name="use" value="${i}"${on.has(String(i)) ? raw(' checked') : ''}><span>Use this</span></label><div class="field"><label for="t${i}">Subject${topics.has(x.topic.toLowerCase()) && html` <span class="hint">You already have a fact with this subject</span>`}</label><input id="t${i}" name="t${i}" maxlength="120" value="${val(i, 't', x.topic)}"></div><div class="field"><label for="b${i}">Fact${x.from && html` <span class="hint">${T`From the page ${x.from}`}</span>`}</label><textarea id="b${i}" name="b${i}" rows="3" maxlength="1500">${val(i, 'b', x.body)}</textarea></div></li>`)}</ul><div class="row"><button class="go">Save the ticked facts</button></div></form><form method="post" action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<input type="hidden" name="list" value="${at}"><button class="plain" name="drop" value="yes">Throw this list away</button></form>` }, status);
+    return show(ctx, { title: T('Check the facts'), shop, tab: shop.step ? '' : 'facts', body: html`${shop.step && way('facts', shop)}<h1>${N(rows.length, 'Check this fact', 'Check these {1} facts')}</h1><p>Untick or change what isn't right. Nothing is saved until you press the button.</p>${note('bad', error)}${pages.length > 1 && html`<p class="soft small">${T`These pages of your website were read: ${listed(pages)}`}</p>`}${dropped > 0 && note('warn', N(dropped, '{1} fact was left out, because a number or link in it did not match your text.', '{1} facts were left out, because a number or link in them did not match your text.'))}${own && list.full && note('warn', T`One list holds at most ${MOST_FOUND} facts. When you have saved these, paste the rest of your text to get more.`)}<form class="mid" method="post" action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<input type="hidden" name="list" value="${at}"><ul class="items">${rows.map(([x, i]) => html`<li><label class="check"><input type="checkbox" name="use" value="${i}"${on.has(String(i)) ? raw(' checked') : ''}><span>Use this</span></label><div class="field"><label for="t${i}">Subject${topics.has(x.topic.toLowerCase()) && html` <span class="hint">You already have a fact with this subject</span>`}</label><input id="t${i}" name="t${i}" maxlength="120" value="${val(i, 't', x.topic)}"></div><div class="field"><label for="b${i}">Fact${x.from && html` <span class="hint">${T`From the page ${x.from}`}</span>`}</label><textarea id="b${i}" name="b${i}" rows="3" maxlength="1500">${val(i, 'b', x.body)}</textarea></div></li>`)}</ul><div class="row"><button class="go">Save the ticked facts</button></div></form><form method="post" data-confirm="Throw this list away? Nothing in it is saved." action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<input type="hidden" name="list" value="${at}"><button class="plain" name="drop" value="yes">Throw this list away</button></form>` }, status);
   };
   router.get('/app/s/:shop/facts/check', (ctx) => checkFacts(ctx, own(ctx)));
   router.post('/app/s/:shop/facts/found', async (ctx) => {
@@ -221,6 +223,6 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
   // ---- A poster to print
   router.get('/app/s/:shop/poster', (ctx) => {
     const shop = own(ctx), b = app.bots.get(shop.id), tg = ctx.query.get('to') === 'telegram' && b, link = tg ? app.bots.link(b) : `${config.baseUrl}/c/${shop.key}`, l = pickLang(shop.language === 'auto' ? pageLang() : shop.language);
-    return page(posterPage(app, { title: T`Poster for ${shop.name}`, body: html`<div class="poster-tools"><button type="button" class="go" data-print>Print it</button><a class="btn" href="/app/s/${shop.id}/${tg ? 'telegram' : 'install'}">Back</a></div><main class="poster" lang="${l}"><div class="hem"></div><p class="poster-shop">${shop.name}</p><h1>${STRINGS[l].open}</h1><div class="poster-code">${qrOf(link, T`Code that opens ${link}`)}</div><p class="poster-link">${link.replace(/^https?:\/\//, '')}</p><div class="hem end"></div></main>` }));
+    return page(posterPage(app, { title: T`Poster for ${shop.name}`, body: html`<div class="poster-tools"><button type="button" class="go" data-print>Print it</button><a class="btn" href="/app/s/${shop.id}/${tg ? 'telegram' : 'install'}">Back</a></div>${!tg && closed(shop)}<main class="poster" lang="${l}"><div class="hem"></div><p class="poster-shop">${shop.name}</p><h1>${STRINGS[l].open}</h1><div class="poster-code">${qrOf(link, T`Code that opens ${link}`)}</div><p class="poster-link">${link.replace(/^https?:\/\//, '')}</p><div class="hem end"></div></main>` }));
   });
 }

@@ -35,7 +35,7 @@ export function reportMail(app, shop, account) {
   const at = `${app.config.baseUrl}/app/s/${shop.id}`;
   const lines = [n.asked
     ? [N(n.asked, 'Visitors asked one question this week.', 'Visitors asked {1} questions this week.'), N(n.answered, 'The chat answered one from your facts.', 'The chat answered {1} from your facts.'), N(n.passed, 'It passed one to you.', 'It passed {1} to you.')].join(' ')
-    : T('Nobody asked a question this week. Check that the chat box shows on your website.')];
+    : shop.domains === '[]' ? T('Nobody asked a question this week. Put the link of your chat where customers see it: in your Telegram, Instagram or Facebook profile, or on a poster in your shop.') : T('Nobody asked a question this week. Check that the chat box shows on your website.')];
   if (r.before.asked) lines.push(N(r.before.asked, 'The week before, there was one question.', 'The week before, there were {1} questions.'));
   if (n.wrong) lines.push(N(n.wrong, 'Visitors marked one answer as wrong. Please check it.', 'Visitors marked {1} answers as wrong. Please check them.'));
   if (r.openCount) lines.push(`${N(r.openCount, 'One question is waiting for your reply:', '{1} questions are waiting for your reply:')}\n${r.open.map((q) => `- ${q.body.slice(0, 140)}`).join('\n')}`);

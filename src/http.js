@@ -5,7 +5,8 @@ import { esc } from './html.js';
 import { T, inBox } from './i18n.js';
 
 export class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  // to: where the button of the error page leads, and what it says.
+  constructor(status, message, to = null) { super(message); this.status = status; this.to = to; }
 }
 export const redirect = (to, headers = {}) => ({ status: 303, headers: { location: to, ...headers }, body: '' });
 export const page = (body, status = 200, headers = {}) => ({ status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...headers }, body: String(body) });

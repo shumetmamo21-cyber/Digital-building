@@ -63,7 +63,8 @@ export const showTime = (ms, tz) => say(ms, tz, { weekday: 'short', day: 'numeri
 export const showDay = (ms, tz) => say(ms, tz, { day: 'numeric', month: 'short', year: 'numeric' });
 // The same for a date such as 2026-12-23.
 export const shortDay = (date) => say(Date.parse(`${date}T00:00:00Z`), 'UTC', { day: 'numeric', month: 'short' });
-export const shortWeekday = (date) => say(Date.parse(`${date}T00:00:00Z`), 'UTC', { weekday: 'short' });
+// Seven of them stand side by side on a phone, so the long Oromo names are cut to three letters.
+export const shortWeekday = (date) => { const s = say(Date.parse(`${date}T00:00:00Z`), 'UTC', { weekday: 'short' }); return pageLang() === 'om' ? s.slice(0, 3) : s; };
 export function ago(ms, now) {
   const m = Math.max(0, Math.round((now - ms) / 60000)), h = Math.round(m / 60);
   if (m < 1) return T('just now');

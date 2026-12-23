@@ -157,7 +157,8 @@ export function orders(app) {
       db.run("INSERT INTO messages(chat_id,role,body,status,created_at) VALUES(?,'order',?,'order',?)", o.chat_id, text, app.now());
       db.run('UPDATE chats SET last_at=? WHERE id=?', app.now(), o.chat_id);
     },
-    // The shop moves a request on. The customer is told once for each change. Returns 'told', 'alone' when the customer's chat
+    // The shop moves a request on. The customer is told once for each change. Returns 'told' for Telegram, 'seen' for the chat box,
+    // where the customer reads it the next time, 'alone' when the customer's chat
     // is no longer here, or '' when nothing changed.
     setStatus(shop, o, status) {
       if (!NEXT[o.status]?.includes(status) || (status === 'confirmed' && (o.by_customer || o.wiped_at))) return '';
@@ -168,7 +169,7 @@ export function orders(app) {
         self.tell(o, text);
         const chat = o.chat_id && db.get('SELECT tg_chat FROM chats WHERE id=?', o.chat_id);
         if (chat?.tg_chat) app.bots.queue(shop.id, chat.tg_chat, text, 'order', T`Request ${o.number}`);
-        return o.chat_id ? 'told' : 'alone';
+        return !o.chat_id ? 'alone' : chat?.tg_chat ? 'told' : 'seen';
       });
       return changed;
     },

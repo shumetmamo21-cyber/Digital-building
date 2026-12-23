@@ -52,7 +52,7 @@ export function all() {
   const out = new Map(), loose = [];
   for (const f of FILES) for (const x of read(fs.readFileSync(path.join(ROOT, f), 'utf8'))) {
     const put = (k) => { if (!out.has(k) && !ENGLISH.has(k)) out.set(k, f); };
-    if (x.parts) texts(x.parts, (k) => { put(k); }); else if (x.s !== undefined) { if (x.sure || human(x.s)) put(x.s); } else if (human(x.loose)) loose.push(`${f}: ${x.loose}`);
+    if (x.parts) texts(x.parts, (k) => { put(k); }); else if (x.s !== undefined) { if (x.sure || human(x.s) || x.s === '{1}: {2}') put(x.s); } else if (human(x.loose)) loose.push(`${f}: ${x.loose}`);
   }
   return { keys: out, loose };
 }

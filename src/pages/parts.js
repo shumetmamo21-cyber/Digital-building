@@ -2,6 +2,7 @@
 // The private page /admin/design shows them all. Pages use these and the classes in public/app.css, and nothing of their own.
 import { html, raw } from '../html.js';
 import { T } from '../i18n.js';
+import { guessLang } from '../lang.js';
 
 // One set of icons, drawn for this app on a grid of 24, with lines of the same width.
 const ICONS = {
@@ -15,6 +16,10 @@ const ICONS = {
 export const ICON_NAMES = Object.keys(ICONS);
 export const icon = (name, cls = '') => html`<svg class="i${cls && ' ' + cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name === 'more' ? 3.4 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 export const mark = () => raw('<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8.5" fill="#0b5f49"/><path d="M14.4 6.2a2.3 2.3 0 0 1 3.2 0l7.7 7.7a2.3 2.3 0 0 1 0 3.2l-7.7 7.7a2.3 2.3 0 0 1-3.2 0l-1.1-1.1-4.6 2.6a.6.6 0 0 1-.9-.7l1.4-4.9-2.5-3.6a2.3 2.3 0 0 1 0-3.2z" fill="#fbf7ef"/><path d="M16 10.9l4.6 4.6-4.6 4.6-4.6-4.6z" fill="#e0a021"/><path d="M16 13.6l1.9 1.9-1.9 1.9-1.9-1.9z" fill="#0b5f49"/></svg>');
+// The name of the thing goes with the word on its button, so that ten "Delete" buttons don't sound the same to a screen reader.
+export const named = (label, name) => html` aria-label="${T`${T(label)}: ${String(name).slice(0, 120)}`}"`;
+// The language of a text that somebody wrote, so that a screen reader says it in the right voice.
+export const tongue = (s) => { const l = guessLang(String(s || '')); return l ? html` lang="${l}"` : ''; };
 export const num = (x) => Number(x).toLocaleString('en-US');
 
 // The top of a page: what it is, one line on what it is for, and what you can do here.

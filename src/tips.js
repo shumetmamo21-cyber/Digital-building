@@ -34,7 +34,7 @@ export const tips = (app) => {
         lines: [T('Your chat has its first facts. Before customers see it, ask it two or three things that they would ask.'), T('You see which facts each answer used, so a wrong or a missing one is quick to find.')],
       })) || first('share', (s) => !s.seen_at && !s.live_at && !app.bots.get(s.id), (s) => ({
         subject: T`${s.name}: your chat is ready for customers`, link: at(s, 'start?at=share'),
-        lines: [T('It knows your facts, and you have tried it. But no customer has asked it anything yet.'), T('The quickest way: copy its link, and put it in your Telegram, Instagram or Facebook profile.')],
+        lines: [s.tried_at ? T('It knows your facts, and you have tried it. But no customer has asked it anything yet.') : T('It knows your facts. But no customer has asked it anything yet.'), T('The quickest way: copy its link, and put it in your Telegram, Instagram or Facebook profile.')],
       })) || first('missing', (s) => coverage(db, s).missing.length > 0, (s) => ({
         subject: T`${s.name}: what customers may ask next`, link: at(s, 'facts/start'),
         lines: [T('Customers may ask these, and your facts don\'t seem to say it yet:'), coverage(db, s).missing.slice(0, 3).map((q) => `- ${q.ask}`).join('\n'), T('One sentence for each is enough. When the chat doesn\'t know something, it passes the question to you.')],

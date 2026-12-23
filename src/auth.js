@@ -9,7 +9,7 @@ export const validEmail = (s) => typeof s === 'string' && s.length <= 200 && /^[
 export function passwordProblem(p, email = '') {
   if (typeof p !== 'string' || [...p].length < 10) return T('Use at least 10 characters for the password.');
   if (p.length > 200) return T('That password is too long.');
-  if (new Set(p.toLowerCase()).size < 5) return T('Use a password that is harder to guess.');
+  if (new Set(p.toLowerCase()).size < 5 || /^(?:0?1234567890?|9?876543210|qwertyuiop.?|password\d*.?|passw0rd\d*.?|(?:abcdefghij|qwerty|iloveyou|welcome|ethiopia|addisababa)[\d!.]*)$/i.test(p) || /^(.{1,5})\1+$/.test(p)) return T('Use a password that is harder to guess.');
   if (email && p.toLowerCase() === email.toLowerCase()) return T('The password must not be your email address.');
   return '';
 }
@@ -78,13 +78,13 @@ export function auth(app) {
     },
     async confirm(token, password) {
       const a = findToken(token, 'confirm');
-      if (!a) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.');
+      if (!a) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.', '/login');
       if (!(await checkPassword(password, a.pass_hash))) return null;
       const now = app.now();
       return db.tx(() => {
         // Two presses can arrive together. The first one confirms, and the second one only signs in.
         const fresh = db.get('SELECT verified_at FROM accounts WHERE id=?', a.id);
-        if (!fresh) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.');
+        if (!fresh) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.', '/login');
         // The trial starts when the address is confirmed.
         if (!fresh.verified_at) {
           const isNew = db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(a.email), now).changes;
@@ -109,7 +109,7 @@ export function auth(app) {
     // The second step. Returns null for a wrong code. The first step has to be done again after ten minutes.
     async secondStep(token, code) {
       const a = findToken(token, 'second');
-      if (!a) throw new HttpError(410, 'That took too long. Please sign in again.');
+      if (!a) throw new HttpError(410, 'That took too long. Please sign in again.', '/login');
       // Six numbers can be guessed, so tries are limited. A recovery code is far too long for that, and always works.
       const short = !app.twoStep.isRecovery(code);
       if (short && app.limiter.used(`second:${a.id}`) >= 10) throw new HttpError(429, 'Too many wrong codes. Please wait 15 minutes, or use a recovery code.');
@@ -122,8 +122,10 @@ export function auth(app) {
       return self.start(a.id);
     },
     forgot(email) {
-      const a = db.get('SELECT * FROM accounts WHERE email=? AND verified_at IS NOT NULL AND is_system=0', email);
+      const a = db.get('SELECT * FROM accounts WHERE email=? AND is_system=0', email);
       if (!a) return;
+      // An address that was never confirmed has nothing to reset. Signing up again sets a new password.
+      if (!a.verified_at) return void withLang(a.lang || lang(), () => app.mail({ to: email, subject: T`Finish your ${config.appName} account`, body: T`You asked for a new password, but this address was never confirmed.\n\nSign up again with it, and choose a new password:\n${config.baseUrl}/signup\n\nIf you didn't ask for this, you can ignore this email.` }));
       const t = makeToken(a.id, 'reset', DAY / 24);
       withLang(a.lang || lang(), () => app.mail({ to: email, until: app.now() + DAY / 24, subject: T`Reset your ${config.appName} password`, body: T`Open this link to choose a new password:\n${config.baseUrl}/reset?token=${t}\n\nThe link works for one hour. If you didn't ask for it, you can ignore this email.` }));
     },
@@ -132,7 +134,7 @@ export function auth(app) {
       // The link is looked up before the slow part, so that two quick presses both work.
       const a = findToken(token, 'reset');
       const hash = await hashPassword(password);
-      if (!a) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one.');
+      if (!a) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one.', '/forgot');
       return db.tx(() => {
         db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, a.id);
         db.run('DELETE FROM tokens WHERE account_id=?', a.id);
