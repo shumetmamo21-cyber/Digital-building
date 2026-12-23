@@ -1,5 +1,5 @@
 // Counts the customers who really paid, so that the app's owner hears when it is time for people to review it.
-// Test accounts, free plans and practice payments don't count. Someone who leaves later still counts.
+// By card or another way. Test accounts, free plans, free months and practice payments don't count. Someone who leaves later still counts.
 export const REVIEW_AT = 5;
 export function payers(app) {
   const { db } = app;

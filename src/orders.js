@@ -59,7 +59,6 @@ export function orders(app) {
   const { db, config } = app;
   const linesOf = (id) => db.all('SELECT * FROM order_lines WHERE order_id=? ORDER BY rowid', id);
   const self = {
-    linesOf,
     get: (shopId, id) => db.get('SELECT * FROM orders WHERE id=? AND shop_id=?', id, shopId),
     // What this shop takes right now. Nothing when its chat is closed, its plan has ended, or it is the made-up shop.
     open(shop) {

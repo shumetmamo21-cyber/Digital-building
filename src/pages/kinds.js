@@ -2,7 +2,7 @@
 // Everything here is true for the app as it is. The answers are examples, and the page says so.
 import { html } from '../html.js';
 import { T, later } from '../i18n.js';
-import { TRADES, readyFor } from '../ready.js';
+import { readyFor } from '../ready.js';
 
 export const KINDS = later({
   'handmade-shops': { trade: 'crafts', title: 'A chat for shops that sell handmade things', about: 'Answers questions about sizes, materials, things made to order and delivery for shops that sell pottery, baskets, jewelry and gifts.',
@@ -34,7 +34,6 @@ export const KINDS = later({
     points: [['Hours and night duty', 'Add the days on which you are open longer. The chat knows today\'s date and says what is true today.'], ['What is there', 'Keep a short list of what people ask for, with its price. When something is missing, mark it, or say how long it takes to get it.'], ['Paper from the doctor', 'Write for which medicines people have to bring it. They then come with it the first time.']],
     stays: 'The chat gives no advice of its own on which medicine to take, or how much. A question about somebody\'s health that your facts don\'t answer goes to you. In an emergency, people should call for help and not write in a chat.' },
 });
-export const kindOf = (trade) => Object.keys(KINDS).find((k) => KINDS[k].trade === trade);
 export function kindPage(k, { start, inside }) {
   const go = html`<a class="btn go" href="${start}">${inside ? T('My shop') : T('Start free')}</a>`;
   const v = KINDS[k], list = readyFor({ trade: v.trade }), own = list.filter((q) => q.key.includes('-')), all = list.filter((q) => !q.key.includes('-'));

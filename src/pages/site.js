@@ -9,7 +9,7 @@ import { KINDS, kindPage } from './kinds.js';
 import { TRADES } from '../ready.js';
 import { WAIT_DAYS } from '../invites.js';
 import { privacy, terms } from './legal.js';
-import { N, T, UI, isUi, lang } from '../i18n.js';
+import { N, T, isUi, lang } from '../i18n.js';
 
 const n = (x) => x.toLocaleString('en-US');
 const planCards = (which, button, { now = '', years = [] } = {}) => (!which.length ? html`<p>No plan can be bought right now. Please come back soon.</p>` : html`<div class="plans${which.length < 3 ? ' few' : ''}">${which.map((k) => {

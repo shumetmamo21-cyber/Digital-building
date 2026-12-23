@@ -65,3 +65,30 @@ test('the chat box turns to the language somebody writes, and stays that way on 
 test('after words about danger the chat asks for no email address', async (t) => {
   const x = await shop(t), r = await x.s.widget(x.o.shop(), 'ask', { question: 'ራሴን ልገድል ነው', lang: 'am' }); assert.equal(r.data.answer, STRINGS.am.danger); assert.equal(r.data.canEmail, false);
 });
+
+test('a new shop owner: what they typed stays, and each page tells the truth', async (t) => {
+  const x = await shop(t), { s, o, db } = x, last = () => db.get('SELECT * FROM questions ORDER BY id DESC').id;
+  s.app.config.supportEmail = 'help@melsi.example';
+  // Paying without a card stands on both pages about prices.
+  for (const page of [await o.get('/pricing'), await o.get('/app/billing')]) assert.match(page.html, /You can pay another way\. Write to <a href="mailto:help@melsi\.example">/);
+  // A page on Facebook is no website of their own.
+  const fb = await o.post(o.at('/settings'), { name: 'Pots', domains: 'facebook.com', timezone: 'UTC', language: 'auto', color: '#0b5f49', chat_on: 'yes' }); assert.equal(fb.status, 422); assert.match(fb.html, /<title>Error: /); assert.match(fb.html, /many people share/);
+  // A reply that can't be saved is not lost.
+  await s.widget(o.shop(), 'ask', { question: 'Do you sell kites in the big size?', lang: 'en' }); for (let i = 0; i < 150; i++) db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,1,1)', o.shopId, `T${i}`, 'x'); const q = last(), r = await o.post(o.at(`/questions/${q}`), { reply: `Yes. ${'We do. '.repeat(170)}`, topic: 'Kites', learn: 'yes' });
+  assert.equal(r.status, 422); assert.match(r.html, /We do\. We do\./); const bare = await o.post(o.at(`/questions/${q}`), { reply: ' ', topic: 'Kites' }); assert.equal(bare.status, 422); assert.match(bare.html, /Please write a reply first/); assert.match(bare.html, /value="Kites"/);
+  // A question that waits because the month is used up says nothing about the facts, so it is not saved as one without asking.
+  for (const reason of ['allowance', 'ai_down', 'day']) { db.run("INSERT INTO questions(shop_id,body,norm,reason,created_at) VALUES(?,?,?,?,?)", o.shopId, `Q ${reason}`, reason, reason, s.clock.t); const html = (await o.get(o.at('/questions'))).html, at = html.indexOf(`Q ${reason}</h3>`); assert.ok(!/name="learn" value="yes" checked/.test(html.slice(at, html.indexOf('</li>', at))), reason); }
+  assert.match((await o.get(o.at('/questions'))).html, /data-confirm="Remove this question\?/);
+  // A chat that is off: its link and its poster lead nowhere, and the pages for sharing say so.
+  db.run('UPDATE shops SET chat_on=0 WHERE id=?', o.shopId); for (const p of ['/install', '/poster', '/start?at=share']) assert.match((await o.get(o.at(p))).html, /Your chat is switched off/, p);
+});
+
+test('two facts that disagree, one of them from a product: the other product can be opened, not deleted', async (t) => {
+  const x = await shop(t), { o, db } = x; await x.add({ name: 'Coffee', unit: 'kg', kprice: '800' }); await o.post(o.at('/facts'), { topic: 'Coffee', body: 'Coffee costs 700 birr for one kg.' });
+  const html = (await o.get(o.at('/facts'))).html; assert.match(html, /disagree/); assert.match(html, /Open the other one in Products/); assert.ok(db.get("SELECT 1 FROM facts WHERE kind_id IS NOT NULL"));
+});
+
+test('a password that was forgotten before the address was confirmed', async (t) => {
+  const { startApp } = await import('./helpers.js'), s = await startApp(); t.after(s.stop); await s.app.auth.signUp('new@example.com', 'a first long one 1'); const mails = () => s.db.all("SELECT * FROM outbox WHERE to_addr='new@example.com' ORDER BY id"), n = mails().length;
+  s.app.auth.forgot('new@example.com'); assert.equal(mails().length, n + 1); assert.match(mails().at(-1).body, /never confirmed[\s\S]*\/signup/); assert.ok(!mails().at(-1).body.includes('/reset?')); s.app.auth.forgot('nobody@example.com'); assert.equal(s.db.get('SELECT count(*) n FROM outbox').n, n + 1);
+});

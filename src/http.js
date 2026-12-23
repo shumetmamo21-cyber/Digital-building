@@ -1,7 +1,6 @@
 // A small web server layer: routes, cookies, form and JSON bodies, safe headers.
 import http from 'node:http';
 import zlib from 'node:zlib';
-import { esc } from './html.js';
 import { T, inBox } from './i18n.js';
 
 export class HttpError extends Error {
@@ -145,4 +144,3 @@ export function serve({ config, router, before, once = (ctx, run) => run(), erro
   server.keepAliveTimeout = 65000;
   return server;
 }
-export const plainError = (status, message) => page(`<!doctype html><title>${status}</title><p>${esc(message)}</p>`, status);

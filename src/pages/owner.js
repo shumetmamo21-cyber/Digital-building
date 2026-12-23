@@ -1,12 +1,12 @@
 import { html, raw } from '../html.js';
 import { HttpError, json, page, readBody, redirect } from '../http.js';
-import { decrypt, encrypt, randomToken, sha256 } from '../crypto.js';
+import { decrypt, encrypt, randomToken } from '../crypto.js';
 import { PAID, PLANS, entitlement, handOf, priceOf } from '../plans.js';
 import { WAIT_DAYS } from '../invites.js';
 import { removeAccount } from '../remove.js';
 import { usageOf } from '../usage.js';
 import { REASONS, ask, replyToQuestion } from '../answer.js';
-import { LANGS, STRINGS, pickLang } from '../lang.js';
+import { LANGS, STRINGS } from '../lang.js';
 import { ago, localParts, localToUtc, shortWeekday, showDay, showTime, validZone, zoneName, zones } from '../time.js';
 import { NETWORKS, STATUS } from '../posts.js';
 import { TelegramError, whatWentWrong } from '../telegram.js';

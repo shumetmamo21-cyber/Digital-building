@@ -1,5 +1,5 @@
 // Asks every test question through the same code that customers use, and says how many came out right.
-//   npm run eval            uses the AI from your settings (with ANTHROPIC_API_KEY set, this costs a few cents)
+//   npm run eval            uses the AI from your settings (with ANTHROPIC_API_KEY set, about 30 cents for each round)
 //   npm run eval -- 3       asks everything three times, since an AI can answer differently each time
 import { loadConfig } from '../src/config.js';
 import { openDb } from '../src/db.js';

@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { reportMail } from './report.js';
 import { dayKey, entitlement, monthKey } from './plans.js';
-import { usageOf } from './usage.js';
 import { localParts, showDay, weekKey, weekday } from './time.js';
 import { N, T, withLang } from './i18n.js';
 

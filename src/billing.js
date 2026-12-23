@@ -1,4 +1,4 @@
-// Monthly plans through Polar. Polar takes the card and the tax; this app only ever learns which plan is active.
+// Plans by the month and by the year through Polar. Polar takes the card and the tax; this app only ever learns which plan is active.
 import crypto from 'node:crypto';
 import { decrypt, encrypt } from './crypto.js';
 import { ITEMS, PAID, PLANS, itemOf, partsOf, priceOf } from './plans.js';

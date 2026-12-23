@@ -186,7 +186,6 @@ export function outside(app) {
         } catch (e) { st.error = plain(e); if (!(e instanceof StorageError)) app.log('error', { where: 'restore', error: String(e.message) }); }
       })();
     },
-    plain,
   };
   return self;
 }

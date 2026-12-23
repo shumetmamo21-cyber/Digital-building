@@ -36,7 +36,7 @@ export async function measurePrices(ai, cfg) {
         // How many tokens the facts take, what the first question cost, and what each later one cost.
         tokens: saved || (one.answer ? one.answer.plain : 0), first: one.cost, later: Math.ceil(later.reduce((n, p) => n + p.cost, 0) / later.length),
         // Whether the facts really came from the AI's memory: for the check, and for the next question.
-        checkReads: pairs.every((p) => p.check?.read > 0), laterReads: later.every((p) => p.answer?.read > 0), answered: pairs.filter((p) => p.kind === 'answer').length,
+        checkReads: pairs.every((p) => p.check?.read > 0), laterReads: later.every((p) => p.answer?.read > 0),
         // What it costs, on top, when the facts have to be put there again.
         again5: Math.ceil(saved * (WRITE_5M - READ) * cfg.priceIn), again60: Math.ceil(saved * (WRITE_1H - READ) * cfg.priceIn),
       };

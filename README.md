@@ -22,7 +22,7 @@ Open http://localhost:3000. With no settings, a stand-in replaces the AI and ema
 |---|---|
 | `npm test` | All automatic tests, under a minute |
 | `npm run test:browser` | The same app in real Chrome and Safari engines, on desktop and phone sizes. Run `npx playwright install` once first. |
-| `npm run eval` | The accuracy test. With a real AI key it costs a few cents. |
+| `npm run eval` | The accuracy test. With a real AI key it costs about 30 cents for each round. |
 
 GitHub runs the first two, and builds the container, at every change.
 
@@ -43,7 +43,10 @@ This makes wrong answers rare, not impossible.
 | `src/posts.js`, `src/telegram.js` | The post planner |
 | `src/bot.js` | The shop's Telegram bot |
 | `src/clock.js`, `src/calendar.js`, `src/clear.js` | Both clocks and both calendars: each time and date of a fact in one clear form |
-| `src/meaning.js`, `src/money.js` | Prices as they are meant: per kilo, from, old price, conditions, and 60 kinds of money |
+| `src/meaning.js`, `src/money.js`, `src/digits.js` | Prices as they are meant: per kilo, from, old price, conditions, 60 kinds of money, and digits of other scripts |
+| `src/claims.js` | Promises that no fact speaks of, days of the week, hidden links |
+| `src/why.js` | Why a question went to the owner, in plain words |
+| `src/lang.js`, `src/i18n.js`, `src/words/` | The eight languages of the chat, and the pages in Amharic and Afaan Oromo |
 | `src/facts.js`, `src/health.js` | Facts that disagree or are out of date, and questions about health |
 | `src/payers.js` | Tells the owner when the fifth real customer has paid |
 | `src/webpage.js` | Reads up to six pages of a shop's website, to find facts in them |
@@ -52,9 +55,12 @@ This makes wrong answers rare, not impossible.
 | `src/pages/path.js` | The guided path of a new shop |
 | `src/setup.js`, `src/restore.js` | The Setup page, backup and restore |
 | `src/billing.js`, `src/plans.js`, `src/usage.js` | Plans, Polar, and the fair daily AI limit |
+| `src/hand.js`, `src/invites.js` | Plans that are paid another way, and a free month for an invitation |
+| `src/numbers.js`, `src/report.js` | The numbers for the app's owner, and the weekly report for each shop |
+| `src/jobs.js`, `src/email.js`, `src/limits.js` | Work in the background, emails that wait and try again, limits for each visitor |
 | `src/sale.js`, `src/ai/price.js` | Which plans are for sale, and what each costs in AI |
 | `src/testers.js` | Private sign-up links |
-| `src/alerts.js`, `src/letters.js` | Alerts to the app's owner, and news to all account holders |
+| `src/alerts.js`, `src/letters.js`, `src/notices.js` | Alerts to the app's owner, news to all account holders, and emails about one account |
 | `src/totp.js` | Two-step sign-in |
 | `src/outside.js` | The daily copy in outside storage, and bringing it back |
 | `src/pages/` | All pages, guides, terms and privacy |
@@ -62,7 +68,10 @@ This makes wrong answers rare, not impossible.
 | `src/orders.js`, `src/bot-order.js`, `src/order-words.js` | Requests from customers, in the chat box and in Telegram |
 | `public/widget.js`, `public/order.js` | The chat box, and its part for ordering, which loads only when somebody opens it |
 | `eval/` | The accuracy test: eight made-up shops and 402 questions. `eval/apart.js` holds 68 that nobody ever tunes for |
-| `scripts/load.js` | Many people asking at the same time, on a throwaway copy |
+| `scripts/load.js`, `scripts/big.js` | Many people asking at the same time, and a very large database, on a throwaway copy |
+| `scripts/words.js` | Lists every text without a translation |
+| `scripts/shots.py`, `scripts/draw.py` | Cut the pictures of the front page, and draw the icons |
+| `scripts/save-copy.sh` | Copies the source to another folder, without data or keys |
 | `scripts/texts.js` | The table of Amharic and Afaan Oromo texts for a native speaker |
 | `test/`, `test-browser/` | Tests |
 

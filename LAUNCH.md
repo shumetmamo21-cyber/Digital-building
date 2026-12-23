@@ -33,12 +33,12 @@ Your new app opens on its own setup page. Type your code, your email and a passw
 | Step | What you need |
 |---|---|
 | **Your name and details** | The app's name, your name or company, country, and an email address for customers |
-| **AI** | A key from platform.claude.com, with a little credit on the account. Set a monthly limit there too. |
-| **Plans for sale** | Press **Run the cost test**. It costs about 10 cents, and shows what each plan costs you in AI. Growth and Pro start switched off. A plan can only be sold when its AI costs at most 40% of its price. |
-| **Accuracy test** | Press **Run it three times**. It asks 402 questions about eight made-up shops each time, takes a few minutes, and costs about 30 cents each time. **Don't open if any answer told the visitor something wrong.** Tell me what it shows, and I can fix it. |
+| **AI** | A key from platform.claude.com, with a little credit on the account. Set a monthly limit there too. The most the app spends in one day is on the same step, and you can change it at any time. |
+| **Accuracy test** | Press **Run it three times**. It asks 402 questions about eight made-up shops each time, takes a few minutes, and costs about 30 cents each time. **Don't open if any answer told the visitor something wrong,** or if it answered less than 90% of what the facts can answer. Tell me what it shows, and I can fix it. |
 | **Email** | A free account at resend.com. It gives you a few records to add where you bought your web address. |
-| **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. |
-| **Payments** | An account at polar.sh. Paste one token, and the plans you have on sale are made for you. For practice, use a token from sandbox.polar.sh and tick the box for practice. |
+| **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. Afterwards you sign in once more, at the new address. |
+| **Plans for sale** | Press **Run the cost test**. It costs about 10 cents, and shows what each plan costs you in AI. Growth and Pro start switched off. A plan can only be sold when its AI costs at most 40% of its price. |
+| **Payments** | An account at polar.sh. Paste one token, and the plans you have on sale are made for you. For practice, use a token from sandbox.polar.sh and tick the box for practice. Before you open, paste a token of your real Polar account in its place. |
 | **Terms and privacy** | Read both pages, write your refund rule, then approve them. A lawyer's look is wise, because you sell worldwide. |
 | **Open to customers** | One press. It stays closed until all steps above are done, and says what is missing. The accuracy test must show 0 wrong answers, and every question must have got a reply. |
 
@@ -48,7 +48,7 @@ Below the steps, under **Keep it safe**, there are three more. Do the first two 
 2. **Alerts in Telegram.** The app emails you when something breaks. If email itself breaks, Telegram still reaches you.
 3. **Backups away from the server.** Optional, but wise once you have real customers. See step 6.
 
-If you ever lose both your phone and the recovery codes: in Railway, open **Variables**, add `TWO_STEP_OFF` with your email address as its value, and wait until the app has started again. Sign in, turn two-step sign-in on again, then remove that variable.
+If you ever lose both your phone and the recovery codes: in Railway, open **Variables**, add `TWO_STEP_OFF` with your email address as its value, and wait until the app has started again. Then remove that variable, wait until the app has started once more, sign in, and turn two-step sign-in on again.
 
 Two things to check first:
 
@@ -67,9 +67,14 @@ While the app is closed, open **Testers** on Admin to make a private sign-up lin
 
 ## 5. Open
 
-- Tell a few shops you know, and help the first five set up by hand. You learn what they ask. On **Admin** you can give a shop a free plan.
+- Tell a few shops you know, and help the first five set up by hand. You learn what they ask. On **Admin**, open **Accounts**, pick one, and you can give it a free plan.
 - When something breaks, you get an email and a Telegram message. It also stands at the top of **Admin**.
 - Each week, press **Download a backup** on Admin and keep the file private. If the server is ever lost, a new copy of the app takes that file on its setup page, and everything is back except photos in posts. With outside copies (step 6), the photos come back too.
+- **Somebody has no card that works abroad?** They can pay you another way. Your address stands beside the prices, so they write to you. When the money is there, open **Accounts** on Admin, pick theirs, and add the plan under **Paid another way**. It counts at once, and ends by itself.
+- **Numbers** on Admin shows visits, sign-ups, shops that went live, payments, income and AI cost.
+- **Plans by the year** and **a free month for bringing another shop** are switched off. The switches are on Admin under **Plans for sale**. Read the two sentences that they add to the terms first.
+- **Better words** on Admin holds what readers of the translations sent you.
+- **Close new sign-ups** is in the last setup step. Everybody who has an account can go on.
 - **Pause an account:** on Admin, open **Accounts**, pick one, and write a reason. The customer sees it. A pause does not stop their payments. You do that in Polar.
 - **Important news:** on Admin, open **Email all account holders**. Use it for new prices or terms, never for advertising.
 
@@ -89,7 +94,7 @@ With Cloudflare R2, for example:
 
 With Backblaze B2, also set the bucket's **Lifecycle Settings** to keep only the last version of each file. Otherwise it keeps old ones, and you pay for them.
 
-**If the server is lost:** put the app online again as in step 2. On its setup page, open **I have a copy in outside storage**. Afterwards, Admin asks you if this is your real app now, and then starts the copies again in a new folder. Delete the older folder in your storage once you no longer need it.
+**If the server is lost:** put the app online again as in step 2. If you had your own web address, add it to the new one in Railway too, under Networking. On its setup page, open **I have a copy in outside storage**. Afterwards, Admin asks you if this is your real app now, and then starts the copies again in a new folder. Delete the older folder in your storage once you no longer need it.
 
 ## 7. Go back to the last good version
 
@@ -101,6 +106,13 @@ If the app is broken after a change:
 4. Tell me what you saw. The mistake still stands in GitHub, so the next change would bring it back until I fix it there.
 
 An older version can read the newer data. But a version from before 23 December 2026 doesn't know two-step sign-in, and answers for paused accounts too. So go back that far only for a short time.
+
+## When five customers have paid
+
+The app then sends you an alert. That is the time to pay two people. Until then, AI made and checked everything, and no person did.
+
+- **A native speaker of Amharic, and one of Afaan Oromo.** Give them the table of all texts, with room for better words: ask me for it, or run `node scripts/texts.js some-folder`. Show them also **Better words** on Admin, and let them ask the chat things in their language.
+- **A lawyer.** Give them the addresses of your terms (`/terms`) and privacy page (`/privacy`), your refund rule, and the list of companies that get data: the AI, email, payments, hosting and storage. Ask about the law of your own country and of the countries you sell to.
 
 ## What it costs each month
 

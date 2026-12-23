@@ -1,7 +1,7 @@
 // The shop's own Telegram bot, against a small made-up Telegram.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scriptedAi, startApp } from './helpers.js';
+import { startApp } from './helpers.js';
 import { STRINGS } from '../src/lang.js';
 import OM from '../src/words/om.js';
 

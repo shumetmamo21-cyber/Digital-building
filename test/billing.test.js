@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
-import { startApp } from './helpers.js';
 import { verifyWebhook } from '../src/billing.js';
 
-import { DAY, ENV, SECRET, polar, setup, sign } from './polar.js';
+import { DAY, SECRET, polar, setup, sign } from './polar.js';
 
 test('the admin connects Polar with one press, and only once', async (t) => {
   const { s, p, boss, o } = await setup(t);

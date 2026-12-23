@@ -5,7 +5,7 @@ import { clearFact } from '../clear.js';
 import { addFact, clearAll } from '../facts.js';
 import { checkPost, clean, reader } from '../guard.js';
 import { STRINGS, pickLang } from '../lang.js';
-import { N, T, later, listed, pageLang } from '../i18n.js';
+import { N, T, listed, pageLang } from '../i18n.js';
 import { localParts, localToUtc } from '../time.js';
 import { TelegramError, whatWentWrong } from '../telegram.js';
 import { addCost, giveBack, stopToday, take, usageOf } from '../usage.js';

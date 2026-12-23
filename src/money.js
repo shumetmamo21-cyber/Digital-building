@@ -18,7 +18,6 @@ for (const m of MONEY) m.near = WEAK.has(m.name) ? new RegExp(`\\d[\\d.,]*\\s?(?
 const NAMED = new Map(MONEY.map((m) => [m.name, m]));
 // Used inside larger patterns.
 export const CURRENCY = `(?:\\p{Sc}|r\\$|(?<!tele[ -])${L}(?:${WORDS.join('|')})${R}|ዶላር|ዩሮ|(?<!ቴሌ[ -]?)ብር|ድርሃም|ሪያል|ናቅፋ|ሽልንግ|يورو|شلن|درهم|دراهم|ريال|دينار|جنيه|ليرة)`;
-const ANY = new RegExp(CURRENCY, 'iu');
 // Returns the money that a text names and the facts don't, or ''.
 export function strangeMoney(text, facts) {
   for (const m of MONEY) if (m.name !== 'pound' && m.near.test(text) && !m.by.some((n) => NAMED.get(n)?.re.test(facts))) return m.name;
@@ -54,4 +53,3 @@ export function fullNumbers(text) {
   // "4K" is a kind of screen. "25k" is a price only next to the name of some money.
   return s.replace(KILOS, (_, a, join, b) => `${nice(num(a) * 1000)}${join}${nice(num(b) * 1000)}`).replace(KILO, (all, n, at) => (new RegExp(`^\\s*${CURRENCY}`, 'iu').test(s.slice(at + all.length)) || new RegExp(`${CURRENCY}\\s*$`, 'iu').test(s.slice(Math.max(0, at - 14), at)) ? nice(num(n) * 1000) : all));
 }
-export const hasMoney = (s) => ANY.test(s);
