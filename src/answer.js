@@ -66,7 +66,7 @@ export async function decide(app, shop, question, history, uiLang) {
   let cost = 0, failed = false;
   try {
     const local = localParts(now, shop.timezone);
-    const input = { shop, facts, question, history, now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})` };
+    const input = { shop, facts, question, history, now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
     let reply;
     try {
       const r = await within(until - Date.now(), ai.answer(input), late);

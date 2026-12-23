@@ -1,6 +1,7 @@
 // One small interface over the AI: answer, check, post. Each returns { data, cost } with the cost in millionths of a dollar.
 import Anthropic from '@anthropic-ai/sdk';
-import { HELPER, RULES, SCHEMAS, answerTask, checkTask, factBlock, factsTask, postTask, writeTask } from './prompts.js';
+import { READ, WRITE_1H, WRITE_5M } from './cache.js';
+import { HELPER, RULES, SCHEMAS, SHARED, wrongShape, answerTask, checkTask, factBlock, factsTask, postTask, writeTask } from './prompts.js';
 import { standin } from './standin.js';
 import { sha256 } from '../crypto.js';
 
@@ -11,9 +12,13 @@ export const LINE = 100000, OVER = 5;
 // Other services put their own name in front, such as anthropic/claude-haiku-5.5.
 export const hasLine = (model) => /(?:^|[/.:])claude-haiku-5[-.]5(?![0-9])/i.test(model);
 export function costOf(usage, cfg) {
-  const u = usage || {}, plain = u.input_tokens || 0, saved = u.cache_creation_input_tokens || 0, read = u.cache_read_input_tokens || 0;
-  const times = hasLine(cfg.model) && plain + saved + read > LINE ? OVER : 1;
-  return Math.ceil(((plain + saved * 1.25 + read * 0.1) * cfg.priceIn + (u.output_tokens || 0) * cfg.priceOut) * times);
+  const t = tokensOf(usage), times = hasLine(cfg.model) && t.plain + t.write5 + t.write60 + t.read > LINE ? OVER : 1;
+  return Math.ceil(((t.plain + t.write5 * WRITE_5M + t.write60 * WRITE_1H + t.read * READ) * cfg.priceIn + t.out * cfg.priceOut) * times);
+}
+// The tokens of one request, each kind apart, because each has its own price.
+export function tokensOf(usage) {
+  const u = usage || {}, saved = u.cache_creation_input_tokens || 0, write60 = Math.min(saved, u.cache_creation?.ephemeral_1h_input_tokens || 0);
+  return { plain: u.input_tokens || 0, write5: saved - write60, write60, read: u.cache_read_input_tokens || 0, out: u.output_tokens || 0 };
 }
 // Kept free for what the service adds by itself, such as the shape of the answer.
 const SPARE = 2000;
@@ -33,19 +38,22 @@ function anthropic(cfg, options) {
     if (!counted.has(key)) { const n = await count(system, 'x'); if (counted.size > 500) counted.clear(); counted.set(key, n); }
     return counted.get(key);
   };
-  const send = async ({ system, user, schema, long }) => {
+  // keep: '' for something that is asked once, or how long the facts stay ready: '5m' or '1h'.
+  const send = async ({ system, user, schema, long, shared, keep }) => {
+    if (shared) schema = SHARED;
     // Nothing is ever left out to make it fit. What doesn't fit is not sent, and the shop's owner hears why.
     if (hasLine(cfg.model) && bytes(system) + bytes(user) + SPARE > LINE && (await countFacts(system)) + bytes(user) + SPARE > LINE && (await count(system, user, schema)) + SPARE > LINE) throw new TooLong();
     const r = await client.messages.create({
       model: cfg.model,
       max_tokens: long ? 12000 : 4000,
-      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: system, ...(keep ? { cache_control: { type: 'ephemeral', ...(keep === '1h' ? { ttl: '1h' } : {}) } } : {}) }],
       messages: [{ role: 'user', content: user }],
       output_config: { effort: cfg.effort || 'medium', format: { type: 'json_schema', schema } },
     }, long ? { timeout: Math.max(cfg.timeoutMs, 90000), maxRetries: 0 } : {});
     const cost = costOf(r.usage, cfg);
     if (r.stop_reason !== 'end_turn') throw Object.assign(new AiError(`The AI stopped early: ${r.stop_reason}`), { cost });
-    return { text: r.content.filter((b) => b.type === 'text').map((b) => b.text).join(''), cost };
+    const text = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    return { text, cost, tokens: tokensOf(r.usage) };
   };
   // True when any question about these facts stays under the line.
   send.fits = async (system) => !hasLine(cfg.model) || bytes(system) + AFTER + SPARE <= LINE || (await countFacts(system)) + AFTER + SPARE <= LINE;
@@ -82,12 +90,18 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
     return { name: 'none', answer: no, check: no, post: no, facts: no, write: no };
   }
   const send = cfg.provider === 'anthropic' ? anthropic(cfg, { fetch: fetchFn, ...anthropicOptions }) : compatible(cfg, fetchFn);
-  const ask = async (system, user, schema, long = false) => {
-    const { text, cost } = await send({ system, user, schema, long });
+  // Only Claude gets the shared shape. Other services may not know "one of two shapes", so they get one shape for each call.
+  const both = cfg.provider === 'anthropic';
+  const ask = async (system, user, schema, { long = false, shared = false, keep = '' } = {}) => {
+    const { text, cost, tokens } = await send({ system, user, schema, long, shared: shared && both, keep });
     try {
-      const data = JSON.parse(text);
-      for (const k of schema.required) if (!(k in data)) throw new Error(`"${k}" is missing`);
-      return { data, cost };
+      let data = JSON.parse(text);
+      if (shared && both) { if (!data || typeof data !== 'object' || Object.keys(data).join() !== 'result') throw new Error('"result" is missing'); data = data.result; }
+      // The AI may write a choice with a capital letter.
+      if (typeof data?.kind === 'string') data.kind = data.kind.toLowerCase();
+      const bad = wrongShape(schema, data);
+      if (bad) throw new Error(bad);
+      return { data, cost, tokens };
     } catch (e) {
       throw Object.assign(new AiError(`The AI reply could not be read: ${e.message}`), { cost });
     }
@@ -98,11 +112,11 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
     fits: async ({ shop, facts }) => (send.fits ? send.fits(`${RULES}\n\n${factBlock(shop, facts)}`) : true),
     // How many tokens the largest set of facts takes in Amharic. Counting is free of charge.
     largest: async (facts) => (send.count ? send.count(`${RULES}\n\n${factBlock({ name: 'ሱቅ' }, facts)}`) : null),
-    answer: ({ shop, facts, question, history, now }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, answerTask(question, history, now), SCHEMAS.answer),
-    check: ({ shop, facts, question, history, now, answer }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, checkTask(question, history, now, answer), SCHEMAS.check),
+    answer: ({ shop, facts, question, history, now, hour }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, answerTask(question, history, now), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
+    check: ({ shop, facts, question, history, now, answer, hour }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, checkTask(question, history, now, answer), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m' }),
     post: ({ shop, fact, language, note }) => ask(`${RULES}\n\n${factBlock(shop, [fact])}`, postTask(fact, language, note), SCHEMAS.post),
     // Longer work for the owner, who waits for it on their own page.
-    facts: ({ text }) => ask(HELPER, factsTask(text), SCHEMAS.facts, true),
+    facts: ({ text }) => ask(HELPER, factsTask(text), SCHEMAS.facts, { long: true }),
     write: ({ shop, facts, idea, language }) => ask(`${HELPER}\n\n${factBlock(shop, facts)}`, writeTask(idea, language), SCHEMAS.post),
   };
 }

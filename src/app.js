@@ -25,6 +25,7 @@ import { setup } from './setup.js';
 import { afterRestore, forgetKey } from './restore.js';
 import { bots } from './bot.js';
 import { alerts } from './alerts.js';
+import { rhythm } from './ai/cache.js';
 import { letters } from './letters.js';
 import { twoStep } from './totp.js';
 import { outside } from './outside.js';
@@ -51,6 +52,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.posts = planner(app);
   app.billing = billing(app);
   app.bots = bots(app);
+  app.rhythm = rhythm();
   app.alerts = alerts(app);
   app.letters = letters(app);
   app.twoStep = twoStep(app);
