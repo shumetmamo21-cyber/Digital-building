@@ -137,6 +137,9 @@ CREATE TABLE pairs(a INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE, b 
 ALTER TABLE accounts ADD COLUMN paid_at INTEGER;
 -- Why a question was passed on, in the check's own words. Shown to the owner in plain language.
 ALTER TABLE messages ADD COLUMN why TEXT;
+`, `
+-- The look of the chat box: light, dark, or auto, which follows the visitor's phone. Shops from before stay light.
+ALTER TABLE shops ADD COLUMN look TEXT NOT NULL DEFAULT 'light';
 `];
 
 export const VERSION = MIGRATIONS.length;

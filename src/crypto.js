@@ -40,3 +40,8 @@ export function decrypt(secret, stored) {
   d.setAuthTag(Buffer.from(tag, 'base64url'));
   return Buffer.concat([d.update(Buffer.from(body, 'base64url')), d.final()]).toString('utf8');
 }
+
+// The same secret, written differently each time: random bytes, then the secret mixed with them.
+const mix = (a, b) => Buffer.from(a.map((x, i) => x ^ b[i]));
+export const masked = (text) => { const b = Buffer.from(text), pad = crypto.randomBytes(b.length); return Buffer.concat([pad, mix(b, pad)]).toString('base64url'); };
+export const unmasked = (text) => { const b = Buffer.from(String(text), 'base64url'), half = b.length >> 1; return mix(b.subarray(half), b.subarray(0, half)).toString(); };

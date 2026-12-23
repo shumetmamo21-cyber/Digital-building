@@ -1,3 +1,4 @@
+import { localParts } from './time.js';
 import { usageOf } from './usage.js';
 const WEEK = 7 * 86400000;
 
@@ -42,4 +43,13 @@ export function reportMail(app, shop, account) {
   const u = usageOf(app.db, account.id, app.now());
   lines.push(`AI answers used this month: ${u.answers}.`, `See the full report: ${app.config.baseUrl}/app/s/${shop.id}/report\nTurn this email off: ${app.config.baseUrl}/app/s/${shop.id}/settings`);
   return { to: account.email, subject: `${shop.name}: your week in questions`, body: lines.join('\n\n') };
+}
+
+// Two weeks, day by day on the shop's own clock: how many questions the chat answered, and how many went to the owner.
+export function daily(db, shop, now, many = 14) {
+  const days = Array.from({ length: many }, (_, i) => localParts(now - (many - 1 - i) * 86400000, shop.timezone).date), sum = new Map(days.map((d) => [d, { answered: 0, passed: 0 }]));
+  for (const m of db.all("SELECT m.created_at/900000*900000 at, m.status, count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.status IN ('answered','partial','passed') AND m.created_at>=? GROUP BY 1, 2", shop.id, now - (many + 1) * 86400000)) {
+    const d = sum.get(localParts(m.at, shop.timezone).date); if (d) d[m.status === 'passed' ? 'passed' : 'answered'] += m.n;
+  }
+  return days.map((d) => ({ ...sum.get(d), label: new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) }));
 }

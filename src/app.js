@@ -34,7 +34,7 @@ import { letters } from './letters.js';
 import { twoStep } from './totp.js';
 import { outside } from './outside.js';
 import { ownSecret } from './config.js';
-import { safeEqual } from './crypto.js';
+import { masked, safeEqual, unmasked } from './crypto.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -89,7 +89,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   router.get('/healthz', (ctx) => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-app-mark': app.mark, 'x-app-host': /^[a-z0-9.:-]{1,200}$/i.test(ctx.req.headers.host || '') ? ctx.req.headers.host : 'none' }, body: 'ok' }; });
   router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
   // Lets people keep the app on their phone's home screen.
-  router.get('/app.webmanifest', () => ({ status: 200, headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=3600' }, body: JSON.stringify({ name: config.appName, short_name: config.appName.slice(0, 12), start_url: '/app', scope: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#0a5cff', icons: [192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) }) }));
+  router.get('/app.webmanifest', () => ({ status: 200, headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=3600' }, body: JSON.stringify({ name: config.appName, short_name: config.appName.slice(0, 12), start_url: '/app', scope: '/', display: 'standalone', background_color: '#f7f4ee', theme_color: '#f7f4ee', icons: [...[192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })), { src: '/icon-mask-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }) }));
   router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/guides', ...Object.keys(GUIDES).map((k) => `/guides/${k}`)].map((p) => `<url><loc>${config.baseUrl}${p}</loc></url>`).join('')}</urlset>` }));
   router.post('/webhooks/polar', async (ctx) => {
     app.billing.receive(await readBody(ctx.req, 1e6), ctx.req.headers);
@@ -113,7 +113,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       const f = files.get(p), etag = `"${(f.tag ||= crypto.createHash('sha256').update(f.body).digest('hex').slice(0, 20))}"`;
       const age = p.startsWith('/fonts/') || ctx.query.has('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=300';
       const headers = { 'content-type': f.type, 'cache-control': age, etag, 'cross-origin-resource-policy': 'cross-origin', 'access-control-allow-origin': '*' };
-      return req.headers['if-none-match'] === etag ? { status: 304, headers, body: '' } : { status: 200, headers, body: f.body };
+      return req.headers['if-none-match'] === etag ? { status: 304, headers, body: '' } : { status: 200, headers, body: f.body, file: f };
     }
     if (open(p)) return null;
     // With no address set, each visitor is answered at the one they typed. It is only kept once the owner's setup code was right,
@@ -128,13 +128,15 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (config.production && method === 'GET' && config.baseUrl && req.headers.host !== new URL(config.baseUrl).host) return redirect(config.baseUrl + p + ctx.url.search);
     ctx.sessionToken = cookies(req)[app.auth.cookieName] || '';
     ctx.account = app.auth.read(ctx.sessionToken);
-    ctx.csrf = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
+    // Pages travel packed. The token looks different on each page, so its length after packing tells nobody what it is.
+    const mark = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
+    ctx.csrf = mark && masked(mark);
     ctx.isAdmin = !!ctx.account && config.adminEmails.includes(ctx.account.email);
     ctx.need = () => {
       if (!ctx.account) throw method === 'GET' ? new SignIn() : new HttpError(401, 'Please sign in again.');
       return ctx.account;
     };
-    ctx.checkCsrf = (t) => { if (!ctx.account || !safeEqual(t || '', ctx.csrf)) throw new HttpError(403, 'This page is out of date. Go back, reload it, and try again.'); };
+    ctx.checkCsrf = (t) => { if (!ctx.account || !safeEqual(unmasked(t || ''), mark)) throw new HttpError(403, 'This page is out of date. Go back, reload it, and try again.'); };
     // A form has to come from our own pages. Other websites can't send one for a signed-in owner.
     if (method === 'POST') {
       const from = req.headers.origin, site = req.headers['sec-fetch-site'];
@@ -155,7 +157,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   };
   class SignIn extends HttpError { constructor() { super(303, 'Sign in'); } }
   // After signing in, people land on the page they wanted, such as the post in an email.
-  const errorPage = (status, message, ctx) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? 'Not found' : 'Something is wrong', index: false, body: html`<div class="sheet"><h1>${status === 404 ? 'Not found' : status === 429 ? 'Please wait' : status >= 500 ? 'Something went wrong' : "That didn't work"}</h1><p>${message}</p><p><a href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? 'Back to my shop' : 'Go to the front page'}</a></p></div>` }), status));
+  const errorPage = (status, message, ctx) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? 'Not found' : 'Something is wrong', index: false, body: html`<div class="lost"><div class="hem"></div><h1>${status === 404 ? 'Not found' : status === 429 ? 'Please wait' : status >= 500 ? 'Something went wrong' : "That didn't work"}</h1><p class="lead">${message}</p><p><a class="btn go" href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? 'Back to my shop' : 'Go to the front page'}</a></p></div>` }), status));
 
   app.server = serve({ config, router, before, errorPage, log: app.log });
   app.close = async () => {

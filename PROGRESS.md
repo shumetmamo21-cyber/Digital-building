@@ -55,6 +55,8 @@ Last updated: 23 December 2026
 - **150 people at once,** 2 questions each: all 300 answered, 95% within 14.3 seconds, 222 MB. This ran before the last fixes to the line.
 - The real AI may be slower or quicker, and a new AI account may allow fewer requests in a minute. That is looked at in Part B.
 
+- **After Stage 1,** the app's own work grew, because it also looks for facts that disagree, and GitHub's test showed it. Now it only compares the facts behind the answer. With a quick stand-in AI (0.4 seconds) and 50 people at once, half of the answers came within 1.1 seconds instead of 4.5, and the longest took 1.6 seconds, with 207 MB. This measures the app, not the real AI.
+
 ## Stage 1: accuracy
 
 - **Ethiopian time.** A fact such as "ከጠዋቱ 2:30 እስከ ምሽቱ 1:00" is read by plain code as 8:30 AM to 7:00 PM. Answers in Amharic and Afaan Oromo show both clocks: "8:30 AM (ከጠዋቱ 2:30)". A time that can be either clock is asked about once, and customers are not told it before.

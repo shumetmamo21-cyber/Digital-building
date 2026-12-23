@@ -34,58 +34,81 @@
     e.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
     return e;
   };
+  // Quiet and warm, with the shop's own color on what the visitor says and presses. --c is that color, --i the letters on it,
+  // and --rl and --rd are an edge for colors that would vanish on the light or the dark look.
   const CSS = `
 :host{all:initial}
-*{box-sizing:border-box}
-.root{--c:#0a5cff;--i:#fff;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Ethiopic",sans-serif;color:#12151c;text-align:start}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.root{--c:#0b5f49;--i:#fff;--rl:transparent;--rd:transparent;--rim:var(--rl);--bg:#fff;--ink:#211a14;--soft:#62564a;--say:#f4f0e8;--line:#e3dbce;--edge:#897c6c;--wait:#fbf0d6;--shop:#e2efe8;--bad:#a3261b;--ring:#211a14;font:16px/1.5 ShopChat,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Ethiopic",sans-serif;color:var(--ink);text-align:start;color-scheme:light}
+.root.dark{--rim:var(--rd);--bg:#1c1712;--ink:#f3ece1;--soft:#b9ac9b;--say:#2b241d;--line:#372e26;--edge:#8f8171;--wait:#3a2d14;--shop:#1b332a;--bad:#f39a88;--ring:#f3ece1;color-scheme:dark}
+@media(prefers-color-scheme:dark){.root.auto{--rim:var(--rd);--bg:#1c1712;--ink:#f3ece1;--soft:#b9ac9b;--say:#2b241d;--line:#372e26;--edge:#8f8171;--wait:#3a2d14;--shop:#1b332a;--bad:#f39a88;--ring:#f3ece1;color-scheme:dark}}
 button,input{font:inherit;color:inherit;margin:0}
 button{cursor:pointer}
 [hidden]{display:none!important}
-:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
-.fab{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));right:18px;z-index:2147483000;display:flex;align-items:center;gap:9px;min-height:52px;padding:0 20px 0 16px;border:0;border-radius:26px;background:var(--c);color:var(--i);font-weight:650;box-shadow:0 6px 22px rgba(18,21,28,.28)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px;box-shadow:0 0 0 2px var(--bg)}
+.fab{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));right:18px;z-index:2147483000;display:flex;align-items:center;gap:10px;min-height:56px;max-width:calc(100vw - 36px);padding:8px 22px;padding-inline-start:18px;border:1px solid var(--rim);border-radius:20px;background:var(--c);color:var(--i);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Ethiopic",sans-serif;font-weight:650;line-height:1.25;box-shadow:0 10px 30px -8px rgba(33,26,20,.5);transition:transform .16s}
+.fab:hover{transform:translateY(-2px)}
 .left .fab{right:auto;left:18px}
-.fab svg{width:22px;height:22px;flex:none}
-.box{position:fixed;z-index:2147483001;right:18px;bottom:18px;width:380px;max-width:calc(100vw - 24px);height:min(620px,calc(100dvh - 36px));background:#fff;border-radius:18px;box-shadow:0 12px 48px rgba(18,21,28,.3);display:flex;flex-direction:column;overflow:hidden}
+.fab svg{width:25px;height:25px;flex:none}
+.box{position:fixed;z-index:2147483001;right:18px;bottom:18px;width:392px;max-width:calc(100vw - 24px);height:min(640px,calc(100dvh - 36px));background:var(--bg);border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 70px -16px rgba(33,26,20,.45);display:flex;flex-direction:column;overflow:hidden;animation:up .22s cubic-bezier(.2,.7,.3,1)}
 .left .box{right:auto;left:18px}
-.inline .box{position:static;width:100%;max-width:none;height:100%;min-height:420px;box-shadow:none;border-radius:inherit}
-@media(max-width:480px){.root:not(.inline) .box{inset:0;width:100%;max-width:none;height:100dvh;border-radius:0}}
-.head{display:flex;align-items:center;gap:10px;background:var(--c);color:var(--i);padding:12px 8px 12px 16px;min-height:60px}
-[dir=rtl] .head{padding:12px 16px 12px 8px}
-.head b{flex:1;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
-.x{width:44px;height:44px;border:0;border-radius:10px;background:none;color:inherit;display:grid;place-items:center;flex:none}
-.x svg{width:20px;height:20px}
-.log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px;overscroll-behavior:contain}
-.m{max-width:88%;padding:10px 14px;border-radius:16px;background:#eef1f7;align-self:flex-start;white-space:pre-line;overflow-wrap:anywhere}
-.m.me{align-self:flex-end;background:var(--c);color:var(--i)}
-.m.passed{background:#fff3d6}
-.m.owner{background:#e2f6ea}
-.m small{display:block;font-weight:650;font-size:13px;margin-bottom:2px}
-.rate{align-self:flex-start;display:flex;align-items:center;gap:4px;font-size:14px;color:#4c5361;margin-top:-4px;padding-inline-start:6px;min-height:36px}
-.rate button{border:0;background:none;color:#12151c;text-decoration:underline;padding:6px 8px;min-height:36px;border-radius:8px}
-.mail{align-self:stretch;background:#fff3d6;border-radius:16px;padding:12px 14px}
-.mail label{display:block;font-weight:650;margin-bottom:6px}
+.inline .box{position:static;width:100%;max-width:none;height:100%;min-height:420px;border:0;box-shadow:none;border-radius:inherit;animation:none}
+@media(max-width:480px){.root:not(.inline) .box{inset:var(--top,0) 0 auto;width:100%;max-width:none;height:var(--tall,100dvh);border:0;border-radius:0}}
+.head{display:flex;align-items:center;gap:12px;padding:12px 10px 10px;padding-inline-start:16px;min-height:66px}
+.face{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;border:1px solid var(--rim);background:var(--c);color:var(--i);font-weight:750;font-size:19px;line-height:1}
+.head b{flex:1;font-size:18px;font-weight:700;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.weave{flex:none;height:6px;border-bottom:1px solid var(--line);background:linear-gradient(45deg,var(--c) 25%,transparent 26%) 0 0/12px 12px repeat-x,linear-gradient(-45deg,var(--c) 25%,transparent 26%) 0 0/12px 12px repeat-x;background-position:0 -6px}
+.x{width:46px;height:46px;border:0;border-radius:14px;background:none;color:var(--soft);display:grid;place-items:center;flex:none}
+.x:hover{background:var(--say);color:var(--ink)}
+.x svg{width:22px;height:22px}
+.log{flex:1;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain;scrollbar-width:thin}
+.log:focus-visible{outline-offset:-3px}
+.m{max-width:86%;padding:11px 16px;border-radius:20px;border-end-start-radius:6px;background:var(--say);align-self:flex-start;white-space:pre-line;overflow-wrap:anywhere;animation:up .22s cubic-bezier(.2,.7,.3,1)}
+.m.me{align-self:flex-end;border:1px solid var(--rim);border-radius:20px;border-end-end-radius:6px;background:var(--c);color:var(--i)}
+.m.passed{background:var(--wait)}
+.m.owner{background:var(--shop)}
+.m small{display:block;font-weight:700;font-size:13.5px;margin-bottom:2px}
+.rate{align-self:flex-start;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:14.5px;color:var(--soft);margin-top:-4px;padding-inline-start:6px;min-height:44px}
+.rate button{border:1px solid var(--line);background:none;color:var(--ink);padding:4px 14px;min-width:50px;min-height:44px;border-radius:14px;font-weight:600}
+.rate button:hover,.sug button:hover{border-color:var(--edge);background:var(--say)}
+.mail{align-self:stretch;background:var(--wait);border-radius:20px;padding:14px 16px}
+.mail label{display:block;font-weight:650;margin-bottom:8px}
 .line{display:flex;gap:8px}
-.line input{flex:1;min-width:0;min-height:44px;border:1px solid #8a92a3;border-radius:11px;padding:8px 12px;background:#fff;font-size:16px}
-.go{min-height:44px;border:0;border-radius:11px;background:var(--c);color:var(--i);font-weight:650;padding:8px 16px}
+.line input{flex:1;min-width:0;min-height:50px;border:1px solid var(--edge);border-radius:16px;padding:8px 16px;background:var(--bg);font-size:16px}
+.line input::placeholder{color:var(--soft);opacity:1}
+.line input:focus{outline:2px solid var(--ring);outline-offset:-1px;box-shadow:none}
+.go{min-height:50px;border:1px solid var(--rim);border-radius:16px;background:var(--c);color:var(--i);font-weight:650;padding:8px 18px}
 .go:disabled{opacity:.6;cursor:default}
-.sug{display:flex;flex-wrap:wrap;gap:7px}
-.sug button{border:1px solid #8a92a3;background:#fff;border-radius:20px;padding:8px 14px;min-height:40px;text-align:start}
-.dots{display:inline-flex;gap:4px;align-items:center;min-height:22px}
-.dots i{width:7px;height:7px;border-radius:50%;background:#4c5361;animation:b 1s infinite alternate}
+.form .go{width:50px;flex:none;padding:0;display:grid;place-items:center;position:relative}
+.form .go svg{width:23px;height:23px}
+[dir=rtl] .form .go svg{transform:scaleX(-1)}
+.sug{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.sug button{border:1px solid var(--edge);background:none;border-radius:16px;padding:8px 16px;min-height:46px;text-align:start;font-weight:550;line-height:1.35}
+.dots{display:inline-flex;gap:5px;align-items:center;min-height:24px}
+.dots i{width:7px;height:7px;transform:rotate(45deg);background:var(--soft);animation:b 1s infinite alternate}
 .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
 @keyframes b{to{opacity:.25}}
-@media(prefers-reduced-motion:reduce){.dots i{animation:none}}
-.form{padding:10px 12px;border-top:1px solid #dfe3ea}
-.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:0 14px 10px;font-size:12.5px;line-height:1.35;color:#4c5361}
-.foot a{color:inherit}
-.err{color:#b3140e;font-weight:600;font-size:14.5px;margin:0;padding:0 14px 8px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}`;
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.form{padding:12px 14px 10px;border-top:1px solid var(--line)}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;padding:0 16px max(12px,env(safe-area-inset-bottom));font-size:13px;line-height:1.4;color:var(--soft)}
+.foot a{color:inherit;font-weight:600}
+.err{color:var(--bad);font-weight:600;font-size:15px;margin:0;padding:0 16px 10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(forced-colors:active){.m,.fab,.go,.face{border:1px solid}}`;
   const icon = (d) => {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     p.setAttribute('d', d); s.append(p);
     return s;
+  };
+
+  // Our letters are only fetched when somebody opens the chat, and only the ones that are used. A site that forbids it keeps the phone's own.
+  const letters = () => {
+    try {
+      for (const [file, range, weight] of [['figtree-latin-wght-normal', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212', '300 900'], ['figtree-latin-ext-wght-normal', 'U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0', '300 900'], ['noto-sans-ethiopic-ethiopic-400-normal', 'U+1200-139F,U+2D80-2DDF,U+AB00-AB2F', '400']]) document.fonts.add(new FontFace('ShopChat', `url("${base}/fonts/${file}.woff2") format("woff2")`, { weight, unicodeRange: range, display: 'swap' }));
+    } catch { /* The phone's own letters do the job. */ }
   };
 
   const build = (cfg) => {
@@ -97,17 +120,20 @@ button{cursor:pointer}
     if (inline) { host.style.height = '100%'; host.style.borderRadius = 'inherit'; }
     const shadow = host.attachShadow({ mode: 'open' });
     try { const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); shadow.adoptedStyleSheets = [sheet]; } catch { shadow.append(el('style', null, CSS), el('link', { rel: 'stylesheet', href: base + '/widget.css' })); }
-    const root = el('div', { class: `root ${cfg.side === 'left' ? 'left' : ''} ${inline ? 'inline' : ''}`, dir: cfg.rtl ? 'rtl' : 'ltr', lang: cfg.lang });
+    const root = el('div', { class: `root ${cfg.side === 'left' ? 'left' : ''} ${inline ? 'inline' : ''} ${cfg.look}`, dir: cfg.rtl ? 'rtl' : 'ltr', lang: cfg.lang });
     root.style.setProperty('--c', cfg.color);
     root.style.setProperty('--i', cfg.ink);
+    root.style.setProperty('--rl', cfg.rim[0]);
+    root.style.setProperty('--rd', cfg.rim[1]);
+    letters();
     const log = el('div', { class: 'log', role: 'log', 'aria-live': 'polite', tabindex: '0', 'aria-label': cfg.name });
     const input = el('input', { id: 'q', type: 'text', maxlength: '500', autocomplete: 'off', enterkeyhint: 'send', placeholder: T.placeholder, 'aria-label': T.placeholder });
-    const send = el('button', { class: 'go', type: 'submit' }, T.send);
+    const send = el('button', { class: 'go', type: 'submit', title: T.send }, icon('M5 12h14M13 6l6 6-6 6'), el('span', { class: 'sr' }, T.send));
     const err = el('p', { class: 'err', role: 'alert', hidden: true });
-    const fab = el('button', { class: 'fab', type: 'button', 'aria-haspopup': 'dialog', onclick: () => open() }, icon('M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z'), T.open);
+    const fab = el('button', { class: 'fab', type: 'button', 'aria-haspopup': 'dialog', onclick: () => open() }, icon('M12 3.5 20.5 12 12 20.5l-1.6-1.6-4 1.6 1-4.2L3.5 12z'), T.open);
     const close = el('button', { class: 'x', type: 'button', 'aria-label': T.close, onclick: () => shut() }, icon('M6 6l12 12M18 6L6 18'));
     const box = el('div', { class: 'box', role: inline ? 'region' : 'dialog', 'aria-label': cfg.name, hidden: !inline },
-      el('div', { class: 'head' }, el('b', null, cfg.name), inline ? null : close), log, err,
+      el('div', { class: 'head' }, el('span', { class: 'face', 'aria-hidden': 'true' }, [...cfg.name.trim()][0] || ''), el('b', null, cfg.name), inline ? null : close), el('div', { class: 'weave' }), log, err,
       el('form', { class: 'form line', onsubmit: (e) => { e.preventDefault(); ask(input.value); } }, input, send),
       el('div', { class: 'foot' }, el('span', null, T.ai), cfg.badge ? el('a', { href: cfg.badge.url, target: '_blank', rel: 'noopener' }, cfg.badge.label) : null));
     root.append(box);
@@ -121,6 +147,8 @@ button{cursor:pointer}
       log.append(m); down();
       return m;
     };
+    // On a phone, the box is as tall as what the keyboard leaves free, so the field and the last answer stay in view.
+    const view = window.visualViewport, fit = () => { box.style.setProperty('--tall', `${view.height}px`); box.style.setProperty('--top', `${view.offsetTop}px`); down(); };
     let last = 0, waiting = false, busy = false, timer = 0, loaded = false, isOpen = !!inline;
     const rate = (id) => {
       const done = (text) => { row.replaceChildren(el('span', { role: 'status' }, text)); };
@@ -200,8 +228,8 @@ button{cursor:pointer}
         if (waiting) watch();
       } catch (e) { if (e.status === 404) { state = {}; save(state); } suggest(); }
     };
-    const open = () => { isOpen = true; box.hidden = false; fab.hidden = true; start(); input.focus(); if (waiting) watch(); };
-    const shut = () => { isOpen = false; box.hidden = true; fab.hidden = false; clearTimeout(timer); fab.focus(); };
+    const open = () => { isOpen = true; box.hidden = false; fab.hidden = true; if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); } start(); input.focus(); if (waiting) watch(); };
+    const shut = () => { isOpen = false; box.hidden = true; fab.hidden = false; clearTimeout(timer); if (view) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); } fab.focus(); };
     if (!inline) document.addEventListener('keydown', (e) => { if (isOpen && e.key === 'Escape' && !e.defaultPrevented) shut(); });
     if (inline) start();
     if (tag.hasAttribute('data-open') && !inline) open();

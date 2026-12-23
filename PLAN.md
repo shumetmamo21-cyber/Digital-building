@@ -52,7 +52,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 ## The stages
 
 - [x] The fifth real customer has paid: the app alerts the owner that it is time for a native speaker and a lawyer. Test accounts, free plans and practice payments don't count
-- [ ] **Stage 1: Accuracy**
+- [x] **Stage 1: Accuracy** (on main at 0598569; only 1.6 waits)
   - [x] 1.1 Ethiopian time
   - [x] 1.2 Ethiopian dates, prices with units, ranges, "from" prices, old prices, conditions
   - [x] 1.3 Facts that disagree or are out of date, fixed with one press

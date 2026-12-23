@@ -1,0 +1,32 @@
+// The small parts that every page is made of: icons, the logo, empty places, numbers and little charts.
+// The private page /admin/design shows them all. Pages use these and the classes in public/app.css, and nothing of their own.
+import { html, raw } from '../html.js';
+
+// One set of icons, drawn for this app on a grid of 24, with lines of the same width.
+const ICONS = {
+  home: 'M4 11.2 12 4l8 7.2V20h-5.4v-5.6H9.4V20H4z', questions: 'M12 3.5 20.5 12 12 20.5l-1.6-1.6-4 1.6 1-4.2L3.5 12z', facts: 'M6 3.8h9.2L18.5 7v13.2H6zM9.3 10.5h6M9.3 14h6', posts: 'M20 4 3.8 10.6l6.2 3 3 6.4z M10 13.6 20 4', more: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
+  try: 'M8 5.5v13l10.5-6.5z', chats: 'M4 5.5h11v8.4H8.3L4 17zM18 9.5h2.2V20l-3.6-2.8H10', report: 'M4.5 19.5h15M7 16v-4.5M12 16V6M17 16v-7', share: 'M12 15V4M8 7.8 12 4l4 3.8M5 13v6.5h14V13', telegram: 'M20.5 4.5 3.5 11.3l5 1.8 2 6 3-3.6 4.4 3.3zM8.5 13.1l8-5.6', settings: 'M4.5 7.5h9M17.5 7.5h2M4.5 16.5h2M10.5 16.5h9M15.5 5.5v4M8.5 14.5v4',
+  plan: 'M4 7.5h16v10H4zM4 11h16', account: 'M12 12a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM4.8 20c.6-3.6 3.6-5.6 7.2-5.6s6.6 2 7.2 5.6', admin: 'M12 3.6 19 6.4v5.2c0 4.4-2.9 7.3-7 8.8-4.1-1.5-7-4.4-7-8.8V6.4z', help: 'M9.3 9.3a2.8 2.8 0 1 1 4 2.5c-.9.5-1.3 1-1.3 2M12 16.8h.01', out: 'M14 4.5H5v15h9M10.5 12H20M16.5 8.5 20 12l-3.5 3.5',
+  check: 'M5 12.6 9.8 17.2 19 7.5', plus: 'M12 5v14M5 12h14', warn: 'M12 4 21 19.5H3zM12 10v4.2M12 16.8h.01', bad: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 8v5M12 15.8h.01', clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2', arrow: 'M5 12h14M13.5 6.5 19 12l-5.5 5.5', back: 'M19 12H5M10.5 6.5 5 12l5.5 5.5', edit: 'M5 19h3.5L19 8.5 15.5 5 5 15.5z', trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5',
+  copy: 'M9 9h10.5v10.5H9zM6 15H4.5V4.5H15V6', print: 'M7 9V4h10v5M7 17H4.5V9h15v8H17M7 14h10v6H7z', web: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17', spark: 'M12 3.5 14 10l6.5 2-6.5 2-2 6.5-2-6.5L3.5 12 10 10z', mail: 'M3.8 6h16.4v12.5H3.8zM4.5 7l7.5 6 7.5-6', channel: 'M4 10v4h3.5l7 4.5v-13L7.5 10zM17.5 9.5c1.4 1.4 1.4 3.6 0 5', moon: 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', search: 'M10.8 17.1a6.3 6.3 0 1 0 0-12.6 6.3 6.3 0 0 0 0 12.6zM15.5 15.5 20 20', x: 'M6 6l12 12M18 6 6 18', box: 'M4 8l8-4 8 4v8.5l-8 4-8-4zM4 8l8 4 8-4M12 12v8.5', bag: 'M5.5 8.5h13L20 20.5H4zM8.8 8.5V7a3.2 3.2 0 0 1 6.4 0v1.5',
+};
+export const ICON_NAMES = Object.keys(ICONS);
+export const icon = (name, cls = '') => html`<svg class="i${cls && ' ' + cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name === 'more' ? 3.4 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+export const mark = () => raw('<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8.5" fill="#0b5f49"/><path d="M14.4 6.2a2.3 2.3 0 0 1 3.2 0l7.7 7.7a2.3 2.3 0 0 1 0 3.2l-7.7 7.7a2.3 2.3 0 0 1-3.2 0l-1.1-1.1-4.6 2.6a.6.6 0 0 1-.9-.7l1.4-4.9-2.5-3.6a2.3 2.3 0 0 1 0-3.2z" fill="#fbf7ef"/><path d="M16 10.9l4.6 4.6-4.6 4.6-4.6-4.6z" fill="#e0a021"/><path d="M16 13.6l1.9 1.9-1.9 1.9-1.9-1.9z" fill="#0b5f49"/></svg>');
+export const num = (x) => Number(x).toLocaleString('en-US');
+
+// The top of a page: what it is, one line on what it is for, and what you can do here.
+export const head = (title, about = '', actions = '') => html`<div class="head"><div><h1>${title}</h1>${about && html`<p class="lead">${about}</p>`}</div>${actions && html`<div class="row">${actions}</div>`}</div>`;
+// A place with nothing in it yet says what will come here, and what to do first.
+export const empty = (pic, title, about, action = '') => html`<div class="empty"><span class="tile">${icon(pic)}</span><h2>${title}</h2><p>${about}</p>${action}</div>`;
+export const stat = (value, label, more = '') => html`<div class="stat"><b>${typeof value === 'number' ? num(value) : value}</b>${label}${more && html`<small>${more}</small>`}</div>`;
+// One thing to do, with the button that does it.
+export const task = ({ pic, title, about, href, button, kind = '' }) => html`<li class="task ${kind}"><span class="tile">${icon(pic)}</span><div><b>${title}</b>${about && html`<p>${about}</p>`}</div><a class="btn${kind === 'first' ? ' go' : ''}" href="${href}">${button}</a></li>`;
+// A list of pages to open.
+export const menu = (items) => html`<ul class="menu">${items.map(([href, label, about, pic]) => html`<li><a href="${href}">${pic && icon(pic)}<span><b>${label}</b>${about && html`<small>${about}</small>`}</span>${icon('arrow')}</a></li>`)}</ul>`;
+export const meter = (used, all, label) => { const share = all ? Math.min(100, Math.round((used / all) * 100)) : 0; return html`<div class="meter${share >= 90 ? ' high' : ''}"><div><span>${label}</span><b>${num(used)} <small>of ${num(all)}</small></b></div><progress max="100" value="${share}" aria-label="${label}"></progress></div>`; };
+// Two weeks of questions as bars: answered below, passed on top. The same numbers stand in words for screen readers.
+export function bars(days) {
+  const max = Math.max(4, ...days.map((d) => d.answered + d.passed)), W = 100 / days.length, H = 46;
+  return html`<figure class="chart"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" role="img" aria-label="${days.map((d) => `${d.label}: ${d.answered} answered, ${d.passed} passed on`).join('. ')}">${days.map((d, i) => { const a = (d.answered / max) * (H - 2), p = (d.passed / max) * (H - 2), x = i * W + W * 0.18, w = W * 0.64; return html`${a + p === 0 && html`<rect class="none" x="${x.toFixed(2)}" y="${H - 0.8}" width="${w.toFixed(2)}" height=".8"/>`}${a > 0 && html`<rect class="yes" x="${x.toFixed(2)}" y="${(H - a).toFixed(2)}" width="${w.toFixed(2)}" height="${a.toFixed(2)}"/>`}${p > 0 && html`<rect class="ask" x="${x.toFixed(2)}" y="${(H - a - p).toFixed(2)}" width="${w.toFixed(2)}" height="${p.toFixed(2)}"/>`}`; })}</svg><figcaption><span>${days[0].label}</span><span class="key"><i class="yes"></i>Answered <i class="ask"></i>Passed to you</span><span>${days.at(-1).label}</span></figcaption></figure>`;
+}

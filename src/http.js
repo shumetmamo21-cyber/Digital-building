@@ -1,5 +1,6 @@
 // A small web server layer: routes, cookies, form and JSON bodies, safe headers.
 import http from 'node:http';
+import zlib from 'node:zlib';
 import { esc } from './html.js';
 
 export class HttpError extends Error {
@@ -74,6 +75,16 @@ export class Router {
   }
 }
 
+// Text travels packed, so that a page arrives in a third of the time on a slow phone. A public file is packed once and kept.
+const TEXT = /^(?:text\/|application\/(?:json|manifest\+json|xml|javascript)|image\/svg)/;
+export function pack(accept, type, body, file) {
+  if (body.length < 900 || !TEXT.test(type || '')) return null;
+  const br = file && /\bbr\b/.test(accept || '');
+  if (!br && !/\bgzip\b/.test(accept || '')) return null;
+  if (br) return { how: 'br', body: (file.br ||= zlib.brotliCompressSync(body)) };
+  return { how: 'gzip', body: file ? (file.gz ||= zlib.gzipSync(body, { level: 9 })) : zlib.gzipSync(body, { level: 5 }) };
+}
+
 export function serve({ config, router, before, errorPage, log }) {
   const server = http.createServer(async (req, res) => {
     let out;
@@ -103,7 +114,10 @@ export function serve({ config, router, before, errorPage, log }) {
       'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', ...out.headers,
     };
     if (config.production) headers['strict-transport-security'] = 'max-age=31536000';
-    const body = Buffer.isBuffer(out.body) ? out.body : Buffer.from(out.body || '');
+    let body = Buffer.isBuffer(out.body) ? out.body : Buffer.from(out.body || '');
+    const packed = !headers['content-encoding'] && pack(req.headers['accept-encoding'], headers['content-type'], body, out.file);
+    if (packed) { body = packed.body; headers['content-encoding'] = packed.how; }
+    if (TEXT.test(headers['content-type'] || '')) headers.vary = [headers.vary, 'Accept-Encoding'].filter(Boolean).join(', ');
     headers['content-length'] = body.length;
     if (!req.complete) { headers.connection = 'close'; }
     res.writeHead(out.status, headers);

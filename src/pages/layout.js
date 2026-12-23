@@ -1,21 +1,25 @@
 import { html, raw } from '../html.js';
+import { icon, mark } from './parts.js';
 
-const doc = (app, { title, body, head = '', solo = false, index = true }) => html`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+// The look that the owner picked for their own pages. Without one, the pages follow the phone or computer.
+export const lookOf = (ctx) => /(?:^|;\s*)look=(light|dark)(?:;|$)/.exec(ctx?.req?.headers.cookie || '')?.[1] || '';
+const doc = (app, { title, body, head = '', solo = false, index = true, own = null, look = null, lang = 'en' }) => html`<!doctype html>
+<html lang="${lang}"${(own || look) && html` class="own"${(look || lookOf(own)) && look !== 'auto' && html` data-look="${look || lookOf(own)}"`}`}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>${index ? '' : raw('<meta name="robots" content="noindex">')}
-<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/app.webmanifest"><meta name="theme-color" content="#0a5cff"><link rel="stylesheet" href="/app.css?v=${app.assetVersion}">${head}</head>
+<link rel="preload" href="/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=${app.assetVersion}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/app.webmanifest"><meta name="theme-color" content="#f7f4ee">${head}</head>
 <body${solo ? raw(' class="solo"') : ''}>${body}</body></html>`;
+const brand = (app, href) => html`<a class="brand" href="${href}">${mark()}<span>${app.config.appName}</span></a>`;
 
-export const foot = (app) => html`<footer class="foot"><div class="wrap"><span>${app.config.companyName || app.config.appName}</span>
+export const foot = (app) => html`<footer class="foot"><div class="hem"></div><div class="wrap">${brand(app, '/')}
 <a href="/pricing">Prices</a><a href="/guides">Guides</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>${app.config.supportEmail && html`<a href="mailto:${app.config.supportEmail}">Email us</a>`}</div></footer>`;
 
 export function sitePage(app, ctx, { title, body, description, index = true, script = false, bare = false }) {
-  const inside = !!ctx.account;
+  const inside = !!ctx.account, name = title ? `${title} | ${app.config.appName}` : `${app.config.appName}: answers and posts for small shops`;
   return doc(app, {
-    title: title ? `${title} | ${app.config.appName}` : `${app.config.appName}: answers and posts for small shops`, index,
-    head: description && html`<meta name="description" content="${description}">`,
-    body: html`<a class="skip" href="#main">Skip to the page</a><header class="top"><div class="wrap"><a class="brand" href="/">${app.config.appName}</a>
-${!bare && html`<nav aria-label="Main"><a href="/pricing">Prices</a><a href="/guides">Guides</a>${inside ? html`<a class="btn sun" href="/app">Open my shop</a>` : html`<a href="/login">Sign in</a><a class="btn sun" href="/signup">Start free</a>`}</nav>`}</div></header>
+    title: name, index,
+    head: html`${description && html`<meta name="description" content="${description}"><meta property="og:title" content="${name}"><meta property="og:description" content="${description}"><meta property="og:image" content="${app.config.baseUrl}/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`}`,
+    body: html`<a class="skip" href="#main">Skip to the page</a><header class="top"><div class="wrap">${brand(app, '/')}
+${!bare && html`<nav aria-label="Main"><a class="wide" href="/guides">Guides</a><a href="/pricing">Prices</a>${inside ? html`<a class="btn go" href="/app">Open my shop</a>` : html`<a class="wide" href="/login">Sign in</a><a class="btn go" href="/signup">Start free</a>`}</nav>`}</div><div class="hem"></div></header>
 <main id="main">${body}</main>${bare ? '' : foot(app)}${script && html`<script src="/app.js?v=${app.assetVersion}" defer></script>`}`,
   });
 }
@@ -33,25 +37,20 @@ const paused = (app, ctx) => ctx.account?.paused_at && html`<div class="note bad
 export const flash = (ctx) => note('good', NOTES[ctx.query.get('ok')]);
 export const csrf = (ctx) => html`<input type="hidden" name="_csrf" value="${ctx.csrf}">`;
 
-// Small drawings for the menu at the bottom of a phone's screen.
-const ICON = {
-  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', questions: 'M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z', facts: 'M5 4h14v16H5zM8.5 9h7M8.5 13h7', posts: 'M4 12l16-8-6 16-3-6z', more: 'M5 12h.01M12 12h.01M19 12h.01',
-};
-const icon = (k) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k === 'more' ? 4 : 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
-export const signOut = (ctx) => html`<form class="inline" method="post" action="/logout">${csrf(ctx)}<button>Sign out</button></form>`;
-export const bar = (app, ctx, inShop = false) => html`<header class="bar${inShop ? ' inshop' : ''}"><div class="wrap"><a class="brand" href="/app">${app.config.appName}</a><nav aria-label="Account"><a href="/app/billing">Plan</a><a href="/app/account">Account</a>${ctx.isAdmin && html`<a href="/admin">Admin</a>`}<a href="/guides">Help</a>${signOut(ctx)}</nav></div></header>`;
+export const signOut = (ctx, pic = false) => html`<form class="inline" method="post" action="/logout">${csrf(ctx)}<button>${pic && icon('out')}Sign out</button></form>`;
+export const bar = (app, ctx, shop = null) => html`<header class="bar${shop ? ' inshop' : ''}"><div class="wrap">${shop ? html`<a class="brand" href="/app" aria-label="${app.config.appName}">${mark()}</a><p class="shopname">${shop.name}</p>` : brand(app, '/app')}<nav aria-label="Account"><a href="/app/billing">Plan</a><a href="/app/account">Account</a>${ctx.isAdmin && html`<a href="/admin">Admin</a>`}<a href="/guides">Help</a>${signOut(ctx)}</nav></div></header>`;
 
 export function ownerPage(app, ctx, { title, body, shop, tab }) {
   const open = shop ? app.db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", shop.id).n : 0;
-  const link = (slug, label, n) => html`<a href="/app/s/${shop.id}${slug && '/' + slug}"${tab === slug ? raw(' aria-current="page"') : ''}>${label}${n ? html` <span class="n">${n}</span>` : ''}</a>`;
+  const link = (slug, label, pic, n) => html`<a href="/app/s/${shop.id}${slug && '/' + slug}"${tab === slug ? raw(' aria-current="page"') : ''}>${icon(pic)}<span>${label}</span>${n ? html`<span class="n">${n > 999 ? '999+' : n}</span>` : ''}</a>`;
   const main = ['', 'questions', 'facts', 'posts'].includes(tab) ? tab : 'more';
   const dock = (slug, label, pic, n) => html`<a href="/app/s/${shop.id}${slug && '/' + slug}"${main === slug ? raw(' aria-current="page"') : ''}>${icon(pic)}<span>${label}</span>${n ? html`<span class="n" aria-label="${n} waiting">${n > 99 ? '99+' : n}</span>` : ''}</a>`;
   return doc(app, {
-    title: `${title} | ${app.config.appName}`, index: false,
-    body: html`<a class="skip" href="#main">Skip to the page</a>${bar(app, ctx, !!shop)}<div class="shell${shop ? ' docked' : ''}">${shop
-      ? html`<div class="frame"><div><p class="shopname">${shop.name}</p><nav class="tabs" aria-label="Shop">${link('', 'Overview')}${link('questions', 'Questions', open)}${link('facts', 'Facts')}${link('try', 'Try it')}${link('posts', 'Posts')}${link('chats', 'Chats')}${link('report', 'Report')}${link('install', 'Share the chat')}${link('telegram', 'Telegram')}${link('settings', 'Settings')}</nav></div><main id="main">${paused(app, ctx)}${flash(ctx)}${body}</main></div><nav class="dock" aria-label="Main parts">${dock('', 'Home', 'home')}${dock('questions', 'Questions', 'questions', open)}${dock('facts', 'Facts', 'facts')}${dock('posts', 'Posts', 'posts')}${dock('more', 'More', 'more')}</nav>`
+    title: `${title} | ${app.config.appName}`, index: false, own: ctx,
+    body: html`<a class="skip" href="#main">Skip to the page</a>${bar(app, ctx, shop)}<div class="shell${shop ? ' docked' : ''}">${shop
+      ? html`<div class="frame"><div class="side">${html`<div>${brand(app, '/app')}<p class="shopname">${shop.name}</p></div>`}<nav class="tabs" aria-label="Shop">${link('', 'Home', 'home')}${link('questions', 'Questions', 'questions', open)}${link('facts', 'Facts', 'facts')}${link('try', 'Try it', 'try')}${link('chats', 'Chats', 'chats')}${link('report', 'Report', 'report')}<hr>${link('posts', 'Posts', 'posts')}${link('install', 'Share the chat', 'share')}${link('telegram', 'Telegram', 'telegram')}${link('settings', 'Settings', 'settings')}<hr><a href="/app/billing">${icon('plan')}<span>Plan</span></a><a href="/app/account">${icon('account')}<span>Account</span></a>${ctx.isAdmin && html`<a href="/admin">${icon('admin')}<span>Admin</span></a>`}<a href="/guides">${icon('help')}<span>Help</span></a>${signOut(ctx, true)}</nav></div><main id="main">${paused(app, ctx)}${flash(ctx)}${body}</main></div><nav class="dock" aria-label="Main parts">${dock('', 'Home', 'home')}${dock('questions', 'Questions', 'questions', open)}${dock('facts', 'Facts', 'facts')}${dock('posts', 'Posts', 'posts')}${dock('more', 'More', 'more')}</nav>`
       : html`<main id="main" class="prose">${paused(app, ctx)}${flash(ctx)}${body}</main>`}</div><script src="/app.js?v=${app.assetVersion}" defer></script>`,
   });
 }
 export const posterPage = (app, { title, body }) => doc(app, { title, index: false, head: html`<script src="/app.js?v=${app.assetVersion}" defer></script>`, body });
-export const soloPage = (app, { title, body }) => doc(app, { title, body, solo: true, index: false });
+export const soloPage = (app, { title, body, look }) => doc(app, { title, body, look, solo: true, index: false });

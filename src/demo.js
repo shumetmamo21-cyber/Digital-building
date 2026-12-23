@@ -19,7 +19,7 @@ export function seedDemo(app) {
     const now = app.now();
     const id = db.run("INSERT INTO accounts(email,pass_hash,verified_at,is_system,trial_ends_at,external_id,created_at) VALUES('demo@demo.invalid','none',?,1,0,'demo',?)", now, now).lastInsertRowid;
     const key = 'demo' + randomToken(9);
-    const shop = db.run("INSERT INTO shops(account_id,key,name,timezone,suggestions,mail_questions,mail_report,show_badge,created_at) VALUES(?,?,'Weyra Home','Africa/Addis_Ababa',?,0,0,0,?)", id, key, JSON.stringify(HINTS), now).lastInsertRowid;
+    const shop = db.run("INSERT INTO shops(account_id,key,name,timezone,suggestions,color,mail_questions,mail_report,show_badge,created_at) VALUES(?,?,'Weyra Home','Africa/Addis_Ababa',?,'#a83a26',0,0,0,?)", id, key, JSON.stringify(HINTS), now).lastInsertRowid;
     for (const [t, b] of DEMO_FACTS) addFact(db, { id: shop }, t, b, now);
     return key;
   });

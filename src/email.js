@@ -18,7 +18,7 @@ export function mailer(app) {
     const res = await app.fetch(`${use.apiUrl}/emails`, {
       method: 'POST',
       headers: { authorization: `Bearer ${use.resendKey}`, 'content-type': 'application/json', 'idempotency-key': m.idem },
-      body: JSON.stringify({ from: use.from, to: [m.to_addr], subject: m.subject, text: m.body, html: asHtml(m.body), ...(m.reply_to ? { reply_to: m.reply_to } : {}) }),
+      body: JSON.stringify({ from: use.from, to: [m.to_addr], subject: m.subject, text: m.body, html: asHtml(m.body, config.appName), ...(m.reply_to ? { reply_to: m.reply_to } : {}) }),
       signal: AbortSignal.timeout(15000),
     });
     if (res.ok) return;
@@ -81,4 +81,6 @@ export function mailer(app) {
     },
   };
 }
-export const asHtml = (text) => `<div style="font:16px/1.5 system-ui,sans-serif;color:#12151c;max-width:560px">${esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')}</div>`;
+// The same words as the plain text, on a card. Mail programs know little CSS, so every style stands on its own tag. A link on a line of its own is easy to press.
+const LINK = 'color:#0a5b45;font-weight:600';
+export const asHtml = (text, name = '') => `<div style="background:#f7f4ee;padding:24px 12px"><div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e3dbce;border-top:5px solid #0b5f49;border-radius:14px;padding:26px 24px;font:17px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#211a14">${name && `<p style="margin:0 0 18px;font-weight:700;color:#0b5f49">${esc(name)}</p>`}${esc(text).split(/\n{2,}/).map((p) => p.split('\n').map((l) => (/^https?:\/\/[^\s<]+$/.test(l) ? `<a style="display:block;margin:10px 0;padding:14px 18px;border-radius:12px;background:#e2efe8;word-break:break-all;${LINK}" href="${l}">${l}</a>` : l.replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`))).join('<br>').replace(/<br>(?=<a style="display)/g, '')).map((p) => `<p style="margin:0 0 14px">${p}</p>`).join('')}</div></div>`;

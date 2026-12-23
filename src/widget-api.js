@@ -16,11 +16,15 @@ export function originAllowed(app, shop, origin) {
   if (!app.config.production && (host === 'localhost' || host === '127.0.0.1')) return true;
   return JSON.parse(shop.domains).some((d) => host === d || host === `www.${d}`);
 }
-export const inkFor = (hex) => {
+const light = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0555 ? '#ffffff' : '#12151c';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+export const apart = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+// White or dark letters, whichever is easier to read on the shop's color. In the middle, only pure black reaches 4.5 to 1.
+export const inkFor = (hex) => (apart(hex, '#ffffff') >= 4.5 ? '#ffffff' : apart(hex, '#12151c') >= 4.5 ? '#12151c' : '#000000');
+// An edge for a color that can hardly be told from the light or the dark background.
+export const rimFor = (hex) => [apart(hex, '#ffffff') < 3 ? '#897c6c' : 'transparent', apart(hex, '#1c1712') < 3 ? '#8f8171' : 'transparent'];
 
 export function widgetRoutes(app, router) {
   const { db, limiter } = app;
@@ -63,7 +67,7 @@ export function widgetRoutes(app, router) {
     const plan = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), now);
     const s = { ...STRINGS[lang] };
     return json({
-      name: shop.name, on: !!shop.chat_on, color: shop.color, ink: inkFor(shop.color), side: shop.side, lang, rtl: lang === 'ar',
+      name: shop.name, on: !!shop.chat_on, color: shop.color, ink: inkFor(shop.color), rim: rimFor(shop.color), look: shop.look, side: shop.side, lang, rtl: lang === 'ar',
       welcome: shop.welcome || s.welcome, suggestions: JSON.parse(shop.suggestions), text: s,
       badge: plan.hideBadge && !shop.show_badge ? null : { label: app.config.appName, url: app.config.baseUrl },
     });

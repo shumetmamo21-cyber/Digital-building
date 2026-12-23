@@ -11,6 +11,7 @@ import { addCost, giveBack, stopToday, take } from '../usage.js';
 import { PageError, readPage } from '../webpage.js';
 import { report } from '../report.js';
 import { csrf, note, posterPage, signOut } from './layout.js';
+import { head, icon, menu } from './parts.js';
 import { qrOf } from './admin-tools.js';
 
 const QUICK = [
@@ -66,7 +67,7 @@ export function extraRoutes(app, router, { own, row, show, back, text, plan, pla
   // ---- Seven quick questions
   const quickPage = (ctx, shop, typed = {}, error = '', status) => {
     const have = new Set(db.all('SELECT topic FROM facts WHERE shop_id=?', shop.id).map((f) => f.topic.toLowerCase()));
-    return show(ctx, { title: 'Quick questions', shop, tab: 'facts', body: html`<h1>Seven quick questions</h1><p>Answer the ones you like, in your own language, and leave the rest empty. Each answer becomes a fact. You can change them at any time.</p>${note('bad', error)}<form class="mid" method="post" action="/app/s/${shop.id}/facts/start">${csrf(ctx)}
+    return show(ctx, { title: 'Quick questions', shop, tab: 'facts', body: html`${head('Seven quick questions', 'Answer the ones you like, in your own language, and leave the rest empty. Each answer becomes a fact. You can change them at any time.')}${note('bad', error)}<form class="mid card" method="post" action="/app/s/${shop.id}/facts/start">${csrf(ctx)}
 ${QUICK.map(([topic, q, sample], i) => html`<div class="field"><label for="q${i}">${q}${have.has(topic.toLowerCase()) && html` <span class="hint">You already have a fact called "${topic}". What you write here is added next to it.</span>`}</label><textarea id="q${i}" name="q${i}" rows="2" maxlength="1500" placeholder="${sample}">${typed[i] || ''}</textarea></div>`)}
 <div class="row"><button class="go">Save my answers</button><a class="btn plain" href="/app/s/${shop.id}/facts">Skip</a></div></form>` }, status);
   };
@@ -81,7 +82,7 @@ ${QUICK.map(([topic, q, sample], i) => html`<div class="field"><label for="q${i}
   // ---- Facts from a text or a page of the shop's website
   const findPage = (ctx, shop, { error = '', typed = '', url = '' } = {}, status) => {
     const domains = JSON.parse(shop.domains);
-    return show(ctx, { title: 'Find facts', shop, tab: 'facts', body: html`<h1>Find facts in what you have</h1><p>The AI makes a list of facts from your text. You check the list before anything is saved. Each time uses one of this month's answers.</p>${planNote(ctx)}${note('bad', error)}<div class="two"><div class="panel"><h2>From a text</h2><form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your text…">${csrf(ctx)}<div class="field"><label for="source">Paste it here <span class="hint">A price list, a product description, or messages you send often</span></label><textarea id="source" name="source" rows="9" required maxlength="30000">${typed}</textarea></div><button class="go">Find the facts</button></form></div>
+    return show(ctx, { title: 'Find facts', shop, tab: 'facts', body: html`${head('Find facts in what you have', "The AI makes a list of facts from your text. You check the list before anything is saved. Each time uses one of this month's answers.")}${planNote(ctx)}${note('bad', error)}<div class="two"><div class="panel"><h2>From a text</h2><form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your text…">${csrf(ctx)}<div class="field"><label for="source">Paste it here <span class="hint">A price list, a product description, or messages you send often</span></label><textarea id="source" name="source" rows="9" required maxlength="30000">${typed}</textarea></div><button class="go">Find the facts</button></form></div>
 <div class="panel"><h2>From your website</h2>${domains.length ? html`<form method="post" action="/app/s/${shop.id}/facts/find" data-wait="Reading your page…">${csrf(ctx)}<div class="field"><label for="url">Address of one page <span class="hint">Such as your delivery or contact page, on ${domains.join(' or ')}</span></label><input id="url" name="url" required maxlength="300" inputmode="url" value="${url || domains[0]}"></div><button class="go">Read this page</button></form>` : html`<p>Add your website in <a href="/app/s/${shop.id}/settings">Settings</a> first.</p>`}</div></div>` }, status);
   };
   router.get('/app/s/:shop/facts/find', (ctx) => findPage(ctx, own(ctx)));
@@ -175,14 +176,13 @@ ${QUICK.map(([topic, q, sample], i) => html`<div class="field"><label for="q${i}
   // ---- Everything else, for the menu on a phone
   router.get('/app/s/:shop/more', (ctx) => {
     const shop = own(ctx), s = `/app/s/${shop.id}`, many = db.get('SELECT count(*) n FROM shops WHERE account_id=?', shop.account_id).n > 1;
-    const list = (items) => html`<ul class="menu">${items.map(([href, label, about]) => html`<li><a href="${href}"><b>${label}</b>${about && html`<span>${about}</span>`}</a></li>`)}</ul>`;
-    return show(ctx, { title: 'More', shop, tab: 'more', body: html`<h1>More</h1>${list([[`${s}/try`, 'Try it', 'Ask what a customer would ask'], [`${s}/install`, 'Share the chat', 'Website, link and poster'], [`${s}/telegram`, 'Telegram', 'Let your bot answer customers'], [`${s}/chats`, 'Chats', 'Read what customers asked'], [`${s}/report`, 'Report', 'Your last seven days'], [`${s}/settings`, 'Settings', 'Name, colors, languages and emails']])}
-<h2>Your account</h2>${list([...(many ? [['/app', 'All my shops', '']] : []), ['/app/new', 'Add a shop', ''], ['/app/billing', 'Plan and payments', plan(ctx).name], ['/app/account', 'Account', ctx.account.email], ...(ctx.isAdmin ? [['/admin', 'Admin', 'Your whole app']] : []), ['/guides', 'Help', 'Short guides']])}${signOut(ctx)}` });
+    return show(ctx, { title: 'More', shop, tab: 'more', body: html`<h1>More</h1>${menu([[`${s}/try`, 'Try it', 'Ask what a customer would ask', 'try'], [`${s}/install`, 'Share the chat', 'Website, link and poster', 'share'], [`${s}/telegram`, 'Telegram', 'Let your bot answer customers', 'telegram'], [`${s}/chats`, 'Chats', 'Read what customers asked', 'chats'], [`${s}/report`, 'Report', 'Your last seven days', 'report'], [`${s}/settings`, 'Settings', 'Name, colors, languages and emails', 'settings']])}
+<h2>Your account</h2>${menu([...(many ? [['/app', 'All my shops', '', 'bag']] : []), ['/app/new', 'Add a shop', '', 'plus'], ['/app/billing', 'Plan and payments', plan(ctx).name, 'plan'], ['/app/account', 'Account', ctx.account.email, 'account'], ...(ctx.isAdmin ? [['/admin', 'Admin', 'Your whole app', 'admin']] : []), ['/guides', 'Help', 'Short guides', 'help']])}${signOut(ctx)}` });
   });
 
   // ---- A poster to print
   router.get('/app/s/:shop/poster', (ctx) => {
     const shop = own(ctx), b = app.bots.get(shop.id), tg = ctx.query.get('to') === 'telegram' && b, link = tg ? app.bots.link(b) : `${config.baseUrl}/c/${shop.key}`, T = STRINGS[pickLang(shop.language === 'auto' ? 'en' : shop.language)];
-    return page(posterPage(app, { title: `Poster for ${shop.name}`, body: html`<div class="poster-tools"><button type="button" class="go" data-print>Print it</button><a class="btn" href="/app/s/${shop.id}/${tg ? 'telegram' : 'install'}">Back</a></div><main class="poster" lang="${pickLang(shop.language === 'auto' ? 'en' : shop.language)}"><p class="poster-shop">${shop.name}</p><h1>${T.open}</h1>${qrOf(link, `Code that opens ${link}`)}<p class="poster-link">${link.replace(/^https?:\/\//, '')}</p></main>` }));
+    return page(posterPage(app, { title: `Poster for ${shop.name}`, body: html`<div class="poster-tools"><button type="button" class="go" data-print>Print it</button><a class="btn" href="/app/s/${shop.id}/${tg ? 'telegram' : 'install'}">Back</a></div><main class="poster" lang="${pickLang(shop.language === 'auto' ? 'en' : shop.language)}"><div class="hem"></div><p class="poster-shop">${shop.name}</p><h1>${T.open}</h1><div class="poster-code">${qrOf(link, `Code that opens ${link}`)}</div><p class="poster-link">${link.replace(/^https?:\/\//, '')}</p><div class="hem end"></div></main>` }));
   });
 }
