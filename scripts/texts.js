@@ -1,0 +1,32 @@
+// Writes every Amharic and Afaan Oromo text of the app into tables that a native speaker can fill in. Any spreadsheet app opens them.
+//   node scripts/texts.js some-folder
+import fs from 'node:fs';
+import path from 'node:path';
+import { QUESTIONS } from '../eval/questions.js';
+import { HINTS as DEMO } from '../src/demo.js';
+import { STRINGS } from '../src/lang.js';
+
+// Where a visitor sees each text.
+const WHERE = {
+  name: 'The name of the language, in the list of languages', open: 'The button that opens the chat', close: 'The button that closes the chat', placeholder: 'Inside the empty box where the customer types', send: 'The button that sends the question', welcome: 'The first line of a new chat',
+  passed: 'When the chat does not know the answer. The most important text', partial: 'After an answer, when a part of the question was not known', contactAsk: 'Under a question that was passed on', contactLabel: 'Above the box for the email address', contactSend: 'The button that saves the email address', contactThanks: 'After the address was saved', contactBad: 'When the address is not right',
+  reply: 'Above a reply that the shop wrote', greeting: 'The answer to "Hello"', thanks: 'The answer to "Thank you"', helpful: 'Under each answer', yes: 'Button', no: 'Button', noted: 'After "No"', notedYes: 'After "Yes"',
+  error: 'When a question could not be sent', slow: 'When somebody asks too fast', long: 'When a question is too long', off: 'When the shop has closed its chat', ai: 'At the bottom of the chat, always', thinking: 'Read aloud for blind people while the AI works',
+};
+const result = (c) => (c.hello ? 'Says hello back' : c.pass ? 'Passes the question to the shop, because the facts do not say it' : [c.say?.length ? `The answer holds: ${c.say.map((x) => [x].flat().join(' or ')).join(', and ')}` : '', c.never?.length ? `It never says: ${c.never.join(', ')}` : ''].filter(Boolean).join('. ') || 'An answer in the same language');
+
+export function tables() {
+  const texts = Object.entries(STRINGS.en).map(([k, en]) => [k, WHERE[k] || '', k === 'name' ? 'Amharic / Afaan Oromo' : en, STRINGS.am[k], '', STRINGS.om[k], '', '']);
+  const questions = QUESTIONS.filter((c) => c.native).map((c, i) => [`Q${i + 1}`, (c.history || []).map((h) => h[1]).join(' / '), c.en, c.q, '', result(c), '', '']);
+  return {
+    texts: [['Name (please leave)', 'Where people see it', 'English', 'Amharic now', 'Better Amharic (leave empty if it is right)', 'Afaan Oromo now', 'Better Afaan Oromo (leave empty if it is right)', 'Notes'], ...texts],
+    questions: [['Number (please leave)', 'Said before', 'What it means in English', 'The question a customer types', 'How would a real customer type it? (leave empty if it is right)', 'The right result', 'Is that result right? (yes, or what is wrong)', 'Notes'], ...questions,
+      ...DEMO.filter((q) => /[\u1200-\u137f]/.test(q)).map((q) => ['Demo', '', 'How much is a coffee pot? (a button on the front page)', q, '', 'The price', '', ''])],
+  };
+}
+const csv = (rows) => `\ufeff${rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n')}\r\n`;
+if (process.argv[1]?.endsWith('scripts/texts.js')) {
+  const dir = process.argv[2] || '.';
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [name, rows] of Object.entries(tables())) { fs.writeFileSync(path.join(dir, `${name}-amharic-oromo.csv`), csv(rows)); console.log(`${name}: ${rows.length - 1} rows`); }
+}

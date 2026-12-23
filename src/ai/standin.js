@@ -10,9 +10,11 @@ const hit = (a, b) => {
   if (/[\u1200-\u137f]/.test(a) && a.length > 2 && b.length > 2 && a.slice(0, 3) === b.slice(0, 3)) return 0.8;
   return a.length > 5 && b.length > 5 && a.slice(0, 6) === b.slice(0, 6) ? 0.8 : 0;
 };
-export function standin() {
+export function standin(ms = 0) {
   const done = (data) => Promise.resolve({ data, cost: 0 });
-  return {
+  // Sometimes quicker and sometimes slower, as a real one is.
+  const slow = (part, fn) => (!ms ? fn : (i) => new Promise((r) => { setTimeout(r, ms * part * (0.5 + Math.random())); }).then(() => fn(i)));
+  const self = {
     name: 'standin',
     answer({ facts, question }) {
       const language = guessLang(question) || 'en';
@@ -36,4 +38,5 @@ export function standin() {
     facts: ({ text }) => done({ facts: text.split('\n').map((l) => l.trim()).filter((l) => l.length > 15).slice(0, 40).map((l) => { const m = /^([^:]{2,60}):\s+(.+)$/.exec(l); return m ? { topic: m[1], fact: m[2] } : { topic: l.split(' ').slice(0, 3).join(' '), fact: l }; }) }),
     write: ({ idea }) => done({ post: idea }),
   };
+  return { ...self, answer: slow(1, self.answer), check: slow(0.75, self.check) };
 }

@@ -34,8 +34,29 @@ export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null 
   return id;
 }
 
+// How many questions the AI works on at the same time, in all and for one shop. scripts/load.js shows what that means for visitors.
+export const AT_ONCE = { all: 100, shop: 60, line: 200, wait: 15000 };
+const line = [], shops = new Map();
 let running = 0;
-const MOST_AT_ONCE = 24;
+const free = (id) => running < AT_ONCE.all && (shops.get(id) || 0) < AT_ONCE.shop;
+const enter = (id) => { running++; shops.set(id, (shops.get(id) || 0) + 1); };
+// True once it is this question's turn, or false when the wait was too long.
+function turn(id) {
+  if (free(id)) { enter(id); return true; }
+  if (line.length >= AT_ONCE.line) return false;
+  return new Promise((resolve) => {
+    const me = { id, go: () => { clearTimeout(timer); enter(id); resolve(true); } };
+    const timer = setTimeout(() => { line.splice(line.indexOf(me), 1); resolve(false); }, AT_ONCE.wait);
+    line.push(me);
+  });
+}
+function leave(id) {
+  running--;
+  if (shops.get(id) > 1) shops.set(id, shops.get(id) - 1); else shops.delete(id);
+  // The first in the line whose shop has room.
+  const next = line.findIndex((x) => free(x.id));
+  if (next >= 0) line.splice(next, 1)[0].go();
+}
 // The chat box waits 70 seconds. The AI's two steps together get less, so the visitor always sees what really happened.
 const TOTAL_MS = 55000;
 const within = (ms, work, late) => new Promise((resolve, reject) => {
@@ -58,11 +79,12 @@ export async function decide(app, shop, question, history, uiLang) {
   if (!facts.length) return pass('no_facts');
   const stop = stopToday(db, config, account, now);
   if (stop) return pass(stop);
-  if (running >= MOST_AT_ONCE) return pass('busy');
-  if (!take(db, account, 'answers', now)) return pass('allowance');
-
-  running++;
-  const until = Date.now() + (config.ai.totalMs || TOTAL_MS), late = (c) => { if (c && !app.closed) addCost(db, account.id, c, now, true); };
+  const until = Date.now() + (config.ai.totalMs || TOTAL_MS);
+  if (!(await turn(shop.id))) return pass('busy');
+  // Others may have used up the day's money, or the month's answers, while this one waited.
+  const no = app.closed ? 'busy' : stopToday(db, config, account, now) || (take(db, account, 'answers', now) ? '' : 'allowance');
+  if (no) { leave(shop.id); return pass(no); }
+  const late = (c) => { if (c && !app.closed) addCost(db, account.id, c, now, true); };
   let cost = 0, failed = false;
   try {
     const local = localParts(now, shop.timezone);
@@ -112,7 +134,7 @@ export async function decide(app, shop, question, history, uiLang) {
     const missing = clean(reply.missing).slice(0, 500);
     return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${result.text}\n\n${t(lang, 'partial')}` : result.text, lang, factIds: result.used.map((f) => f.id), used: result.used };
   } finally {
-    running--;
+    leave(shop.id);
     addCost(db, account.id, cost, now, failed);
   }
 }

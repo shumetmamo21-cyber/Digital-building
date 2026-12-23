@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base } from '@playwright/test';
-import { startApp } from '../test/helpers.js';
+import { costTest, startApp } from '../test/helpers.js';
 import { fakeS3 } from '../test/fake-s3.js';
 import { codeAt } from '../src/totp.js';
 
@@ -290,4 +290,26 @@ test('the owner’s safety pages fit the screen and are accessible', async ({ pa
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toContainText(/closed/i);
   await site.close(); await store.close();
+});
+
+test('plans for sale, private links for testers and a sign-up with one of them', async ({ page, s, browser }) => {
+  const boss = await s.owner('boss@example.com', { shop: null }), look = async (p, name) => { await page.goto(s.base + p); await fits(page, p); await accessible(page, p); await shot(page, name); };
+  await signIn(page, s, boss).catch(() => {});
+  s.db.run("DELETE FROM settings WHERE name IN ('on_sale','cost_test')");
+  await look('/admin/plans', 'plans-new');
+  costTest(s, 0.35); await look('/admin/plans', 'plans-tested');
+  const starter = page.locator('li', { hasText: 'Starter,' }); await starter.getByRole('button').click(); await expect(page.locator('li', { hasText: 'Starter,' }).getByText('On sale')).toBeVisible();
+  await page.goto(`${s.base}/pricing`); await fits(page, 'one plan'); await accessible(page, 'one plan'); await shot(page, 'pricing-one-plan');
+
+  s.config.signupsOpen = false; s.config.production = true;
+  await look('/admin/testers', 'testers-empty');
+  await page.getByRole('button', { name: /link/i }).first().click();
+  const link = await page.locator('#link').innerText(); expect(link).toMatch(/invite=/);
+  await fits(page, 'the link'); await accessible(page, 'the link'); await shot(page, 'testers-link');
+  // The tester opens it in a browser of their own.
+  const other = await browser.newContext(), tester = await other.newPage(); await tester.goto(s.base + new URL(link).pathname + new URL(link).search);
+  await fits(tester, 'sign-up by link'); await accessible(Object.assign(tester, { tool: 0 }), 'sign-up by link'); await shot(tester, 'signup-by-link');
+  await tester.getByLabel('Email address').fill('a-tester-with-a-long-address@example.com'); await tester.getByLabel('Password').fill(PW); await tester.getByRole('checkbox').check(); await tester.getByRole('button', { name: 'Create my account' }).click();
+  await expect.poll(() => s.db.get("SELECT count(*) n FROM accounts WHERE tester=1").n).toBe(1); await other.close();
+  await look('/admin/testers', 'testers-one'); await look('/admin', 'admin-with-tester');
 });

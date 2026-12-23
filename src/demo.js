@@ -9,7 +9,7 @@ export const DEMO_FACTS = [
   ['Clay coffee pots (jebena)', 'A small clay coffee pot is 450 birr and a large one is 700 birr. Each pot is made by hand.'],
   ['Woven baskets', 'Woven baskets cost from 600 birr to 1,800 birr, depending on the size.'],
 ];
-const HINTS = ['How much is delivery?', 'Can I return an item?', 'ጀበና ስንት ነው?', 'Do you wrap gifts?'];
+export const HINTS = ['How much is delivery?', 'Can I return an item?', 'ጀበና ስንት ነው?', 'Do you wrap gifts?'];
 export function seedDemo(app) {
   const { db } = app;
   const old = db.get('SELECT s.key FROM shops s JOIN accounts a ON a.id=s.account_id WHERE a.is_system=1');

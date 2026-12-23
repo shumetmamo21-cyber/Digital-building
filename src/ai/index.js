@@ -84,7 +84,7 @@ function compatible(cfg, fetchFn) {
 }
 
 export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {}) {
-  if (cfg.provider === 'standin') return standin();
+  if (cfg.provider === 'standin') return standin(cfg.standinMs);
   if (cfg.provider === 'none') {
     const no = () => Promise.reject(new AiError('No AI is connected yet'));
     return { name: 'none', answer: no, check: no, post: no, facts: no, write: no };
