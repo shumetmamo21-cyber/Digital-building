@@ -15,10 +15,10 @@ const value = (s) => { const t = s.replace(/[ \u00a0]/g, ''); return Number(/^\d
 const LY = { dozen: /\btwelve\b|\b12\b/iu, day: /\b(?:daily|täglich\w*|pro tag|diari[oa]s?|diár\w+|quotidien\w*|journalier\w*)\b|በየቀኑ|يومي/iu, week: /\b(?:weekly|wöchentlich\w*|semanal\w*|semanai\w*|hebdomadaire\w*)\b/iu, month: /\b(?:monthly|mo|monatlich\w*|mensual\w*|mensue\w*|mensal|mensais)\b|በየወሩ|شهري/iu, night: /\bnightly\b/iu, hour: /\b(?:hourly|stündlich\w*|h)\b/iu, kilo: /\bkg\b/iu, person: /\b(?:pp|p\.p\.|each|pro kopf|cada un[oa])\b/iu };
 const UNITS = Object.entries({
   kilo: 'kg|kilos?|kilograms?|kilogramm|ኪሎ|ኪሎግራም|ኪ\\.ግ|kiiloo|kiiloogiraama|quilos?|كيلو', gram: 'grams?|gr|ግራም|giraama|gramos?|grammes?|gramas?|gramm|غرام|جرام',
-  pair: 'pairs?|ጥንድ|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: 'met(?:er|re)s?|ሜትር|meetira|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|ሊትር|liitira|litros?|لتر',
-  person: 'persons?|people|guest|ሰው|nama|persona|personne|pessoa|شخص', night: 'nights?|አዳር|ሌሊት|halkan|noche|nuit|noite|nacht|ليلة', hour: "hours?|hr|ሰዓት|sa'aatii|sa'a|hora|heure|stunde|ساعة",
-  day: "days?|ቀን|guyyaa|día|dia|jour|tag|يوم", week: 'weeks?|ሳምንት|torban|semana|semaine|woche|أسبوع', month: "months?|ወር|ji'a|mes|mois|mês|monat|شهر", dozen: 'dozens?|ደርዘን|darzana|docena|douzaine|dúzia|dutzend|دزينة',
-  pack: 'packs?|packets?|ፓኬት|እሽግ|paakeettii|paquete|paquet|pacote|packung|عبوة', box: 'box(?:es)?|ካርቶን|ሳጥን|kaartoonii|saanduqa|caja|boîte|caixa|schachtel|karton|علبة', square: 'square met(?:er|re)|m2|ካሬ|ካሬ ሜትር|m²',
+  pair: 'pairs?|ጥን[ድዱ]|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: 'met(?:er|re)s?|ሜት[ርሩ]|meetir\\p{L}*|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|ሊት[ርሩ]|liitir\\p{L}*|litros?|لتر',
+  person: 'persons?|people|guest|ሰው|ነፍስ ወከፍ|nam(?:a|ni)|persona|personne|pessoa|شخص', night: 'nights?|አዳር|ሌሊት|halkan|noche|nuit|noite|nacht|ليلة', hour: "hours?|hr|ሰዓት|sa'aatii|sa'a|hora|heure|stunde|ساعة",
+  day: "days?|ቀን|guyyaa|día|dia|jour|tag|يوم", week: 'weeks?|ሳምንት|torban|semana|semaine|woche|أسبوع', month: "months?|ወር|ji'a|mes|mois|mês|monat|شهر", dozen: 'dozens?|ደርዘ[ንኑ]|darzana|docena|douzaine|dúzia|dutzend|دزينة',
+  pack: 'packs?|packets?|ፓኬ[ትቱ]|እሽ[ግጉ]|paakk?ee?tt?ii|paquete|paquet|pacote|packung|عبوة', box: 'box(?:es)?|ካርቶ[ንኑ]|ሳጥ[ንኑ]|kaartoonii|saanduqa|caja|boîte|caixa|schachtel|karton|علبة', square: 'square met(?:er|re)|m2|ካሬ|ካሬ ሜትር|m²',
 }).map(([k, v]) => [k, v]);
 const PER = "(?:/|per\\s|an?\\s|for (?:an?|one|1)\\s|the\\s|በአንድ\\s|ለአንድ\\s|ለ|በ|የአንድ\\s|por\\s|el\\s|la\\s|al\\s|a la\\s|par\\s|le\\s|pro\\s|je\\s|das\\s|die\\s|das\\s|o\\s|a\\s|ao\\s|لل|بال|في ال|لكل\\s|1\\s?|one\\s)";
 const FLOW = new Set(['person', 'night', 'hour', 'day', 'week', 'month']); // these need "per" or "a" in front, because "in 2 days" is no unit
@@ -50,12 +50,12 @@ const counted = (text, c) => [...text.matchAll(new RegExp(countRe.find(([k]) => 
 const otherCount = (line, unit) => { const v = UNITS.find(([k]) => k === unit)?.[1]; return !!v && [...line.matchAll(new RegExp(`(?<![\\p{L}\\p{M}\\d.,])${HOW_MANY}[\\s-]*(?:${v})${E}`, 'giu'))].some((m) => many(m[1]) !== 1); };
 
 // How long something takes or lasts. "6 months" is not "6 years", and "14 days" is "2 weeks".
-const SPANS = Object.entries({ min: 'minutes?|mins?|ደቂቃ|ደቂቃዎች|daqiiqaa|minutos?|minuten?', h: "hours?|hrs?|ሰዓታት|ሰአታት|horas?|heures?|stunden?|ساعات?", d: 'days?|ቀን|ቀናት|ቀኖች|guyyaa|días?|dias?|jours?|tage?n?|أيام|يوم', w: 'weeks?|ሳምንት|ሳምንታት|torban|semanas?|semaines?|wochen?|أسابيع|أسبوع', mo: "months?|ወር|ወራት|ወሮች|ji'a|mes(?:es)?|mois|mês|monate?n?|أشهر|شهر", y: 'years?|ዓመት|ዓመታት|አመት|waggaa|años?|anos?|ans?|années?|jahre?n?|سنوات|سنة' });
-const SPAN = new RegExp(`(?<![a-zà-ÿ\\d.,:])(\\d{1,3}|${Object.keys(NUMBER).join('|')})(?:\\s*(?:-|–|to|እስከ|hanga|bis|à|a|or|ou|oder|o|ወይም)\\s*(\\d{1,3}|${Object.keys(NUMBER).join('|')}))?[\\s-]*(?:(?:working|business|የሥራ)\\s+)?(?:${SPANS.map(([k, v]) => `(?<${k}>${v})`).join('|')})(?:tti|itti|ን|ው|ኛ)?${E}`, 'giu'), OM_SPAN = new RegExp(`${W}(?:(?<d>guyyaa)|(?<w>torban)|(?<mo>ji'a)|(?<y>waggaa)|(?<min>daqiiqaa))\\s+(\\d{1,3}|tokko|lama|sadii|afur|shan)(?:\\s*(?:-|hanga)\\s*(\\d{1,3}))?(?![\\d,:]|\\.\\d|[\\p{L}\\p{M}])`, 'giu');
+const SPANS = Object.entries({ min: 'minutes?|mins?|ደቂቃ|ደቂቃዎች|daqiiqaa|minutos?|minuten?', h: "hours?|hrs?|[ሰሠ][ዓአ]ት(?=\\s*(?:ውስጥ|ይወስዳል|ይፈጃል))|ሰዓታት|ሰአታት|horas?|heures?|stunden?|ساعات?", d: 'days?|ቀን|ቀናት|ቀኖች|guyyaa|días?|dias?|jours?|tage?n?|أيام|يوم', w: 'weeks?|ሳምንት|ሳምንታት|torban|semanas?|semaines?|wochen?|أسابيع|أسبوع', mo: "months?|ወር|ወራት|ወሮች|ji'a|mes(?:es)?|mois|mês|monate?n?|أشهر|شهر", y: 'years?|ዓመት|ዓመታት|አመት|waggaa|años?|anos?|ans?|années?|jahre?n?|سنوات|سنة' });
+const SPAN = new RegExp(`(?<![a-zà-ÿ\\d.,:])(\\d{1,3}|${Object.keys(NUMBER).join('|')})(?:\\s*(?:-|–|to|እስከ|hanga|bis|à|a|or|ou|oder|o|ወይም)\\s*(\\d{1,3}|${Object.keys(NUMBER).join('|')}))?[\\s-]*(?:(?:working|business|የሥራ)\\s+)?(?:${SPANS.map(([k, v]) => `(?<${k}>${v})`).join('|')})(?:tti|itti|ን|ው|ኛ)?${E}`, 'giu'), OM_SPAN = new RegExp(`${W}(?:(?<d>guyyaa)|(?<w>torban)|(?<mo>ji'a)|(?<y>waggaa)|(?<min>daqiiqaa)|(?<h>sa'aatii)(?=\\s+(?:\\d{1,2}|tokko|lama|sadii|afur|shan)(?:\\s*(?:hanga|-)\\s*\\d{1,2})?\\s+(?:keessatti|fudhat)))\\s+(\\d{1,3}|tokko|lama|sadii|afur|shan)(?:\\s*(?:-|hanga)\\s*(\\d{1,3}))?(?![\\d,:]|\\.\\d|[\\p{L}\\p{M}])`, 'giu');
 export function spans(text) {
   const s = even(text), out = [], add = (n, unit) => { if (n) out.push(`${many(n)}${unit}`); };
   for (const m of s.matchAll(SPAN)) { const u = Object.keys(m.groups).find((k) => m.groups[k]); add(m[1], u); add(m[2], u); }
-  for (const m of s.matchAll(OM_SPAN)) { const u = Object.keys(m.groups).find((k) => m.groups[k]); add(m[6], u); add(m[7], u); }
+  for (const m of s.matchAll(OM_SPAN)) { const u = Object.keys(m.groups).find((k) => m.groups[k]); add(m[7], u); add(m[8], u); }
   return out;
 }
 const SAME = [['w', 7, 'd'], ['y', 12, 'mo'], ['d', 24, 'h'], ['h', 60, 'min']];
@@ -73,6 +73,7 @@ function wrongSpan(text, sources) {
   const bad = spans(text).find((x) => !have.has(x)); return bad ? `a length of time that is not in the facts: ${bad}` : '';
 }
 
+const DROP = re(`^\\s*${CUR}?\\s*(?:(?:down )?to|ወደ|irraa gara|irraa|gara|a|à|auf|para|إلى|الى)\\s*${CUR}?\\s*$`);
 const JOINED = re(`^${JOIN}$`), ANDED = re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi|እና|و)\\s*${CUR}?\\s*$`), AFTER = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}`), MONEY = re(CUR), MONEY_A = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}|^\\s*\\p{Sc}`), MONEY_B = re(`${CUR}\\s*$`);
 // Every amount of money and every percentage in a text, with what the words around it say.
 export function amounts(text) {
@@ -92,13 +93,15 @@ export function amounts(text) {
   });
   // "From $45 for short hair, up to $120" is a range as well.
   all.forEach((x, i) => { const y = all[i + 1]; if (y && x.kind === 'm' && y.kind === 'm' && x.hi === undefined && y.v > x.v && (FROM_B.test(x.b) || FROM_A.test(x.a)) && UP_B.test(y.b) && !/[.!?።]\s/.test(s.slice(x.end, y.at))) { x.hi = y.v; y.lo = x.v; x.wide = y.wide = true; } });
+  // "From 62,000 birr down to 57,500 birr": the higher one is the old price.
+  all.forEach((x, i) => { const y = all[i + 1]; if (y && x.kind === 'm' && y.kind === 'm' && y.v < x.v && DROP.test(s.slice(x.end, y.at))) x.gone = true; });
   for (const x of all) {
     if (!x.kind) continue;
     const rest = x.a.replace(AFTER, ''), near = unitAfter.find(([, p, q]) => p.test(rest) || q.test(rest))?.[0] || unitBefore.find(([, p]) => p.test(x.b))?.[0] || '';
     // The sentence it stands in, for conditions such as "free over 1,000 birr".
     const from = Math.max(...['.', '!', '?', '።', '\n', ';', '؛'].map((c) => s.lastIndexOf(c, x.at - 1))) + 1, ends = ['. ', '!', '?', '።', '\n', ';', '؛'].map((c) => s.indexOf(c, x.end)).filter((n) => n >= 0);
     const count = x.kind === 'm' ? countOf(s, x) : null, unit = !near && count?.n === 1 ? count.unit : count && count.n !== 1 && near === count.unit && unitBefore.some(([k, p]) => k === near && p.test(x.b)) ? '' : near;
-    const old = OLD_B.test(x.b) || OLD_A.test(x.a);
+    const old = x.gone || OLD_B.test(x.b) || OLD_A.test(x.a);
     out.push({ at: x.at, end: x.end, v: x.v, kind: x.kind, unit: x.kind === 'm' ? unit : '', from: !old && (x.lo === undefined || x.wide) && (FROM_B.test(x.b) || FROM_A.test(x.a)), upto: x.lo === undefined && UP_B.test(x.b), old, count, over: OVER_B.test(x.b) || OVER_A.test(x.a), lo: x.lo, hi: x.hi, line: s.slice(from, ends.length ? Math.min(...ends) : s.length) });
   }
   return out;

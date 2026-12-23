@@ -11,6 +11,13 @@ const EN = {
   tooMany: 'Please ask for at most 30 different things at once.', finish: 'Please finish your request first, or press Stop. After that I can answer your question.',
   tap: 'Tap what you want. Each tap adds one.', askName: 'What is your name?', askPhone: 'What is your phone number? You can type it, or press the button.', share: 'Share my number', askDay: 'Which day?', askTime: 'What time?', askNights: 'How many nights?', check: 'Is this right?', skip: 'Skip', stop: 'Stop', stopped: 'Stopped. Nothing was sent.', earlier: 'Earlier', later: 'More',
 };
+// A day or a stay that somebody asks for is no order in these two languages.
+const ASKED = {
+  am: { notice: 'ይህ ገና ያልተረጋገጠ ጥያቄ ነው። የሚጸናው ሱቁ ሲያረጋግጠው ነው። እዚህ ምንም አይከፍሉም።', keep: 'መረጃዎን የሚያየው ይህ ሱቅ ብቻ ነው። ጥያቄው ካለቀ ከ30 ቀን በኋላ ይሰረዛል።', send: 'ጥያቄውን ይላኩ', sent: 'ጥያቄዎ {1} ለሱቁ ደርሷል። ገና አልተረጋገጠም። መልሱ እዚህ ይመጣል።', number: 'ጥያቄ {1}', tookBack: 'ጥያቄዎን {1} ሰርዘዋል።',
+    saidConfirmed: 'ሱቁ ጥያቄዎን {1} አረጋግጧል።', saidDone: 'ጥያቄዎ {1} ተጠናቋል። እናመሰግናለን።', saidCancelled: 'ሱቁ ጥያቄዎን {1} መቀበል አልቻለም፤ ስለዚህ ተሰርዟል።', saidNew: 'ጥያቄዎ {1} እንደገና የሱቁን መልስ እየጠበቀ ነው።', finish: 'እባክዎ መጀመሪያ ይህን ይጨርሱ፣ ወይም “ያቁሙ” የሚለውን ይጫኑ። ከዚያ ጥያቄዎን መመለስ እችላለሁ።' },
+  om: { notice: 'Kun gaaffii hin mirkanoofne dha. Kan inni hojjetu yoo suuqichi mirkaneesse qofa. Asitti homaa hin kaffaltan.', keep: 'Odeeffannoo keessan suuqii kana qofatu arga. Gaaffichi xumuramee guyyaa 30 booda odeeffannoon keessan ni haqama.', send: 'Gaaffii ergaa', sent: "Gaaffiin keessan {1} suuqicha ga'eera. Ammatti hin mirkanoofne. Deebiin as dhufa.", number: 'Gaaffii {1}', tookBack: 'Gaaffii keessan {1} haqxaniittu.',
+    saidConfirmed: 'Suuqichi gaaffii keessan {1} mirkaneesseera.', saidDone: 'Gaaffiin keessan {1} xumurameera. Galatoomaa.', saidCancelled: "Suuqichi gaaffii keessan {1} fudhachuu hin dandeenye, kanaaf haqameera.", saidNew: "Gaaffiin keessan {1} ammas deebii suuqichaa eegaa jira.", finish: "Maaloo dura kana xumuraa, yookaan Dhaabaa tuqaa. Sana booda gaaffii keessan deebisuu nan danda'a." },
+};
 export const ORDER = {
   en: EN,
   am: {
@@ -27,7 +34,7 @@ export const ORDER = {
   om: {
     order: 'Meeshaalee ilaalaatii ajajaa', visit: "Guyyaa fi sa'aatii gaafadhaa", stay: 'Turtii gaafadhaa', back: "Gara haasaatti deebi'aa", pick: 'Waan barbaaddan filadhaa', soldOut: 'Dhumateera', noPrice: 'Gatii isaa suuqichatu isinitti hima', less: "Tokko hir'isaa: {1}", more: 'Tokko dabalaa: {1}', total: "Ida'ama", open: 'Kan ammatti gatii hin qabne osoo hin dabalatin',
     next: 'Itti fufaa', change: 'Waan filattan jijjiiraa', name: 'Maqaa keessan', phone: 'Lakkoofsa bilbilaa keessan', place: "Eessatti haa ergamu?", placeHint: 'Karaa, naannoo yookaan bakka namni beeku. Yookaan akka ofii dhuftanii fudhattan barreessaa.', note: 'Wanti biraa jiraa?', optional: 'dirqama miti', what: 'Tajaajila kamiif?', nothing: 'Wanti addaa hin jiru', day: 'Guyyaa', time: "Sa'aatii", arrive: 'Guyyaa dhuftan', nights: 'Halkan meeqa', people: 'Nama meeqa?',
-    notice: "Kun ajaja hin mirkanoofne dha. Kan inni hojjetu yoo suuqichi mirkaneesse qofa. Asitti homaa hin kaffaltan.", keep: "Odeeffannoo keessan suuqii kana qofatu arga. Ajajni xumuramee guyyaa 30 booda ni haqama.", send: 'Ajaja ergaa',
+    notice: "Kun ajaja hin mirkanoofne dha. Kan inni hojjetu yoo suuqichi mirkaneesse qofa. Asitti homaa hin kaffaltan.", keep: "Odeeffannoo keessan suuqii kana qofatu arga. Ajajni xumuramee guyyaa 30 booda odeeffannoon keessan ni haqama.", send: 'Ajaja ergaa',
     sent: "Ajajni keessan {1} suuqicha ga'eera. Ammatti hin mirkanoofne. Deebiin as dhufa.", mine: 'Ajajawwan keessan', number: 'Ajaja {1}', new: 'Deebii suuqichaa eegaa jira', confirmed: 'Suuqichi mirkaneesseera', done: 'Xumurameera', cancelled: 'Haqameera', takeBack: 'Haqaa', tookBack: 'Ajaja keessan {1} haqxaniittu.',
     saidConfirmed: 'Suuqichi ajaja keessan {1} mirkaneesseera.', saidDone: 'Ajajni keessan {1} xumurameera. Galatoomaa.', saidCancelled: "Suuqichi ajaja keessan {1} fudhachuu hin dandeenye, kanaaf haqameera.", saidNew: "Ajajni keessan {1} ammas deebii suuqichaa eegaa jira.",
     badPick: 'Maaloo yoo xiqqaate waan tokko filadhaa.', badName: 'Maaloo maqaa keessan barreessaa.', badPhone: 'Maaloo lakkoofsa bilbilaa keessan mirkaneessaa.', badPlace: 'Maaloo eessatti akka ergamu, yookaan ofii akka fudhattan barreessaa.', badDay: "Maaloo guyyaa har'aa kaasee jiru filadhaa.", badTime: "Maaloo sa'aatii filadhaa.", badNumber: 'Maaloo lakkoofsicha mirkaneessaa.', noCards: 'Maaloo lakkoofsa kaardii yookaan baankii asitti gonkumaa hin barreessinaa.',
@@ -92,5 +99,6 @@ export const ORDER = {
   },
 };
 // The words in one language, and a filled-in line.
-export const ow = (lang) => ORDER[lang] || ORDER.en;
+export const asked = (lang) => ASKED[lang] || {};
+export const ow = (lang, kind = 'order') => (kind === 'order' ? ORDER[lang] || ORDER.en : { ...(ORDER[lang] || ORDER.en), ...asked(lang) });
 export const fill = (s, ...v) => s.replace(/\{(\d)\}/g, (_, i) => v[i - 1] ?? '');

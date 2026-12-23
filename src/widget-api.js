@@ -97,6 +97,8 @@ export function widgetRoutes(app, router) {
     });
   });
 
+  // Somebody with an English phone who writes Amharic gets the buttons and the ordering in Amharic too, unless the owner picked one language.
+  const ways = (shop, lang, now) => (shop.language !== 'auto' || !STRINGS[lang] || pickLang(now) === lang ? {} : { ways: { lang, rtl: lang === 'ar', text: STRINGS[lang], asks: app.orders.open(shop).map((m) => [m, ow(lang)[m]]), mine: ow(lang).mine } });
   router.post('/w/v1/:key/ask', async (ctx) => {
     const shop = open(ctx);
     if (!shop.chat_on) throw new HttpError(403, 'This chat is closed right now.');
@@ -110,7 +112,7 @@ export function widgetRoutes(app, router) {
     if (isPaused(db, shop)) { const lang = pickLang(b.lang); return json({ chat: chatOf(shop, b.chat) ? b.chat : null, id: 0, status: 'closed', answer: STRINGS[lang].off, lang, rtl: lang === 'ar', canEmail: false }); }
     const { chat, token } = chatFor(shop, b.chat);
     const r = await ask(app, shop, chat, q, pickLang(b.lang));
-    return json({ chat: token, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', canEmail: (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });
+    return json({ chat: token, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', ...ways(shop, r.lang, b.lang), canEmail: !r.danger && (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });
   });
 
   // A request that the shop has not finished yet, so the chat box keeps looking for news.
@@ -144,7 +146,7 @@ export function widgetRoutes(app, router) {
     // A chat that was only made for this and holds nothing is not kept.
     if (r.error && !found) db.run('DELETE FROM chats WHERE id=?', chat.id);
     // The new secret of a chat that was found again goes back in every case, or its owner would lose it.
-    if (r.error) return json({ error: ow(lang)[r.error] || STRINGS[lang].slow, what: r.error, ...(lost ? { chat: token } : {}) }, { changed: 409, slow: 429, shut: 403 }[r.error] || 422);
+    if (r.error) return json({ error: ow(lang, b.kind)[r.error] || STRINGS[lang].slow, what: r.error, field: r.field, ...(lost ? { chat: token } : {}) }, { changed: 409, slow: 429, shut: 403 }[r.error] || 422);
     // The words that it arrived come with this answer, so they show even when the next look-up fails.
     return json({ chat: token, message: db.get("SELECT id, role, body FROM messages WHERE chat_id=? AND role='order' ORDER BY id DESC LIMIT 1", chat.id), requests: app.orders.mine(chat, lang) });
   });
@@ -175,8 +177,8 @@ export function widgetRoutes(app, router) {
   router.post('/w/v1/:key/history', async (ctx) => {
     const shop = open(ctx);
     limited(ctx, shop, 'history', 30, MINUTE);
-    const chat = needChat(shop, (await body(ctx)).chat);
-    return json({ messages: db.all('SELECT id, role, body, status, helpful FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 40', chat.id).reverse(), contact: !!chat.contact, waiting: waits(chat), requests: !!db.get('SELECT 1 FROM orders WHERE chat_id=?', chat.id) });
+    const b = await body(ctx), chat = needChat(shop, b.chat);
+    return json({ messages: db.all('SELECT id, role, body, status, helpful FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 40', chat.id).reverse(), contact: !!chat.contact, lang: chat.language, ...(b.lang && chat.language ? ways(shop, chat.language, b.lang) : {}), waiting: waits(chat), requests: !!db.get('SELECT 1 FROM orders WHERE chat_id=?', chat.id) });
   });
 
   router.post('/w/v1/:key/contact', async (ctx) => {

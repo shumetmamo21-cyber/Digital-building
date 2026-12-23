@@ -8,7 +8,7 @@ import { LANGS, STRINGS, pickLang } from './lang.js';
 import { TelegramError } from './telegram.js';
 import { entitlement } from './plans.js';
 import { plainWhy } from './why.js';
-import { botOrders, wantsOrder } from './bot-order.js';
+import { botOrders, isStop, wantsOrder } from './bot-order.js';
 import { ALONE, STATUS } from './orders.js';
 import { T, later, withLang } from './i18n.js';
 
@@ -64,6 +64,8 @@ export function bots(app) {
   const urlOf = (shop) => `${config.baseUrl}/tg/${shop.key}`;
 
   const asking = botOrders(app, { say, call: (b, method, body) => app.telegram.call(tokenOf(b), method, body) });
+  // Many people keep their phone in English and write Amharic. What they wrote last counts for more than the phone.
+  const langIn = (shop, chat, isOwner, from) => (shop.language !== 'auto' ? pickLang(shop.language) : pickLang(db.get('SELECT language FROM chats WHERE token_hash=?', sha256(`tg:${shop.id}:${chat}:${isOwner ? 'try' : ''}`))?.language, from?.language_code));
   // One chat for each person. The owner's own tries are kept apart from customers' questions.
   const chatRow = (shop, chat, isOwner) => {
     const key = sha256(`tg:${shop.id}:${chat}:${isOwner ? 'try' : ''}`), now = app.now(), find = () => db.get('SELECT * FROM chats WHERE token_hash=?', key), old = find();
@@ -134,7 +136,7 @@ export function bots(app) {
     async message(shopId, m) {
       const shop = db.get('SELECT * FROM shops WHERE id=?', shopId), b = get(shopId);
       if (!shop || !b) return;
-      const chat = String(m.chat.id), isOwner = b.owner_chat === chat, lang = pickLang(shop.language === 'auto' ? m.from?.language_code : shop.language), C = STRINGS[lang];
+      const chat = String(m.chat.id), isOwner = b.owner_chat === chat, lang = langIn(shop, chat, isOwner, m.from), C = STRINGS[lang];
       const text = typeof m.text === 'string' ? m.text.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
       if (!app.limiter.ok(`tg-any:${shopId}:${chat}`, 30, MINUTE)) return;
       if (isPaused(db, shop)) { await say(b, chat, C.off); return; }
@@ -153,7 +155,7 @@ export function bots(app) {
         await say(b, chat, `${shop.name}\n\n${shop.welcome || C.welcome}\n\n${C.ai}`, tips.length ? { reply_markup: { keyboard: tips, resize_keyboard: true, one_time_keyboard: true } } : {});
         return;
       }
-      if ((wantsOrder(text) || db.get('SELECT 1 FROM carts k JOIN chats c ON c.id=k.chat_id WHERE c.shop_id=? AND c.tg_chat=?', shopId, chat)) && (await asking.message(b, shop, chatRow(shop, chat, isOwner), m, text, lang))) return;
+      if ((wantsOrder(text) || isStop(text) || db.get('SELECT 1 FROM carts k JOIN chats c ON c.id=k.chat_id WHERE c.shop_id=? AND c.tg_chat=?', shopId, chat)) && (await asking.message(b, shop, chatRow(shop, chat, isOwner), m, text, lang))) return;
       if (!text || text.startsWith('/')) { await say(b, chat, C.placeholder); return; }
       if ([...text].length > 500) { await say(b, chat, C.long); return; }
       if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, C.slow); return; }
@@ -182,7 +184,7 @@ export function bots(app) {
       if (isPaused(db, shop)) return;
       if (String(q.data || '').startsWith('c:')) {
         if (!app.limiter.ok(`tg-press:${shopId}:${chat}`, 90, MINUTE)) return;
-        await asking.pressed(b, shop, chatRow(shop, chat, b.owner_chat === chat), q, pickLang(shop.language === 'auto' ? q.from?.language_code : shop.language));
+        await asking.pressed(b, shop, chatRow(shop, chat, b.owner_chat === chat), q, langIn(shop, chat, b.owner_chat === chat, q.from));
         return;
       }
       if (b.owner_chat !== chat) return;

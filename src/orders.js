@@ -4,7 +4,7 @@ import { isDemo, isPaused } from './answer.js';
 import { ethiopian } from './clock.js';
 import { AM_SHOW, OM_SHOW, ethiopianDate, readDate } from './calendar.js';
 import { plainDigits } from './digits.js';
-import { fill, ow } from './order-words.js';
+import { asked, fill, ow } from './order-words.js';
 import { entitlement } from './plans.js';
 import { WAY, amount, currencyOf, nameOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
 import { localParts, showDay } from './time.js';
@@ -38,8 +38,12 @@ export function hasCard(s) {
 }
 const line = (v, max) => (typeof v === 'string' ? v : '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, max);
 // "0911 23 45 67" or "+251 911 234567". Returns '' for anything else.
-export function cleanPhone(v) {
+// An Ethiopian number has ten digits (09… or 07…), or twelve with +251, so a missing one is seen at once.
+export function cleanPhone(v, zone = '') {
   const s = plainDigits(line(v, 40)), digits = s.replace(/\D/g, '');
+  const here = zone === 'Africa/Addis_Ababa', whole = digits.replace(/^00/, '');
+  if (whole.startsWith('251') && (here || s[0] === '+' || whole !== digits) && !/^2510?[1-9]\d{8}$/.test(whole)) return '';
+  if (here && /^0[79]/.test(digits) && digits.length !== 10) return '';
   return /^\+?[\d\s().\-/]+$/.test(s) && digits.length >= 7 && digits.length <= 15 ? s.replace(/\s+/g, ' ') : '';
 }
 // "+49 151…" and "00251…" are phone numbers from abroad, however long they are.
@@ -69,7 +73,7 @@ export function orders(app) {
     menu(shop, lang) {
       const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date, modes = self.open(shop);
       return {
-        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, i) => { const t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
+        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, i) => { const t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
         products: (modes.length ? productsOf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
       };
     },
@@ -89,10 +93,10 @@ export function orders(app) {
     },
     // Saves a request. Returns { order }, or { error } with the name of the words that say what is wrong.
     place(shop, chat, v, lang) {
-      const W = ow(lang), now = app.now(), kind = line(v.kind, 20), idem = line(v.idem, 60);
+      const now = app.now(), kind = line(v.kind, 20), W = ow(lang, kind), idem = line(v.idem, 60);
       if (!self.open(shop).includes(kind)) return { error: 'shut' };
       if (!/^[\w-]{8,60}$/.test(idem)) return { error: 'badNumber' };
-      const name = line(v.name, 80), phone = cleanPhone(v.phone), place = line(v.place, 200), note = line(v.note, 300);
+      const name = line(v.name, 80), phone = cleanPhone(v.phone, shop.timezone), place = line(v.place, 200), note = line(v.note, 300);
       if ([v.name, v.place, v.note].some((x) => hasCard(typeof x === 'string' ? x : '')) || cardInPhone(v.phone)) return { error: 'noCards' };
       // A second press, or a request that the phone sent twice, brings back the first one. When the customer corrected
       // something in between, because the first answer never came, the shop gets it corrected.
@@ -118,7 +122,7 @@ export function orders(app) {
         if (!day || day < today || Date.parse(day) - Date.parse(today) > 366 * DAY) return { error: 'badDay' };
         if (kind === 'visit' && (!time || (day === today && time <= localParts(now, shop.timezone).time))) return { error: 'badTime' };
         if (kind === 'stay' && !(nights = whole(v.nights, 1, 60))) return { error: 'badNumber' };
-        if (v.people !== undefined && v.people !== null && !(people = whole(v.people, 1, 99))) return { error: 'badNumber' };
+        if (v.people !== undefined && v.people !== null && !(people = whole(v.people, 1, 99))) return { error: 'badNumber', field: 'people' };
       }
       if (!name) return { error: 'badName' };
       if (!phone) return { error: 'badPhone' };
@@ -140,7 +144,7 @@ export function orders(app) {
     },
     // What was asked for, in a few lines, without the customer's own details.
     sums(o, lang) {
-      const W = ow(lang), money = (x) => showPrice(x, o.currency, lang), lines = linesOf(o.id), long = lines.length > 12;
+      const W = ow(lang, o.kind), money = (x) => showPrice(x, o.currency, lang), lines = linesOf(o.id), long = lines.length > 12;
       return [
         ...lines.map((l) => (o.kind === 'order' ? `${l.count} × ${long ? short(l.name) : l.name}${unitOf(l.unit) && ` (${l.unit})`}${l.price === null ? ` (${W.noPrice})` : `: ${money(l.price * l.count)}`}` : l.name)),
         o.day && `${o.kind === 'stay' ? W.arrive : W.day}: ${localDay(o.day, lang)}`, o.time && `${W.time}: ${localTime(o.time, lang)}`, o.nights && `${W.nights}: ${o.nights}`, o.people && `${W.people} ${o.people}`,
@@ -157,7 +161,7 @@ export function orders(app) {
     // is no longer here, or '' when nothing changed.
     setStatus(shop, o, status) {
       if (!NEXT[o.status]?.includes(status) || (status === 'confirmed' && (o.by_customer || o.wiped_at))) return '';
-      const W = ow(o.lang), changed = db.tx(() => {
+      const W = ow(o.lang, o.kind), changed = db.tx(() => {
         // Only the state that was on the page can be changed, so two devices don't undo each other's work.
         if (!db.run('UPDATE orders SET status=?, changed_at=?, by_customer=0 WHERE id=? AND shop_id=? AND status=?', status, app.now(), o.id, shop.id, o.status).changes) return '';
         const text = fill(W[{ new: 'saidNew', confirmed: 'saidConfirmed', done: 'saidDone', cancelled: 'saidCancelled' }[status]], o.number);
@@ -172,12 +176,12 @@ export function orders(app) {
     takeBack(chat, id, lang) {
       const o = db.get('SELECT * FROM orders WHERE id=? AND chat_id=?', id, chat.id);
       if (!o || !db.run("UPDATE orders SET status='cancelled', by_customer=1, changed_at=? WHERE id=? AND status='new'", app.now(), o.id).changes) return null;
-      self.tell(o, fill(ow(lang).tookBack, o.number));
+      self.tell(o, fill(ow(lang, o.kind).tookBack, o.number));
       app.bots?.orderNote(o.id);
       return o;
     },
     // A customer's own requests, newest first.
-    mine: (chat, lang) => db.all('SELECT * FROM orders WHERE chat_id=? ORDER BY id DESC LIMIT 10', chat.id).map((o) => ({ id: o.id, number: fill(ow(lang).number, o.number), status: o.status, says: ow(lang)[o.status], lines: self.sums(o, lang) })),
+    mine: (chat, lang) => db.all('SELECT * FROM orders WHERE chat_id=? ORDER BY id DESC LIMIT 10', chat.id).map((o) => ({ id: o.id, number: fill(ow(lang, o.kind).number, o.number), status: o.status, says: ow(lang)[o.status], lines: self.sums(o, lang) })),
 
     // New requests by email, soon after they come, but never more than one email in five minutes.
     mail() {

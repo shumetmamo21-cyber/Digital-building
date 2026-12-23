@@ -2,24 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './helpers.js';
-import { openPage } from './page.js';
+import { openOrders } from './page.js';
 
-// It comes as a second script. The simulated page doesn't load scripts by itself, so this does it.
-async function openOrders(s, shop, o) {
-  const p = await openPage(s, shop, { attrs: 'data-open', ...o }), code = await (await fetch(`${s.base}/order.js`)).text();
-  const head = p.window.document.head, add = head.append.bind(head);
-  let loads = 0;
-  head.append = (e) => {
-    if (!String(e.src || '').endsWith('/order.js')) return add(e);
-    loads++;
-    if (p.broken) return e.onerror();
-    p.window.eval(code);
-    return e.onload();
-  };
-  const press = (text) => { const b = p.$$('button').find((x) => x.textContent === text); assert.ok(b, `no button "${text}"`); p.click(b); };
-  const type = (id, v) => { const f = p.$(`#f-${id}`); assert.ok(f, id); f.value = v; f.dispatchEvent(new p.window.Event('input', { bubbles: true })); };
-  return Object.assign(p, { press, type, loads: () => loads });
-}
 const stock = async (s, o, ...asks) => {
   const add = (v) => o.post(o.at('/products/new'), { kid: '', kname: '', kprice: '', kstock: '0', do: 'save', ...v });
   await add({ name: 'Clay pot', about: 'Handmade', kid: ['', ''], kname: ['small', 'large'], kprice: ['450', '1200'], kstock: ['0', '1'] });

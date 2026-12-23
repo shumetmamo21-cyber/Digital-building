@@ -59,6 +59,6 @@ export const aboutHealth = (q) => {
 // Each language's own words also tell in which language to answer.
 const DANGER = Object.entries({
   en: "suicid\\p{L}*|(?:kill|hurt|harm) myself|(?:want|going) to die|swallowed|overdose", es: 'suicid(?:io|arme)|sobredosis|matarme|quiero morir|se tragó', fr: 'surdosage|me suicider|me tuer|envie de mourir|a avalé', pt: 'suicíd\\p{L}*|me matar|quero morrer|engoliu',
-  de: 'suizid\\p{L}*|überdosis|mich umbringen|ich will sterben|verschluckt', om: 'of ajjeesuu|liqimse\\p{L}*', am: 'ራሴን (?:ማጥፋት|ልግደል|መግደል|ላጠፋ)|መሞት እፈልጋለሁ', ar: 'انتحار|أنتحر|قتل نفسي|أريد أن أموت|ابتلع',
+  de: 'suizid\\p{L}*|überdosis|mich umbringen|ich will sterben|verschluckt', om: "of (?:ajjeesuu|miidhuu|galaafachuu)\\p{L}*|liqims\\p{L}*|du'uu\\p{L}* (?:nan )?barbaad\\p{L}*|jiraachuu hin barbaad\\p{L}*|lubbuu koo (?:balleess|galaaf)\\p{L}*|summii \\p{L}*\\s*dhug\\p{L}*|(?:barakiinaa|summii) dhug\\p{L}*", am: '(?:ራሴን|እራሴን) (?:ማጥፋት|ላጥፋ|ላጠፋ|ልግደል|ልገድል|መግደል|መጉዳት|ልጎዳ)|(?:ሕይወቴን|ህይወቴን|ነፍሴን) (?:ማጥፋት|ላጠፋ|ላጥፋ)|መሞት (?:እፈልጋለሁ|እፈልጋለው|ነው የምፈልገው)|መኖር አልፈልግም|(?:ኪኒን|እንክብል|መድኃኒት|መድሃኒት|ባትሪ|መርዝ|ሳንቲም|ማግኔት)\\S* (?:ዋጠ|ዋጥ)\\S*|(?:መርዝ|በረኪና)\\S* ጠጣ\\S*', ar: 'انتحار|أنتحر|قتل نفسي|أريد أن أموت|ابتلع',
 }).map(([lang, s]) => [lang, ['am', 'ar'].includes(lang) ? new RegExp(s, 'u') : words(s)]);
-export const inDanger = (q) => (aboutHealth(q) && DANGER.find(([, re]) => re.test(oneMark(q.normalize('NFC'))))?.[0]) || '';
+export const inDanger = (q) => (DANGER.find(([, re]) => re.test(oneMark(q.normalize('NFC'))))?.[0]) || '';

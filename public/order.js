@@ -71,7 +71,7 @@
     };
 
     const field = (name, label, { hint = '', area = false, options, ...more } = {}) => {
-      const id = `f-${name}`, input = options ? el('select', { id, ...more }, ...options.map(([v, t]) => el('option', { value: v }, t))) : el(area ? 'textarea' : 'input', { id, 'aria-describedby': hint ? `${id}-h` : null, ...more });
+      const id = `f-${name}`, input = options ? el('select', { id, ...more }, ...options.map(([v, t]) => el('option', { value: v }, t))) : el(area ? 'textarea' : 'input', { id, 'aria-describedby': hint ? `${id}-h f-err` : 'f-err', ...more });
       input.value = typed[name] === undefined ? (options ? '' : input.value) : typed[name];
       // The shop gets a corrected name, phone number or place for the same request. Another day or thing is another request.
       input.addEventListener('input', () => { typed[name] = input.value; input.removeAttribute('aria-invalid'); if (['day', 'time', 'nights', 'people', 'what'].includes(name)) fresh(); });
@@ -79,18 +79,18 @@
     };
     const BAD = { badName: 'name', badPhone: 'phone', badPlace: 'place', badDay: 'day', badTime: 'time', badNumber: 'nights' };
     const details = (mode) => {
-      const w = W(), order = mode === 'order', all = [];
+      const order = mode === 'order', w = order ? W() : Object.assign({}, W(), menu.asked), all = [];
       const add = (...a) => { const f = field(...a); all.push(f); return f.node; };
       // Where people use the Ethiopian clock and calendar, a time is picked from a list that shows both clocks, and a day shows both dates.
       const dayField = (label) => {
         const f = field('day', label, { type: 'date', min: menu.today, max: menu.last, required: true }); all.push(f);
-        if (menu.months) { const both = el('small', { id: 'f-day-both', role: 'status' }), say = () => { both.textContent = local(f.input.value); }; f.input.setAttribute('aria-describedby', 'f-day-both'); f.input.addEventListener('input', say); say(); f.node.append(both); }
+        if (menu.months) { const both = el('small', { id: 'f-day-both', role: 'status' }), say = () => { both.textContent = local(f.input.value); }; f.input.setAttribute('aria-describedby', 'f-day-both f-err'); f.input.addEventListener('input', say); say(); f.node.append(both); }
         return f.node;
       };
       const list = order && el('div', { class: 'req' }, el('p', { dir: 'auto' }, kinds().filter((k) => picked.get(k.id)).map((k) => `${picked.get(k.id)} × ${k.full}${k.per}: ${k.price === null ? w.noPrice : money(k.price * picked.get(k.id))}`).join('\n')), el('b', null, `${w.total}: ${total() === null ? '…' : money(total())}`), el('button', { type: 'button', onclick: goods }, w.change));
       const can = kinds().filter((k) => k.stock), what = !order && can.length ? add('what', w.what, { options: [['', w.nothing], ...can.map((k) => [k.id, k.shown ? `${k.full}: ${k.shown}` : k.full])] }) : null;
       const when = order ? null : el('div', { class: 'pair' }, dayField(mode === 'stay' ? w.arrive : w.day), mode === 'stay' ? add('nights', w.nights, { type: 'number', min: '1', max: '60', inputmode: 'numeric', required: true, value: '1' }) : add('time', w.time, menu.times ? { options: [['', '…'], ...menu.times], required: true } : { type: 'time', step: '900', required: true }), add('people', w.people, { type: 'number', min: '1', max: '99', inputmode: 'numeric', value: '1' }));
-      const err = el('p', { class: 'err', role: 'alert', hidden: true }), send = el('button', { class: 'go', type: 'submit' }, w.send);
+      const err = el('p', { class: 'err', id: 'f-err', role: 'alert', hidden: true }), send = el('button', { class: 'go', type: 'submit' }, w.send);
       const form = el('form', { class: 'pan', style: null, novalidate: true, onsubmit: async (e) => {
         e.preventDefault(); if (send.disabled) return;
         send.disabled = true; err.hidden = true;
@@ -101,7 +101,7 @@
         } catch (x) {
           if (x.chat) keep(x.chat);
           err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : cfg.text.error; err.hidden = false; send.disabled = false;
-          const bad = all.find((f) => f.name === BAD[x.what]); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.focus(); }
+          const bad = all.find((f) => f.name === (x.field || BAD[x.what])); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.focus(); }
           // The shop changed something while this customer was choosing. They see it before they send it again.
           if (x.what === 'changed') { const said = err.textContent; await load(); for (const k of kinds()) if (!k.stock) picked.delete(k.id); for (const id of picked.keys()) if (!kinds().some((k) => k.id === id)) picked.delete(id); fresh(); if (order) goods(); else details(mode); pan.insertBefore(el('p', { class: 'err', role: 'alert' }, said), pan.children[2]); }
         }
@@ -110,7 +110,20 @@
       form.classList.remove('pan'); form.classList.add('goods');
       page(order ? w.send : w[mode], form);
     };
-    const mine = (requests) => page(W().mine, ...requests.map((r) => el('div', { class: 'req' }, el('h3', null, r.number), el('span', null, el('span', { class: `tag ${r.status}` }, r.says)), el('p', { dir: 'auto' }, r.lines), r.status === 'new' ? el('button', { type: 'button', onclick: async (e) => { e.target.disabled = true; try { const x = await api('take-back', { chat: chat(), id: r.id, lang: cfg.lang }); mine(x.requests); sent(null); } catch { e.target.disabled = false; } } }, W().takeBack) : null)));
+    const mine = (requests, told) => {
+      const said = el('p', { class: told ? 'told' : 'err', role: 'alert', hidden: !told }, told || '');
+      page(W().mine, said, ...requests.map((r) => {
+        // "Take it back" says which request it means, and says so when it did not work.
+        const back = r.status !== 'new' ? null : el('button', { type: 'button', 'aria-label': `${W().takeBack}: ${r.number}`, onclick: async () => {
+          back.disabled = true; said.hidden = true;
+          try {
+            const x = await api('take-back', { chat: chat(), id: r.id, lang: cfg.lang }), now = x.requests.find((o) => o.id === r.id);
+            mine(x.requests, now ? `${now.number}: ${now.says}` : ''); sent(null);
+          } catch (e) { said.className = 'err'; said.textContent = e.status === 429 ? cfg.text.slow : cfg.text.error; said.hidden = false; back.disabled = false; }
+        } }, W().takeBack);
+        return el('div', { class: 'req' }, el('h3', null, r.number), el('span', null, el('span', { class: `tag ${r.status}` }, r.says)), el('p', { dir: 'auto' }, r.lines), back);
+      }));
+    };
     const load = async () => { menu = await api(`menu?lang=${encodeURIComponent(cfg.lang)}`); };
     return async (what) => {
       await load();

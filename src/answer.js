@@ -107,7 +107,7 @@ export async function decide(app, shop, question, history, uiLang) {
   // A paused account's chat says politely that it is closed. No question is collected.
   if (account.paused_at) return { status: 'closed', text: t(guess, 'off'), lang: guess, factIds: [], used: [] };
   const danger = inDanger(question);
-  if (danger) return { ...pass('health', danger), text: t(danger, 'danger') };
+  if (danger) return { ...pass('health', danger), text: t(danger, 'danger'), danger: true };
   if (!account.verified_at) return pass('unverified');
   if (!entitlement(account, now).active) return pass('ended');
   const own = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id);

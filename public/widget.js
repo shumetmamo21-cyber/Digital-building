@@ -137,7 +137,7 @@ button{cursor:pointer}
     root.style.setProperty('--i', cfg.ink);
     root.style.setProperty('--rl', cfg.rim[0]);
     root.style.setProperty('--rd', cfg.rim[1]);
-    const log = el('div', { class: 'log', role: 'log', 'aria-live': 'polite', tabindex: '0', 'aria-label': cfg.name });
+    const log = el('div', { class: 'log', role: 'log', 'aria-live': 'off', tabindex: '0', 'aria-label': cfg.name });
     const input = el('input', { id: 'q', type: 'text', maxlength: '500', autocomplete: 'off', enterkeyhint: 'send', placeholder: T.placeholder, 'aria-label': T.placeholder });
     const send = el('button', { class: 'go', type: 'submit', title: T.send }, icon('M5 12h14M13 6l6 6-6 6'), el('span', { class: 'sr' }, T.send));
     const err = el('p', { class: 'err', role: 'alert', hidden: true });
@@ -156,19 +156,27 @@ button{cursor:pointer}
           s.onload = () => ok(window.__shopOrder({ shadow, box, el, put, icon, api, base, key, cfg, letters, chat: () => current().chat, keep: (chat) => { state = { chat }; save(state); }, sent, hide: (on) => { for (const e of [log, acts, form, foot]) e.hidden = on; if (!on) { showActs(); down(); input.focus({ preventScroll: true }); } } })); s.onerror = () => { s.remove(); no(new Error('script')); }; document.head.append(s);
         });
         await order(what);
-      } catch (e) { err.textContent = e.say || T.error; err.hidden = false; }
+      } catch (e) { err.textContent = e.say || (e.status === 429 ? T.slow : T.oops); err.hidden = false; }
       opening = false;
     };
     let has = false;
+    // Somebody whose phone is in English writes Amharic. From then on the buttons are in Amharic too.
+    const speak = (w) => {
+      if (!w) return;
+      cfg.lang = w.lang; cfg.asks = w.asks; cfg.mine = w.mine; Object.assign(T, w.text);
+      root.lang = w.lang; root.dir = w.rtl ? 'rtl' : 'ltr'; letters(T.placeholder + T.ai);
+      input.placeholder = T.placeholder; input.setAttribute('aria-label', T.placeholder); send.title = T.send; put(send.querySelector('.sr'), T.send); close.setAttribute('aria-label', T.close); put(foot.firstChild, T.ai);
+      showActs();
+    };
     const showActs = () => {
       const list = [...(cfg.asks || []), ...(has ? [['mine', cfg.mine]] : [])];
       put(acts, ...list.map(([k, label]) => el('button', { type: 'button', onclick: () => goTo(k) }, label))); acts.hidden = !list.length;
     };
-    const sent = (r) => { if (r) { has = true; if (r.chat) { state = { chat: r.chat }; save(state); } showActs(); } gone('.sug'); if (r && r.message) add(r.message); news().catch(() => {}).then(watch); };
+    const sent = (r) => { if (r) { has = true; if (r.chat) { state = { chat: r.chat }; save(state); } showActs(); } gone('.sug'); if (r && r.message) { const m = add(r.message); if (m) { m.tabIndex = -1; m.focus({ preventScroll: true }); } } news().catch(() => {}).then(watch); };
     const form = el('form', { class: 'form line', onsubmit: (e) => { e.preventDefault(); ask(input.value); } }, input, send);
     const foot = el('div', { class: 'foot' }, el('span', null, T.ai), cfg.badge ? el('a', { href: cfg.badge.url, target: '_blank', rel: 'noopener' }, cfg.badge.label) : null);
     const box = el('div', { class: 'box', role: inline ? 'region' : 'dialog', 'aria-label': cfg.name, hidden: !inline },
-      el('div', { class: 'head' }, el('span', { class: 'face', 'aria-hidden': 'true' }, first(cfg.name.trim())), el('b', null, cfg.name), inline ? null : close), el('div', { class: 'weave' }), log, err, acts,
+      el('div', { class: 'head' }, el('span', { class: 'face', 'aria-hidden': 'true' }, first(cfg.name.trim())), el('b', { role: 'heading', 'aria-level': inlineIn === 'solo-chat' ? '1' : '2' }, cfg.name), inline ? null : close), el('div', { class: 'weave' }), log, err, acts,
       form, foot);
     root.append(box);
     if (!inline) root.append(fab);
@@ -177,9 +185,10 @@ button{cursor:pointer}
 
     const gone = (what) => { const e = log.querySelector(what); if (e) e.remove(); };
     const down = () => { log.scrollTop = log.scrollHeight; };
-    const bubble = (cls, text, dir, label) => {
+    const bubble = (cls, text, dir, label, lang) => {
       letters(text + (label || ''));
-      const m = el('div', { class: `m ${cls}`, dir: dir || 'auto' }, label ? el('small', null, label) : null, text);
+      // Who speaks shows by the side and the color. A screen reader hears it as a word.
+      const m = el('div', { class: `m ${cls}`, dir: dir || 'auto', lang: lang || null }, label ? el('small', null, label) : text ? el('span', { class: 'sr', lang: cfg.lang }, `${cls === 'me' ? T.me : T.bot}: `) : null, text);
       log.append(m); down();
       return m;
     };
@@ -193,20 +202,20 @@ button{cursor:pointer}
     };
     let last = 0, waiting = false, busy = false, timer = 0, loaded = false, isOpen = !!inline;
     const rate = (id) => {
-      const done = (text) => { put(row, el('span', { role: 'status' }, text)); };
+      const done = (text) => { const said = el('span', { tabindex: '-1' }, text); put(row, said); said.focus({ preventScroll: true }); };
       const vote = (helpful) => () => { done(helpful ? T.notedYes : T.noted); api('rate', { chat: state.chat, id, helpful }).catch(() => {}); if (!helpful) watch(); };
       const row = el('div', { class: 'rate' }, el('span', null, T.helpful), el('button', { type: 'button', onclick: vote(true) }, T.yes), el('button', { type: 'button', onclick: vote(false) }, T.no));
       log.append(row); down();
     };
     const askEmail = () => {
       gone('.mail');
-      const field = el('input', { type: 'email', id: 'mail', autocomplete: 'email', required: true, placeholder: T.contactLabel });
-      const note = el('p', { class: 'err', role: 'alert', hidden: true });
+      const field = el('input', { type: 'email', id: 'mail', 'aria-describedby': 'mail-e', autocomplete: 'email', required: true, placeholder: T.contactLabel });
+      const note = el('p', { class: 'err', id: 'mail-e', role: 'alert', hidden: true });
       const form = el('form', {
         class: 'mail', novalidate: true, onsubmit: async (e) => {
-          e.preventDefault(); note.hidden = true;
+          e.preventDefault(); note.hidden = true; field.removeAttribute('aria-invalid');
           try { await api('contact', { chat: state.chat, email: field.value }); put(form, el('span', { role: 'status' }, T.contactThanks)); input.focus({ preventScroll: !!inline }); }
-          catch (x) { note.textContent = x.status === 422 ? T.contactBad : T.error; note.hidden = false; }
+          catch (x) { note.textContent = x.status === 422 ? T.contactBad : T.error; note.hidden = false; field.setAttribute('aria-invalid', 'true'); field.focus(); }
         },
       }, el('label', { for: 'mail' }, T.contactAsk), el('div', { class: 'line' }, field, el('button', { class: 'go', type: 'submit' }, T.contactSend)), note);
       note.style.padding = '6px 0 0';
@@ -219,7 +228,7 @@ button{cursor:pointer}
     // Looks for the owner's reply while the box is open and a question is waiting.
     // Each start gets a number, so an older round that is still running stops by itself.
     let round = 0;
-    const shown = new Set(), add = (m) => { if (!shown.has(m.id)) { shown.add(m.id); bubble(m.role, m.body, 'auto', m.role === 'owner' ? T.reply : ''); } };
+    const shown = new Set(), add = (m) => { if (!shown.has(m.id)) { shown.add(m.id); return bubble(m.role, m.body, 'auto', m.role === 'owner' ? T.reply : ''); } };
     const news = async () => {
       const r = await api('updates', { chat: state.chat, after: last });
       for (const m of r.messages) { last = Math.max(last, m.id); add(m); }
@@ -245,7 +254,8 @@ button{cursor:pointer}
         const r = await api('ask', { chat: current().chat, question: q, lang: cfg.lang });
         state = { chat: r.chat }; save(state);
         dots.remove();
-        bubble(r.status === 'passed' ? 'passed' : '', r.answer, r.rtl ? 'rtl' : 'auto');
+        speak(r.ways);
+        bubble(r.status === 'passed' ? 'passed' : '', r.answer, r.rtl ? 'rtl' : 'auto', '', r.lang);
         if (r.status === 'answered' || r.status === 'partial') rate(r.id);
         if (r.status === 'passed' || r.status === 'partial') { watch(); if (r.canEmail) askEmail(); }
       } catch (e) {
@@ -259,11 +269,15 @@ button{cursor:pointer}
     const start = async () => {
       if (loaded) return;
       loaded = true;
+      // What was said before is there to be read. Only what is new is spoken.
+      await begin(); setTimeout(() => log.setAttribute('aria-live', 'polite'), 300);
+    };
+    const begin = async () => {
       letters(cfg.name + T.placeholder + T.ai + cfg.suggestions.join(' '));
       bubble('', cfg.welcome); showActs();
       if (!state.chat) return suggest();
       try {
-        const h = await api('history', { chat: state.chat });
+        const h = await api('history', { chat: state.chat, lang: cfg.lang }); speak(h.ways);
         for (const m of h.messages) {
           last = Math.max(last, m.id); shown.add(m.id);
           bubble(m.role === 'visitor' ? 'me' : m.role === 'owner' || m.role === 'order' ? m.role : m.status === 'passed' ? 'passed' : '', m.body, 'auto', m.role === 'owner' ? T.reply : '');
@@ -277,6 +291,14 @@ button{cursor:pointer}
     };
     const open = () => { isOpen = true; box.hidden = false; fab.hidden = true; if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); } start(); (box.querySelector('.pan h2') || input).focus(); if (waiting) watch(); };
     const shut = () => { isOpen = false; box.hidden = true; fab.hidden = false; clearTimeout(timer); if (view) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); box.style.removeProperty('--tall'); box.style.removeProperty('--top'); } fab.focus(); };
+    // On a phone the open box covers the page, so the page behind it is out of reach for a keyboard and a screen reader too.
+    const full = window.matchMedia ? window.matchMedia('(max-width:480px)') : {}, modal = () => { if (!inline) box.setAttribute('aria-modal', String(!!full.matches)); };
+    modal(); if (full.addEventListener) full.addEventListener('change', modal);
+    if (!inline) box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || !full.matches) return;
+      const all = [...box.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter((x) => !x.disabled && x.getClientRects().length), end = e.shiftKey ? all[0] : all[all.length - 1];
+      if (shadow.activeElement === end) { e.preventDefault(); (e.shiftKey ? all[all.length - 1] : all[0]).focus(); }
+    });
     if (!inline) document.addEventListener('keydown', (e) => { if (isOpen && e.key === 'Escape' && !e.defaultPrevented) shut(); });
     if (inline) start();
     if (tag.hasAttribute('data-open') && !inline) open();

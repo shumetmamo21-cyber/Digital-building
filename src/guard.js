@@ -51,7 +51,7 @@ function wordNumbers(words) {
       else if (last === 'kuma') total = total - 1000 + 1000 * v;
       else {
         const low = cur % 100;
-        if (at >= 0 && !(low === 0 && (cur || total)) && !(low >= 20 && low % 10 === 0 && v < 10)) flush();
+        if (at >= 0 && !(low === 0 && (cur || total)) && !((low >= 20 || (low === 10 && /(?:አስራ|አሥራ|kudha)$/.test(last))) && low % 10 === 0 && v < 10)) flush();
         cur += v;
       }
     } else if (v === 100) { if (cur >= 100) flush(); cur = (cur || 1) * 100; } else if (v < 1000) { if (cur) flush(); cur = v; } else if (v === 1000) { total += (cur || 1) * 1000; cur = 0; } else { total = (total + cur || 1) * v; cur = 0; }
@@ -72,7 +72,7 @@ const digitsOf = (s) => s.replace(/\D/g, '');
 // An answer has to match one of them, so an answer that says "7 AM" only matches a fact that says 7 AM.
 export function numbers(text, asFact = false) {
   const found = [];
-  let s = ` ${plainDigits(text)} `;
+  let s = ` ${plainDigits(text).replace(/(?<!\p{L})dhibbeentaa\s+(\d+(?:[.,]\d+)?)/giu, '$1%')} `;
   const add = (t, ...any) => found.push({ text: t.trim(), any: new Set(any) });
   // Each kind is taken out of the text once read, so its digits are not read again as something else.
   const cut = (re, fn) => { s = s.replace(re, (...m) => { const keep = fn(...m); return keep === false ? m[0] : ' ¦ '; }); };
@@ -138,6 +138,7 @@ export function numbers(text, asFact = false) {
       if (x.value === 1000 && /^(?:gracias|merci|mercis|feuilles?|grazie|excuses)$/.test(words[x.end + 1] || '')) continue;
       if (x.value === 1 && (EACH.test(words[x.first - 1] || '') || EACH.test(words[x.end + 1] || ''))) continue;
       const next = words.slice(x.end + 1, x.end + 4).filter((w) => !/^[(),:–—"'“”*]$/.test(w)).slice(0, 2).join(' '), text = words.slice(x.first, x.end + 1).join(' ');
+      if (x.value < 10 && /^qarshi/i.test(next) && (words[x.end + 2] === '¦' || WORDS.has(words[x.end + 2]))) continue;
       if (x.value >= 10 && !unit.test(next)) add(text, 'n' + x.value);
       else if (unit.test(next)) add(text, (percent.test(next) ? 'p' : 'n') + x.value);
       else if (BEFORE.test(words[x.first - 1] || '')) add(text, 'n' + x.value);

@@ -17,7 +17,7 @@ const PARTS = [
   [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ጠዋት|ጠዋቱ|ጧት|ጧቱ|ማለዳ|ማለዳው)$/u, 5, 11.99], [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ረፋድ|ረፋዱ)$/u, 8, 11.99], [/^(?:ከ|የ|እስከ)?ቀኑ$/u, 11, 18, 17.5],
   [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ከሰዓት|ከሰአት|ከሠዓት)$/u, 12, 18], [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ምሽት|ምሽቱ|ማታ|ማታው)$/u, 17, 24], [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ሌሊት|ሌሊቱ|ለሊት|ለሊቱ)$/u, 22, 30], [/^(?:ከ|በ|የ|ለ|እስከ)?(?:ንጋት|ንጋቱ|ጎህ)$/u, 28, 31],
   [/^(?:ከ|በ|የ|ለ|እስከ)?እኩለ(?:ቀን|ቀኑ)$/u, 12, 12], [/^(?:ከ|በ|የ|ለ|እስከ)?እኩለ(?:ሌሊት|ለሊት|ሌሊቱ)$/u, 24, 24],
-  [/^ganamaa?$/, 5, 11.99], [/^(?:galgalaa?|galgalli)$/, 17, 24], [/^halkan(?:ii?)?$/, 22, 30], [/^(?:barii|bariitti)$/, 28, 31], [/^waareebooda$/, 12, 18], [/^waareedura$/, 8, 11.99], [/^waaree$/, 12, 12],
+  [/^ganamaa?$/, 5, 11.99], [/^(?:galgalaa?|galgalli)$/, 17, 24], [/^guyyaasaa$/, 11, 18, 17.5], [/^halkan(?:ii?)?$/, 22, 30, 30, 19, 30], [/^(?:barii|bariitti)$/, 28, 31], [/^waareebooda$/, 12, 18], [/^waareedura$/, 8, 11.99], [/^waaree$/, 12, 12],
   [/^(?:mornings?)$/, 0.01, 12, 12, 5, 11.99], [/^(?:afternoons?)$/, 12, 18.5, 18.5, 12, 18], [/^(?:evenings?|tonight)$/, 16, 24, 24, 17, 24], [/^(?:nights?)$/, 18, 30, 30, 18, 24],
   [/^(?:mañana|matin|manhã|morgens|vormittags|früh|صباحا|صباحًا|الصباح)$/, 0.01, 12], [/^(?:tarde|après-midi|nachmittags|ظهرا|ظهرًا|عصرا|عصرًا)$/, 12, 20], [/^(?:soir|abends|مساء|مساءً|المساء)$/, 12.01, 24], [/^(?:noche|noite|nuit|nachts|ليلا|ليلًا)$/, 18, 30],
 ];
@@ -26,7 +26,7 @@ const MEALS = [[/^(?:breakfast|ቁርስ|ciree|desayuno|petit-déjeuner|frühst�
 const FIXED = { እኩለቀን: 720, እኩለሌሊት: 0, እኩለለሊት: 0, noon: 720, midday: 720, midnight: 0, mediodía: 720, mediodia: 720, medianoche: 0, midi: 720, minuit: 0, 'meio-dia': 720, 'meia-noite': 0, mittag: 720, mittags: 720, mitternacht: 0, 'منتصف الليل': 0, 'halkan walakkaa': 0, 'walakkaa halkanii': 0 };
 const partOf = (w) => PARTS.find(([re]) => re.test(w))?.slice(1);
 // "9 in the morning" and "9 de la mañana" are never said on the Ethiopian clock, also not in Addis Ababa.
-const LOCAL_PART = /[\u1200-\u137f]|^(?:ganama|galgal|halkan|barii|waaree)/;
+const LOCAL_PART = /[\u1200-\u137f]|^(?:ganama|galgal|halkan|barii|waaree|guyyaasaa)/;
 const sentence = (s, at) => { const a = Math.max(...['. ', '; ', '\n', '!', '?', '።', '፤'].map((c) => s.lastIndexOf(c, at - 1))) + 1, b = s.slice(at).search(/[.;!?]\s|[\n።፤]/); return s.slice(a, b < 0 ? s.length : at + b); };
 const inPart = (m, [from, to, toStd, eFrom, eTo], std) => [m, m + DAY].some((x) => x >= ((!std && eFrom) || from) * HOUR && x <= (std ? toStd || to : eTo || to) * HOUR);
 const ENGLISH = /^(?:morning|afternoon|evening|night|tonight)/;
@@ -47,7 +47,7 @@ export function even(text) {
     .replace(new RegExp(`(\\d{1,2})\\s*(${SEAT})?\\s*(ተኩል|ከሩብ)(?![\\p{L}\\p{M}])`, 'gu'), (_, h, s, x) => `${h}:${x === 'ተኩል' ? '30' : '15'}${s ? ` ${s}` : ''}`)
     .replace(new RegExp(`(${SA}\\s+)(${OM_NUM})(?![\\p{L}\\p{M}'])`, 'giu'), (_, p, w) => p + OM_VAL[w.toLowerCase()])
     .replace(new RegExp(`(${SA}\\s+\\d{1,2})\\s*(?:fi|f)\\s+walakkaa?`, 'giu'), '$1:30')
-    .replace(/እኩለ\s+(?=ቀን|ሌሊት|ለሊት)/gu, 'እኩለ').replace(/waaree\s+booda/giu, 'waareebooda').replace(/waaree\s+dura/giu, 'waareedura');
+    .replace(/እኩለ\s+(?=ቀን|ሌሊት|ለሊት)/gu, 'እኩለ').replace(/guyyaa\s+(?=sa'?aa?tii?\s+\d)/giu, 'guyyaasaa ').replace(/waaree\s+booda/giu, 'waareebooda').replace(/waaree\s+dura/giu, 'waareedura');
 }
 // "Half past nine", "quarter to ten", "ten AM", "las nueve y media", "neuf heures et demie", "halb zehn". Only for times: other number words stay.
 const HOURS = {
@@ -77,7 +77,7 @@ const ENDS = /^\s*(?:$|[.,;:!?)(|/\n–—-]|(?:and|on|every|daily|each|except|o
 const NAMED = /(?:^|[^\p{L}])(?:ages?|aged|kids|children|years|rooms?|ratio|scale|versions?|v|sizes?|chapter|psalms?|table|no|nr|zimmer|chambre|habitación|quarto|ክፍል|ቁጥር|kutaa)\.?\s*$/iu;
 const UNIT = /^\s*(?:%|working|business|days?|weeks?|months?|years?|nights?|people|persons?|guests?|items?|birrs?|etb|usd|dollars|minutes?|hours?|metres?|meters?|kg|kilos?|ብር|ቀን|ቀናት|ሳምንት|ወር|ሰው|ሰዎች|ደቂቃ|ኪሎ|ሜትር)(?![\p{L}])/iu;
 // How long something takes, and not a time of day: "በ2 ሰዓት ውስጥ", "2 ሰዓታት", "24 ሰዓት", "sa'aatii 2 keessatti".
-const LASTS = new RegExp(`^\\s*${SEAT}?\\s*(?:ውስጥ|ይወስዳል|ይፈጃል|ያህል|ገደማ ይወስዳል|keessatti|keessa|fudhata|turti)`, 'u');
+const LASTS = new RegExp(`^\\s*${SEAT}?\\s*(?:ውስጥ|ይወስዳል|ይፈጃል|ያህል|ገደማ ይወስዳል|keessatti|keessa|fudhata|turti)`, 'u'), OM_LASTS = /^\s*(?:hanga|-|–)\s*(?:sa'?aa?tii\s*)?\d{1,2}\s*(?:ni\s+)?(?:keessatti|keessa|fudhat|tur)/iu;
 
 // Finds each time in a text. `at` and `end` say which letters stand for it in even(text), and `can` lists what it can mean.
 //   sure   said for certain, by AM or PM, by 13:00 and later, or by the part of the day
@@ -108,7 +108,7 @@ export function readTimes(text, { et = true, strict = false } = {}) {
     if (word) { x.ap = word[1] ? 'a' : 'p'; x.end += word[0].length; x.named = true; }
     const rest = s.slice(x.end, x.end + 40), seat = new RegExp(`^\\s*${SEAT}(?![\\p{L}\\p{M}])`, 'u').exec(rest), oc = /^\s*(?:o'?clock|uhr|heures?|h)(?![\p{L}\p{M}'])/iu.exec(rest);
     x.sa = new RegExp(`(?:^|[^\\p{L}'])${SA}\\s*(?:gaafa\\s+)?$`, 'iu').test(before);
-    x.long = !x.ap && (new RegExp(`^\\s*(?:ሰዓታት|ሰአታት|hours?|hrs?|horas|stunden)(?![\\p{L}])${x.bare ? '' : '\\s+(?:of|long|battery|to|per|a|de)(?![\\p{L}])'}`, 'iu').test(rest) || (seat || x.sa) && (LASTS.test(rest) || x.h === 24));
+    x.long = !x.ap && (new RegExp(`^\\s*(?:ሰዓታት|ሰአታት|hours?|hrs?|horas|stunden)(?![\\p{L}])${x.bare ? '' : '\\s+(?:of|long|battery|to|per|a|de)(?![\\p{L}])'}`, 'iu').test(rest) || (seat || x.sa) && (LASTS.test(rest) || (x.sa && x.bare && OM_LASTS.test(rest)) || x.h === 24));
     x.maybeLong = x.bare && !x.ap && ((seat && (/(?:^|[^\p{L}])ለ$/u.test(before) || /^\s*በኋላ/u.test(rest.slice(seat[0].length)))) || (x.sa && /^\s*booda/iu.test(rest)));
     // "De 9 a 18 horas" are hours of the day, and "2 horas" is a length of time.
     if (x.long && /^\s*(?:horas?|hrs?)/i.test(rest) && (/(?:^|\s)(?:às|as|las)\s*$/i.test(before) || (x.h > 12 && /\d\s*(?:h|horas)?\s*(?:a|às|as|até|-|–)\s*$/i.test(before)))) x.long = false, x.mark0 = true;
@@ -283,14 +283,15 @@ export function ethiopian(m, lang) {
   const h = Math.floor(((m - 360 + DAY) % 720) / 60) || 12;
   return `${NAMES[lang].find(([to]) => m < to)[1]} ${h}:${String(m % 60).padStart(2, '0')}`;
 }
-const SHOWN = /(\d{1,2})(?::(\d{2}))?\s?([AP])\.?M\b\.?/gi;
+const SHOWN = /(\d{1,2})(?::(\d{2}))?\s?([AP])\.?M(?:-?(tti|itti|irraa|rraa|ttis|tiin)(?![\p{L}'])|\b\.?)/giu;
 export const minutesOf = (h, m, ap) => ((+h % 12) + (/p/i.test(ap) ? 12 : 0)) * HOUR + (+m || 0);
 // "8:30 AM" becomes "8:30 AM (ከጠዋቱ 2:30)". A word for the part of the day in front of it is taken out, because it stands in the brackets now.
 export function bothClocks(text, lang) {
   if (!NAMES[lang]) return text;
-  const s = text.replace(lang === 'am' ? /(^|[\s(])(ከ|እስከ|በ|ለ|የ)?(?:ጠዋት|ጠዋቱ|ጧቱ|ረፋዱ|ቀኑ|ምሽት|ምሽቱ|ማታ|ሌሊት|ሌሊቱ|ከሰዓት(?: በኋላ)?)\s+(?=(?:ከ|በ|እስከ)?\d{1,2}(?::\d{2})?\s?[AP]M\b)/giu : /(^|[\s(])()(?:ganama|galgala|halkan|waaree booda|waaree)\s+(?=(?:sa'?aatii\s+)?\d{1,2}(?::\d{2})?\s?[AP]M\b)/giu, (_, a, p) => `${a}${p || ''}${p === 'እስከ' ? ' ' : ''}`);
-  return s.replace(SHOWN, (_, h, m, ap) => { const x = minutesOf(h, m, ap); return `${showMinutes(x)} (${ethiopian(x, lang)})`; }).replace(new RegExp(`(\\))\\s*${SEAT}`, 'gu'), '$1');
+  const s = text.replace(lang === 'am' ? /(^|[\s(])(ከ|እስከ|በ|ለ|የ)?(?:ጠዋት|ጠዋቱ|ጧቱ|ረፋዱ|ቀኑ|ምሽት|ምሽቱ|ማታ|ሌሊት|ሌሊቱ|ከሰዓት(?: በኋላ)?)\s+(?=(?:ከ|በ|እስከ)?\d{1,2}(?::\d{2})?\s?[AP]M\b)/giu : /(^|[\s(])()(?:ganama|galgala|halkan|waaree ?booda|waaree ?dura|waaree)\s+(?=(?:sa'?aatii\s+)?\d{1,2}(?::\d{2})?\s?[AP]M(?:-?[ti]\w+)?\b)/giu, (_, a, p) => `${a}${p || ''}${p === 'እስከ' ? ' ' : ''}`);
+  // The Oromo ending stays at the time: "8:30 AMtti (ganama 2:30)".
+  return s.replace(SHOWN, (_, h, m, ap, end = '') => { const x = minutesOf(h, m, ap); return `${showMinutes(x)}${end} (${ethiopian(x, lang)})`; }).replace(new RegExp(`(\\))\\s*${SEAT}`, 'gu'), '$1').replace(/(w)aaree(booda|dura)/giu, '$1aaree $2');
 }
 // Takes the second clock out again, before earlier answers are shown to the AI.
-export const oneClock = (text) => text.replace(/(\d{1,2}:\d{2} [AP]M) \((?:ከሌሊቱ|ከጠዋቱ|ከቀኑ|ከምሽቱ|halkan|ganama|guyyaa|waaree booda|galgala) \d{1,2}:\d{2}\)/g, '$1');
+export const oneClock = (text) => text.replace(/(\d{1,2}:\d{2} [AP]M(?:tti|itti|irraa|rraa|ttis|tiin)?) \((?:ከሌሊቱ|ከጠዋቱ|ከቀኑ|ከምሽቱ|halkan|ganama|guyyaa|waaree booda|galgala) \d{1,2}:\d{2}\)/g, '$1');
 export const usesEthiopianClock = (text) => new RegExp(`${SEAT}|(?:^|[^\\p{L}'])(?:${SA}|ganama|galgala|halkan)(?![\\p{L}'])|[\\u1200-\\u137f]`, 'iu').test(text);

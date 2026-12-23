@@ -1,4 +1,5 @@
 // Opens a simulated web page with the real chat box script in it.
+import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
 export async function openPage(s, shop, { attrs = '', html = '', lang = 'en', store, query = false } = {}) {
@@ -29,4 +30,21 @@ export async function openPage(s, shop, { attrs = '', html = '', lang = 'en', st
     return $$('.m').at(-1);
   };
   return { window, root, $, $$, say, submit, until, click: (e) => e.dispatchEvent(new window.MouseEvent('click', { bubbles: true })), stored: () => window.localStorage.getItem(`shop-chat-${shop.key}`) };
+}
+
+// It comes as a second script. The simulated page doesn't load scripts by itself, so this does it.
+export async function openOrders(s, shop, o) {
+  const p = await openPage(s, shop, { attrs: 'data-open', ...o }), code = await (await fetch(`${s.base}/order.js`)).text();
+  const head = p.window.document.head, add = head.append.bind(head);
+  let loads = 0;
+  head.append = (e) => {
+    if (!String(e.src || '').endsWith('/order.js')) return add(e);
+    loads++;
+    if (p.broken) return e.onerror();
+    p.window.eval(code);
+    return e.onload();
+  };
+  const press = (text) => { const b = p.$$('button').find((x) => x.textContent === text); assert.ok(b, `no button "${text}"`); p.click(b); };
+  const type = (id, v) => { const f = p.$(`#f-${id}`); assert.ok(f, id); f.value = v; f.dispatchEvent(new p.window.Event('input', { bubbles: true })); };
+  return Object.assign(p, { press, type, loads: () => loads });
 }

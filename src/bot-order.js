@@ -9,8 +9,11 @@ import { randomToken } from './crypto.js';
 import { localParts } from './time.js';
 import { T } from './i18n.js';
 
+const WEEK = { am: ['እሁድ', 'ሰኞ', 'ማክሰኞ', 'ረቡዕ', 'ሐሙስ', 'ዓርብ', 'ቅዳሜ'], om: ['Dilbata', 'Wiixata', 'Kibxata', 'Roobii', 'Kamisa', 'Jimaata', 'Sanbata'] };
 const PAGE = 8, DAY = 86400000;
 const labels = new Map(Object.values(ORDER).flatMap((w) => ['order', 'visit', 'stay'].map((m) => [w[m], m])));
+const stops = new Set(Object.values(ORDER).map((w) => w.stop));
+export const isStop = (text) => stops.has(text) || /^\/(?:stop|cancel)$/.test(text);
 export const wantsOrder = (text) => labels.get(text) || (/^\/order\b/.test(text) ? 'order' : '');
 
 export function botOrders(app, { say, call }) {
@@ -19,6 +22,8 @@ export function botOrders(app, { say, call }) {
   const keep = (row, { step, ...data }) => db.run('INSERT INTO carts(chat_id,step,data,at) VALUES(?,?,?,?) ON CONFLICT(chat_id) DO UPDATE SET step=excluded.step, data=excluded.data, at=excluded.at', row.id, step, JSON.stringify(data), app.now());
   const forget = (row) => db.run('DELETE FROM carts WHERE chat_id=?', row.id);
   const kindsNow = (shop) => productsOf(db, shop.id).flatMap((p) => p.kinds.filter((k) => k.stock).map((k) => ({ id: k.id, price: k.price, unit: p.unit, name: k.name ? `${p.name}, ${k.name}` : p.name })));
+  // With everything sold out, a list to order from would hold nothing but Stop.
+  const openNow = (shop) => app.orders.open(shop).filter((m) => m !== 'order' || kindsNow(shop).length);
   const btn = (text, data) => ({ text: String(text).slice(0, 60), callback_data: data }), rows = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
   // A long name is made shorter, so that its price still fits on the button.
   const priceBtn = (name, price, data) => btn(name.length + price.length > 60 ? `${name.slice(0, 59 - price.length)}…${price}` : name + price, data);
@@ -39,11 +44,13 @@ export function botOrders(app, { say, call }) {
   const STEPS = { order: ['pick', 'name', 'phone', 'place', 'check'], visit: ['what', 'day', 'time', 'name', 'phone', 'check'], stay: ['day', 'nights', 'people', 'name', 'phone', 'check'] };
   async function next(b, shop, row, c, lang) {
     const steps = STEPS[c.mode]; let step = steps[steps.indexOf(c.step) + 1];
+    // What the customer already wrote is not asked again when only a price changed.
+    while (['name', 'phone', 'place'].includes(step) && c[step]) step = steps[steps.indexOf(step) + 1];
     if (step === 'what' && !kindsNow(shop).length) step = 'day';
     return show(b, shop, row, { ...c, step }, lang);
   }
   async function show(b, shop, row, c, lang, before = '') {
-    const W = ow(lang), today = localParts(app.now(), shop.timezone), chat = row.tg_chat, send = (text, keyboard, more = {}) => say(b, chat, before ? `${before}\n\n${text}` : text, { reply_markup: keyboard ? { inline_keyboard: keyboard } : { remove_keyboard: true }, ...more });
+    const W = ow(lang, c.mode), today = localParts(app.now(), shop.timezone), chat = row.tg_chat, send = (text, keyboard, more = {}) => say(b, chat, before ? `${before}\n\n${text}` : text, { reply_markup: keyboard ? { inline_keyboard: keyboard } : { remove_keyboard: true }, ...more });
     if (c.step === 'pick') { const l = list(shop, c, lang); keep(row, c); return send(l.text, l.keyboard); }
     if (c.step === 'check') {
       const r = app.orders.priced(shop, input(c).lines); const cur = currencyOf(shop); c.total = r.total; c.currency = cur; keep(row, c);
@@ -54,7 +61,7 @@ export function botOrders(app, { say, call }) {
     if (c.step === 'what') return send(W.what, [...rows(kindsNow(shop).slice(0, 40).map((k) => btn(k.name, `c:what:${k.id}`)), 2), [btn(W.nothing, 'c:what:0')], stop(W)]);
     if (c.step === 'day') {
       const days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(`${today.date}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10)).filter((d) => c.mode !== 'visit' || d !== today.date || today.time < '21:00');
-      const label = (d) => (lang === 'am' || lang === 'om' ? `${ethiopianDate(readDate(d), lang)} (${Number(d.slice(8))}/${Number(d.slice(5, 7))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(Date.parse(`${d}T00:00:00Z`)));
+      const label = (d) => (WEEK[lang] ? `${WEEK[lang][new Date(`${d}T00:00:00Z`).getUTCDay()]} ${ethiopianDate(readDate(d), lang).replace(/,? \d{4}.*$/, '')} (${Number(d.slice(8))}/${Number(d.slice(5, 7))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(Date.parse(`${d}T00:00:00Z`)));
       return send(W.askDay, [...rows(days.map((d) => btn(label(d), `c:day:${d}`)), 2), stop(W)]);
     }
     if (c.step === 'time') return send(W.askTime, [...rows(Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`).filter((t) => c.day !== today.date || t > today.time).map((t) => btn(localTime(t, lang), `c:time:${t}`)), 2), stop(W)]);
@@ -64,36 +71,38 @@ export function botOrders(app, { say, call }) {
   }
   return {
     // The buttons under the box where people type: what the shop takes, before its own suggestions.
-    buttons: (shop, lang) => app.orders.open(shop).map((m) => [{ text: ow(lang)[m] }]),
+    buttons: (shop, lang) => openNow(shop).map((m) => [{ text: ow(lang)[m] }]),
     // Returns true when the message belonged to a request.
     async message(b, shop, row, m, text, lang) {
-      const W = ow(lang), mode = wantsOrder(text), c = cartOf(row);
+      const c = cartOf(row), W = ow(lang, c?.mode), mode = wantsOrder(text);
       if (mode || (text.startsWith('/order') && modesOf(shop).length)) {
-        const open = app.orders.open(shop), use = open.includes(mode) ? mode : text.startsWith('/order') ? open[0] : '';
+        const open = openNow(shop), use = open.includes(mode) ? mode : text.startsWith('/order') ? open[0] : '';
         if (!use) { await say(b, row.tg_chat, W.shut); return true; }
         const start = { step: 'start', mode: use, lines: {}, page: 0, idem: randomToken(12) };
         if (use === 'order') await show(b, shop, row, { ...start, step: 'pick' }, lang); else await next(b, shop, row, start, lang);
         return true;
       }
+      // A second tap on Stop is no question for the shop.
+      if (!c && isStop(text)) { await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
       if (!c) return false;
-      if (text === W.stop || text === '/stop' || text === '/cancel') { forget(row); await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
+      if (isStop(text)) { forget(row); await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
       if (!['name', 'phone', 'place', 'check'].includes(c.step)) return false;
       const contact = c.step === 'phone' && typeof m.contact?.phone_number === 'string' ? m.contact.phone_number : '';
       if (!contact && (!text || text.startsWith('/'))) return false;
       // From here on, what somebody writes can hold their name, number or address. So it never goes to the AI, not even a question.
       if (c.step === 'check' || (!contact && /[?？፧؟]\s*$/.test(text))) { await show(b, shop, row, c, lang, W.finish); return true; }
-      const said = contact || text, bad = hasCard(said) ? 'noCards' : c.step === 'phone' ? (cleanPhone(said) ? '' : 'badPhone') : '';
+      const said = contact || text, bad = hasCard(said) ? 'noCards' : c.step === 'phone' ? (cleanPhone(said, shop.timezone) ? '' : 'badPhone') : '';
       if (bad) { await show(b, shop, row, c, lang, W[bad]); return true; }
-      c[c.step] = c.step === 'phone' ? cleanPhone(said) : said.slice(0, c.step === 'name' ? 80 : 200);
+      c[c.step] = c.step === 'phone' ? cleanPhone(said, shop.timezone) : said.slice(0, c.step === 'name' ? 80 : 200);
       await next(b, shop, row, c, lang);
       return true;
     },
     async pressed(b, shop, row, q, lang) {
-      const W = ow(lang), [, what, value = ''] = /^c:(\w+)(?::(.+))?$/.exec(q.data) || [], chat = row.tg_chat, change = (text, keyboard) => call(b, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text, reply_markup: { inline_keyboard: keyboard || [] } }).catch(() => {});
+      const had = cartOf(row), W = ow(lang, had?.mode), [, what, value = ''] = /^c:(\w+)(?::(.+))?$/.exec(q.data) || [], chat = row.tg_chat, change = (text, keyboard) => call(b, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text, reply_markup: { inline_keyboard: keyboard || [] } }).catch(() => {});
       // Takes the buttons away and leaves the words, whatever they say by now.
       const quiet = () => call(b, 'editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
-      if (what === 'back') { const o = /^\d{1,15}$/.test(value) && app.orders.takeBack(row, Number(value), lang); if (o) await say(b, chat, fill(W.tookBack, o.number)); return quiet(); }
-      const c = cartOf(row);
+      if (what === 'back') { const o = /^\d{1,15}$/.test(value) && app.orders.takeBack(row, Number(value), lang); if (o) await say(b, chat, fill(ow(lang, o.kind).tookBack, o.number)); return quiet(); }
+      const c = had;
       // A second tap, or a button from before. The request may be with the shop already, so nothing is said about it here.
       if (!c) return quiet();
       if (what === 'stop') { forget(row); return change(W.stopped); }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { checkAnswer, checkPost, clean, reader } from '../src/guard.js';
 import { guessLang } from '../src/lang.js';
 import { RIGHT as FIX } from './fixtures/right-answers.js';
+import { CUSTOMERS } from './fixtures/customer-answers.js';
 import { FACTS } from './helpers.js';
 
 const facts = [...FACTS, ['Contact', 'Call +251 911 234 567 or see weyra.example/shop.'], ['Pots', 'A clay pot costs 450 birr. A large pot costs 700 birr.']].map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: 1 }));
@@ -84,4 +85,15 @@ test('long odd texts take no long time', () => {
 });
 test('a long pasted text with nothing but odd numbers never holds up the app', () => {
   for (const s of ['ሸሚዝ 1 301 ብር ', '-½', '$10 $11 ', '9 to ', '1-1']) { const from = performance.now(); reader([s.repeat(Math.floor(30000 / s.length))])('It costs 301 birr'); assert.ok(performance.now() - from < 10000, `${s}: ${Math.round(performance.now() - from)} ms`); }
+});
+test('answers in Amharic and Afaan Oromo: right ones get through, and no more wrong ones than before', () => {
+  // On purpose: a price for a night said for a day, numbers that only the customer said, a feast day whose calendar is not clear, and
+  // numbers in words, which the AI is told not to write.
+  const owner = [/በቀን 2,100/, /በ15 ቀን ውስጥ/, /38 ቁጥር/, /Qillee|Qilleef|Muddee 29/, /አሥራ አምስት ፐርሰንት/, /dhibbeentaa kudha/, /kudha lam/, /tokkoon tokkoon/];
+  let through = 0; const stopped = [];
+  for (const [lang, rows] of CUSTOMERS) for (const [topic, body, ...answers] of rows) for (const a of answers) {
+    const text = a.replace(/^!/, ''), r = run(text, [{ id: 1, topic, body, updated_at: Date.parse('2026-12-21') }], lang); if (a[0] === '!') through += r.ok; else if (!r.ok && !owner.some((x) => x.test(text))) stopped.push(`${body}\n   ${text}\n   => ${r.why}`);
+  }
+  // The wrong ones that get through hold only numbers of the facts, such as the small and the large pot swapped. The second AI check reads those.
+  assert.deepEqual(stopped, []); assert.ok(through <= 53, `${through} wrong ones got through`);
 });
