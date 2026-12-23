@@ -72,18 +72,24 @@ export function disagree(f, g) {
 const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 const NOW_ONLY = [[/\b(?:today|tonight|tomorrow)\b|ዛሬ|ነገ |har'a|harʼa|\bboru\b|\bhoy\b|aujourd'hui|\bhoje\b|\bheute\b|اليوم/iu, 2], [/\bthis (?:week|weekend)\b|በዚህ ሳምንት|torban kana|esta semana|cette semaine|diese woche|هذا الأسبوع/iu, 7], [/\bthis month\b|በዚህ ወር|ji'a kana|este mes|ce mois|este mês|diesen monat|هذا الشهر/iu, 31]];
 
+// Reading a fact takes a moment, and this is asked before every answer. So each fact is read once, until it changes.
+const seenFacts = new WeakMap();
+function readOnce(f, c) {
+  if (!seenFacts.has(c)) seenFacts.set(c, { parts: parts(f, c, amounts(c.body)), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) });
+  return seenFacts.get(c);
+}
 // Everything the owner should look at. `today` is a day on the shop's own clock.
 export function lookAt(db, shop, now, { codeOnly = false } = {}) {
   const rows = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), out = { unclear: [], pairs: [], old: [] };
   if (!rows.length) return { ...out, n: 0 };
   const today = dayNumber(readDate(localParts(now, shop.timezone).date)), fresh = Math.max(...rows.map((f) => f.updated_at));
   const all = rows.map((f) => {
-    const c = clearFact(f, shop), money = amounts(c.body);
+    const c = clearFact(f, shop), read = readOnce(f, c);
     if (c.open) out.unclear.push({ fact: f, choices: choices(f, shop) });
     const last = c.days.flatMap((d) => d || []).map((d) => dayNumber(readDate(d))), end = last.length ? Math.max(...last) : null, seen = Math.max(f.updated_at, f.checked_at || 0);
     const age = (now - seen) / DAY, now1 = NOW_ONLY.find(([re, n]) => re.test(f.body) && age > n);
     if (end !== null && end < today && !((f.checked_at || 0) / DAY > end - 2440588 + 1)) out.old.push({ fact: f, why: 'date' }); else if (now1) out.old.push({ fact: f, why: 'words' });
-    return { ...f, parts: parts(f, c, money), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) };
+    return { ...f, ...read };
   });
   const said = new Map(db.all('SELECT p.* FROM pairs p JOIN facts f ON f.id=p.a WHERE f.shop_id=?', shop.id).map((p) => [`${p.a} ${p.b}`, p])), byId = new Map(all.map((f) => [f.id, f]));
   const done = new Set(), add = (a, b, how) => { const [x, y] = a.id < b.id ? [a, b] : [b, a], k = `${x.id} ${y.id}`; if (done.has(k)) return; done.add(k); const p = said.get(k); if (p?.ok_at && p.ok_at >= Math.max(x.updated_at, y.updated_at)) return; out.pairs.push(Object.assign([x, y], { how })); };
