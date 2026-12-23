@@ -206,7 +206,7 @@ progress::-webkit-progress-bar{background:var(--sunk);border-radius:99px}progres
 .bar .wrap{display:flex;align-items:center;gap:4px 18px;padding-top:7px;padding-bottom:7px}
 .bar nav{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:center}
 .bar nav a,.bar button{color:var(--ink);font-weight:600;text-decoration:none;padding:10px 0;font-size:.97rem}
-.bar button{background:none;border:0;min-height:0}.bar button:hover,.bar nav a:hover{text-decoration:underline;background:none}
+.bar button{background:none;border:0;min-height:44px}.bar button:hover,.bar nav a:hover{text-decoration:underline;background:none}
 .shell{margin:0 auto;padding:0 20px 90px}
 .tabs{display:flex;gap:2px}
 .tabs a,.tabs button{color:var(--ink);text-decoration:none;font-weight:600;font-size:1rem;padding:9px 12px;border-radius:var(--r2);min-height:44px;display:flex;align-items:center;justify-content:flex-start;gap:12px;border:0;background:none;width:100%}
@@ -236,7 +236,7 @@ h2.after,.after{margin-top:34px}
  .bar.inshop nav{display:none}.bar .shopname{margin-inline-end:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .bar.inshop .brand{margin:0}
  .dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:5px 6px calc(5px + env(safe-area-inset-bottom))}
- .dock a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;color:var(--soft);text-decoration:none;font-size:.8rem;font-weight:650;border-radius:var(--r2);transition:background var(--quick)}
+ .dock a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;color:var(--soft);text-decoration:none;font-size:min(.8rem,3.5vw);font-weight:650;border-radius:var(--r2);transition:background var(--quick)}
  .dock .i{width:25px;height:25px}
  .dock a[aria-current]{color:var(--link);background:var(--go-soft)}
  .dock .n{position:absolute;top:3px;left:calc(50% + 5px);font-size:.75rem;line-height:19px;min-width:19px;padding:0 5px}
@@ -276,7 +276,7 @@ h2.after,.after{margin-top:34px}
 /* Gentle movement, and none for those who ask for none. */
 @media(prefers-reduced-motion:no-preference){
  .note,.empty,.look{animation:rise .32s cubic-bezier(.2,.7,.3,1)}
- @keyframes rise{from{opacity:0;transform:translateY(6px)}}
+ @keyframes rise{from{transform:translateY(8px)}}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media(forced-colors:active){.n,.tag,.tile{border:1px solid}}

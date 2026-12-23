@@ -20,9 +20,9 @@ const good = async (page, name) => {
     for (const e of document.querySelectorAll('button,.btn,h1,h2,h3,.tag,.stat,.dock span')) if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).overflow !== 'hidden') out.push(`cut: ${e.textContent.slice(0, 60)}`);
     return out;
   });
-  expect(bad, name).toEqual([]);
+  expect.soft(bad, name).toEqual([]);
 };
-const axe = async (page, name) => { const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze(); expect(r.violations.map((v) => `${name}: ${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.any?.[0]?.message || ''}`).join(' | ')}`)).toEqual([]); };
+const axe = async (page, name) => { const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze(); expect.soft(r.violations.map((v) => `${name}: ${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.any?.[0]?.message || ''}`).join(' | ')}`)).toEqual([]); };
 const enter = async (page, s, o) => { await page.context().addCookies([...o.jar].map(([name, value]) => ({ name, value, url: s.base }))); };
 // A shop that has been open for a while. Its name and its customers are made up.
 async function busy(s, o, { questions = [], days = 14 } = {}) {
@@ -118,7 +118,7 @@ test('everything works with the keyboard alone, and with large letters', async (
   await page.goto(s.base + o.at('')); await page.keyboard.press('Tab'); await expect(page.getByRole('link', { name: 'Skip to the page' })).toBeFocused(); expect(await page.evaluate(() => document.activeElement.getBoundingClientRect().left)).toBeGreaterThanOrEqual(0);
   const seen = new Set(); for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); const r = await page.evaluate(() => { const e = document.activeElement, st = getComputedStyle(e); return { t: (e.textContent || e.id).trim().slice(0, 30), ring: st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) >= 2 }; }); if (r.t && r.t.length < 30) { expect(r.ring, `a ring around ${r.t}`).toBe(true); seen.add(r.t); } } for (const x of ['Reply', 'Facts', 'More']) expect([...seen].some((t) => t.startsWith(x)), x).toBe(true);
   // Letters twice as large, as people set them on their phone.
-  await page.addStyleTag({ content: '' }).catch(() => {}); for (const p of ['', '/questions', '/facts', '/settings', '/more']) { await page.goto(s.base + o.at(p)); await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; }); const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); expect(wide, `${p} with large letters`).toBeLessThanOrEqual(0); await save(page, `large${p.replace('/', '-') || '-home'}`); }
+  for (const p of ['', '/questions', '/facts', '/settings', '/more']) { await page.goto(s.base + o.at(p)); await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; }); const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); expect.soft(wide, `${p} with large letters`).toBeLessThanOrEqual(0); await save(page, `large${p.replace('/', '-') || '-home'}`); }
   await page.goto(s.base + '/'); await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; }); expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0); await save(page, 'large-front');
 });
 // The pictures on the front page. scripts/shots.py cuts them to size.

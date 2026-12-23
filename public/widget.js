@@ -88,7 +88,7 @@ button{cursor:pointer}
 .dots i{width:7px;height:7px;transform:rotate(45deg);background:var(--soft);animation:b 1s infinite alternate}
 .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
 @keyframes b{to{opacity:.25}}
-@keyframes up{from{opacity:0;transform:translateY(8px)}}
+@keyframes up{from{transform:translateY(10px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .form{padding:12px 14px 10px;border-top:1px solid var(--line)}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;padding:0 16px max(12px,env(safe-area-inset-bottom));font-size:13px;line-height:1.4;color:var(--soft)}
@@ -104,11 +104,14 @@ button{cursor:pointer}
     return s;
   };
 
-  // Our letters are only fetched when somebody opens the chat, and only the ones that are used. A site that forbids it keeps the phone's own.
-  const letters = () => {
-    try {
-      for (const [file, range, weight] of [['figtree-latin-wght-normal', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212', '300 900'], ['figtree-latin-ext-wght-normal', 'U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0', '300 900'], ['noto-sans-ethiopic-ethiopic-400-normal', 'U+1200-139F,U+2D80-2DDF,U+AB00-AB2F', '400']]) document.fonts.add(new FontFace('ShopChat', `url("${base}/fonts/${file}.woff2") format("woff2")`, { weight, unicodeRange: range, display: 'swap' }));
-    } catch { /* The phone's own letters do the job. */ }
+  // Our letters are only fetched when somebody opens the chat, and only the kinds that are used. They come the same way as the answers,
+  // so a website with strict rules allows them too. Without them, the phone's own letters do the job.
+  const KINDS = [['figtree-latin-wght-normal', /[a-z]/i, '300 900', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212'], ['figtree-latin-ext-wght-normal', /[\u0100-\u02ba\u1e00-\u1eff]/, '300 900', 'U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0'], ['noto-sans-ethiopic-ethiopic-400-normal', /[\u1200-\u137f]/, '400', 'U+1200-139F,U+2D80-2DDF,U+AB00-AB2F']];
+  const letters = (text) => {
+    for (const k of KINDS) if (!k.asked && k[1].test(text) && window.FontFace) {
+      k.asked = true;
+      fetch(`${base}/fonts/${k[0]}.woff2`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new FontFace('ShopChat', b, { weight: k[2], unicodeRange: k[3] }).load()).then((f) => document.fonts.add(f)).catch(() => {});
+    }
   };
 
   const build = (cfg) => {
@@ -125,7 +128,6 @@ button{cursor:pointer}
     root.style.setProperty('--i', cfg.ink);
     root.style.setProperty('--rl', cfg.rim[0]);
     root.style.setProperty('--rd', cfg.rim[1]);
-    letters();
     const log = el('div', { class: 'log', role: 'log', 'aria-live': 'polite', tabindex: '0', 'aria-label': cfg.name });
     const input = el('input', { id: 'q', type: 'text', maxlength: '500', autocomplete: 'off', enterkeyhint: 'send', placeholder: T.placeholder, 'aria-label': T.placeholder });
     const send = el('button', { class: 'go', type: 'submit', title: T.send }, icon('M5 12h14M13 6l6 6-6 6'), el('span', { class: 'sr' }, T.send));
@@ -143,6 +145,7 @@ button{cursor:pointer}
 
     const down = () => { log.scrollTop = log.scrollHeight; };
     const bubble = (cls, text, dir, label) => {
+      letters(text + (label || ''));
       const m = el('div', { class: `m ${cls}`, dir: dir || 'auto' }, label ? el('small', null, label) : null, text);
       log.append(m); down();
       return m;
@@ -215,6 +218,7 @@ button{cursor:pointer}
     const start = async () => {
       if (loaded) return;
       loaded = true;
+      letters(cfg.name + T.placeholder + T.ai + cfg.suggestions.join(' '));
       bubble('', cfg.welcome);
       if (!state.chat) return suggest();
       try {
