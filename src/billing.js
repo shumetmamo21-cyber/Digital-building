@@ -116,6 +116,7 @@ export function billing(app) {
     }
   };
 
+  const changing = new Map();
   const self = {
     ready: () => !!config.polar.token && wanted().every((k) => products()[k]) && !!secret(),
     status: () => ({ token: !!config.polar.token, products: products(), webhook: !!secret(), scope: scope() }),
@@ -162,8 +163,41 @@ export function billing(app) {
     async change(account, plan, every = 'month') {
       await settled();
       if (!app.sale.canBuy(account, plan, every) || !products()[itemOf(plan, every)] || !account.polar_subscription_id) throw new HttpError(404, 'There is no plan to change.');
-      await friendly(() => api('PATCH', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, { product_id: products()[itemOf(plan, every)], proration_behavior: 'invoice' }));
-      await self.refresh(account.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
+      // Two presses, one after the other: the second one finds the plan already changed.
+      while (changing.has(account.id)) await changing.get(account.id).catch(() => {});
+      const now = db.get('SELECT * FROM accounts WHERE id=?', account.id);
+      if (!now || (now.plan === plan && now.plan_every === every)) return;
+      const work = (async () => {
+        await friendly(() => api('PATCH', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, { product_id: products()[itemOf(plan, every)], proration_behavior: 'invoice' }));
+        await self.refresh(account.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
+      })();
+      changing.set(account.id, work);
+      try { await work; } finally { changing.delete(account.id); }
+    },
+    // What Polar says about one subscription now, with its times as numbers.
+    async subscription(account) {
+      const s = await api('GET', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`);
+      return { active: s.status === 'active' && !s.cancel_at_period_end, start: Date.parse(s.current_period_start || '') || 0, end: Date.parse(s.current_period_end || '') || 0 };
+    },
+    // Gives an account more time before its next payment, exactly once. `now` is what was written down before the last try, or empty.
+    // `keep` writes down the old and the new end before Polar is asked. After a sudden stop, or an answer that got lost, the same end is asked for again.
+    // If the plan was renewed in the meantime, that try never arrived, so the time is added to the new end.
+    async later(account, now, add, keep) {
+      await settled();
+      const s = await self.subscription(account);
+      if (!s.active || !s.end) return 0;
+      let { from, until } = now;
+      if (!until || s.start >= from) { from = s.end; until = add(s.end); keep(from, until); }
+      if (s.end < until) await self.extend(account, until);
+      else await self.refresh(account.external_id);
+      return until;
+    },
+    // Did a payment of this account go back? Null when Polar does not say, for example because the token may not read orders.
+    async refunded(account) {
+      try {
+        const r = await api('GET', `/v1/orders/?external_customer_id=${encodeURIComponent(account.external_id)}&limit=100`);
+        return r.items.some((o) => o.refunded_amount > 0 || ['refunded', 'partially_refunded', 'void'].includes(o.status));
+      } catch (e) { app.log('polar_failed', { error: e.message }); return null; }
     },
     // Moves the next payment of a plan to a later day. Polar only takes a day after the one it has.
     async extend(account, until) {

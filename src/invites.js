@@ -13,9 +13,13 @@ const DAY = 24 * 3600000;
 export const WAIT_DAYS = 35, MOST_YEAR = 12, REAL_QUESTIONS = 5;
 // Added to the terms by itself while invitations are on. Admin shows it before that.
 export const INVITE_TERMS = later('If another shop signs up with your link and has a paid plan for 35 days, you get one free month of your plan, or of the smallest plan if you have none. It must be a real shop that belongs to somebody else, and new here. We look at each case that is not clear, and can say no. You can get at most 12 free months in a year.');
+// The same for the privacy page.
+export const INVITE_PRIVACY = later('If you sign up with the link of another shop, we keep whose link it was, to give that shop its free month. It sees how many shops came with its link, but not who they are.');
 // Why a case waits for the app's owner. Only Admin shows these.
 export const SIGNS = {
   site: 'Both shops name the same website.', telegram: 'Both shops use the same Telegram.', name: 'Both shops have the same name.',
+  small: 'The free month is worth more than what the new shop pays for a month.',
+  refund: 'A payment of the new shop was given back.', orders: 'The app could not see in Polar whether a payment was given back. Look at the orders of the new shop there. The access token needs the right to read orders.',
   quiet: `Fewer than ${REAL_QUESTIONS} questions came from real visitors of the new shop.`, cost: 'The free month would cost more in AI than your 40% rule allows, because the new shop has a smaller plan.',
 };
 export function invites(app) {
@@ -35,10 +39,12 @@ export function invites(app) {
     telegram: [...db.all("SELECT c.chat_id x FROM channels c JOIN shops s ON s.id=c.shop_id WHERE s.account_id=? AND c.chat_id IS NOT NULL", id), ...db.all('SELECT b.owner_chat x FROM bots b JOIN shops s ON s.id=b.shop_id WHERE s.account_id=? AND b.owner_chat IS NOT NULL', id)].map((r) => String(r.x)),
     names: db.all('SELECT name FROM shops WHERE account_id=?', id).map((s) => flat(s.name)).filter(Boolean),
   });
-  const signs = (by, a) => {
+  const given = (byId) => db.get("SELECT count(*) n FROM brought WHERE by_id=? AND status IN ('earned','given') AND decided_at>?", byId, app.now() - 365 * DAY).n;
+  const signs = async (by, a) => {
     const x = traces(by.id), y = traces(a.id), both = (k) => x[k].some((v) => y[k].includes(v)), plan = paysNow(a), cost = plan && share(plan, own(by));
     const asked = db.get("SELECT count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id WHERE s.account_id=? AND c.is_test=0 AND m.role='visitor'", a.id).n;
-    return [both('sites') && 'site', both('telegram') && 'telegram', both('names') && 'name', asked < REAL_QUESTIONS && 'quiet', (cost === null || cost > MOST + 1e-9) && 'cost'].filter(Boolean);
+    const back = a.plan_status === 'active' && a.polar_scope === 'live' ? await app.billing.refunded(a) : false;
+    return [both('sites') && 'site', both('telegram') && 'telegram', both('names') && 'name', back && 'refund', back === null && 'orders', PLANS[own(by)].price > PLANS[plan].price && 'small', asked < REAL_QUESTIONS && 'quiet', (cost === null || cost > MOST + 1e-9) && 'cost'].filter(Boolean);
   };
   let busy = false;
   const self = {
@@ -63,10 +69,15 @@ export function invites(app) {
       const by = db.get('SELECT * FROM accounts WHERE invite_code=? AND verified_at IS NOT NULL', code);
       return allowed(by) ? by : null;
     },
-    // An invitation stays in the links of the website's pages, so it needs no cookie.
-    keep(ctx, path) { const c = String(ctx.query.get('from') || '').slice(0, 40); return self.whose(c) ? `${path}?from=${c}` : path; },
+    // An invitation stays in the links of the website's pages, so it needs no cookie. This adds it to the links of a finished page.
+    keep(ctx, body) {
+      const c = String(ctx.query.get('from') || '').slice(0, 40);
+      return self.whose(c) ? body.replace(/href="(\/(?:|pricing|signup|for(?:\/[\w-]+)?|guides(?:\/[\w-]+)?))(#[\w-]+)?"/g, (_, to, at = '') => `href="${to}?from=${c}${at}"`) : body;
+    },
     // A new account came with a link. Another address of the same mailbox counts as the same person.
+    // Until an address is confirmed, only the last try counts. So nobody can put their own link on the address of somebody else.
     joined(id, code) {
+      db.run("DELETE FROM brought WHERE invited_id=? AND status='waiting'", id);
       const by = self.whose(code), a = by && account(id);
       if (!a || by.id === id || app.auth.mailbox(by.email) === app.auth.mailbox(a.email)) return;
       db.run('INSERT OR IGNORE INTO brought(invited_id,by_id,created_at) VALUES(?,?,?)', id, by.id, app.now());
@@ -74,24 +85,30 @@ export function invites(app) {
     // This mailbox had an account before, so it is not a new shop.
     notNew: (id) => db.run('DELETE FROM brought WHERE invited_id=?', id),
     counts: (a) => { const r = db.get("SELECT count(*) joined, coalesce(sum(i.status IN ('waiting','check','earned') AND a.paid_at IS NOT NULL),0) soon, coalesce(sum(i.status='given'),0) given FROM brought i LEFT JOIN accounts a ON a.id=i.invited_id WHERE i.by_id=? AND (i.status!='waiting' OR a.verified_at IS NOT NULL)", a.id); return r; },
-    list: () => db.all("SELECT i.*, x.email invited, x.paid_at, b.email by_email FROM brought i LEFT JOIN accounts x ON x.id=i.invited_id JOIN accounts b ON b.id=i.by_id WHERE x.verified_at IS NOT NULL OR i.status!='waiting' ORDER BY (i.status='check') DESC, i.id DESC LIMIT 100"),
+    list: () => db.all("SELECT i.*, x.email invited, x.paid_at, x.pays_now, b.email by_email FROM brought i LEFT JOIN accounts x ON x.id=i.invited_id JOIN accounts b ON b.id=i.by_id WHERE x.verified_at IS NOT NULL OR i.status!='waiting' ORDER BY (i.status='check') DESC, i.id DESC LIMIT 100"),
+    // For the file with everything we keep. Nobody learns here who the other one is.
+    data: (id) => ({ came_with_a_link: !!db.get('SELECT 1 FROM brought WHERE invited_id=?', id), brought: db.all('SELECT created_at, status, decided_at FROM brought WHERE by_id=? ORDER BY id', id).map((r) => ({ signed_up: r.created_at, free_month: r.status === 'given', decided: r.decided_at })) }),
     // The app's owner decides a case. A free month that was given stays given.
-    decide(id, yes) { return db.run("UPDATE brought SET status=?, decided_at=? WHERE id=? AND status IN ('waiting','check','earned')", yes ? 'earned' : 'refused', app.now(), id).changes; },
+    decide(id, yes) {
+      const i = db.get("SELECT * FROM brought WHERE id=? AND status IN ('waiting','check','earned')", id);
+      if (!i || (yes && i.status !== 'check')) return 0;
+      return yes && given(i.by_id) >= MOST_YEAR ? set(id, 'refused', 'most') : set(id, yes ? 'earned' : 'refused', yes ? i.why : '');
+    },
     async work() {
       if (busy) return;
       busy = true;
       try {
         const now = app.now();
         // Switched off, nothing new is counted. What somebody earned before that is still given.
-        if (self.on()) for (const i of db.all("SELECT i.* FROM brought i JOIN accounts a ON a.id=i.invited_id WHERE i.status='waiting' AND a.paid_at<=?", now - WAIT_DAYS * DAY)) {
+        app.numbers.work();
+        // The 35 days have to be without a gap. Somebody who has cancelled, or whose card failed, waits.
+        if (self.on()) for (const i of db.all("SELECT i.* FROM brought i JOIN accounts a ON a.id=i.invited_id WHERE i.status='waiting' AND a.pays_now=1 AND a.paid_since<=?", now - WAIT_DAYS * DAY)) {
           const a = account(i.invited_id), by = account(i.by_id);
-          // A card that failed has some days to be put right.
-          if (a.plan_status === 'past_due') continue;
-          // Somebody who pays another way may be a few weeks late with the next payment.
-          if (!paysNow(a)) { if (a.paid_at <= now - 2 * WAIT_DAYS * DAY) set(i.id, 'refused', 'left'); continue; }
+          if (a.plan_status === 'past_due' || a.plan_cancels || !paysNow(a)) continue;
           if (!allowed(by)) { set(i.id, 'refused', 'by'); continue; }
-          if (db.get("SELECT count(*) n FROM brought WHERE by_id=? AND status IN ('earned','given') AND decided_at>?", by.id, now - 365 * DAY).n >= MOST_YEAR) { set(i.id, 'refused', 'most'); continue; }
-          const why = signs(by, a);
+          if (given(by.id) >= MOST_YEAR) { set(i.id, 'refused', 'most'); continue; }
+          const why = await signs(by, a);
+          if (db.get('SELECT status FROM brought WHERE id=?', i.id)?.status !== 'waiting') continue;
           set(i.id, why.length ? 'check' : 'earned', why.join(','));
           if (why.length) for (const to of config.adminEmails) app.mail({ to, subject: 'An invitation waits for you', body: `${by.email} brought ${a.email}, who has paid for ${WAIT_DAYS} days. Please look at it before ${by.email} gets a free month:\n\n${why.map((w) => `- ${SIGNS[w]}`).join('\n')}\n\n${config.baseUrl}/admin/plans#invites` });
         }
@@ -114,10 +131,8 @@ export function invites(app) {
         if (by.plan_status === 'past_due' || (by.plan_status === 'active' && (by.plan_cancels || !by.plan_period_end))) return later();
       }
       if (by.plan_status === 'active') {
-        // The new date is written down first. After a sudden stop, the same date is asked for again, so nobody gets two months.
-        let until = i.until;
-        if (!until || until < by.plan_period_end) { until = addMonths(by.plan_period_end, 1); db.run('UPDATE brought SET until=? WHERE id=?', until, i.id); }
-        if (by.plan_period_end !== until) await app.billing.extend(by, until);
+        const until = await app.billing.later(by, { from: i.from_end, until: i.until }, (end) => addMonths(end, 1), (from, to) => db.run('UPDATE brought SET from_end=?, until=? WHERE id=?', from, to, i.id));
+        if (!until) return later();
         if (!set(i.id, 'given', i.why)) return;
         withLang(by.lang, () => app.mail({ to: by.email, replyTo: config.supportEmail || null, subject: T('You get one free month'), body: [T('Thank you for bringing another shop. You get one free month.'), T`Your next payment is on ${showDay(until, 'UTC')}, one month later than before.`, `${T('See your plan:')} ${config.baseUrl}/app/billing`].join('\n\n') }));
         return;

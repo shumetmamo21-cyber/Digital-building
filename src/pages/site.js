@@ -7,6 +7,7 @@ import { passwordProblem, validEmail } from '../auth.js';
 import { GUIDES, searchGuides, withPlaces } from './guides.js';
 import { KINDS, kindPage } from './kinds.js';
 import { TRADES } from '../ready.js';
+import { WAIT_DAYS } from '../invites.js';
 import { privacy, terms } from './legal.js';
 import { N, T, UI, isUi, lang } from '../i18n.js';
 
@@ -25,17 +26,15 @@ const shot = (kind, name, alt) => html`<figure class="${kind}"><img src="/shot-$
 export const langCookie = (config, l) => `lang=${l}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${config.baseUrl.startsWith('https') ? '; Secure' : ''}`;
 export function siteRoutes(app, router) {
   const { config, auth, limiter } = app;
-  const send = (ctx, o, status) => page(sitePage(app, ctx, o), status);
+  const send = (ctx, o, status) => { const r = page(sitePage(app, ctx, o), status); r.body = app.invites.keep(ctx, r.body); return r; };
   const open = (ctx, o) => { app.numbers.visit(ctx); return send(ctx, o); };
-  // An invitation from another shop stays in the links of the page, so it needs no cookie.
   const fromOf = (v) => { const c = String(v || '').slice(0, 40); return app.invites.whose(c) ? c : ''; };
-  const join = (ctx) => app.invites.keep(ctx, '/signup');
 
   router.get('/', (ctx) => open(ctx, {
     description: T('A chat box for your website that answers customers from your own facts, on your website and in Telegram, passes on what it does not know, and helps you plan your posts.'),
     body: html`<div class="hero"><div class="wrap"><div class="copy"><h1>Your shop answers customers, <em>even while you sleep</em></h1>
 <p class="lead">Write down what customers keep asking. The chat answers from your facts, in their language. What it doesn't know comes to you.</p>
-<div class="row"><a class="btn go big" href="${join(ctx)}">Start free</a></div><p class="fine">${TRIAL_DAYS} days free. No card needed.</p></div>
+<div class="row"><a class="btn go big" href="/signup">Start free</a></div><p class="fine">${TRIAL_DAYS} days free. No card needed.</p></div>
 <div class="stage"><div class="shop"><span class="tile">${icon('bag')}</span><div><b>Try it: ask this shop something</b><span>Weyra Home is a made-up shop. The chat is the real one.</span></div></div><div class="chat" id="demo-chat"><noscript><p>The live demo needs JavaScript.</p></noscript></div></div></div></div>
 <section class="band tint"><div class="wrap"><h2>Ready in one sitting</h2><ol class="steps">
 <li><b>Tell it what you know</b>It reads your website or your price list and makes a list for you to check. Or answer ready questions for your kind of shop.</li>
@@ -55,8 +54,8 @@ export function siteRoutes(app, router) {
 <li><span class="tile">${icon('inbox')}</span><b>You confirm each request</b><p>It comes to your phone with a name, a number and a place. Plain code adds up the total, not the AI. No payment is taken here.</p></li>
 <li><span class="tile">${icon('clock')}</span><b>Salons and guesthouses too</b><p>Customers ask for a day and time, or for nights to stay. You say yes or no.</p></li></ul></div></section>
 <section class="band"><div class="wrap split"><div><p class="kicker">Posts</p><h2>Turn a common question into a post</h2><ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div><div>${shot('pic', 'posts', T('The page with planned posts: a week with its days, and posts with their time and where they go'))}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
-<section class="band tint"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="${join(ctx)}">Start free</a>`, { years: app.sale.years() })}</div></section>
-<section class="band last"><div class="wrap"><h2>Your next customer may ask tonight</h2><p>Give it your website or a price list, or answer a few questions.</p><a class="btn big" href="${join(ctx)}">Start free</a></div></section>
+<section class="band tint"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="/signup">Start free</a>`, { years: app.sale.years() })}</div></section>
+<section class="band last"><div class="wrap"><h2>Your next customer may ask tonight</h2><p>Give it your website or a price list, or answer a few questions.</p><a class="btn big" href="/signup">Start free</a></div></section>
 <script src="/widget.js" data-shop="${app.demoKey}" data-inline="demo-chat" async></script>`,
   }));
 
@@ -66,12 +65,12 @@ export function siteRoutes(app, router) {
   router.get('/for/:kind', (ctx) => {
     const k = ctx.params.kind;
     if (!Object.hasOwn(KINDS, k)) throw new HttpError(404, 'There is no page at this address.');
-    return open(ctx, { title: KINDS[k].title, description: T(KINDS[k].about), body: kindPage(k, { start: ctx.account ? '/app' : join(ctx), inside: !!ctx.account }) });
+    return open(ctx, { title: KINDS[k].title, description: T(KINDS[k].about), body: kindPage(k, { start: ctx.account ? '/app' : '/signup', inside: !!ctx.account }) });
   });
   router.get('/pricing', (ctx) => open(ctx, {
     title: T('Prices'), description: T`Plans from $${Math.min(...(app.sale.list().length ? app.sale.list() : ['starter']).map((k) => PLANS[k].price))} a month, with a free trial.`,
-    body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p><h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : join(ctx)}">${ctx.account ? T('See my plan') : T('Start free')}</a>`, { years: app.sale.years() })}
-<div class="split top-in"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, there is also a limit for one day: a fifth of the month's answers, or ${PLANS.trial.day} answers during the trial. It is for your whole account, also when you have several shops.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the month you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
+    body: html`<div class="wrap band"><h1>Prices</h1><p class="lead">Start with ${TRIAL_DAYS} free days and ${PLANS.trial.answers} AI answers. No card needed. Tax may be added at checkout, depending on your country.</p><h2 class="sr">Plans</h2>${planCards(app.sale.list(), () => html`<a class="btn go" href="${ctx.account ? '/app/billing' : '/signup'}">${ctx.account ? T('See my plan') : T('Start free')}</a>`, { years: app.sale.years() })}
+<div class="split top-in"><div><h2>What counts as an answer</h2><p>Each question the AI works on counts as one, also when it then passes the question to you. Finding facts in a text, or writing a post for you, counts as one too. A question that fails because the AI is down does not count.</p></div><div><h2>If you run out</h2><p>The chat stays open and passes every question to you. Nothing extra is charged. The count starts again on the first day of each month. To keep the service fair, there is also a limit for one day: a fifth of the month's answers, or ${PLANS.trial.day} answers during the trial. It is for your whole account, also when you have several shops.</p></div><div><h2>Changing or stopping</h2><p>Change your plan or cancel at any time from your account. When you cancel, the plan runs until the end of the time you paid for.</p></div><div><h2>Who takes the payment</h2><p>Polar, a payment company, sells the plan to you and handles cards and tax. We never see your card number.</p></div></div></div>`,
   }));
 
   // ---- Help: every guide, a search through them, and one place to write to
@@ -134,7 +133,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   const slow = (ctx, what, max, ms = HOUR, extra = '') => { if (!limiter.ok(`${what}:${ctx.ip}:${extra}`, max, ms)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.'); };
   const emailOf = (f) => String(f.get('email') || '').trim().toLowerCase();
 
-  const signupForm = (ctx, { email = '', error = '', invite = '', from = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}${from && html`<input type="hidden" name="from" value="${from}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"></div>
+  const signupForm = (ctx, { email = '', error = '', invite = '', from = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}${from && html`<div class="note" role="status"><p>You come with the link of another shop. It gets a free month when you have had a paid plan for ${WAIT_DAYS} days. For you, the price stays the same.</p></div>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}${from && html`<input type="hidden" name="from" value="${from}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"></div>
 <div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div>
 <label class="check"><input type="checkbox" name="agree" value="yes" required><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
 <button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? T('This private link was already used, or it has ended. Ask for a new one.') : T('New accounts are not open right now. Please come back soon.')}</p>`), status);

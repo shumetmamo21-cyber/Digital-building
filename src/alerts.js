@@ -16,6 +16,7 @@ export const KINDS = {
   payment_lost: { title: 'Someone paid without an account here', text: 'Open Polar, find the newest customers, and refund or cancel the one who has no account in this app.' },
   payment_odd: { title: 'A customer pays for a product this app does not know', text: 'They have no plan here, although they pay. Move them to one of your plans in Polar.' },
   costly: { title: 'A customer costs you a lot of AI', text: 'Their AI cost in this month passed 40% of what they pay. Nothing was stopped. If it happens often, look at how many facts they have, or think about a larger plan for them. You hear about each customer once a month.' },
+  twice: { title: 'A customer pays twice', text: 'They pay by card, and they have more than a week left that they paid for another way. Both run now, and the larger plan counts. Write to them, and give one of the two back.' },
   review: { title: 'Five real customers have paid', text: 'It is time for people to check what the AI wrote: a native speaker of Amharic and one of Afaan Oromo for the wording, and a lawyer for your terms and privacy page. Until now no person has done that. LAUNCH.md says what to give them.' },
   backup: { title: 'The daily backup failed', self: true, text: 'The app tries again every hour. The disk of your server may be full. Look at the size of your volume in Railway.' },
   copy: { title: 'The copy to your outside storage failed', self: true, text: 'The app tries again every hour. Open "Backups away from the server" on Admin, and check that the storage still accepts your key.' },

@@ -17,10 +17,12 @@ export function polar(w) {
     if (p.down) return { status: 503, body: {} };
     if (path === '/v1/products/') { const id = `prod_${body.metadata.plan}`; p.products[body.metadata.plan] = body; return { status: 201, body: { id } }; }
     if (/^\/v1\/products\/prod_/.test(path) && method === 'GET') return Object.keys(p.products).some((k) => path.endsWith(`prod_${k}`)) ? { body: { id: path.slice(13) } } : { status: 404, body: {} };
+    if (/^\/v1\/products\/prod_/.test(path) && method === 'PATCH') return { body: { id: path.slice(13), ...body } };
     if (path === '/v1/webhooks/endpoints/wh' && method === 'PATCH') { p.hook = { ...p.hook, ...body }; return { body: p.hook }; }
     if (path === '/v1/webhooks/endpoints') { p.hook = body; return { status: 201, body: { id: 'wh', secret: SECRET } }; }
     if (path === '/v1/checkouts/') { p.made.push(body); return { status: 201, body: { url: p.badUrl || `${w.url}/pay/1` } }; }
     if (path === '/v1/customer-sessions/') return { status: 201, body: { customer_portal_url: `${w.url}/portal/${body.external_customer_id}` } };
+    if (path.startsWith('/v1/orders/')) return p.noOrders ? { status: 403, body: {} } : { body: { items: p.orders || [], pagination: { total_count: 0, max_page: 1 } } };
     let m = /^\/v1\/customers\/external\/([^/]+)\/state$/.exec(path);
     if (m) { const all = [...p.subs.values()].filter((s) => s.who === m[1]); return all.length ? { body: { external_id: m[1], active_subscriptions: all.filter((s) => s.status === 'active') } } : { status: 404, body: {} }; }
     m = /^\/v1\/subscriptions\/([^/]+)$/.exec(path);

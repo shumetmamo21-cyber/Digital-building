@@ -68,7 +68,7 @@ export const GUIDES = later({
     body: () => html`<h2>What it costs</h2><p>The price of each plan, and what is in it, stands on the <a href="/pricing">Prices</a> page. Nothing is charged until you pick a plan yourself.</p>
 <h2>Free trial</h2><p>${TRIAL_DAYS} days and ${PLANS.trial.answers} AI answers, without a card. Nothing is charged when it ends. Your chat then passes every question to you.</p>
 <h2>Start or change a plan</h2><p>Open <b>Plan</b> and pick one. Polar, the payment company, takes the payment on its own page. When you change plans in the middle of a month, Polar works out the difference.</p>
-<h2>Cancel</h2><p>Open <b>Plan</b>, then <b>Cancel, invoices and card</b>. The plan runs until the end of the month you paid for.</p>
+<h2>Cancel</h2><p>Open <b>Plan</b>, then <b>Cancel, invoices and card</b>. The plan runs until the end of the time you paid for.</p>
 <h2>If a payment fails</h2><p>Your plan keeps working for 7 days while you update your card. After that, your chat passes every question to you until the payment goes through.</p>`,
   },
   account: {

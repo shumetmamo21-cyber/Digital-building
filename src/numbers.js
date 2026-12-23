@@ -1,16 +1,16 @@
 // The numbers that matter for the app's owner. Only sums for each day are kept: no address, no cookie, no list of who came.
 // A visit is a page that somebody opens from outside, so the next pages they look at don't count again.
-import { PAID, dayKey, monthlyOf } from './plans.js';
+import { PAID, dayKey, entitlement, monthlyOf } from './plans.js';
 
 const DAY = 24 * 3600000;
-const ROBOT = /bot\b|bot[/;_-]|crawl|spider|slurp|preview|externalhit|curl|wget|python|java\/|go-http|headless|lighthouse|monitor|uptime|scan|fetch|axios|okhttp/i;
+const ROBOT = /(?<!cu)bot\b|(?<!cu)bot[/;_-]|crawl|spider|slurp|preview|externalhit|curl|wget|python|java\/|go-http|headless|lighthouse|monitor|uptime|scan|fetch|axios|okhttp/i;
 export const GROUPS = { front: 'Front page', kinds: 'Pages for each kind of shop', prices: 'Prices', help: 'Help', other: 'Other pages' };
 const groupOf = (p) => (p === '/' ? 'front' : p.startsWith('/for') ? 'kinds' : p === '/pricing' ? 'prices' : p.startsWith('/guides') ? 'help' : 'other');
 export function numbers(app) {
   const { db, config } = app;
   const today = () => dayKey(app.now());
   // Real customers only: no test accounts, no practice money, not the app's owner.
-  const real = (a) => !a.is_system && a.tester !== 1 && !config.adminEmails.includes(a.email);
+  const real = (a) => !a.is_system && !a.free && a.tester !== 1 && !config.adminEmails.includes(a.email);
   const handNow = (id, now) => db.all("SELECT plan, months, amount, currency FROM hand_plans WHERE account_id=? AND removed_at IS NULL AND ended_at IS NULL AND reason='paid' AND amount>0 AND starts_at<=? AND ends_at>?", id, now, now);
   const pays = (a, now) => (a.plan_status !== 'none' && PAID.includes(a.plan) && a.polar_scope !== 'sandbox') || handNow(a.id, now).length > 0;
   const self = {
@@ -27,15 +27,16 @@ export function numbers(app) {
     },
     // What comes in for one month now: by card in dollars, and paid another way in each currency, spread over the months it is for.
     income() {
-      const now = app.now(), sums = { USD: 0 }; let customers = 0;
+      const now = app.now(), sums = { USD: 0 }, plans = {}; let customers = 0;
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND (plan_status!='none' OR hand_until>?)", now)) {
         if (!real(a) || !pays(a, now)) continue;
         customers++;
+        const k = entitlement(a, now).key; plans[k] = (plans[k] || 0) + 1;
         if (a.plan_status !== 'none' && PAID.includes(a.plan) && a.polar_scope !== 'sandbox') sums.USD += monthlyOf(a.plan, a.plan_every) * 100;
         for (const r of handNow(a.id, now)) sums[r.currency] = (sums[r.currency] || 0) + r.amount / r.months;
       }
       const list = Object.entries(sums).map(([currency, v]) => ({ currency, n: Math.round(v) })).filter((r) => r.n > 0);
-      return { customers, list };
+      return { customers, list, plans };
     },
     // Somebody who is not the owner wrote to this shop for the first time.
     live(shop) {
@@ -44,7 +45,7 @@ export function numbers(app) {
       if (a && real(a)) self.add('live');
     },
     // The first payment of a customer. It also counts for the day they signed up, to see how many trials lead to one.
-    paid(a) { db.run('UPDATE accounts SET pays_now=1 WHERE id=?', a.id); self.add('paid'); self.add('converted', 1, dayKey(a.verified_at || a.created_at)); },
+    paid(a) { db.run('UPDATE accounts SET pays_now=1, paid_since=? WHERE id=?', app.now(), a.id); self.add('paid'); self.add('converted', 1, dayKey(a.verified_at || a.created_at)); },
     unpaid(a) { self.add('paid', -1, dayKey(a.paid_at)); self.add('converted', -1, dayKey(a.verified_at || a.created_at)); },
     // An account that is deleted while it pays is a loss too.
     gone(a) { if (db.get('SELECT pays_now FROM accounts WHERE id=?', a.id)?.pays_now) self.add('lost'); },
@@ -55,7 +56,7 @@ export function numbers(app) {
         for (const a of db.all('SELECT * FROM accounts WHERE paid_at IS NOT NULL')) {
           const p = pays(a, now) ? 1 : 0;
           if (p === a.pays_now || !real(a)) continue;
-          db.run('UPDATE accounts SET pays_now=? WHERE id=?', p, a.id);
+          db.run('UPDATE accounts SET pays_now=?, paid_since=? WHERE id=?', p, p ? now : null, a.id);
           self.add(p ? 'back' : 'lost');
         }
         const { customers, list } = self.income();

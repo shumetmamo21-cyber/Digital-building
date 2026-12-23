@@ -70,7 +70,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 ## Where the work stands
 
-**Stages 1 to 5 are done and on main.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3 and 4 together. **Stage 6 is written on the branch `stage-6`,** with tests and all texts in three languages. **Exact next step:** fix what the strict review and the translation back find, look at the pictures of the new pages, wait for green checks, and bring `stage-6` to main. After that, Stage 7 on a branch `stage-7`.
+**Stages 1 to 5 are done and on main.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3 and 4 together. **Stage 6 is finished on the branch `stage-6`:** the strict review found 23 points, all fixed with tests, and about 95 translated lines were corrected after a translation back without the English. **Exact next step:** look at the pictures of the new pages, wait for green checks, and bring `stage-6` to main. After that, Stage 7 on a branch `stage-7`.
 
 **Waits for the owner's yes, because it is legal text.** Nothing of this is on the pages yet:
 

@@ -15,7 +15,8 @@ export function sale(app) {
     // Growth and Pro start switched off.
     list: () => { const v = get('on_sale') || ['starter']; return PAID.filter((k) => v.includes(k)); },
     on: (k) => self.list().includes(k),
-    set: (k, on) => put('on_sale', PAID.filter((x) => (x === k ? on : self.on(x)))),
+    // The year goes off with its plan, and has to be switched on again with the cost of that day.
+    set(k, on) { if (!on) self.setYear(k, false); put('on_sale', PAID.filter((x) => (x === k ? on : self.on(x)))); },
     // The same plans by the year. All of them start switched off, and none is on without its monthly plan.
     years: () => { const v = get('on_sale_year') || []; return self.list().filter((k) => v.includes(k)); },
     setYear: (k, on) => put('on_sale_year', PAID.filter((x) => (x === k ? on : (get('on_sale_year') || []).includes(x)))),
@@ -62,7 +63,7 @@ export function sale(app) {
       for (const a of fresh) db.run('UPDATE accounts SET cost_told=? WHERE id=?', month, a.id);
       // The new ones come first, since the others were told before.
       const names = [...fresh, ...all.filter((a) => a.cost_told === month)];
-      app.alerts.raise('costly', names.slice(0, 5).map((a) => `${a.email} (${PLANS[a.plan].name}): $${(a.cost / 1e6).toFixed(2)} of the $${a.pays % 1 ? a.pays.toFixed(2) : a.pays} it pays`).join('; ') + (all.length > 5 ? `; and ${all.length - 5} more` : ''));
+      app.alerts.raise('costly', names.slice(0, 5).map((a) => `${a.email} (${PLANS[a.plan].name}): $${(a.cost / 1e6).toFixed(2)} of the $${a.pays % 1 ? a.pays.toFixed(2) : a.pays} that this plan costs for a month`).join('; ') + (all.length > 5 ? `; and ${all.length - 5} more` : ''));
     },
   };
   return self;

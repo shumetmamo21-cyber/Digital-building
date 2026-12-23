@@ -103,6 +103,8 @@ ${card ? note('warn', 'This customer pays by card through Polar. Add nothing her
     const a = one(ctx), f = await ctx.form(), v = Object.fromEntries(['plan', 'months', 'amount', 'currency', 'note', 'once'].map((k) => [k, say(f, k, 200)])), months = Number(v.months), paid = currencies.includes(v.currency) ? readPrice(v.amount, v.currency) : null;
     const bad = a.plan_status !== 'none' ? 'This customer pays by card through Polar, so nothing was added.' : !PAID.includes(v.plan) ? 'Please pick a plan.' : !(Number.isInteger(months) && months >= 1 && months <= 12) ? 'Please pick 1 to 12 months.' : !paid ? 'Please write the amount as a number, such as 4500.' : hasCard(v.note) ? 'The note seems to hold a card number. Please leave it out.' : !/^[\w-]{8,60}$/.test(v.once) ? 'This page is out of date. Reload it, and try again.' : '';
     if (bad) return accountPage(ctx, a, bad, 422, v);
+    // A payment by card may be on its way here right now.
+    if ((await app.billing.catchUp(a)).plan_status !== 'none') return accountPage(ctx, one(ctx), 'This customer has just paid by card, so nothing was added.', 422, v);
     app.hands.give(a, { plan: v.plan, months, amount: paid, currency: v.currency, note: v.note, once: v.once });
     return redirect(`/admin/account/${a.id}?ok=hand`);
   });

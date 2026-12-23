@@ -186,7 +186,9 @@ ALTER TABLE outbox ADD COLUMN off_url TEXT;
 `, `
 -- Plans that are paid another way. The amount is in hundredths. When an account is deleted, what it paid stays for the numbers, without a name or a note.
 CREATE TABLE hand_plans(id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, once TEXT NOT NULL UNIQUE, plan TEXT NOT NULL, months INTEGER NOT NULL,
-  amount INTEGER NOT NULL, currency TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT 'paid', starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, created_at INTEGER NOT NULL, ended_at INTEGER, removed_at INTEGER);
+  amount INTEGER NOT NULL, currency TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT 'paid', day INTEGER NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, created_at INTEGER NOT NULL, ended_at INTEGER, removed_at INTEGER);
+-- Somebody who begins to pay by card in the last days of a time they paid for another way: how much longer the card plan runs for them.
+CREATE TABLE credits(sub TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, add_ms INTEGER NOT NULL, from_end INTEGER, until INTEGER, done INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
 CREATE INDEX hand_plans_account ON hand_plans(account_id, ends_at);
 CREATE TRIGGER hand_plans_forget BEFORE DELETE ON accounts BEGIN UPDATE hand_plans SET note='' WHERE account_id=OLD.id; END;
 ALTER TABLE accounts ADD COLUMN plan_every TEXT NOT NULL DEFAULT 'month';
@@ -199,18 +201,19 @@ ALTER TABLE accounts ADD COLUMN hand_told INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE accounts ADD COLUMN invite_code TEXT;
 CREATE UNIQUE INDEX accounts_invite ON accounts(invite_code) WHERE invite_code IS NOT NULL;
 CREATE TABLE brought(id INTEGER PRIMARY KEY AUTOINCREMENT, invited_id INTEGER UNIQUE REFERENCES accounts(id) ON DELETE SET NULL, by_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  status TEXT NOT NULL DEFAULT 'waiting', why TEXT NOT NULL DEFAULT '', until INTEGER, next_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, decided_at INTEGER);
+  status TEXT NOT NULL DEFAULT 'waiting', why TEXT NOT NULL DEFAULT '', from_end INTEGER, until INTEGER, next_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, decided_at INTEGER);
 CREATE INDEX brought_by ON brought(by_id);
 -- Sums for each day, for the page Numbers on Admin. They hold nothing about a person.
 CREATE TABLE counts(day TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, what)) WITHOUT ROWID;
 ALTER TABLE accounts ADD COLUMN pays_now INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN paid_since INTEGER;
 INSERT INTO counts SELECT date(verified_at/1000,'unixepoch'),'signup',count(*) FROM accounts WHERE verified_at IS NOT NULL AND is_system=0 AND tester!=1 GROUP BY 1;
 INSERT INTO counts SELECT date(paid_at/1000,'unixepoch'),'paid',count(*) FROM accounts WHERE paid_at IS NOT NULL AND is_system=0 AND tester!=1 GROUP BY 1;
 INSERT INTO counts SELECT date(coalesce(verified_at,created_at)/1000,'unixepoch'),'converted',count(*) FROM accounts WHERE paid_at IS NOT NULL AND is_system=0 AND tester!=1 GROUP BY 1;
 INSERT INTO counts SELECT date(s.live_at/1000,'unixepoch'),'live',count(*) FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.live_at IS NOT NULL AND a.is_system=0 AND a.tester!=1 GROUP BY 1;
 INSERT INTO counts SELECT date(m.created_at/1000,'unixepoch'), CASE m.status WHEN 'passed' THEN 'passed' ELSE 'answered' END, count(*) FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id JOIN accounts a ON a.id=s.account_id WHERE m.role='bot' AND m.status IN ('answered','partial','passed') AND c.is_test=0 AND a.is_system=0 GROUP BY 1,2;
 INSERT INTO counts SELECT date(m.created_at/1000,'unixepoch'),'wrong',count(*) FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id JOIN accounts a ON a.id=s.account_id WHERE m.helpful=0 AND c.is_test=0 AND a.is_system=0 GROUP BY 1;
-UPDATE accounts SET pays_now=1 WHERE paid_at IS NOT NULL AND plan_status!='none';
+UPDATE accounts SET pays_now=1, paid_since=paid_at WHERE paid_at IS NOT NULL AND plan_status!='none';
 `];
 
 export const VERSION = MIGRATIONS.length;

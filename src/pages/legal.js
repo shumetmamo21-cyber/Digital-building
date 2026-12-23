@@ -1,6 +1,6 @@
 // Drafts. They describe what the app really does, but a lawyer or the owner must review them before launch.
 import { html } from '../html.js';
-import { INVITE_TERMS } from '../invites.js';
+import { INVITE_PRIVACY, INVITE_TERMS } from '../invites.js';
 import { PLANS, TRIAL_DAYS } from '../plans.js';
 import { T, lang, later } from '../i18n.js';
 const n = (x) => x.toLocaleString('en-US');
@@ -11,7 +11,7 @@ const binding = () => lang() !== 'en' && html`<div class="wrap prose"><div class
 const banner = (app) => html`${app.config.legalReviewed ? '' : draft()}${binding()}`;
 const who = (app) => app.config.companyName || '[your name or company]';
 // Added by itself while a yearly plan is on sale. Admin shows it to the app's owner before that.
-export const YEAR_TERMS = later('A plan that is paid for a year renews every year until you cancel. When you cancel, it runs until the end of the year you paid for. The AI answers and posts still count by the month.');
+export const YEAR_TERMS = later('A plan that you pay for a whole year is different: it renews every year until you cancel, and then runs until the end of the year you paid for. The AI answers and posts still count by the month.');
 const mail = (app) => app.config.supportEmail || '[your support email]';
 const place = (app) => app.config.legalCountry || '[your country]';
 
@@ -25,7 +25,7 @@ export const privacy = (app) => html`${banner(app)}<div class="wrap prose"><h1>P
 <p>A request is an order, or a day and time that you ask for. The shop decides about it, and we handle it on the shop's behalf.</p>
 <ul><li>We keep what you asked for, your name, your phone number, the place and your note. The shop sees them in its account, by email, and in its own Telegram.</li><li>We delete the name, phone number, place and note 30 days after the request is done or cancelled, and 90 days after you made it at the latest. What was asked for and its value stay without them, for the shop's report.</li><li>Copies in the shop's own email and Telegram are in the shop's hands.</li><li>If you stop in the middle of a request in Telegram, what you wrote is deleted after about two days.</li><li>We don't ask for card or bank details, and a request that seems to hold a card number is not saved.</li><li>The AI service does not get your request.</li></ul>
 <h2>If you have an account</h2>
-<ul><li>We keep your email address, a scrambled form of your password, your shop's facts and settings, your posts, and how much you use.</li><li>The photo in a post is deleted 90 days after the post went out, or earlier if your space for photos is full.</li><li>If you connect Telegram, we keep your bot's token in encrypted form, and the number of your own Telegram chat if you want questions there.</li><li>We keep these until you delete them or your account. Backups are deleted after 7 days.</li><li>After you delete your account, we keep one scrambled code made from your email address, so that each mailbox gets one free trial. The address can't be read from it.</li></ul>
+<ul>${app.invites.on() && html`<li>${T(INVITE_PRIVACY)}</li>`}<li>We keep your email address, a scrambled form of your password, your shop's facts and settings, your posts, and how much you use.</li><li>The photo in a post is deleted 90 days after the post went out, or earlier if your space for photos is full.</li><li>If you connect Telegram, we keep your bot's token in encrypted form, and the number of your own Telegram chat if you want questions there.</li><li>We keep these until you delete them or your account. Backups are deleted after 7 days.</li><li>After you delete your account, we keep one scrambled code made from your email address, so that each mailbox gets one free trial. The address can't be read from it.</li></ul>
 <h2>Who else handles the information</h2>
 <ul><li><b>The AI service</b> gets the question, the last few messages of that chat, and the shop's facts, to write the answer.</li><li><b>The email service</b> gets the address and text of each email we send.</li><li><b>Polar</b> sells the plans and handles payments. We never see card numbers.</li><li><b>Telegram</b> gets the posts that shops plan for it, and carries the messages between you and a shop's bot.</li><li><b>Our hosting company</b> stores the data. ${app.config.hosting ? T`It is ${app.config.hosting}.` : '[Name the company and the country where the server is.]'}</li>${app.setup.get().outside && html`<li><b>An outside storage company</b> may keep copies of our backups, so that nothing is lost if our server breaks. Each copy is locked before it leaves our server, and the company can't read it. We delete each copy after about 7 days.</li>`}</ul>
 <p>We don't sell personal information, and we don't show ads.</p>

@@ -57,7 +57,7 @@ export function auth(app) {
       }
       const now = app.now();
       let id = old?.id;
-      if (id) db.tx(() => { db.run('UPDATE accounts SET pass_hash=?, created_at=? WHERE id=?', hash, now, id); if (invite) app.testers.use(invite, id); });
+      if (id) db.tx(() => { db.run('UPDATE accounts SET pass_hash=?, created_at=? WHERE id=?', hash, now, id); if (invite) app.testers.use(invite, id); else app.invites.joined(id, from); });
       else {
         try {
           id = db.tx(() => {

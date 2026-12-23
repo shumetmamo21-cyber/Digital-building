@@ -23,7 +23,7 @@ export function payers(app) {
       const a = db.get("SELECT * FROM accounts WHERE id=? AND paid_at IS NOT NULL AND coalesce(polar_scope,'')!='live' AND NOT EXISTS(SELECT 1 FROM hand_plans WHERE account_id=accounts.id AND removed_at IS NULL AND amount>0)", id);
       if (!a) return;
       db.tx(() => {
-        db.run('UPDATE accounts SET paid_at=NULL, pays_now=0 WHERE id=?', id);
+        db.run('UPDATE accounts SET paid_at=NULL, pays_now=0, paid_since=NULL WHERE id=?', id);
         db.run("UPDATE settings SET value=max(0,CAST(value AS INTEGER)-1) WHERE name='real_payers'");
         app.numbers.unpaid(a);
       });

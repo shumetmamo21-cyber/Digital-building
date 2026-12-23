@@ -130,6 +130,7 @@ export function jobs(app) {
         await self.safely('letters', () => app.letters.work());
         await self.safely('tips', () => app.tips.work());
         await self.safely('hands', () => app.hands.work());
+        await self.safely('credits', () => app.hands.credit());
         await self.safely('invites', () => app.invites.work());
         await self.safely('sale', () => app.sale.check());
         // Often enough, so that the last sums of a day are nearly those of its end.
