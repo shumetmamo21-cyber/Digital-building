@@ -59,7 +59,7 @@ Two things to check first:
 
 While the app is closed, open **Testers** on Admin to make a private sign-up link. It works once, for one person, and ends after 7 days. Testers can buy a plan only while practice payments are connected. Before you open, the app asks you to delete or keep each test account.
 
-1. Make a test shop, answer the quick questions, and ask it things from your phone.
+1. Make a test shop, go through its steps, and ask it things from your phone.
 2. Make a Telegram bot, connect it, and write to it as a customer would.
 3. Connect a private test channel, and post something.
 4. Read the Amharic and Afaan Oromo lines in the chat. No native speaker has checked them. Tell me what to change.

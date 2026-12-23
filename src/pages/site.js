@@ -49,7 +49,7 @@ export function siteRoutes(app, router) {
 <li><span class="tile">${icon('clock')}</span><b>Salons and guesthouses too</b><p>Customers ask for a day and time, or for nights to stay. You say yes or no.</p></li></ul></div></section>
 <section class="band tint"><div class="wrap split"><div><p class="kicker">Posts</p><h2>Turn a common question into a post</h2><ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div><div>${shot('pic', 'posts', T('The page with planned posts: a week with its days, and posts with their time and where they go'))}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
 <section class="band"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="/signup">Start free</a>`)}</div></section>
-<section class="band last"><div class="wrap"><h2>Your next customer may ask tonight</h2><p>Start with seven questions about your shop.</p><a class="btn big" href="/signup">Start free</a></div></section>
+<section class="band last"><div class="wrap"><h2>Your next customer may ask tonight</h2><p>Give it your website or a price list, or answer a few questions.</p><a class="btn big" href="/signup">Start free</a></div></section>
 <script src="/widget.js" data-shop="${app.demoKey}" data-inline="demo-chat" async></script>`,
   }));
 
@@ -66,8 +66,8 @@ export function siteRoutes(app, router) {
     return send(ctx, { title: T('Help'), index: !q, body: html`<div class="wrap prose"><h1>${q ? T`Help with "${q}"` : T('Help')}</h1>${!q && html`<p class="lead">Short guides, written for people who run a shop.</p>`}
 <form class="find" role="search" method="get" action="/guides"><label class="sr" for="q">Search the guides</label><input id="q" name="q" type="search" maxlength="100" value="${q}" placeholder="Search, such as price, poster or cancel"><button class="go">${icon('search')}Search</button></form>
 ${hits?.length > 0 && html`<p class="soft small" role="status">${N(hits.length, '{1} place fits', '{1} places fit')}</p><ul class="items">${hits.map((h) => html`<li><a class="whole" href="/guides/${h.guide}${h.at && `#${h.at}`}"><span><b>${h.title}</b><br><span class="soft small">${h.name}</span><br><span>${h.start}${h.hit && html`<mark>${h.hit}</mark>`}${h.end}</span></span></a></li>`)}</ul>`}
-${hits?.length === 0 && html`<div class="note"><p><b>No guide says anything about that.</b> Try another word, or look through the list.</p></div>`}
-${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}${reach()}</div>` });
+${hits?.length === 0 && html`<div class="note"><p><b>No guide says anything about that.</b> Try another word, or look through the list.</p></div>${reach()}`}
+${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}${hits?.length !== 0 && reach()}</div>` });
   });
   router.get('/help', () => redirect('/guides'));
   router.get('/guides/:name', (ctx) => {
@@ -80,8 +80,8 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     ? html`<p>They are off. You still get the emails that your shop needs, such as a customer's question.</p><p><a class="btn" href="/">To the front page</a></p>`
     : html`<p>Turn off the helpful emails of the free trial? You still get the emails that your shop needs, such as a customer's question.</p><form method="post" action="/emails/off?a=${a.id}&k=${ctx.query.get('k')}">${ctx.account && csrf(ctx)}<button class="go">Turn them off</button></form>`));
   const whose = (ctx) => { slow(ctx, 'tips', 60); const a = app.tips.whose(ctx.query.get('a'), ctx.query.get('k')); if (!a) throw new HttpError(404, 'This link does not work. You can turn these emails off on your Account page.'); return a; };
-  router.get('/emails/off', (ctx) => offPage(ctx, whose(ctx), false));
-  router.post('/emails/off', async (ctx) => { const a = whose(ctx); if (ctx.account) await ctx.form(); app.db.run('UPDATE accounts SET tips_off=1 WHERE id=?', a.id); return offPage(ctx, a, true); });
+  router.get('/emails/off', (ctx) => { const a = whose(ctx); return offPage(ctx, a, !!a.tips_off); });
+  router.post('/emails/off', async (ctx) => { const a = whose(ctx); if (ctx.account) await ctx.form(); app.db.run('UPDATE accounts SET tips_off=1 WHERE id=?', a.id); app.tips.stop(a); return offPage(ctx, a, true); });
   router.get('/privacy', (ctx) => send(ctx, { title: T('Privacy'), index: false, body: privacy(app) }));
   router.get('/terms', (ctx) => send(ctx, { title: T('Terms'), index: false, body: terms(app) }));
 

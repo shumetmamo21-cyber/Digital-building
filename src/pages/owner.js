@@ -65,13 +65,13 @@ export function ownerRoutes(app, router) {
 
   // ---- Shops
   const zoneSelect = (value, guess) => html`<select id="timezone" name="timezone"${guess ? raw(' data-guess-zone') : ''}>${zones().map((z) => html`<option value="${z}"${z === value ? raw(' selected') : ''}>${zoneName(z)}</option>`)}</select>`;
-  const tradeSelect = (value) => html`<select id="trade" name="trade"${value ? '' : raw(' required')}>${!value && html`<option value="">Please pick one</option>`}${Object.entries(TRADES).map(([k, label]) => html`<option value="${k}"${k === value ? raw(' selected') : ''}>${T(label)}</option>`)}</select>`;
+  const tradeSelect = (value, need = false) => html`<select id="trade" name="trade"${need ? raw(' required') : ''}>${!value && html`<option value="">Please pick one</option>`}${Object.entries(TRADES).map(([k, label]) => html`<option value="${k}"${k === value ? raw(' selected') : ''}>${T(label)}</option>`)}</select>`;
   const langSelect = (value) => html`<select id="language" name="language"><option value="auto">Follow the visitor's browser</option>${LANGS.map((l) => html`<option value="${l}"${value === l ? raw(' selected') : ''}>${STRINGS[l].name}</option>`)}</select>`;
   const newShop = (ctx, v = {}, error = '', status) => {
     const has = db.get('SELECT count(*) n FROM shops WHERE account_id=?', ctx.account.id).n;
     return show(ctx, { title: T('Add a shop'), body: html`${has < plan(ctx).shops && way('shop')}<h1>${has ? T('Add a shop') : T('Tell us about your shop')}</h1>${note('bad', error)}${has >= plan(ctx).shops ? html`<p>${N(plan(ctx).shops, 'Your plan includes {1} shop.', 'Your plan includes {1} shops.')} <a href="/app/billing">See the plans</a></p>` : html`<form class="narrow card" method="post" action="/app/new">${csrf(ctx)}
 <div class="field"><label for="name">Shop name</label><input id="name" name="name" required maxlength="80" value="${v.name || ''}"></div>
-<div class="field"><label for="trade">What kind of shop is it?</label>${tradeSelect(v.trade || '')}</div>
+<div class="field"><label for="trade">What kind of shop is it?</label>${tradeSelect(v.trade || '', true)}</div>
 <div class="field"><label for="language">Language that your customers write in <span class="hint">The chat answers each customer in their own language. This sets the buttons.</span></label>${langSelect(v.language || 'auto')}</div>
 <div class="field"><label for="website">Website <span class="hint">Leave this empty if you don't have one</span></label><input id="website" name="website" maxlength="200" inputmode="url" placeholder="example.com" value="${v.website || ''}"></div>
 <div class="field"><label for="timezone">Time zone</label>${zoneSelect(v.timezone || 'UTC', !v.timezone)}</div><button class="go">Continue</button></form>`}` }, status);
@@ -162,7 +162,7 @@ ${look.old.map(({ fact: f, why }) => html`<li><h3>${why === 'date' ? T('The date
     return show(ctx, { title: T('Facts'), shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Ready questions${missing.length > 0 && html` <span class="n">${missing.length}</span>`}</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${lookBox(ctx, shop, look)}<div class="two"><div>
 ${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one price from your products.', 'The chat also knows {1} prices from your products.')} <a href="/app/s/${shop.id}/products">Open products</a></p>`}${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f) => html`<li id="f${f.id}"><h3>${f.topic}</h3><p class="body">${f.body}</p>${reads(shop, f)}<div class="row"><a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}">Change</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/post">${csrf(ctx)}<button class="plain">Make a post</button></form><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete" data-confirm="Delete this fact? The chat stops using it at once.">${csrf(ctx)}<button class="plain danger">Delete</button></form></div></li>`)}</ul>` : !goods && html`${empty('facts', 'No facts yet', "So the chat can't answer anything. The ready questions are the easiest way to begin.", html`<a class="btn go" href="/app/s/${shop.id}/facts/start">Answer them now</a>`)}`}
 <p class="soft small">${N(every.length, '{1} fact.', '{1} facts.')} ${T`${n(used)} of ${n(plan(ctx).factChars)} characters used.`}</p></div>
-<div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers often ask about: ${listed(ideas)}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, T('Add fact'))}</div>
+<div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers may ask about: ${listed(ideas)}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, T('Add fact'))}</div>
 <details${bulk ? raw(' open') : ''}><summary>Add many at once</summary><form method="post" action="/app/s/${shop.id}/facts/bulk">${csrf(ctx)}<div class="field"><label for="bulk">One fact on each line <span class="hint">Write the subject, a colon, then the fact</span></label><textarea id="bulk" name="bulk" rows="8" required maxlength="60000" placeholder="Delivery: We deliver in the city in 1 to 2 days for $5.&#10;Returns: You can return unused items within 7 days.">${bulk}</textarea></div><button>Add all</button></form></details></div></div>` }, status);
   };
   router.get('/app/s/:shop/facts', (ctx) => factsPage(ctx, own(ctx)));
@@ -362,7 +362,7 @@ ${(o.all > 0 || modesOf(shop).length > 0) && html`<div class="card"><h2>Requests
     return show(ctx, { title: T('Settings'), shop, tab: 'settings', body: html`<h1>Settings</h1>${note('bad', error)}<form class="mid" method="post" action="/app/s/${shop.id}/settings">${csrf(ctx)}<div class="card"><h2>Your shop</h2>
 <div class="field"><label for="name">Shop name</label><input id="name" name="name" required maxlength="80" value="${shop.name}"></div>
 <div class="field"><label for="domains">Your website addresses <span class="hint">One on each line, such as example.com. The chat box works only on these.</span></label><textarea id="domains" name="domains" rows="3">${JSON.parse(shop.domains).join('\n')}</textarea></div>
-<div class="field"><label for="trade">What kind of shop is it?</label>${tradeSelect(shop.trade || 'other')}</div>
+<div class="field"><label for="trade">What kind of shop is it?</label>${tradeSelect(shop.trade)}</div>
 <div class="field"><label for="timezone">Time zone</label>${zoneSelect(shop.timezone)}</div></div>
 <div class="card"><h2>The chat box</h2><div class="field"><label for="language">Language of the chat box <span class="hint">Answers follow the customer's language. This sets the buttons and labels.</span></label>${langSelect(shop.language)}</div>
 <div class="field"><label for="welcome">First message <span class="hint">Leave this empty to use our own, in the visitor's language</span></label><input id="welcome" name="welcome" maxlength="300" value="${shop.welcome}"></div>
@@ -588,7 +588,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     const s = await auth.changePassword(a, f.get('old'), f.get('new'));
     return s ? redirect('/app/account?ok=password', { 'set-cookie': auth.cookie(s) }) : accountPage(ctx, T('Your current password is not right.'), 422);
   });
-  router.post('/app/account/tips', async (ctx) => { const a = ctx.need(), on = (await ctx.form()).get('on') === 'yes'; db.run('UPDATE accounts SET tips_off=? WHERE id=?', on ? 0 : 1, a.id); return redirect('/app/account?ok=saved'); });
+  router.post('/app/account/tips', async (ctx) => { const a = ctx.need(), on = (await ctx.form()).get('on') === 'yes'; db.run('UPDATE accounts SET tips_off=? WHERE id=?', on ? 0 : 1, a.id); if (!on) app.tips.stop(a); return redirect('/app/account?ok=saved'); });
   router.get('/app/account/data', (ctx) => {
     const a = ctx.need(), all = (q, ...x) => db.all(q, ...x);
     const shops = all('SELECT * FROM shops WHERE account_id=?', a.id).map((s) => ({

@@ -36,6 +36,7 @@ export function mailer(app) {
       const now = app.now();
       // The email service remembers for a day what it already sent. After that, a second try could send the same news twice.
       if (m.letter_id && m.tried_at && now - m.tried_at > LETTER_MS) { db.run("UPDATE outbox SET status='failed', body=NULL, error='Given up after a day, so that nobody gets it twice.' WHERE id=?", m.id); continue; }
+      if (m.off_url && !app.tips.still(m)) { db.run("UPDATE outbox SET status='stopped', body=NULL WHERE id=?", m.id); continue; }
       if (!m.tried_at) db.run('UPDATE outbox SET tried_at=? WHERE id=?', now, m.id);
       try {
         await deliver(m);

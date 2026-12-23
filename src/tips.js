@@ -11,6 +11,8 @@ const DAY = 24 * 3600000;
 export const TIP_DAYS = [1, 3, 10];
 // Later than this, a tip says nothing new to somebody who came back on their own, or whose server stood still.
 const LATE = 2;
+// An email that could not leave for this long is dropped, or it might come at night, or say what is no longer so.
+const FRESH = 3 * 3600000;
 
 export const tips = (app) => {
   const { db, config } = app;
@@ -32,10 +34,10 @@ export const tips = (app) => {
         lines: [T('Your chat has its first facts. Before customers see it, ask it two or three things that they would ask.'), T('You see which facts each answer used, so a wrong or a missing one is quick to find.')],
       })) || first('share', (s) => !s.seen_at && !s.live_at && !app.bots.get(s.id), (s) => ({
         subject: T`${s.name}: your chat is ready for customers`, link: at(s, 'start?at=share'),
-        lines: [T('It knows your facts, and you have tried it. But no customer has seen it yet.'), T('The quickest way: copy its link, and put it in your Telegram, Instagram or Facebook profile.')],
+        lines: [T('It knows your facts, and you have tried it. But no customer has asked it anything yet.'), T('The quickest way: copy its link, and put it in your Telegram, Instagram or Facebook profile.')],
       })) || first('missing', (s) => coverage(db, s).missing.length > 0, (s) => ({
         subject: T`${s.name}: what customers may ask next`, link: at(s, 'facts/start'),
-        lines: [T('Customers of shops like yours often ask these, and your facts don\'t seem to say it yet:'), coverage(db, s).missing.slice(0, 3).map((q) => `- ${q.ask}`).join('\n'), T('One sentence for each is enough. When the chat doesn\'t know something, it passes the question to you.')],
+        lines: [T('Customers may ask these, and your facts don\'t seem to say it yet:'), coverage(db, s).missing.slice(0, 3).map((q) => `- ${q.ask}`).join('\n'), T('One sentence for each is enough. When the chat doesn\'t know something, it passes the question to you.')],
       })) || first('bot', (s) => !app.bots.get(s.id), (s) => ({
         subject: T`${s.name}: answer on Telegram too`, link: at(s, 'telegram'),
         lines: [T('A bot of your own gives the same answers in Telegram. Questions that it can\'t answer come to your phone, and you reply there.')],
@@ -51,6 +53,9 @@ export const tips = (app) => {
         body: [...(again ? [T('This is still the most useful next step for you.')] : []), ...tip.lines, tip.link, `${help} ${config.baseUrl}/guides`, `${T('You get at most three of these emails, all in your free trial. Turn them off:')} ${self.off(a)}`].join('\n\n'),
       };
     },
+    stop: (a) => db.run("UPDATE outbox SET status='stopped', body=NULL WHERE off_url IS NOT NULL AND status='waiting' AND to_addr=?", a.email),
+    // Looked at right before one leaves: is it still wanted, and still true?
+    still(m) { const a = db.get('SELECT * FROM accounts WHERE email=?', m.to_addr); return !!a && !a.tips_off && !a.paused_at && !a.free && a.plan_status === 'none' && app.now() - m.created_at < FRESH; },
     // Once a minute. Each day of the trial that has a tip is looked at once, in the daytime where the shop is.
     work() {
       if (config.email.provider === 'none') return;
@@ -58,8 +63,9 @@ export const tips = (app) => {
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND paused_at IS NULL AND free=0 AND plan_status='none' AND tips_off=0 AND trial_ends_at>? AND trial_ends_at<=?", now, now + whole - TIP_DAYS[0] * DAY)) {
         const age = (now - (a.trial_ends_at - whole)) / DAY, day = TIP_DAYS.filter((d) => age >= d).at(-1);
         if (!day || a.tip_day >= day || age >= day + LATE) continue;
-        const zone = db.get('SELECT timezone FROM shops WHERE account_id=? ORDER BY id DESC', a.id)?.timezone || 'UTC', { time } = localParts(now, zone);
-        if (time < '09:00' || time >= '18:00') continue;
+        const zone = db.get('SELECT timezone FROM shops WHERE account_id=? ORDER BY id DESC', a.id)?.timezone, { time } = localParts(now, zone || 'UTC');
+        // Without a shop nobody told us where they are. These hours are daytime from West Africa and Europe to East Africa and Arabia.
+        if (zone ? time < '09:00' || time >= '18:00' : time < '07:00' || time >= '14:00') continue;
         withLang(a.lang, () => {
           const tip = self.next(a);
           // Both are saved together, so that nobody gets the same one twice.
