@@ -375,7 +375,7 @@ test('a customer orders in the chat box, the owner confirms it, and the customer
   await expect(box.locator('.m.order')).toContainText('It is not confirmed yet'); await shot(page, 'order-sent');
   // The owner confirms it. The customer sees it on the next visit.
   await page.goto(s.base + o.at('/requests')); await expect(page.getByRole('heading', { name: 'Request 101' })).toBeVisible(); await expect(page.locator('main')).toContainText('1,700 birr'); await fits(page, 'requests'); await accessible(page, 'requests'); await shot(page, 'requests');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click(); await expect(page.getByText('Confirmed. The customer was told.')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm: Request 101' }).click(); await expect(page.getByText('Confirmed. The customer reads it in the chat box')).toBeVisible();
   await page.goto(site.url); await page.getByRole('button', { name: 'Ask a question' }).click(); await expect(page.getByRole('dialog').locator('.m.order')).toHaveCount(2);
   await page.getByRole('dialog').locator('.acts button').last().click(); await expect(page.getByRole('dialog').locator('.tag.confirmed')).toBeVisible();
   await site.close();
