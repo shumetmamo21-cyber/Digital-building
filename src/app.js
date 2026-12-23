@@ -33,6 +33,7 @@ import { rhythm } from './ai/cache.js';
 import { sale } from './sale.js';
 import { testers } from './testers.js';
 import { letters } from './letters.js';
+import { tips } from './tips.js';
 import { twoStep } from './totp.js';
 import { outside } from './outside.js';
 import { ownSecret } from './config.js';
@@ -66,6 +67,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.places = places();
   app.alerts = alerts(app);
   app.letters = letters(app);
+  app.tips = tips(app);
   app.twoStep = twoStep(app);
   app.outside = outside(app);
   app.jobs = jobs(app);
@@ -149,7 +151,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     };
     ctx.checkCsrf = (t) => { if (!ctx.account || !(safeEqual(unmasked(t || ''), mark) || safeEqual(t || '', mark))) throw new HttpError(403, 'This page is out of date. Go back, reload it, and try again.'); };
     // A form has to come from our own pages. Other websites can't send one for a signed-in owner.
-    if (method === 'POST') {
+    // A mail program that turns helpful emails off by itself is the one exception. Its link carries its own proof, and it can do nothing else.
+    if (method === 'POST' && !(p === '/emails/off' && !ctx.account)) {
       const from = req.headers.origin, site = req.headers['sec-fetch-site'];
       if (from ? from !== new URL(ctx.base).origin : site !== 'same-origin') throw new HttpError(403, 'This form was not sent from our own page.');
     }

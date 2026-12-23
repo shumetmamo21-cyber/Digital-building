@@ -62,7 +62,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - [x] **Stage 2: Premium design** (2.1 parts, 2.2 feeling, 2.3 logo, 2.4 all screens, 2.5 front page, 2.6 home, 2.7 movement and dark look, 2.8 speed, 2.9 for everyone, 2.10 three rounds of pictures)
 - [x] **Stage 3: Languages** (3.1 better lines, 3.2 Amharic and Afaan Oromo everywhere, 3.3 translated back, 3.4 "Is this wording wrong?")
 - [x] **Stage 4: From answers to sales** (4.1 products, 4.2 orders, 4.3 requests for a day and time, 4.4 little data, 4.5 report)
-- [ ] **Stage 5: A new shop is ready in 10 minutes** (5.1 one path, 5.2 several pages, 5.3 ready questions, 5.4 emails on days 1, 3 and 10, 5.5 help)
+- [x] **Stage 5: A new shop is ready in 10 minutes** (5.1 one path, 5.2 several pages, 5.3 ready questions, 5.4 emails on days 1, 3 and 10, 5.5 help)
 - [ ] **Stage 6: Business** (6.1 paid another way, 6.2 yearly, 6.3 invitation, 6.4 search pages, 6.5 numbers)
 - [ ] **Stage 7: Strong and safe** (7.1 attack, 7.2 break, 7.3 200 people and a large database, 7.4 growth plan, 7.5 restore and going back)
 - [ ] **Stage 8: The last check** (five people, twice; dead code; documents)
@@ -70,7 +70,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 ## Where the work stands
 
-**Stages 1 to 4 are done.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3 and 4 together. **Exact next step:** Stage 5 on a branch `stage-5` made from main. What "finished" means stands below under Stage 5. Begin with the guided path (5.1), on top of the present first pages and the seven questions, then several pages of a website (5.2).
+**Stages 1 to 5 are done.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3 and 4 together. **Exact next step:** Stage 6 on a branch `stage-6` made from main. What "finished" means stands below under Stage 6. Begin with plans that are paid another way (6.1): `src/hand.js`, a migration that only adds, and every place that asks whether an account pays.
 
 **Waits for the owner's yes, because it is legal text:** the draft privacy page says "We use one cookie, to keep you signed in". Two more small cookies now remember the language and the light or dark look. Proposed words: "We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites." Nothing was changed yet.
 
@@ -122,6 +122,18 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - **Emails on days 1, 3 and 10 of the trial,** each about the one next useful step for this shop. None goes out when nothing is left to do, when the shop was paused or deleted, or to somebody who turned them off. One press turns them off, without signing in. In the owner's language.
 - **A help page with search** and one clear way to reach the app's owner. It works without an account, and in three languages.
 - Measured: a person who has a website or a text ready needs no more than 10 minutes. A browser test walks the whole path and counts the presses and pages.
+- An older database keeps all its data. Tests, a strict review, pictures, green checks, and it is on main.
+
+**Stage 5, done:** all of the above. A browser test goes from the name of the shop to a chat to share in 7 presses, stops in the middle and goes on in another browser. A strict review found 25 points, among them prices that landed beside the wrong dish when several pages were read, and answers that could land under the wrong question. All are fixed, and each has a test. Texts were translated back without the English, and about 75 were corrected. A whole website is still one AI job, inside the same limits as a pasted text. **Not done:** nobody timed a real person, so "10 minutes" is not measured, only the number of presses. No real website was read, and no real email went out. Two known gaps: a website that builds its text in the browser can't be read, and the list of "what you have already" goes by words, so it can be wrong. The page says so.
+
+### Stage 6, what "finished" means
+
+- **Paid another way.** On Admin, the app's owner gives an account a plan for 1 to 12 months, with the amount, the currency and a note. It counts at once and ends by itself. Another one can be added before the end, and then begins when the first one ends. It can be ended early. The customer gets an email 7 days and 1 day before the end and when it has ended, in their language, and the app's owner gets one 7 days before. An account that pays through Polar can't get one by mistake, and somebody whose time runs can't pay twice by mistake. If both happen, the larger plan counts, and nothing is lost.
+- Every place that asks "does this account pay?" knows about it: limits, the AI's daily money, trial emails, helpful emails, the plan page, Admin and the cost alert.
+- **A yearly plan** for ten months' price, off until the owner switches it on for a plan. It can only be switched on when the measured AI cost at full use fits 40% of what a year really brings in for each month. The allowance still counts by month.
+- **An invitation,** off until the owner switches it on. A shop shares its own link. When the invited shop has paid and the payment has stood for a while, the shop that invited it gets one free month, once for each invited shop. Inviting oneself, invited shops that share an address with the inviter, payments that were taken back, and more than a fixed number a year bring nothing. Both sides see how it works before they use it, and nothing says that somebody was invited by name.
+- **Pages for each kind of shop** in English, Amharic and Afaan Oromo: what customers of such a shop may ask, how the chat answers from facts, and what it does not do. Real content, no filler, no invented shops or numbers. In the list for search engines, with one address for each language.
+- **Numbers on Admin,** month by month: visits, sign-ups, shops that went live, trials that paid, income, plans that ended, AI cost, and answers that customers marked as wrong. Visits are counted without a cookie and without keeping who it was. Practice payments never count. Where a number is an estimate, the page says so.
 - An older database keeps all its data. Tests, a strict review, pictures, green checks, and it is on main.
 
 ### Stage 1, what "finished" means

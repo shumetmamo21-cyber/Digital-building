@@ -16,6 +16,15 @@ Last updated: 23 December 2026
 - **Payments:** three monthly plans, change, cancel, failed payment, late or forged payment messages. You can also give a shop a free plan.
 - **Safety:** customers can't see each other's data, limits for each visitor and shop, a daily AI cost limit, tricked or wrong AI answers are stopped.
 
+## Stage 5: a new shop is ready in 10 minutes
+
+- **One guided path:** name, language and kind of shop, facts, try it, share it. Each step is saved. Home leads back to the step where somebody stopped, on any device.
+- **Reads up to six pages of the shop's own website** in one go, and shows which page each fact came from. Nothing is saved before the owner has checked it, and a list that waits is not lost.
+- **Ready questions for eight kinds of shop,** 9 to 13 each, with what is still missing and what customers asked that nobody has answered.
+- **At most three helpful emails** in the free trial, each about the next useful step. One link turns them off without signing in.
+- **Help with a search** through all guides, in three languages, and one place to write to.
+- A strict review found 25 points. All are fixed, each with a test.
+
 ## Stage 4: from answers to sales
 
 - **Products.** The owner adds them one by one, from a pasted price list, or from an Excel or CSV file, and checks everything before it is saved. Each has a name, a price, a photo, a unit, and sizes or kinds. One press marks something as sold out.
@@ -106,10 +115,10 @@ Last updated: 23 December 2026
 
 ## Test results
 
-- Automatic tests: 300 of 300 pass.
-- Browser checks: 39 of 39 pass on GitHub: thirteen journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
+- Automatic tests: 310 of 310 pass.
+- Browser checks: 42 of 42 pass on GitHub: thirteen journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
 - The container builds, starts, is set up and restarts on GitHub.
-- Nine strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20, then 9 groups, then 27 problems. They were done by AI, not by people. All are fixed except one, which stands under "Later" in PLAN.md.
+- Ten strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20, then 9 groups, then 27, then 25 problems. They were done by AI, not by people. All are fixed except one, which stands under "Later" in PLAN.md.
 - The data of the older version was opened with this one, and nothing was lost. The older version was also started once by hand on the newer data, and it ran.
 - A restore from an outside copy brought back every account, shop, fact, post and photo on an empty server. The storage was a stand-in that checks each signature.
 - The pictures of each screen were looked through. The newest ones are on the `pictures` branch.
@@ -135,4 +144,4 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Next
 
-See the checklist in [PLAN.md](PLAN.md). Stage 5 is next. Beside it, the live track waits for the owner's own accounts.
+See the checklist in [PLAN.md](PLAN.md). Stage 6 is next. Beside it, the live track waits for the owner's own accounts.

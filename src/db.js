@@ -172,6 +172,17 @@ CREATE TABLE order_lines(order_id INTEGER NOT NULL REFERENCES orders(id) ON DELE
 CREATE INDEX order_lines_order ON order_lines(order_id);
 -- What somebody in Telegram has picked so far.
 CREATE TABLE carts(chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, step TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
+`, `
+-- What kind of shop it is, and where its owner is on the guided path. A shop from before is on no path.
+ALTER TABLE shops ADD COLUMN trade TEXT NOT NULL DEFAULT '';
+ALTER TABLE shops ADD COLUMN step TEXT NOT NULL DEFAULT '';
+-- Facts that the AI found, until the owner has checked them.
+CREATE TABLE finds(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, data TEXT NOT NULL, at INTEGER NOT NULL);
+-- The helpful emails of the trial: the last day that was looked at, and whether they are turned off.
+ALTER TABLE accounts ADD COLUMN tip_day INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE accounts ADD COLUMN tip_last TEXT NOT NULL DEFAULT '';
+ALTER TABLE accounts ADD COLUMN tips_off INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE outbox ADD COLUMN off_url TEXT;
 `];
 
 export const VERSION = MIGRATIONS.length;
