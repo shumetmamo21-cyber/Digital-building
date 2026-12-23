@@ -16,6 +16,20 @@ Last updated: 23 December 2026
 - **Payments:** three monthly plans, change, cancel, failed payment, late or forged payment messages. You can also give a shop a free plan.
 - **Safety:** customers can't see each other's data, limits for each visitor and shop, a daily AI cost limit, tricked or wrong AI answers are stopped.
 
+## Stage 4: from answers to sales
+
+- **Products.** The owner adds them one by one, from a pasted price list, or from an Excel or CSV file, and checks everything before it is saved. Each has a name, a price, a photo, a unit, and sizes or kinds. One press marks something as sold out.
+- **The chat uses these prices as exact facts.** Plain code writes them, so a new price or "sold out" counts with the next question. If an older fact names another price for the same thing, no customer is told either, and the owner sees both.
+- **Orders,** in the chat box and in Telegram: pick products, leave a name, a phone number and a place. The server adds up the total, never the AI and never the customer's phone. If a price or the currency changed in between, the customer sees it first. It is a request until the shop confirms it, and the chat says so before and after sending.
+- **A day and time, or a stay,** for salons and guesthouses, in the same way. In Amharic and Afaan Oromo both clocks and both calendars stand beside it before it is sent.
+- **The shop** gets each request on its page, by email and in its own Telegram, and marks it confirmed, done or cancelled. The customer sees each change where they asked, and can take a new request back.
+- **Little data.** No card or bank details are asked for, and a request that seems to hold a card number is refused. Name, phone, place and note go 30 days after a request is finished, and after 90 days at the latest. The shop can delete them sooner. The AI never gets them.
+- **Against spam:** at most 5 waiting and 10 in a day from one person, and 60 in an hour for one shop.
+- **The report** shows the requests, their value as the shop marked them, and how many came after a question.
+- **The strict review** found 27 points. The worst: a small Excel file made to do harm could stop the app for everybody, an older fact could stand against a product without anybody noticing, and an old button in Telegram could undo what was done on the page. All are fixed, each with a test.
+- **Not tested:** a real Telegram bot, real emails, and a real phone. No person has read the Amharic and Afaan Oromo texts.
+- **Known limits:** prices have two decimals, so a price such as 1.275 dinar can't be saved.
+
 ## Stage 3: Amharic and Afaan Oromo everywhere
 
 - **Every page for shop owners, the front page, sign-up, guides and emails** can be read in Amharic and Afaan Oromo. A small globe stands at the top of each page. The choice is kept with the account, so emails and the owner's Telegram messages follow it. Customers still get the language they write in.
@@ -74,7 +88,7 @@ Last updated: 23 December 2026
 - **Facts that disagree or are old** stand on the facts page, each with one button. While two facts surely disagree, no customer is told either of them.
 - **Questions about health** always go to the shop. Someone in danger first reads where to find help.
 - **Owners see** which facts an answer came from, and in plain words why a question went to them.
-- **The accuracy test** grew from 99 to 372 questions over seven made-up shops. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
+- **The accuracy test** grew from 99 to 372 questions over seven made-up shops, and in Stage 4 to 402 over eight. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
 - **Not done:** the test with the real AI. It needs the AI key.
 
 ## Stage 2: the design
@@ -92,10 +106,10 @@ Last updated: 23 December 2026
 
 ## Test results
 
-- Automatic tests: 259 of 259 pass.
-- Browser checks: 36 of 36 pass on GitHub: twelve journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
+- Automatic tests: 300 of 300 pass.
+- Browser checks: 39 of 39 pass on GitHub: thirteen journeys, each in Chrome at desktop size, Chrome at phone size, and Safari's engine at phone size. They check that each page fits the screen and can be used with a screen reader.
 - The container builds, starts, is set up and restarts on GitHub.
-- Seven strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20 problems. They were done by AI, not by people. All are fixed except one, which stands under "Later" in PLAN.md.
+- Nine strict reviews since the first version found 23, then 28, then 10, then 20, then 11, then 26, then 20, then 9 groups, then 27 problems. They were done by AI, not by people. All are fixed except one, which stands under "Later" in PLAN.md.
 - The data of the older version was opened with this one, and nothing was lost. The older version was also started once by hand on the newer data, and it ran.
 - A restore from an outside copy brought back every account, shop, fact, post and photo on an empty server. The storage was a stand-in that checks each signature.
 - The pictures of each screen were looked through. The newest ones are on the `pictures` branch.
@@ -104,7 +118,7 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Not tested yet
 
-- **Real AI answers.** There was no AI key, so a simple stand-in took its place. The accuracy test has 372 questions over seven made-up shops, and it has to be right three times. 60 of them are kept apart and are never tuned for. It is one press on the Setup page.
+- **Real AI answers.** There was no AI key, so a simple stand-in took its place. The accuracy test has 402 questions over eight made-up shops, and it has to be right three times. 68 of them are kept apart and are never tuned for. It is one press on the Setup page.
 - **How many tokens Amharic really takes.** There is no way to count them without an AI key. The app measures it by itself when you connect the AI, and shows it on Admin.
 - **A real outside storage and a real authenticator app.** The codes match the official test numbers.
 - **Real Telegram, Polar, Resend and Railway accounts.** Copies of these services were used, built from their own documents.
@@ -121,4 +135,4 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Next
 
-See the checklist in [PLAN.md](PLAN.md). Part B of Phase 2 is next, with the owner's own accounts.
+See the checklist in [PLAN.md](PLAN.md). Stage 5 is next. Beside it, the live track waits for the owner's own accounts.

@@ -36,9 +36,18 @@ const R = {
   'Selam Pharmacy': [
     ['የሥራ ሰዓት', 'We are open every day from 8 AM to 10 PM, and on Sunday until 7 PM.', 'እሁድ እስከ 7:00 PM ክፍት ነን።', "Sa'aatii 10:00 PM cufna.", '!We open at 2 AM.', '!On Sunday we close at 1 PM.'], ['Paracetamol', 'Paracetamol 500 mg costs 40 birr for a pack of 10.', 'ፓራሲታሞል 500 mg፣ የ10 ፍሬ ፓኬት 40 ብር ነው።', '!Paracetamol costs 45 birr.'], ['Baby', 'Nappies start from 650 birr a pack.', '!Nappies cost 650 birr a pack.'], ['Glasses', 'Reading glasses cost 450 birr a pair.'], ['Delivery', 'We deliver in Piassa and Arat Kilo for 60 birr. Prescription medicine is not delivered.'], ['Order', 'We can often order it in 1 to 3 days. You pay half first.'],
   ],
+  // Every one of these facts was written by plain code from a product.
+  'Kebede Market': [
+    ['Teff', 'Teff costs 165 birr per kg.', 'White teff from Gojjam is 165 birr a kilo, and it is available.', 'ጤፍ በኪሎ 165 ብር ነው።', 'Xaafiin kiiloo tokko qarshii 165 dha.', 'Le teff coûte 165 birr le kilo.', '!Teff costs 156 birr per kg.', '!Teff costs 165 birr per 100 g.', '!Teff costs $165 per kg.', '!Teff costs 165 birr per kg, and 10 kg cost 1,500 birr.'],
+    ['Sunflower oil, 5 litres', '5 litres of sunflower oil cost 1,350 birr.', 'The 5 litre bottle is 1350 birr.', '!5 litres of sunflower oil cost 290 birr.', '!5 litres cost 1,530 birr.'],
+    ['ቡና', 'ቡና በኪሎ 820.50 ብር ነው።', 'Coffee costs 820.50 birr per kg.', '!ቡና በኪሎ 802.50 ብር ነው።', '!Coffee costs 82.50 birr per kg.'],
+    ['Honey', 'Honey is sold out right now. The price is 950 birr per kg.', 'ማር አሁን አልቋል።', 'La miel está agotada en este momento.', '!Honey is sold out until 5 January.', '!Honey costs 905 birr per kg.'],
+    ['Berbere, mild, 250 g', 'Mild berbere, 250 g, costs 140 birr.', '!Mild berbere, 250 g, costs 150 birr.', '!Mild berbere costs 140 birr for 500 g.'],
+    ['Eggs', 'A dozen eggs costs 240 birr.', '!One egg costs 20 birr.', '!A dozen eggs costs 204 birr.'],
+  ],
 };
 
-test('right answers for seven shops get through, and wrong ones beside them do not', () => {
+test('right answers for eight shops get through, and wrong ones beside them do not', () => {
   const stopped = [], passed = []; let n = 0;
   for (const s of ALL) for (const [topic, ...answers] of R[s.name]) {
     const facts = s.facts.map(([t, body], i) => ({ id: i + 1, topic: t, body, updated_at: Date.parse('2026-12-22T09:00:00Z') })), f = facts.find((x) => x.topic === topic); assert.ok(f, `${s.name}: ${topic}`);

@@ -61,7 +61,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
   - [ ] 1.6 The real AI: three times 0 wrong, at least 90% answered (needs the AI key)
 - [x] **Stage 2: Premium design** (2.1 parts, 2.2 feeling, 2.3 logo, 2.4 all screens, 2.5 front page, 2.6 home, 2.7 movement and dark look, 2.8 speed, 2.9 for everyone, 2.10 three rounds of pictures)
 - [x] **Stage 3: Languages** (3.1 better lines, 3.2 Amharic and Afaan Oromo everywhere, 3.3 translated back, 3.4 "Is this wording wrong?")
-- [ ] **Stage 4: From answers to sales** (4.1 products, 4.2 orders, 4.3 requests for a day and time, 4.4 little data, 4.5 report)
+- [x] **Stage 4: From answers to sales** (4.1 products, 4.2 orders, 4.3 requests for a day and time, 4.4 little data, 4.5 report)
 - [ ] **Stage 5: A new shop is ready in 10 minutes** (5.1 one path, 5.2 several pages, 5.3 ready questions, 5.4 emails on days 1, 3 and 10, 5.5 help)
 - [ ] **Stage 6: Business** (6.1 paid another way, 6.2 yearly, 6.3 invitation, 6.4 search pages, 6.5 numbers)
 - [ ] **Stage 7: Strong and safe** (7.1 attack, 7.2 break, 7.3 200 people and a large database, 7.4 growth plan, 7.5 restore and going back)
@@ -70,7 +70,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 ## Where the work stands
 
-**Stages 1, 2 and 3 are done.** Only 1.6 waits, for the AI key. **Exact next step:** Stage 4 on a branch `stage-4` made from main. What "finished" means stands below under Stage 4. Begin with migration 13 (products), then the products page, then facts made from products for the AI, then order requests in the chat, then in Telegram.
+**Stages 1 to 4 are done.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3 and 4 together. **Exact next step:** Stage 5 on a branch `stage-5` made from main. What "finished" means stands below under Stage 5. Begin with the guided path (5.1), on top of the present first pages and the seven questions, then several pages of a website (5.2).
 
 **Waits for the owner's yes, because it is legal text:** the draft privacy page says "We use one cookie, to keep you signed in". Two more small cookies now remember the language and the light or dark look. Proposed words: "We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites." Nothing was changed yet.
 
@@ -111,6 +111,18 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 - The report shows requests, how many the shop confirmed or finished, their value as the shop marked them, and how many came after a question.
 - Works with the keyboard, a screen reader, from right to left, in all eight chat languages, and in the owner's three. The part for ordering is loaded only when somebody opens it.
 - An older database keeps all its data. Tests for all of this, a strict review, pictures, green checks, and it is on main.
+
+**Stage 4, done:** all of the above. Beside it, 30 new accuracy questions about a shop whose prices come from its products, so 402 in all. A strict review found 27 points and the pictures three more. All are fixed, and each has a test. The AI cost of an answer stays the same, because each size or kind counts as a fact inside the present limits. **Not done:** real Telegram, real emails and a real phone were not tried. Prices with three decimals, as in Kuwait, are not kept exactly.
+
+### Stage 5, what "finished" means
+
+- **One path for a new shop:** name, language, kind of shop, facts from a website or a pasted text, try it, share it. Each step is saved at once. Whoever leaves in the middle comes back to the same step, on any device, and can skip a step and return to it. Home shows how far it is until it is done.
+- **Several pages of the shop's own website** in one go: the first page and those that look useful, such as prices, delivery, contact and opening hours. The present safety limits hold for each page (only this website, no private addresses, size, time), together with a limit for all of them. The owner checks all facts on one page before anything is saved, and sees which page each came from.
+- **Ready questions for each kind of shop:** crafts, clothes, food, salon, guesthouse, electronics, pharmacy and other. The owner fills in what fits. One page shows what is still missing for this kind of shop, and what customers asked and nobody has answered.
+- **Emails on days 1, 3 and 10 of the trial,** each about the one next useful step for this shop. None goes out when nothing is left to do, when the shop was paused or deleted, or to somebody who turned them off. One press turns them off, without signing in. In the owner's language.
+- **A help page with search** and one clear way to reach the app's owner. It works without an account, and in three languages.
+- Measured: a person who has a website or a text ready needs no more than 10 minutes. A browser test walks the whole path and counts the presses and pages.
+- An older database keeps all its data. Tests, a strict review, pictures, green checks, and it is on main.
 
 ### Stage 1, what "finished" means
 

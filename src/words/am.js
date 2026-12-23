@@ -1287,4 +1287,9 @@ export default {
   "Some prices are in another currency than yours, which is {1}. If all are, change the currency on the Products page first.": "አንዳንድ ዋጋዎች ከእርስዎ የገንዘብ ዓይነት ({1}) በተለየ ገንዘብ ናቸው። ሁሉም እንዲያ ከሆኑ መጀመሪያ በዕቃዎች ገጽ ላይ የገንዘብ ዓይነቱን ይቀይሩ።",
   "Only the first {1} lines of the file are in the box below. Read these first, and put the rest into a second file.": "ከታች ባለው ሳጥን ውስጥ ያሉት የፋይሉ የመጀመሪያዎቹ {1} መስመሮች ብቻ ናቸው። መጀመሪያ እነዚህን ያንብቡ፣ የቀሩትን በሁለተኛ ፋይል ውስጥ ያስቀምጡ።",
   "Delete this chat for good? The name, phone number and place in its requests are deleted too.": "ይህ ውይይት ለዘለቄታው ይሰረዝ? በትዕዛዞቹ ውስጥ ያሉት ስም፣ ስልክ ቁጥር እና ቦታም ይሰረዛሉ።",
+  "Open it again": "እንደገና ይክፈቱት",
+  "Finished": "የተጠናቀቁ",
+  "confirmed": "የተረጋገጡ",
+  "done": "የተጠናቀቁ",
+  "cancelled": "የተሰረዙ",
 };

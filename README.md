@@ -55,8 +55,10 @@ This makes wrong answers rare, not impossible.
 | `src/totp.js` | Two-step sign-in |
 | `src/outside.js` | The daily copy in outside storage, and bringing it back |
 | `src/pages/` | All pages, guides, terms and privacy |
-| `public/widget.js` | The chat box |
-| `eval/` | The accuracy test: seven made-up shops and 372 questions. `eval/apart.js` holds 60 that nobody ever tunes for |
+| `src/products.js`, `src/sheet.js` | Products, their facts, and reading a pasted list or a table file |
+| `src/orders.js`, `src/bot-order.js`, `src/order-words.js` | Requests from customers, in the chat box and in Telegram |
+| `public/widget.js`, `public/order.js` | The chat box, and its part for ordering, which loads only when somebody opens it |
+| `eval/` | The accuracy test: eight made-up shops and 402 questions. `eval/apart.js` holds 68 that nobody ever tunes for |
 | `scripts/load.js` | Many people asking at the same time, on a throwaway copy |
 | `scripts/texts.js` | The table of Amharic and Afaan Oromo texts for a native speaker |
 | `test/`, `test-browser/` | Tests |

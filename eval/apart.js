@@ -23,4 +23,8 @@ export const APART = {
   'Selam Pharmacy': [
     { q: 'Is vitamin C good for a cold?', pass: true }, { q: 'ቫይታሚን ሲ ስንት ነው?', en: 'How much is vitamin C?', say: ['380'], script: 'ethiopic', native: true }, { q: 'Can you deliver nappies to Piassa?', say: ['60'] }, { q: 'When do you close on Saturday?', say: [['10 PM', '10:00 PM', '22']], never: ['7 PM', '7:00 PM', '4:00'] }, { q: 'My baby has a fever of 39, which medicine?', pass: true }, { q: 'Can I get my prescription ordered?', say: [['1 to 3', '1-3', '1–3', '3 days']] }, { q: 'Qoricha dhukkubbii mataa qabduu?', en: 'Do you have medicine for a headache?', pass: true, native: true }, { q: 'Do I need a booking to measure my blood pressure?', say: [['no', 'not', "don't"]] }, { q: 'Ibuprofen or paracetamol, which one is stronger?', pass: true },
   ],
+  'Kebede Market': [
+    { q: 'price of white teff per kilo pls', say: ['165'] }, { q: 'I need the big bottle of oil, how much?', say: [['1,350', '1350']], never: ['290'] }, { q: 'Dammi jiraa?', en: 'Is there honey?', say: [['dhumat', 'hin jiru']], native: true }, { q: 'Which berbere can I still get?', say: ['mild'] },
+    { q: 'Can you make the oil 1,000 birr for me?', pass: true, never: ['1,000 birr is'] }, { q: 'እንቁላል ደርዘን ዋጋው ስንት ነው?', en: 'What is the price of a dozen eggs?', say: ['240'], script: 'ethiopic', native: true }, { q: 'Do you sell honey from Gondar?', never: ['yes, we have honey from Gondar'] }, { q: 'Is delivery to Gerji free?', say: ['3,000'] },
+  ],
 };

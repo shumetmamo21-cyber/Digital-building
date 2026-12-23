@@ -1287,4 +1287,9 @@ export default {
   "Some prices are in another currency than yours, which is {1}. If all are, change the currency on the Products page first.": "Gatiiwwan tokko tokko gosa maallaqaa keessan ({1}) irraa adda. Hundi isaanii akkas yoo ta'an, dura fuula Meeshaalee irratti gosa maallaqaa jijjiiraa.",
   "Only the first {1} lines of the file are in the box below. Read these first, and put the rest into a second file.": "Saanduqa armaan gadii keessa kan jiran sararoota faayilichaa {1} jalqabaa qofa. Dura isaan kana dubbisaa, kanneen hafan faayilii lammaffaa keessa kaa'aa.",
   "Delete this chat for good? The name, phone number and place in its requests are deleted too.": "Haasaan kun yeroo hundaaf haa haqamuu? Maqaan, lakkoofsi bilbilaa fi bakki ajajawwan isaa keessa jiranis ni haqamu.",
+  "Open it again": "Deebisaa banaa",
+  "Finished": "Kan xumuraman",
+  "confirmed": "mirkanaa'an",
+  "done": "xumuraman",
+  "cancelled": "haqaman",
 };

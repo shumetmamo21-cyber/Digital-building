@@ -35,7 +35,7 @@ Your new app opens on its own setup page. Type your code, your email and a passw
 | **Your name and details** | The app's name, your name or company, country, and an email address for customers |
 | **AI** | A key from platform.claude.com, with a little credit on the account. Set a monthly limit there too. |
 | **Plans for sale** | Press **Run the cost test**. It costs about 10 cents, and shows what each plan costs you in AI. Growth and Pro start switched off. A plan can only be sold when its AI costs at most 40% of its price. |
-| **Accuracy test** | Press **Run it three times**. It asks 372 questions about seven made-up shops each time, takes a few minutes, and costs about 30 cents each time. **Don't open if any answer told the visitor something wrong.** Tell me what it shows, and I can fix it. |
+| **Accuracy test** | Press **Run it three times**. It asks 402 questions about eight made-up shops each time, takes a few minutes, and costs about 30 cents each time. **Don't open if any answer told the visitor something wrong.** Tell me what it shows, and I can fix it. |
 | **Email** | A free account at resend.com. It gives you a few records to add where you bought your web address. |
 | **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. |
 | **Payments** | An account at polar.sh. Paste one token, and the plans you have on sale are made for you. For practice, use a token from sandbox.polar.sh and tick the box for practice. |

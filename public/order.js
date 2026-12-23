@@ -108,7 +108,7 @@
       } }, list, what, when, add('name', w.name, { autocomplete: 'name', maxlength: '80', required: true }), add('phone', w.phone, { type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '25', required: true, dir: 'ltr' }),
       order ? add('place', w.place, { hint: w.placeHint, autocomplete: 'street-address', maxlength: '200', required: true }) : null, add('note', `${w.note} (${w.optional})`, { area: true, maxlength: '300' }), el('p', { class: 'told' }, w.notice), el('p', { class: 'soft' }, w.keep), err, send);
       form.classList.remove('pan'); form.classList.add('goods');
-      page(w[mode], form);
+      page(order ? w.send : w[mode], form);
     };
     const mine = (requests) => page(W().mine, ...requests.map((r) => el('div', { class: 'req' }, el('h3', null, r.number), el('span', null, el('span', { class: `tag ${r.status}` }, r.says)), el('p', { dir: 'auto' }, r.lines), r.status === 'new' ? el('button', { type: 'button', onclick: async (e) => { e.target.disabled = true; try { const x = await api('take-back', { chat: chat(), id: r.id, lang: cfg.lang }); mine(x.requests); sent(null); } catch { e.target.disabled = false; } } }, W().takeBack) : null)));
     const load = async () => { menu = await api(`menu?lang=${encodeURIComponent(cfg.lang)}`); };
