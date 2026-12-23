@@ -775,7 +775,6 @@ export default {
   "Is this wording wrong?": "Jechi kun dogoggoraa?",
   "Email us": "Imeelii nuuf ergaa",
   "{1}: answers and posts for small shops": "{1}: suuqiiwwan xixiqqoof deebii fi maxxansa",
-  "Open my shop": "Suuqii koo banaa",
   "Main": "Baafata guddaa",
   "Skip to the page": "Gara fuulichaatti darbaa",
   "Saved. Your chat can answer these now. Try it, or add more facts.": "Olkaa'ameera. Haasaan keessan amma isaan kana deebisuu danda'a. Yaalaa, yookaan odeeffannoo dabalataa galchaa.",

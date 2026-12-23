@@ -775,7 +775,6 @@ export default {
   "Is this wording wrong?": "ይህ አጻጻፍ ስህተት አለው?",
   "Email us": "ኢሜይል ይላኩልን",
   "{1}: answers and posts for small shops": "{1}፦ ለትናንሽ ሱቆች መልሶች እና ልጥፎች",
-  "Open my shop": "ሱቅዎን ይክፈቱ",
   "Main": "ዋና ማውጫ",
   "Skip to the page": "በቀጥታ ወደ ገጹ ይሂዱ",
   "Saved. Your chat can answer these now. Try it, or add more facts.": "ተቀምጧል። ውይይትዎ አሁን እነዚህን መመለስ ይችላል። ይሞክሩት፣ ወይም ተጨማሪ መረጃዎችን ይጨምሩ።",
