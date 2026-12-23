@@ -179,4 +179,9 @@ details{margin-bottom:14px}summary{cursor:pointer;font-weight:650;padding:9px 0}
  .tabs{flex-direction:column;border:0;margin:0;padding:0;overflow:visible;position:sticky;top:18px}
  .frame main{padding-top:28px}
 }
+/* What needs the owner's eye on the facts page. */
+.look{background:var(--sunny);border-radius:16px;padding:18px 18px 4px;margin:0 0 28px}.look h2{margin-top:0}
+.picks{display:flex;flex-direction:column;gap:9px;align-items:flex-start;margin:0 0 10px}.picks button{text-align:left;white-space:normal;height:auto}
+.pick2{background:#fff;border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.talk .from{font-size:14.5px;margin:4px 0 0}.talk .from summary{padding:4px 0}.talk .from p{margin:4px 0}
 h2.after,.after{margin-top:34px}.bare{border:0;padding:0;margin-inline:0}

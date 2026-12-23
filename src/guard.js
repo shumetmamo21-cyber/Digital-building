@@ -1,30 +1,12 @@
 // Checks an AI answer against the facts it says it used. Plain code, not AI, so it can't be talked round.
 // Every number, time, percentage, currency, link, email address, phone number and handle in the answer must stand in those facts.
 // It would rather stop a right answer than let a made-up detail through: a stopped answer goes to the shop's owner.
+import { clearAnswer, clearFact, showAnswer } from './clear.js';
+import { plainDigits } from './digits.js';
+import { guessLang } from './lang.js';
+import { misread } from './meaning.js';
 
-const ETH = { '፩': 1, '፪': 2, '፫': 3, '፬': 4, '፭': 5, '፮': 6, '፯': 7, '፰': 8, '፱': 9, '፲': 10, '፳': 20, '፴': 30, '፵': 40, '፶': 50, '፷': 60, '፸': 70, '፹': 80, '፺': 90 };
-function ethiopic(run) {
-  let total = 0, part = 0;
-  for (const c of run) {
-    if (c === '፻') { total += (part || 1) * 100; part = 0; }
-    else if (c === '፼') { total = ((total + part) || 1) * 10000; part = 0; }
-    else part += ETH[c];
-  }
-  return total + part;
-}
-// Any script's digits become 0-9, so "٤٥٠" and "450" are the same number.
-export function plainDigits(s) {
-  return s.normalize('NFKC')
-    .replace(/[፩-፼]+/g, (r) => ` ${ethiopic(r)} `)
-    .replace(/\p{Nd}/gu, (d) => {
-      const c = d.codePointAt(0);
-      if (c < 128) return d;
-      let zero = c;
-      while (c - zero < 9 && /\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
-      return String(c - zero);
-    })
-    .replace(/٫/g, '.').replace(/٬/g, ',').replace(/٪/g, '%');
-}
+export { plainDigits };
 
 // Number words, for facts such as "within seven days" and answers such as "fifty birr".
 const list = (s, from = 1) => s.split(' ').map((w, i) => [w, from + i]);
@@ -181,18 +163,35 @@ function stands(text, src, have, phones, linkText) {
   return '';
 }
 
-// The full check on one answer. `reply` is what the AI returned.
-export function checkAnswer(reply, facts, shopName = '') {
+// The words of a fact that an answer may lean on. A subject that is a customer's question says nothing by itself: "Is it 500 birr?"
+export const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
+// For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
+export const wrongly = (text, sources) => unsupported(text, sources) || misread(text, sources);
+
+// A post is written from facts too. The same checks hold, and the same clear form. Returns the text to use, or ''.
+export function checkPost(text, facts, shop, extra = []) {
+  const t = clean(text), lang = guessLang(t) || 'en', all = [...facts, ...extra.map((body, i) => ({ id: `idea${i}`, topic: '', body }))].map((f) => clearFact(f, shop));
+  if (!t || t.length > 1000) return '';
+  const c = clearAnswer(t, lang, all);
+  return c.bad || wrongly(c.text.replaceAll(shop.name, ' '), all.map(sourceOf)) ? '' : showAnswer(c.text, lang, c.known);
+}
+
+// The full check on one answer. `reply` is what the AI returned. `text` is the answer in the clear form, and `shown` is what the customer sees.
+export function checkAnswer(reply, all, shop = {}, lang = reply?.language) {
+  const shopName = typeof shop === 'string' ? shop : shop.name || '', facts = all.map((f) => (f.clear === true ? f : clearFact(f, typeof shop === 'string' ? {} : shop)));
   if (!reply || typeof reply.answer !== 'string' || !Array.isArray(reply.fact_ids)) return { ok: false, why: 'the AI reply had the wrong shape' };
-  const text = clean(reply.answer);
+  let text = clean(reply.answer);
   if (!text) return { ok: false, why: 'the answer was empty' };
   if (text.length > 1500) return { ok: false, why: 'the answer was too long' };
   const used = [...new Set(reply.fact_ids)].map((id) => facts.find((f) => `fact_${f.id}` === id));
   if (!used.length) return { ok: false, why: 'no fact was named' };
   if (used.some((f) => !f)) return { ok: false, why: 'it named a fact that does not exist' };
   if (/fact_\d+|visitor_question|shop_facts/i.test(text)) return { ok: false, why: 'it repeated its own instructions' };
+  const c = clearAnswer(text, String(lang || '').slice(0, 2), used);
+  if (c.bad) return { ok: false, why: c.bad };
+  text = c.text;
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
-  const plain = shopName ? text.replaceAll(shopName, ' ') : text;
-  const bad = unsupported(plain, used.map((f) => `${f.topic}\n${f.body}`));
-  return bad ? { ok: false, why: bad } : { ok: true, text, used };
+  const plain = shopName ? text.replaceAll(shopName, ' ') : text, sources = used.map(sourceOf);
+  const bad = wrongly(plain, sources);
+  return bad ? { ok: false, why: bad } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }

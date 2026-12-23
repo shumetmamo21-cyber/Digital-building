@@ -2,6 +2,7 @@
 // The owner gets new questions in Telegram too, and answers by replying to the message.
 import { decrypt, encrypt, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
+import { addFact } from './facts.js';
 import { REASONS, ask, isPaused, replyToQuestion } from './answer.js';
 import { LANGS, STRINGS, pickLang } from './lang.js';
 import { TelegramError } from './telegram.js';
@@ -182,7 +183,7 @@ export function bots(app) {
       const p = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()), topic = x.body.slice(0, 120), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=?', shop.id);
       if (db.get('SELECT 1 FROM facts WHERE shop_id=? AND topic=? AND body=?', shop.id, topic, x.reply)) return '';
       if (s.n + 1 > p.facts || s.c + topic.length + x.reply.length > p.factChars) return 'Sent. Your facts are full, so it was not saved. Shorten or delete a few first.';
-      db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop.id, topic, x.reply, app.now(), app.now());
+      addFact(db, shop, topic, x.reply, app.now());
       return '';
     },
 

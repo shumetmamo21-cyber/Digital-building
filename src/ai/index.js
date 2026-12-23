@@ -117,8 +117,8 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
     fits: async ({ shop, facts }) => (send.fits ? send.fits(`${RULES}\n\n${factBlock(shop, facts)}`) : true),
     // How many tokens the largest set of facts takes in Amharic. Counting is free of charge.
     largest: async (facts) => (send.count ? send.count(`${RULES}\n\n${factBlock({ name: 'ሱቅ' }, facts)}`) : null),
-    answer: ({ shop, facts, question, history, now, hour }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, answerTask(question, history, now), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
-    check: ({ shop, facts, question, history, now, answer, hour }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, checkTask(question, history, now, answer), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m' }),
+    answer: ({ shop, facts, question, history, now, hour, asked }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, answerTask(question, history, now, asked), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
+    check: ({ shop, facts, question, history, now, answer, hour, asked }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, checkTask(question, history, now, answer, asked), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m' }),
     post: ({ shop, fact, language, note }) => ask(`${RULES}\n\n${factBlock(shop, [fact])}`, postTask(fact, language, note), SCHEMAS.post),
     // Longer work for the owner, who waits for it on their own page.
     facts: ({ text }) => ask(HELPER, factsTask(text), SCHEMAS.facts, { long: true }),

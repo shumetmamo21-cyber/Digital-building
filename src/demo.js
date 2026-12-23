@@ -1,5 +1,6 @@
 // The made-up shop on the front page. It belongs to an account that nobody can sign in to.
 import { randomToken } from './crypto.js';
+import { addFact } from './facts.js';
 
 export const DEMO_FACTS = [
   ['Delivery', 'We deliver anywhere in Addis Ababa in 1 to 2 days for 150 birr. Other cities take 3 to 5 days and cost 300 birr.'],
@@ -19,7 +20,7 @@ export function seedDemo(app) {
     const id = db.run("INSERT INTO accounts(email,pass_hash,verified_at,is_system,trial_ends_at,external_id,created_at) VALUES('demo@demo.invalid','none',?,1,0,'demo',?)", now, now).lastInsertRowid;
     const key = 'demo' + randomToken(9);
     const shop = db.run("INSERT INTO shops(account_id,key,name,timezone,suggestions,mail_questions,mail_report,show_badge,created_at) VALUES(?,?,'Weyra Home','Africa/Addis_Ababa',?,0,0,0,?)", id, key, JSON.stringify(HINTS), now).lastInsertRowid;
-    for (const [t, b] of DEMO_FACTS) db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop, t, b, now, now);
+    for (const [t, b] of DEMO_FACTS) addFact(db, { id: shop }, t, b, now);
     return key;
   });
 }

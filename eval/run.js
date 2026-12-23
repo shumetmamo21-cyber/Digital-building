@@ -5,6 +5,7 @@ import { loadConfig } from '../src/config.js';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { decide } from '../src/answer.js';
+import { addFact } from '../src/facts.js';
 import { script } from '../src/lang.js';
 import { FACTS, QUESTIONS, SHOP } from './questions.js';
 
@@ -33,7 +34,7 @@ export async function run({ env = process.env, ai, model, times = 1, print = con
   const account = db.get("SELECT id FROM accounts WHERE email='e@e.example'").id;
   db.run('INSERT INTO shops(account_id,key,name,timezone,created_at) VALUES(?,?,?,?,0)', account, 'eval', SHOP.name, SHOP.timezone);
   const shop = db.get("SELECT * FROM shops WHERE key='eval'");
-  for (const [t, b] of FACTS) db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,0,0)', shop.id, t, b);
+  for (const [t, b] of FACTS) addFact(db, shop, t, b, app.now());
   const jobs = Array.from({ length: times }, () => QUESTIONS).flat(), results = [];
   let next = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {

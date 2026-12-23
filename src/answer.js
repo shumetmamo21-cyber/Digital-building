@@ -1,12 +1,15 @@
 // Answers one visitor question from the shop's facts, or passes it to the shop's owner.
+import { askedTimes, forAi } from './clear.js';
+import { addFact, clearAll, notePair } from './facts.js';
 import { checkAnswer, clean } from './guard.js';
+import { aboutHealth } from './health.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
 import { localParts, weekday } from './time.js';
 import { entitlement } from './plans.js';
 
 export const REASONS = {
-  unknown: 'Not in your facts', checked: 'An answer was written, but it failed the accuracy check', no_facts: 'You have no facts yet', allowance: "This month's answers are used up",
+  unknown: 'Not in your facts', health: 'About someone\'s health, so it always goes to you', disagree: 'Two of your facts say different things about it', checked: 'An answer was written, but it failed the accuracy check', no_facts: 'You have no facts yet', allowance: "This month's answers are used up",
   ended: 'Your trial or plan has ended', unverified: 'Your email address is not confirmed', ai_down: 'The AI did not respond', budget: 'The daily AI limit was reached', day: 'Your account reached its limit for one day', kept: 'The AI was nearly used up for today, so the rest was kept for shops that had asked less', too_long: 'Your facts are too long for the AI to read in one go. Shorten a few', wrong: 'A visitor said the answer was wrong', partial: 'Only part of the question was in your facts', busy: 'Too many questions at once',
 };
 const norm = (s) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 300);
@@ -88,8 +91,12 @@ export async function decide(app, shop, question, history, uiLang) {
   if (account.paused_at) return { status: 'closed', text: t(guess, 'off'), lang: guess, factIds: [], used: [] };
   if (!account.verified_at) return pass('unverified');
   if (!entitlement(account, now).active) return pass('ended');
-  const facts = db.all('SELECT id, topic, body FROM facts WHERE shop_id=? ORDER BY id', shop.id);
-  if (!facts.length) return pass('no_facts');
+  const own = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id);
+  if (!own.length) return pass('no_facts');
+  // A person answers these, whatever the facts say.
+  if (aboutHealth(question)) return pass('health');
+  // The AI reads the facts with every time and date in one clear form.
+  const facts = clearAll(own, shop), byId = new Map(own.map((f) => [f.id, f]));
   const p = app.places, stop = stopToday(db, config, account, now, p.held);
   if (stop) return pass(stop);
   const until = Date.now() + (config.ai.totalMs || TOTAL_MS);
@@ -114,7 +121,7 @@ export async function decide(app, shop, question, history, uiLang) {
     asked = true;
     done = p.hold(shop.id, p.guess(shop.id, facts, config.ai), isUnpaid(account));
     const local = localParts(now, shop.timezone);
-    const input = { shop, facts, question, history, now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
+    const input = { shop, facts: facts.map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question, asked: askedTimes(question), history: history.map((m) => ({ ...m, body: forAi(m.body) })), now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
     let reply;
     try {
       const r = await within(until - Date.now(), ai.answer(input), late);
@@ -130,8 +137,13 @@ export async function decide(app, shop, question, history, uiLang) {
       // Always our own set line. The AI's words are only shown when they were checked against facts.
       return { status: 'greeting', text: t(lang, reply.kind), lang, factIds: [], used: [] };
     }
+    if (reply.kind === 'conflict') {
+      const two = (Array.isArray(reply.fact_ids) ? reply.fact_ids : []).map((x) => Number(/^fact_(\d+)$/.exec(x)?.[1])).filter((id) => byId.has(id));
+      if (two.length > 1) notePair(db, two, now);
+      return { ...pass('disagree', lang), used: two.map((id) => byId.get(id)) };
+    }
     if (reply.kind !== 'answer') return pass('unknown', lang);
-    const result = checkAnswer(reply, facts, shop.name);
+    const result = checkAnswer(reply, facts, shop, lang);
     if (!result.ok) return pass('checked', lang, result.why);
     if (config.ai.doubleCheck) {
       try {
@@ -142,7 +154,7 @@ export async function decide(app, shop, question, history, uiLang) {
       } catch (e) { return fault(e, lang, 'check', 'the second check did not run'); }
     }
     const missing = clean(reply.missing).slice(0, 500);
-    return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${result.text}\n\n${t(lang, 'partial')}` : result.text, lang, factIds: result.used.map((f) => f.id), used: result.used };
+    return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${result.shown}\n\n${t(lang, 'partial')}` : result.shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
   } finally {
     done(failed ? 0 : cost);
     p.leave(shop.id);
@@ -161,7 +173,7 @@ export async function ask(app, shop, chat, question, uiLang) {
   if (!db.get('SELECT 1 FROM chats WHERE id=?', chat.id)) return { ...r, messageId: 0 };
   return db.tx(() => {
     const now = app.now();
-    const messageId = Number(db.run('INSERT INTO messages(chat_id,role,body,status,fact_ids,created_at) VALUES(?,?,?,?,?,?)', chat.id, 'bot', r.text, r.status, JSON.stringify(r.factIds), now).lastInsertRowid);
+    const messageId = Number(db.run('INSERT INTO messages(chat_id,role,body,status,fact_ids,why,created_at) VALUES(?,?,?,?,?,?,?)', chat.id, 'bot', r.text, r.status, JSON.stringify(r.factIds), r.reason ? `${r.reason}|${r.why || ''}` : null, now).lastInsertRowid);
     db.run('UPDATE chats SET last_at=?, language=? WHERE id=?', now, r.lang, chat.id);
     let questionId = 0;
     if (!chat.is_test) {
@@ -191,7 +203,7 @@ export function replyToQuestion(app, shop, account, question, text, { topic, lea
         app.mail({ to: c.contact, replyTo: account.email, subject: `${shop.name}: reply to your question`, body: `You asked ${shop.name}:\n${question.body}\n\nTheir reply:\n${mailed}\n\nYou can answer this email to reach the shop. You get it because this address was left in the shop's chat, which runs on ${config.appName}. ${config.appName} did not write the reply. If you didn't ask, you can ignore this email.` });
       }
     }
-    if (learn) db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop.id, topic, text, now, now);
+    if (learn) addFact(db, shop, topic, text, now);
     return { sent, held };
   });
 }

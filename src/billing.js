@@ -208,6 +208,7 @@ export function billing(app) {
       if (sub) {
         db.run('UPDATE accounts SET polar_scope=?, plan=?, plan_status=?, plan_period_end=?, plan_cancels=?, past_due_at=?, polar_subscription_id=? WHERE id=?',
           where, planOf(sub.product_id), status, Date.parse(sub.current_period_end || '') || null, sub.cancel_at_period_end ? 1 : 0, pastDue, sub.id, account.id);
+        if (where === 'live') app.payers.paid(account.id);
       } else if (account.plan_status !== 'none') {
         db.run("UPDATE accounts SET plan_status='none', plan_cancels=0, past_due_at=NULL WHERE id=?", account.id);
       }

@@ -1,7 +1,9 @@
 // Pages that save the owner work: quick questions, facts from a text or website, ideas for posts, the Telegram bot and the poster.
 import { html, raw } from '../html.js';
 import { HttpError, page } from '../http.js';
-import { clean, reader, unsupported } from '../guard.js';
+import { clearFact } from '../clear.js';
+import { addFact, clearAll } from '../facts.js';
+import { checkPost, clean, reader } from '../guard.js';
 import { STRINGS, pickLang } from '../lang.js';
 import { localParts, localToUtc } from '../time.js';
 import { TelegramError } from '../telegram.js';
@@ -23,7 +25,7 @@ const QUICK = [
 
 export function extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf, one }) {
   const { db, config, posts } = app;
-  const insert = (shop, topic, body) => db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)', shop.id, topic, body, app.now(), app.now());
+  const insert = (shop, topic, body) => addFact(db, shop, topic, body, app.now());
   // Saves all of them, or none. One that is already there, word for word, is not added twice.
   const addAll = async (ctx, shop, rows) => {
     let error = await tooLong(shop, rows);
@@ -115,8 +117,8 @@ ${QUICK.map(([topic, q, sample], i) => html`<div class="field"><label for="q${i}
     if (!idea) return back(shop, 'posts/new');
     if (tooMany(shop)) return back(shop, 'posts', 'full');
     allowed(ctx.account);
-    const facts = db.all('SELECT id, topic, body FROM facts WHERE shop_id=? ORDER BY id', shop.id), r = await job(ctx, () => app.ai.write({ shop, facts, idea, language: language(shop) }));
-    const t = clean(r.data?.post), ok = !r.problem && t && t.length <= 1000 && !unsupported(t.replaceAll(shop.name, ' '), [idea, ...facts.map((f) => `${f.topic}\n${f.body}`)]);
+    const facts = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), r = await job(ctx, () => app.ai.write({ shop, facts: clearAll(facts, shop), idea, language: language(shop) }));
+    const t = r.problem ? '' : checkPost(r.data?.post, facts, shop, [idea]), ok = !!t;
     const id = posts.save(shop, null, { text: ok ? t : idea, photo: null, channels: channelsOf(shop).map((c) => c.id), due: undefined });
     return back(shop, `posts/${id}`, ok ? 'written' : r.problem ? 'notwritten' : 'unchecked');
   });
@@ -132,8 +134,7 @@ ${QUICK.map(([topic, q, sample], i) => html`<div class="field"><label for="q${i}
     allowed(ctx.account, picked.length);
     const channels = channelsOf(shop).map((c) => c.id), base = Date.parse(localParts(now, shop.timezone).date + 'T00:00:00Z');
     await Promise.all(picked.map(async (fact, i) => {
-      const r = await job(ctx, () => app.ai.post({ shop, fact, language: shop.language === 'auto' ? 'the same language as the fact' : STRINGS[shop.language].name, note: '' })), t = clean(r.data?.post);
-      const ok = t && t.length <= 1000 && !unsupported(t.replaceAll(shop.name, ' '), [`${fact.topic}\n${fact.body}`]);
+      const r = await job(ctx, () => app.ai.post({ shop, fact: clearFact(fact, shop), language: shop.language === 'auto' ? 'the same language as the fact' : STRINGS[shop.language].name, note: '' })), t = checkPost(r.data?.post, [fact], shop), ok = !!t;
       const day = new Date(base + (1 + i * 2) * 86400000).toISOString().slice(0, 10);
       if (db.get('SELECT 1 FROM shops WHERE id=?', shop.id)) posts.save(shop, null, { text: ok ? t : fact.body, photo: null, channels, due: undefined, idea: localToUtc(day, '10:00', shop.timezone), factId: fact.id });
     }));

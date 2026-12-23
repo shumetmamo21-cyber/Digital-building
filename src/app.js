@@ -26,6 +26,7 @@ import { afterRestore, forgetKey } from './restore.js';
 import { bots } from './bot.js';
 import { alerts } from './alerts.js';
 import { places } from './answer.js';
+import { payers } from './payers.js';
 import { rhythm } from './ai/cache.js';
 import { sale } from './sale.js';
 import { testers } from './testers.js';
@@ -55,6 +56,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.testers = testers(app);
   app.telegram = telegram(app);
   app.posts = planner(app);
+  app.payers = payers(app);
   app.billing = billing(app);
   app.bots = bots(app);
   app.rhythm = rhythm();

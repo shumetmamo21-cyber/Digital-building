@@ -123,6 +123,20 @@ ALTER TABLE accounts ADD COLUMN polar_scope TEXT;
 -- The month in which the app's owner was told that this account costs a lot of AI.
 ALTER TABLE accounts ADD COLUMN cost_told TEXT;
 CREATE TABLE invites(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, cancelled_at INTEGER);
+`, `
+-- What the times and dates of a fact mean, in minutes after midnight and in days of the international calendar.
+ALTER TABLE facts ADD COLUMN clear TEXT;
+-- The last time the owner said that a fact is still right.
+ALTER TABLE facts ADD COLUMN checked_at INTEGER;
+-- 'et' or 'std': the clock and the calendar this owner writes in, once they said so.
+ALTER TABLE shops ADD COLUMN clock TEXT;
+ALTER TABLE shops ADD COLUMN calendar TEXT;
+-- Two facts that may disagree. by_ai is 1 when the AI noticed it. ok_at is set when the owner said that both are right.
+CREATE TABLE pairs(a INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE, b INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE, by_ai INTEGER NOT NULL DEFAULT 0, ok_at INTEGER, at INTEGER NOT NULL, PRIMARY KEY(a, b));
+-- When an account paid with real money for the first time.
+ALTER TABLE accounts ADD COLUMN paid_at INTEGER;
+-- Why a question was passed on, in the check's own words. Shown to the owner in plain language.
+ALTER TABLE messages ADD COLUMN why TEXT;
 `];
 
 export const VERSION = MIGRATIONS.length;
