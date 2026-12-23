@@ -6,7 +6,8 @@ import { HttpError, page, redirect } from '../http.js';
 import { decrypt, encrypt, sha256 } from '../crypto.js';
 import { KINDS } from '../alerts.js';
 import { asHtml } from '../email.js';
-import { menu } from './parts.js';
+import { empty, menu } from './parts.js';
+import { UI } from '../i18n.js';
 import { readForm } from '../outside.js';
 import { PLANS, dayKey, entitlement, monthKey } from '../plans.js';
 import { TelegramError } from '../telegram.js';
@@ -129,6 +130,13 @@ ${l.confirmed_at ? html`<h2>Sending</h2><p>Confirmed on ${at(l.confirmed_at)}, f
   router.post('/admin/news/:id/confirm', async (ctx) => { const l = letter(ctx), f = await ctx.form(); if (l.confirmed_at) return redirect(`/admin/news/${l.id}`); if (config.email.provider === 'none') return letterPage(ctx, l, 'Connect email on the Setup page first.', 422); return app.letters.confirm(l, say(f, 'count', 10).replace(/[,\s]/g, '')) ? redirect(`/admin/news/${l.id}`) : letterPage(ctx, l, 'That is not the number of people. Nothing was sent.', 422); });
   router.post('/admin/news/:id/stop', async (ctx) => { const l = letter(ctx); await ctx.form(); app.letters.stop(l); return redirect(`/admin/news/${l.id}`); });
   router.post('/admin/news/:id/delete', async (ctx) => { const l = letter(ctx); await ctx.form(); app.letters.remove(l); return redirect('/admin/news'); });
+
+  // ---- Better words for the translations, sent by readers
+  router.get('/admin/words', (ctx) => {
+    admin(ctx); const all = db.all('SELECT * FROM wordings ORDER BY id DESC LIMIT 200');
+    return show(ctx, 'Better words', html`<p class="lead">Readers sent these for the Amharic and Afaan Oromo pages. Show them to somebody who speaks the language well before you change anything.</p>${all.length ? html`<ul class="items">${all.map((w) => html`<li><p class="soft small">${UI[w.lang] || w.lang}, on ${w.page}, ${showTime(w.at, 'UTC')} UTC</p><p class="body" lang="${w.lang}"><b>Now:</b> ${w.wrong}<br><b>Better:</b> ${w.better}</p><form method="post" action="/admin/words/${w.id}/delete">${csrf(ctx)}<button class="plain">Done, remove it</button></form></li>`)}</ul>` : empty('chats', 'Nobody sent any yet.', 'A small link under each page in Amharic or Afaan Oromo lets people send better words.')}`);
+  });
+  router.post('/admin/words/:id/delete', async (ctx) => { admin(ctx); await ctx.form(); db.run('DELETE FROM wordings WHERE id=?', Number(ctx.params.id) || 0); return redirect('/admin/words'); });
 
   // ---- Two-step sign-in
   const codesBox = (codes) => html`<div class="note warn"><p><b>Save these ten recovery codes now.</b> They are shown only this once. Each one works one time, when you don't have your phone. Keep them on paper or in a password manager, not on the same phone.</p></div><pre id="codes">${codes.join('\n')}</pre><div class="row"><button type="button" data-copy="#codes">Copy the codes</button><a class="btn go" href="/admin">I saved them</a></div>`;

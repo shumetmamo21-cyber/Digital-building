@@ -1,10 +1,12 @@
 // Small helpers for the owner's pages. Everything except photo upload also works without this file.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  // The words this file puts on a page, in the language of the page.
+  const words = JSON.parse(document.body.dataset.words || '{}'), w = (s, n = '') => (words[s] || s).replace('{1}', n);
   for (const b of $$('[data-copy]')) b.addEventListener('click', async () => {
     const from = $(b.dataset.copy), text = 'value' in from ? from.value : from.textContent, old = b.textContent;
-    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch {
-      const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected. Now copy it';
+    try { await navigator.clipboard.writeText(text); b.textContent = w('Copied'); } catch {
+      const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = w('Selected. Now copy it');
     }
     setTimeout(() => { b.textContent = old; }, 2500);
   });
@@ -24,7 +26,7 @@
   if (text && count) {
     const show = () => {
       const max = photo.value ? 1024 : 4096, left = max - text.value.length;
-      count.textContent = left >= 0 ? `${left.toLocaleString('en-US')} characters left` : `${-left} characters too long for Telegram`;
+      count.textContent = left >= 0 ? w('{1} characters left', left.toLocaleString('en-US')) : w('{1} characters too long for Telegram', -left);
       count.classList.toggle('danger', left < 0);
     };
     const file = $('#photo-file'), img = $('#photo-view'), drop = $('#photo-drop'), note = $('#photo-note');
@@ -43,21 +45,21 @@
     file.addEventListener('change', async () => {
       const f = file.files[0];
       if (!f) return;
-      note.textContent = 'Uploading the photo…';
+      note.textContent = w('Uploading the photo…');
       // Posting has to wait for the photo, or the post would go out without it.
       const buttons = $$('button', text.form); buttons.forEach((b) => { b.disabled = true; });
       try {
         const send = await smaller(f);
-        if (send.size > 8e6) throw new Error('That photo is over 8 MB. Please pick a smaller one.');
+        if (send.size > 8e6) throw new Error(w('That photo is over 8 MB. Please pick a smaller one.'));
         const r = await fetch(file.dataset.to, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': file.dataset.csrf }, body: send });
         const d = await r.json();
         if (!r.ok) throw new Error(d.error);
-        set(d.name, URL.createObjectURL(f)); note.textContent = 'Photo added.';
-      } catch (e) { note.textContent = e.message || 'The photo did not upload. Please try again.'; }
+        set(d.name, URL.createObjectURL(f)); note.textContent = w('Photo added.');
+      } catch (e) { note.textContent = e.message || w('The photo did not upload. Please try again.'); }
       buttons.forEach((b) => { b.disabled = false; });
       file.value = '';
     });
-    drop.addEventListener('click', () => { set(''); img.removeAttribute('src'); note.textContent = 'Photo removed.'; });
+    drop.addEventListener('click', () => { set(''); img.removeAttribute('src'); note.textContent = w('Photo removed.'); });
     text.addEventListener('input', show); show();
   }
   const back = $('form[data-restore]');

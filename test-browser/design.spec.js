@@ -69,6 +69,27 @@ test('an empty shop, and one in Amharic', async ({ page, s }) => {
   const a = await s.owner('am@example.com', { shop: 'ወይራ የቤት ዕቃዎች እና የባህል ውጤቶች', facts: [['የማድረሻ ዋጋ', 'በአዲስ አበባ ውስጥ በ1 ወይም 2 ቀን በ150 ብር እናደርሳለን። ወደ ሌሎች ከተሞች በ3 እስከ 5 ቀን በ300 ብር እንልካለን።'], ['የሥራ ሰዓት', 'ከሰኞ እስከ ቅዳሜ ከጠዋቱ 2:30 እስከ ምሽቱ 1:00 ክፍት ነን።'], ['ጀበና', 'ትንሽ ጀበና 450 ብር፣ ትልቅ ጀበና 700 ብር ነው።']] }); await busy(s, a, { questions: ['ስጦታ ትጠቀልላላችሁ?', 'እሁድ ዕለት ክፍት ናችሁ ወይስ ዝግ? ከሥራ በኋላ ብቻ ነው መምጣት የምችለው።'] }); await enter(page, s, a);
   for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['', '/questions', '/facts', '/chats']) { await page.goto(s.base + a.at(p)); await good(page, `Amharic ${p} at ${width}`); await save(page, `amharic${p.replace('/', '-') || '-home'}-${width}`); } }
 });
+for (const [lang, name] of [['am', 'Amharic'], ['om', 'Afaan Oromo']]) test(`every page in ${name} at four sizes`, async ({ page, s }) => {
+  test.setTimeout(150000);
+  const o = await s.owner('hana@example.com', { shop: lang === 'am' ? 'ወይራ የቤት ዕቃዎች' : 'Meeshaalee Manaa Ejersaa' }); await busy(s, o, { questions: ['Do you wrap gifts?', 'Can I pay when the parcel arrives?'] }); await o.post('/language', { lang, back: '/app' });
+  await page.context().addCookies([{ name: 'lang', value: lang, url: s.base }]);
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/', '/pricing', '/guides', '/guides/facts', '/signup', '/login', '/terms', '/wording?at=/']) {
+    await page.goto(s.base + p); await expect(page.locator('html')).toHaveAttribute('lang', lang); await good(page, `${lang} ${p} at ${width}`); await save(page, `${lang}-public${p.replace(/\?.*/, '').replace(/\W+/g, '-').replace(/-$/, '')}-${width}`);
+    if (p === '/') expect(await page.locator('.top nav').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(60);
+  } }
+  await enter(page, s, o); const chat = s.db.get('SELECT id FROM chats').id;
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of [...['', '/questions', '/facts', '/facts/start', '/facts/find', '/try', '/chats', `/chats/${chat}`, '/report', '/posts', '/posts/new', '/channels', '/install', '/settings', '/telegram', '/more', '/poster'].map(o.at), '/app/billing', '/app/account', '/app/new']) {
+    await page.goto(s.base + p); await expect(page.locator('html')).toHaveAttribute('lang', lang); await good(page, `${lang} ${p} at ${width}`); if (width === 390) await axe(page, `${lang} ${p}`); await save(page, `${lang}-owner${p.replace(/^\/app(\/s\/\d+)?/, '').replace(/\d+/g, '').replace(/\W+/g, '-').replace(/-$/, '') || '-home'}-${width}`);
+  } }
+});
+test('the language is picked in the bar at the top, with the mouse, a finger or the keyboard', async ({ page, s }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.setViewportSize({ width: 360, height: 740 }); await page.goto(`${s.base}/pricing`); await page.locator('.top .tongues summary').click(); const menu = page.locator('.top .tongues form'); await expect(menu).toBeVisible();
+  const box = await menu.boundingBox(); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(360); await save(page, 'tongues-360', false); await good(page, 'the open menu');
+  await page.getByRole('button', { name: 'አማርኛ' }).click(); await expect(page).toHaveURL(/\/pricing$/); await expect(page.locator('html')).toHaveAttribute('lang', 'am');
+  const o = await s.owner('kebede@example.com'); await page.context().clearCookies(); await enter(page, s, o); await page.goto(s.base + o.at('/posts/new')); await page.locator('.bar .tongues summary').focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'om'); await expect(page).toHaveURL(/\/posts\/new$/); await page.locator('#post-text').fill('Akkam'); await expect(page.locator('#post-count')).toContainText('4,091'); await expect(page.locator('#post-count')).not.toContainText('characters'); expect(errors).toEqual([]);
+});
 test('admin and the page with every part, in light and dark', async ({ page, s }) => {
   const b = await s.owner('boss@example.com', { shop: null }); await enter(page, s, b);
   for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/admin', '/admin/design', '/admin/plans', '/admin/testers']) { await page.goto(s.base + p); await good(page, `${p} at ${width}`); await save(page, `admin${p.slice(6).replace('/', '-')}-${width}`); } }

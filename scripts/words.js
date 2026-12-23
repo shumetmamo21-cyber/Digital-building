@@ -12,6 +12,8 @@ export const FILES = ['pages/site.js', 'pages/owner.js', 'pages/extras.js', 'pag
 // Calls whose plain strings are read by a person.
 const CALLS = new Set(['T', 'N', 'later', 'head', 'empty', 'stat', 'task', 'menu', 'meter', 'note', 'HttpError', 'step', 'link', 'dock', 'to', 'sheet', 'box', 'list', 'line', 'title', 'about', 'button', 'label']);
 
+// These are only ever read by the app's owner or by another computer, and stay in English.
+const ENGLISH = new Set(['This app has no web address yet. Set BASE_URL in the settings of your server.', 'Connect Polar first.', 'This token belongs to another Polar account, and you have customers who pay through the one you use now. Keep using that one, or end their plans in Polar first.', 'Invalid signature', 'Invalid payload', 'Not allowed', 'Invalid message', 'Starting again', 'Your app is open, so nobody needs a private link.', 'Admin', 'Your whole app']);
 // A small reader of JavaScript: enough to tell strings, templates, comments and patterns apart.
 export function read(src) {
   const found = [], stack = []; let i = 0, last = '';
@@ -49,7 +51,7 @@ const human = (s) => /\p{L}{2}/u.test(s) && (/^[\p{Lu}"“]/u.test(s) || / /.tes
 export function all() {
   const out = new Map(), loose = [];
   for (const f of FILES) for (const x of read(fs.readFileSync(path.join(ROOT, f), 'utf8'))) {
-    const put = (k) => { if (!out.has(k)) out.set(k, f); };
+    const put = (k) => { if (!out.has(k) && !ENGLISH.has(k)) out.set(k, f); };
     if (x.parts) texts(x.parts, (k) => { put(k); }); else if (x.s !== undefined) { if (human(x.s)) put(x.s); } else if (human(x.loose)) loose.push(`${f}: ${x.loose}`);
   }
   return { keys: out, loose };
