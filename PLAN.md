@@ -7,14 +7,15 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 ## The accuracy fixes of 24 December 2026, step by step
 
 - [x] Save the text word for word in this file
-- [ ] Write at least 80 new questions to keep apart, and commit them before anything else (part 5.1)
-- [ ] Part 1: right answers that plain code stops by mistake
-- [ ] Part 2: wrong answers that get through
-- [ ] Part 3: the two AI steps disagree with each other
-- [ ] Part 4: one second try
-- [ ] Part 5: a fair test
-- [ ] Part 6: small things
-- [ ] Report for the planner
+- [x] Write at least 80 new questions to keep apart, and commit them before anything else (part 5.1)
+- [x] Part 1: right answers that plain code stops by mistake
+- [x] Part 2: wrong answers that get through
+- [x] Part 3: the two AI steps disagree with each other
+- [x] Part 4: one second try
+- [x] Part 5: a fair test
+- [x] Part 6: small things
+- [x] Report for the planner: REPORT-ACCURACY.md
+- [ ] The owner runs the accuracy test three times and the test of the second check. Then the numbers go to the planner
 
 ## The answer of 24 December 2026, step by step
 

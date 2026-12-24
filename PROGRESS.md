@@ -133,9 +133,11 @@ What only the second AI check can catch, because plain code can't know it: the p
 - **Questions about health** always go to the shop. Someone in danger first reads where to find help.
 - **Owners see** which facts an answer came from, and in plain words why a question went to them.
 - **A price or an hour of something else (24 December 2026).** Plain code ties each price to its product, size or place, and each time to its day, across English, Amharic and Afaan Oromo. It stops only what it is sure of, and leaves the rest to the second AI check. Of 307 hand-written wrong answers, 48 still get past it, instead of 89. No right answer is blocked more than before.
-- **The test of the second check** on the Setup page sends the 125 wrong answers that plain code can't stop to the real second AI check, with the price beside the button. The app opens only when all are stopped.
-- **The accuracy test** grew from 99 to 372 questions over seven made-up shops, and in Stage 4 to 402 over eight. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
-- **Not done:** the test with the real AI. It needs the AI key.
+- **After the first run with the real AI (24 December 2026).** It had 369 of 402 right and 4 wrong. The causes were fixed, not the single questions: "Arat Kilo" is no kilo, "qarshii" can mean money, a Sunday with other hours, plural old prices, ages. Names stay in the letters of the facts. A question about one town never gets the price or the days of another. A greeting is only believed when plain code sees one too. Both AI steps read the same rules, and the second one hears which part goes to the owner.
+- **One second try.** When a check stops an answer, the AI is asked once more with the reason, and the new answer goes through all the same checks. Never for health, danger, "unknown" or facts that disagree. It counts as one answer, and its cost counts everywhere.
+- **The test of the second check** on the Setup page sends the 159 wrong answers that plain code can't stop to the real second AI check, with the price beside the button. The app opens only when all are stopped.
+- **The accuracy test** grew from 99 to 372 questions over seven made-up shops, in Stage 4 to 402 over eight, and to 486 on 24 December. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
+- **Not done:** the test with the real AI after these fixes. The owner runs it on the Setup page.
 
 ## Stage 2: the design
 
@@ -152,7 +154,7 @@ What only the second AI check can catch, because plain code can't know it: the p
 
 ## Test results
 
-- Automatic tests: 422 of 422 pass.
+- Automatic tests: 442 of 442 pass.
 - Browser checks: all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
 - The container builds, starts, is set up and restarts on GitHub.
 - Each stage had a strict review, and there were three attacks. The last check went through everything twice. All of it was done by AI, not by people. What was found is fixed, except what stands above as a choice and under "Later" in PLAN.md.
@@ -164,7 +166,7 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Not tested yet
 
-- **Real AI answers.** There was no AI key, so a simple stand-in took its place. The accuracy test has 402 questions over eight made-up shops, and it has to be right three times. 68 of them are kept apart and are never tuned for. It is one press on the Setup page.
+- **Real AI answers after the fixes of 24 December.** Here only a simple stand-in and written answers were used. The accuracy test has 486 questions over eight made-up shops, and it has to be right three times. 84 of them are kept apart and are never tuned for. It is one press on the Setup page.
 - **How many tokens Amharic really takes.** There is no way to count them without an AI key. The app measures it by itself when you connect the AI, and shows it on Admin.
 - **A real outside storage and a real authenticator app.** The codes match the official test numbers.
 - **Real Telegram, Polar, Resend and Railway accounts.** Copies of these services were used, built from their own documents.

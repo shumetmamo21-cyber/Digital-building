@@ -1,5 +1,7 @@
 # Report for the planner
 
+**The part about accuracy is older than the first run with the real AI. What changed on 24 December 2026 stands in [REPORT-ACCURACY.md](REPORT-ACCURACY.md), and its numbers count where the two differ.**
+
 23 December 2026. Brought up to date on 24 December, after the planner's answer. Written by the AI that built the app. No person outside has checked any of it.
 
 **In short:** the eight stages are done and accepted by the planner. The app is not open, and no real AI, email, payment or Telegram account was connected yet. The most important number, the accuracy with the real AI, does not exist yet. It needs the owner's AI key.

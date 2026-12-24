@@ -22,7 +22,7 @@ Open http://localhost:3000. With no settings, a stand-in replaces the AI and ema
 |---|---|
 | `npm test` | All automatic tests, under a minute |
 | `npm run test:browser` | The same app in real Chrome and Safari engines, on desktop and phone sizes. Run `npx playwright install` once first. |
-| `npm run eval` | The accuracy test. With a real AI key it costs about 30 cents for each round. |
+| `npm run eval` | The accuracy test. With a real AI key it costs about 25 cents for each round. |
 
 GitHub runs the first two, and builds the container, at every change.
 
@@ -69,7 +69,7 @@ This makes wrong answers rare, not impossible.
 | `public/widget.js`, `public/order.js` | The chat box, and its part for ordering, which loads only when somebody opens it |
 | `src/whose.js`, `src/hours.js` | Whether a price belongs to that product, and hours to that day |
 | `eval/second.js` | The test of the second AI check. Run `node eval/second.js` after a change to the checks, to renew its list |
-| `eval/` | The accuracy test: eight made-up shops and 402 questions. `eval/apart.js` holds 68 that nobody ever tunes for |
+| `eval/` | The accuracy test: eight made-up shops and 486 questions. `eval/apart.json` holds 84 that nobody ever tunes for, and `eval/fair.js` the six expectations that were changed, with the reason of each |
 | `scripts/load.js`, `scripts/big.js` | Many people asking at the same time, and a very large database, on a throwaway copy |
 | `scripts/words.js` | Lists every text without a translation |
 | `scripts/shots.py`, `scripts/draw.py` | Cut the pictures of the front page, and draw the icons |
