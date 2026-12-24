@@ -4,7 +4,7 @@
 import { RULES, answerTask, checkTask } from './ai/prompts.js';
 
 const W = '(?<![\\p{L}\\p{M}])', E = '(?![\\p{L}\\p{M}])', re = (s) => new RegExp(s, 'iu');
-export const FREE = `(?<!(?:you are|you're|feel|gluten|sugar|dairy|nut|lactose|fat|alcohol|caffeine|duty|tax|hands|smoke|cruelty|oil|egg|meat)[ -])(?<![\\p{L}-])free(?![\\p{L}-])(?! (?:of (?!charge|cost)|from))|no charge|ነፃ|ነጻ|bilisa|tola|gratis|gratuit|offerte?s?|sin coste|ohne versandkosten|grátis|gratuito|kostenlos|kostenfrei|مجان`;
+export const FREE = `(?<!(?:you are|you're|feel|gluten|sugar|dairy|nut|lactose|fat|alcohol|caffeine|duty|tax|hands|smoke|cruelty|oil|egg|meat)[ -])(?<![\\p{L}-])free(?![\\p{L}-])(?! (?:of (?!charge|cost)|from))|no charge|ነፃ|ነጻ|bilisa|(?<!(?:namatti|baay'ee|isiniif|isinitti|ni|akka|caalaa) )tola(?!\\p{L})|tolaa(?:n|tti)|gratis|gratuit|offerte?s?|sin coste|ohne versandkosten|grátis|gratuito|kostenlos|kostenfrei|مجان`;
 const GIFT = `${FREE}|${W}(?:complimentary|on the house|on us|costs? (?:you )?nothing|pay nothing|nothing to pay|for nothing)${E}|አይከፈልበትም|አያስከፍልም`;
 const DISCOUNT = `(?:%|percent|\\d(?:\\s?\\p{L}+)?)\\s+off${E}|${W}off (?:your|the|all) (?:first|next|order|price|prices|bill|total|whole)|${W}(?:discount\\p{L}*|half[- ]price|rabatt\\p{L}*|descuentos?|descontos?|remises?|réductions?|hir'ina\\p{L}*|gatii walakkaa\\p{L}*|(?:mitad de|medio) precio|moitié prix|metade do preço|halber preis|zum halben preis)${E}|ቅናሽ|ግማሽ ዋጋ|በግማሽ ዋጋ|خصم|نصف السعر|تخفيض`;
 const REFUND = `${W}(?:refund\\p{L}*|money[- ]back|reembols\\p{L}*|rembours\\p{L}*|rückerstatt\\p{L}*|geld zurück)${E}|ገንዘብ\\p{L}*\\s+(?:\\S+\\s+){0,4}(?:እንመልሳ\\p{L}*|ይመለሳ\\p{L}*|ይመለስል\\p{L}*|እንመልስል\\p{L}*)|maallaq\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:ni\\s+)?deebi\\p{L}*|استرداد|استرجاع`;
@@ -33,6 +33,9 @@ export const EXCEPT = /(?<!\p{L})(?:except\p{L}*|excluded|excluding|apart from|(
 const PART = new RegExp(`(?:${EXCEPT.source})\\s+(?:from|between|at|during|for|von|de|entre|\\d)\\s*(?=.*\\d)`, 'iu');
 const BEFORE_EXCEPT = new RegExp(`[,፣،]\\s*(?=(?:${EXCEPT.source})|[\\p{L}\\p{M}]+\\s+exclu)`, 'giu');
 const clauses = (s) => s.replace(/(\d [AP]M) (?=[A-Z])/g, '$1. ').replace(BEFORE_EXCEPT, ' ').split(/[.!?።፣፤;؛,،\n]\s*|\s(?:and|(?<!(?:every ?day|all week|daily|a week) )but(?! not)|እና|fi|pero|y|mais|et|aber|und|mas|e|لكن)\s/iu);
+// Whether a sentence gives hours for this day alone: "Every day except Sunday. On Sunday until 7 PM."
+const ownHours = (text, d) => text.split(/[.!?።;፤\n]\s*/).some((c) => !EXCEPT.test(c) && DAYS[d].test(c) && /\d/.test(c) && !SHUT.test(c));
+const WHEN = /^[\p{L}\p{M}]{0,3}\s*[,(፣]?\s*(?:when|where|only|just|until|till|we (?:close|open)|እስከ|ብቻ|hanga|qofa|cuando|quand|où|quando|wenn|wo|dann)(?!\p{L})[^.!?።]*\d/iu, otherwise = (text, d) => { const m = EXCEPT.exec(text); if (!m) return false; const rest = text.slice(m.index), at = DAYS[d].exec(rest); return !!at && WHEN.test(rest.slice(at.index + at[0].length)); };
 // What a text says about each day named by itself: 'open', 'shut' or both. "Monday to Saturday" says nothing about Sunday here.
 function week(text) {
   const out = DAYS.map(() => new Set()), other = (how) => (how === 'open' ? 'shut' : 'open'); let last = '';
@@ -45,7 +48,8 @@ function week(text) {
     if (!how) continue;
     last = how;
     // "Every day except Sunday" says something about Sunday.
-    if (EXCEPT.test(c) && !PART.test(c)) { if (named.length === 1) out[named[0]].add(other(how)); continue; }
+    // But "except Sunday, when we close at 7 PM" is a day with other hours. It is open.
+    if (EXCEPT.test(c) && !PART.test(c)) { if (named.length === 1) out[named[0]].add(otherwise(text, named[0]) || ownHours(text, named[0]) ? how : other(how)); continue; }
     if (!named.length) { if (ALL_WEEK.test(c)) for (const d of out) d.add(how); continue; }
     let list = named;
     if (named.length === 2 && SPAN.test(c)) {

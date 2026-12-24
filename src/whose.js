@@ -13,6 +13,7 @@ small|smaller|smallest|mini|s|ትንሽ|ትንሹ|ትንሿ|ትናንሽ|አነ�
 medium|mid|middle|regular|m|መካከለኛ*|መለስተኛ*|giddu galees*|giddugale*|jiddu gale*
 large|larger|largest|big|bigger|l|ትልቅ|ትልቁ|ትልቋ|ትላልቅ|gudd*
 half|ግማሽ*|walakk*
+full|whole|ሙሉ|ሙሉው|ሙሉውን|guutuu*
 double|ደብል*|ባለ ሁለት አልጋ|ባለሁለት አልጋ|daabil*|dabal*
 single|ነጠላ*|ባለ አንድ አልጋ|ባለአንድ አልጋ|qeenxee*
 family|families|ቤተሰብ*|ለቤተሰብ|maatii*
@@ -283,7 +284,7 @@ function alike(a, b) {
 
 // ---- Words. Each word becomes a sign: "=12" for a group above, "#50ml" for a measure, or the word itself.
 const GROUPS = SAME.flatMap((l, i) => l.map((w) => ({ i, open: w.endsWith('*'), w: w.replace('*', '') }))), PHRASES = GROUPS.filter((g) => g.w.includes(' ')).sort((a, b) => b.w.length - a.w.length), LONE = GROUPS.filter((g) => !g.w.includes(' ')), EXACT = new Map(LONE.filter((g) => !g.open).map((g) => [g.w, g.i])), OPEN = LONE.filter((g) => g.open).sort((a, b) => b.w.length - a.w.length);
-const at = (w) => SAME.findIndex((l) => l[0] === w), KIN = [['small', 'medium', 'large'], ['daily', 'weekly', 'monthly', 'yearly', 'hourly'], ['double', 'single'], ['men', 'women', 'child']].map((l) => l.map(at));
+const at = (w) => SAME.findIndex((l) => l[0] === w), KIN = [['small', 'medium', 'large'], ['daily', 'weekly', 'monthly', 'yearly', 'hourly'], ['double', 'single'], ['men', 'women', 'child'], ['half', 'full']].map((l) => l.map(at));
 const HALF = at('half'), RIVAL = new Map(KIN.flatMap((l) => l.map((x) => [x, l])));
 const groupOf = (w) => { for (const c of cuts(w)) { if (EXACT.has(c)) return EXACT.get(c); } for (const c of local(w) ? cuts(w) : [w]) { const g = OPEN.find((x) => c.startsWith(x.w) && c.length - x.w.length <= (local(c) ? 4 : 7)); if (g) return g.i; } return -1; };
 const phraseRe = new RegExp(`(?<![\\p{L}\\p{M}\\d])(?:${PHRASES.map((g) => `(${g.w.replace(/[.]/g, '\\.')}${g.open ? '[\\p{L}\\p{M}]*' : ''})`).join('|')})(?![\\p{L}\\p{M}\\d])`, 'giu');
@@ -403,6 +404,8 @@ export function whose(text, all, lang = guessLang(text) || 'en') {
       // "Outside Jimma 600 birr" is no price for Jimma.
       const own0 = !far && away(i.words) ? (w) => !plain(w) : () => true, more = [...i.words, ...i.also], maybe = g.maybe.filter((w) => own0(w) && inside(w, more));
       return sets.some((sure) => others.some((o) => {
+        // "A full plate" is not the half plate.
+        if (sure.some((w) => { const l = RIVAL.get(group(w)); return l && !o.words.some((x) => x.k === w.k) && o.words.some((x) => l.includes(group(x))); })) return false;
         // "Coffee 35 birr a cup, roasted beans 900 birr per kilo": the kilo tells which one is meant.
         if (i.x.unit && i.x.unit === g.x.unit && i.x.unit !== o.x.unit) return false;
         const own = sure.filter((w) => own0(w) && inside(w, more)), theirs = sure.filter((w) => inside(w, o.words));

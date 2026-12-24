@@ -5,7 +5,7 @@ import { HIDDEN, claims } from './claims.js';
 import { clearAnswer, clearFact, showAnswer } from './clear.js';
 import { plainDigits } from './digits.js';
 import { guessLang } from './lang.js';
-import { amounts, dropSame, misread, noSpans } from './meaning.js';
+import { amounts, dropSame, misread, noSpans, placeNames } from './meaning.js';
 import { even, readTimes } from './clock.js';
 import { CURRENCY, fullNumbers, strangeMoney } from './money.js';
 import { whose } from './whose.js';
@@ -185,6 +185,11 @@ function cashOf(src) { const s = even(src).replace(/(?<![\d.,:])\d{1,2}(?::\d{2}
 // The word beside the name of some money has to be a number of the facts, or a word that is no number. So "fifty" in any language, "1OO",
 // "a dozen birr" and "7 lakh birr" are stopped, though no list of number words holds them all.
 const PLAIN = new Set("no as both not your our yes any some sorry harkaa harkaan callaa callaan ni keenya kaffaltiin itoophiyaa በኢትዮጵያ cbe ሲቢኢ በcbe በሲቢኢ ይቅርታ አዎ የምንቀበለው ብቻ birrii in with by pay pays paid accept accepts take takes use ethiopian and or the per only local cash price prices is are en con y o efectivo aceptamos precios precio em ou de preços preço prix ou bar mit und oder preise preis የኢትዮጵያ ኢትዮጵያ በጥሬ ጥሬ ክፍያ ዋጋ ዋጋው ዋጋዎች itoophiyaa kaffaltii gatiin gatii maallaqa fi dha dhaan dhaani irraa hanga kan ta'a بال أو".split(' '));
+// "Qarshii" is birr, and also the word for money: "qarshii callaa" is cash. No amount belongs to it when a word for paying stands behind it and no
+// number word stands beside it, also none that this code only half knows.
+const OM_NUMBER = /^(?:tokko|lama|sadi|afur|shan|jaha|ja'a|torba|saddee|sagal|kudh|digdam|soddom|jaatam|dhibb|kum|miliy|biliy|walakk|darzan|cimdi|heddu|muraas|\d)/iu, OM_PAY = /^\s+(?:callaa\p{L}*|harkaa\p{L}*|harkatti|qabatam\p{L}*|kaffal\p{L}*|kennu\p{L}*|kennit\p{L}*|deebi\p{L}*|deebis\p{L}*|fudha\p{L}*|erg\p{L}*|dabars\p{L}*|keessan\p{L}*|isaanii\p{L}*)(?!\p{L})/iu;
+const nearWords = (s) => s.toLowerCase().match(/[\p{L}\p{N}'’]+/gu) || [], isNumber = (w) => OM_NUMBER.test(w) || WORDS.has(w) || /\d/.test(w);
+const asMoney = (line, rest) => OM_PAY.test(rest) && !isNumber(nearWords(line).at(-1) || '') && !nearWords(rest).slice(0, 2).some(isNumber);
 const MONEYS = new RegExp(CURRENCY, 'giu');
 function loose(body, src, cash) {
   const words = (s) => s.toLowerCase().match(/[\p{L}\p{M}\p{N}'’.,\p{Extended_Pictographic}]+/gu) || [], known = new Set(words(src).map((w) => w.replace(/^[.,]+|[.,]+$/g, ''))), fine = (w) => !w || /^(?:[\u1200-\u135a]{0,4}|[بل]ـ?)[\d.,]+$/.test(w) || WORDS.has(w) || PLAIN.has(w) || known.has(w) || new RegExp(`^${CURRENCY}`, 'iu').test(w);
@@ -194,6 +199,7 @@ function loose(body, src, cash) {
     if (stem.length > 1 && !['ባለ', 'እና', 'ስለ', 'በየ', 'ወይም'].includes(stem) && !WORDS.has(stem) && !known.has(`${stem}ብር`)) return m[0];
     // "በብር" is "in birr", and "የብር ቀለበት" is a ring of silver.
     if (stem === 'በ' || (stem === 'የ' && /^\s+[\u1200-\u135a]/.test(body.slice(end)) && !/\d\s*$/.test(line.slice(0, line.length - 1)))) continue;
+    if (/^qarshi/i.test(m[0]) && asMoney(line, body.slice(end))) continue;
     const before = words(line.slice(0, line.length - stem.length)).at(-1)?.replace(/^[.,]+|[.,]+$/g, '') || '', after = words(body.slice(end).split('\n')[0])[0]?.replace(/^[.,]+|[.,]+$/g, '') || '';
     // "7 hundred birr": the number in front belongs to the word.
     // A comma, a dot or a bracket in between: the word before belongs to something else.
@@ -237,8 +243,9 @@ function stands(text, src, have, phones, linkText, cash) {
 
 // The words of a fact that an answer may lean on. A subject that is a customer's question says nothing by itself: "Is it 500 birr?"
 const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
+const meant = (s) => placeNames(fullNumbers(s));
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
-export const wrongly = (text, sources, more, near = sources, lang = undefined) => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(fullNumbers(text), sources.map(fullNumbers)) || whose(fullNumbers(text), near.map(fullNumbers), lang) || wrongHours(text, near);
+export const wrongly = (text, sources, more, near = sources, lang = undefined) => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || whose(meant(text), near.map(meant), lang) || wrongHours(text, near);
 
 // A post is written from facts too. The same checks hold, and the same clear form. Returns the text to use, or ''.
 export function checkPost(text, facts, shop, extra = []) {

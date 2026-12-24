@@ -28,8 +28,9 @@ function daysIn(s) {
     if (p && !p.whole && !x.whole && TO.test(gap)) { for (let d = (p.days.at(-1) + 1) % 7; d !== x.days[0]; d = (d + 1) % 7) p.days.push(d); p.days.push(x.days[0]); p.end = x.end; continue; }
     if (p && !p.rest && !x.rest && AND.test(gap)) { p.days.push(...x.days); p.end = x.end; continue; }
     // "Every day except Sunday".
-    if (p && EXCEPT.test(`${gap} `) && gap.length < 25) { p.days = p.days.filter((d) => !x.days.includes(d)); p.end = x.end; continue; }
-    if (p && new RegExp(`^\\s*(?:${EXCEPT.source})`, 'iu').test(s.slice(x.end)) && AND.test(gap)) { p.days = p.days.filter((d) => !x.days.includes(d)); p.end = x.end; continue; }
+    const far = /\d/.test(gap), not = p && ((EXCEPT.test(`${gap.slice(-25)} `) && (far || gap.length < 25)) || (new RegExp(`^\\s*(?:${EXCEPT.source})`, 'iu').test(s.slice(x.end)) && (far || AND.test(gap))));
+    // In "every day until 10 PM, except Sunday when we close at 7 PM", Sunday also has hours of its own.
+    if (not) { p.days = p.days.filter((d) => !x.days.includes(d)); if (far) out.push({ ...x, days: [...x.days] }); else p.end = x.end; continue; }
     out.push({ ...x, days: [...x.days] });
   }
   return out;
@@ -55,6 +56,8 @@ function hours(text) {
   const out = [], named = new Set();
   for (const s of text.split(/(?<![AP]\.?M)[.](?=\s|$)|(?<=[AP]M)\.(?=\s|$)|[!?።;፤\n]/iu)) {
     const T = timesIn(s), D = daysIn(s); for (const d of D) for (const x of d.days) named.add(x);
+    // "Every day until 10 PM; except on Sunday."
+    if (!T.length && D.length === 1 && EXCEPT.test(s)) for (const x of out) if (x.days?.length > 1) x.days = x.days.filter((d) => !D[0].days.includes(d));
     if (!T.length) continue;
     const at = (t) => ({ before: D.findLast((d) => d.end <= t.at), after: D.find((d) => d.at >= t.end) });
     const first = !D.length || D[0].at < T[0].at, last = D.length && D.at(-1).at > T.at(-1).at;

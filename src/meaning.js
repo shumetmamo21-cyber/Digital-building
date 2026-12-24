@@ -27,8 +27,8 @@ const unitBefore = UNITS.map(([k, v]) => [k, re(`(?:^|[\\s(,:])(?:(?:1|one|an?|p
 const FROM_B = re(`(?:${W}(?:from|start(?:s|ing)?(?: at| from)?|begin(?:s|ning)?(?: at| from)?|(?:empiezan?|comienzan?)(?: en| desde| a)?|començ\\p{L}+ (?:em|a|a partir de)|começ\\p{L}+ (?:em|a partir de|de)|(?:beginnt|beginnen|startet|starten)(?: bei| ab)?|commenc\\p{L}+ (?:à|de)|débute\\p{L}* à|beginning at|begin at|at least|minimum(?: of)?|desde|a partir de|à partir de|dès|ab|ابتداء من|ابتداءً من|يبدأ من|تبدأ من|تبدأ الأسعار من|من)|መነሻው?|መነሻ ዋጋው?)\\s*:?\\s*${CUR}?\\s*$`);
 const FROM_A = re(`^\\s*${CUR}?\\s*(?:ጀምሮ|ይጀምራል|ይጀምራሉ|የሚጀምር|irraa\\s+(?:eegala|eegalee|jalqaba|jalqabee|kaasee|ka'a)|and up|upwards?|onwards?|y más|et plus|\\+)`);
 const UP_B = re(`(?:${W}(?:up to|at most|max(?:imum)?(?: \\p{L}+){0,3}|no more than|hasta|jusqu'à|até|bis zu|höchstens|maximal|hanga|حتى|تصل إلى|يصل إلى)|እስከ)\\s*${CUR}?\\s*$`);
-const OLD_B = re(`(?:${W}(?:was|were|previously|formerly|old price(?: was| is)?|original(?:ly| price)?(?: was)?|regular(?:ly| price)?|instead of|down from|reduced from|cut from|used to (?:be|cost)|before:?|duraan|kan duraa|antes(?: costaba| era)?|en vez de|en lugar de|costaba|avant|au lieu de|ancien prix|coûtait|em vez de|custava|früher|statt|vorher|kostete|كان|كانت|بدلا من|بدلاً من|سابقا)|የቀድሞ ዋጋው?|የድሮ ዋጋው?|ቀድሞ|(?<!(?:^|\\s)ከ\\S+(?:\\s+\\S+)?\\s*)በፊት)\\s*:?\\s*(?:is|was|era|était)?\\s*${CUR}?\\s*$`);
-const OLD_A = re(`^\\s*${CUR}?\\s*(?:ይልቅ|ምትክ|ፋንታ|ነበር|ነበረ|የነበረው|የነበረ|ture|before|previously|formerly|antes|avant|früher|vorher|سابقا|سابقاً)${E}`);
+const OLD_B = re(`(?:${W}(?:was|were|previously|formerly|old price(?: was| is)?|original(?:ly| price)?(?: was)?|regular(?:ly| price)?|instead of|down from|reduced from|cut from|used to (?:be|cost)|before:?|duraan|kan duraa|antes(?: costaba| era)?|en vez de|en lugar de|costaba|costaban|eran|avant|au lieu de|ancien prix|coûtait|coûtaient|étaient|em vez de|custava|custavam|eram|früher|statt|vorher|kostete|kosteten|كان|كانت|بدلا من|بدلاً من|سابقا)|የቀድሞ ዋጋው?|የድሮ ዋጋው?|ቀድሞ|(?<!(?:^|\\s)ከ\\S+(?:\\s+\\S+)?\\s*)በፊት)\\s*:?\\s*(?:is|was|era|était)?\\s*${CUR}?\\s*$`);
+const OLD_A = re(`^\\s*${CUR}?\\s*(?:ይልቅ|ምትክ|ፋንታ|ነበር|ነበረ|ነበሩ|ነበረች|የነበረው|የነበረ|የነበሩ|የነበሩት|ture|turan|turte|before|previously|formerly|antes|avant|früher|vorher|سابقا|سابقاً)${E}`);
 const OVER_B = re(`(?:${W}(?:under|below|less than|unter|moins de|menos de|abaixo de|أقل من|(?:ab|über) einem (?:bestellwert|einkaufswert) von|mindestbestellwert(?: von)?|minimum order(?: is| of)?|spend(?:ing)?|dépensez|gasta(?:ndo)?|superior(?:es)? a|supérieure?s? à|inferior(?:es)? a|orders? (?:from|of)|over|above|more than|at least|from|exceeding|minimum(?: of)?|más de|a partir de|plus de|dès|à partir de|mais de|acima de|über|ab|أكثر من|فوق|تزيد عن))\\s*${CUR}?\\s*$`);
 const OVER_A = re(`^\\s*\\+|^\\s*${CUR}?\\s*(?:በታች|gadi|fi isaa ol|isaa ol|በላይ|and get|to get|for free|y recibe|እና ከዚያ በላይ|ና ከዚያ በላይ|or more|and (?:over|above|more)|irra caal\\w*|ol|o más|ou plus|ou mais|oder mehr|أو أكثر|فأكثر)${E}`);
 const FREE = re(FREE_WORDS);
@@ -70,15 +70,26 @@ export function dropSame(text, facts) {
 export const noSpans = (s) => s.replace(SPAN, ' ¦ ').replace(OM_SPAN, ' ¦ ');
 // "For one day it is 2,500 birr" says no more than "2,500 birr per day".
 const ONE = { day: '1d', week: '1w', month: '1mo', hour: '1h', night: '1n' };
+// "For ages up to 10" says the same as "children up to 10 years".
+const AGE = /(?<!\p{L})(?:ages?|aged|years|child\p{L}*|kids?|bab(?:y|ies)|umrii|umurii|ijoollee\p{L}*|mucaa\p{L}*|daa'im\p{L}*|niñ\p{L}*|enfant\p{L}*|crianç\p{L}*|kind\p{L}*)(?!\p{L})|ዕድሜ|እድሜ|ልጅ|ልጆች|ሕፃን|ሕፃና|ህፃን|ህፃና|ህጻና/iu;
+const AGED = /(?<!\p{L})(?:ages?(?: of)?|aged|under|over|below|above|up to|from|until|to|and|hanga|-|–)\s*(\d{1,2})(?![\d.,:%]\d|\s*(?:%|(?:am|pm|birr|minutes?|days?|weeks?|months?|hours?|people|persons?)(?!\p{L})))|(?:ከ|እስከ\s?)(\d{1,2})(?=\s*(?:እስከ|ዓመት|አመት|በታች|በላይ))/giu;
+const ages = (sources) => sources.flatMap((s) => even(s).split(/[.!?።\n;]\s*/)).filter((l) => AGE.test(l)).flatMap((l) => [...l.matchAll(AGED)].map((m) => Number(m[1] || m[2])));
 function wrongSpan(text, sources) {
   const have = new Set(sameSpans(sources.flatMap(spans))); if (!have.size) return '';
   for (const s of sources) for (const x of amounts(s)) if (ONE[x.unit]) for (const y of sameSpans([ONE[x.unit]])) have.add(y);
+  for (const n of ages(sources)) have.add(`${n}y`);
   const bad = spans(text).find((x) => !have.has(x)); return bad ? `a length of time that is not in the facts: ${bad}` : '';
 }
 
 const NAMED = /(?<![\p{L}\p{M}])[a-z]{1,6}-?$/iu;
 const DROP = re(`^\\s*${CUR}?\\s*(?:(?:down )?to|ወደ|irraa gara|irraa|gara|a|à|auf|para|إلى|الى)\\s*${CUR}?\\s*$`);
 const JOINED = re(`^${JOIN}$`), ANDED = re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi|እና|و)\\s*${CUR}?\\s*$`), AFTER = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}`), MONEY = re(CUR), MONEY_A = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}|^\\s*\\p{Sc}`), MONEY_B = re(`${CUR}\\s*$`);
+// "Arat Kilo", "Sidist Kilo" and "Amist Kilo" are places in Addis Ababa. In numbers, or in Amharic, the same words can be four kilos too, so
+// there the sentence has to speak of a place. The name is written as one word, and no unit is left in it.
+const KILO_PLACE = /(?<!\p{L})(arat|aratt|sidist|siddist|amist|ammist)[ -]?(?:kilo|kiiloo|ኪሎ)(?!\p{L})/giu, KILO_MAYBE = /(?<![\p{L}\d.,])((?:[በለከየ]|ወደ\s?|እስከ\s?)?)(4|5|6|አራት|አምስት|ስድስት)[ -]?(?:kilo|ኪሎ)(ም|ና|ን)?(?![\p{L}\p{M}])/giu;
+const PLACE_TALK = /(?<!\p{L})(?:deliver\p{L}*|ship\p{L}*|bring|near|next to|behind|opposite|branch|address|located|find us|where|area|campus|university|piassa|piazza|bole|megenagna|merkato|mexico|kazanchis|geess\p{L}*|argam\p{L}*|bira|naannoo)(?!\p{L})|ማድረስ|እናደርሳ|አጠገብ|ፊት ለፊት|ቅርንጫፍ|አድራሻ|አካባቢ|እንገኛለን|ሱቃችን|ፒያሳ|ቦሌ|መገናኛ|መርካቶ|ካዛንቺስ|ዩኒቨርሲቲ/iu;
+const GOODS_TALK = /(?:per|a|each|በ1|በአንድ)\s*(?:kilo|ኪሎ)/iu, NAME_OF = { 4: 'arat', 5: 'amist', 6: 'sidist', አራት: 'arat', አምስት: 'amist', ስድስት: 'sidist' };
+export const placeNames = (s) => s.replace(KILO_PLACE, '$1qiilo').split(/(?<=[.!?።\n])/u).map((x) => (PLACE_TALK.test(x) && !GOODS_TALK.test(x) ? x.replace(KILO_MAYBE, (m, p, n, e) => `${p}${NAME_OF[n]}qiilo${e || ''}`) : x)).join('');
 // Every amount of money and every percentage in a text, with what the words around it say.
 export function amounts(text) {
   const s = even(text), out = [];
@@ -114,6 +125,8 @@ export function amounts(text) {
   }
   return out;
 }
+// "The smallest one is 600 birr", where the facts say "600 to 1,800 birr".
+const LEAST = /(?<!\p{L})(?:smallest|cheapest|lowest|inni xiqqaan|inni xiqqaa|hundarra xiqqaa\p{L}*|hunda caalaa xiqqaa\p{L}*|gadi aanaa\p{L}*|le plus petit|la plus petite|moins cher|más pequeñ\p{L}*|más barat\p{L}*|menor|mais barat\p{L}*|kleinst\p{L}*|günstigst\p{L}*)(?!\p{L})|በጣም ትንሹ|ከሁሉም ትንሹ|ዝቅተኛው|በጣም ርካሹ/iu;
 const STOP = new Set('free with from over above orders order more than your you our the for and are is all it we get birr when what gratis kostenlos gratuit gratuita gratuite bilisa kan dha ነፃ ነጻ ነው ብር በላይ'.split(' '));
 const facts0 = (sources) => sources.flatMap((s) => even(s).split(/[.!?።፤\n;]\s*/)).map((l) => l.trim()).filter(Boolean);
 const stems = (s) => s.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu)?.filter((w) => !STOP.has(w)).map((w) => w.slice(0, 5)) || [];
@@ -134,9 +147,9 @@ export function misread(answer0, sources0) {
     if (!same.length) continue;
     const why = same.map((f) => {
       if (f.old !== x.old) return f.old ? `${x.v} is the old price` : `${x.v} is not an old price`;
-      if (f.hi !== undefined && !has(f.hi) && !x.from) return `the price goes up to ${f.hi}`;
+      if (f.hi !== undefined && !has(f.hi) && !x.from && !(f.lo === undefined && LEAST.test(x.line))) return `the price goes up to ${f.hi}`;
       if (f.lo !== undefined && !has(f.lo) && !x.upto) return `the price starts at ${f.lo}`;
-      if (f.from && !x.from && !x.over && x.hi === undefined) return `${x.v} is the lowest price, not the price`;
+      if (f.from && !x.from && !x.over && x.hi === undefined && !LEAST.test(x.line)) return `${x.v} is the lowest price, not the price`;
       if (f.upto && !x.upto) return `${x.v} is the most, not the exact number`;
       if (f.unit && (!unitIn(text, f.unit) || (x.count?.unit === f.unit && x.count.n !== 1 && said.length === 1 && !f.count))) return `${x.v} is a price per ${f.unit}`;
       if (!f.unit && f.count && !counted(text, f.count)) return `${x.v} is the price of ${f.count.n} ${f.count.unit}`;
