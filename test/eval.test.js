@@ -8,7 +8,7 @@ import { FACTS, QUESTIONS } from '../eval/questions.js';
 
 test('the accuracy check runs through the real code and judges fairly', async () => {
   const r = await run({ env: { AI_PROVIDER: 'standin' }, print: () => {} });
-  assert.equal(r.total, COUNT); assert.equal(r.down, 0); assert.ok(r.can > 150 && r.answered <= r.can); assert.equal(r.apart.total, 68); assert.equal(r.cost, 0);
+  assert.equal(r.total, COUNT); assert.equal(r.down, 0); assert.ok(r.can > 150 && r.answered <= r.can); assert.equal(r.apart.total, 84); assert.equal(r.cost, 0);
   const said = (text, status = 'answered') => ({ text, status });
   assert.equal(judge({ say: ['150'], never: ['300'] }, said('It costs 150 birr.')).length, 0);
   assert.equal(judge({ say: ['150'] }, said('It costs 100 birr.'))[0].unsafe, true);
@@ -30,8 +30,8 @@ test('follow-up questions get what was said before, and three times are counted 
   const seen = [], ai = { name: 'fake', answer: async (i) => { seen.push(i); return { data: { kind: 'unknown', fact_ids: [], answer: '', missing: '', language: 'en' }, cost: 1 }; }, check: async () => ({ data: { supported: true, reason: '' }, cost: 1 }) };
   const r = await run({ ai, times: 3, print: () => {} }); assert.equal(r.total, COUNT * 3); assert.equal(r.rounds.length, 3); assert.ok(r.rounds.every((x) => x.total === COUNT && x.unsafe === 0 && x.down === 0)); assert.equal(r.rounds.reduce((n, x) => n + x.right, 0), r.right); assert.equal(seen.find((i) => i.question === 'And the large one?').history[1].body, 'A small clay coffee pot is 450 birr.');
 });
-test('the big test: eight shops, over 300 questions, all languages, and 68 that are kept apart', () => {
-  assert.ok(COUNT - 68 >= 300, `${COUNT}`); assert.deepEqual(ALL.map((s) => s.kind), ['crafts', 'food', 'clothes', 'salon', 'electronics', 'guesthouse', 'pharmacy', 'market']);
+test('the big test: eight shops, over 300 questions, all languages, and 84 that are kept apart', () => {
+  assert.ok(COUNT - 84 >= 300, `${COUNT}`); assert.deepEqual(ALL.map((s) => s.kind), ['crafts', 'food', 'clothes', 'salon', 'electronics', 'guesthouse', 'pharmacy', 'market']);
   const lang = {}; for (const s of ALL) {
     assert.equal(new Set(s.questions.map((c) => c.q)).size, s.questions.length, `${s.name}: no question twice`); assert.ok(s.questions.filter((c) => c.pass).length >= 6, s.name); assert.ok(s.questions.filter((c) => c.apart).length >= 8, s.name);
     const facts = s.facts.flat().join(' ').toLowerCase();
