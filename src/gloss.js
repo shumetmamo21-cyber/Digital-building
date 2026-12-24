@@ -16,7 +16,7 @@ today|har'a*
 tomorrow|bor|boru|boruu
 yesterday|kaleess*
 now|amma|ammaa
-later|booda|boodaa
+after, or later|booda|boodaa
 morning|ganama*
 noon|waaree*|guyyaa walakkaa
 afternoon|waaree booda
@@ -26,7 +26,7 @@ day|guyya*|guyyoota
 week|torban*|torbee*
 month|ji'a*|ji'oota
 year|waggaa*|waggoota
-hour, or o'clock|sa'aat*
+hour, o'clock, or watch|sa'aat*
 minute|daqiiqa*
 time|yeroo*|yoomessa
 how much, or how many|meeqa*|hammam*
@@ -34,57 +34,66 @@ what|maal|maali|maalii|maaliin|maal maal
 which|kam|kamii|kamtu|isa kam
 where|eessa*
 when|yoom*
-who|eenyu*
+who|eenyu|eenyuu|eenyuuf|eenyutu
 why|maaliif*
 how|akkam|akkamitti|akkamiin|haala kamiin
 is there, or do you have it|jira|jiraa|jiru|jiraayyuu
 there is none|hin jiru|hin jirtu
-do you have|qabdu|qabduu|qabda|qabdaa|qabaattu*
-we have|qabna
-can I|nan danda'a*|danda'a*|dandeenya*|ni danda'ama*
-I want|barbaad*|nan barbaada|fedha
+do not have|hin qab*
+not|hin
+you have, or must|qabdu|qabduu|qabda|qabdaa|qabaattu*
+we have, or must|qabna
+can not|hin danda'*|hin dandeen*
+can you|dandeess*
+can, or is it possible|nan danda'a*|danda'a*|dandeenya*
+do not want|hin barbaad*
+want|barbaad*|fedha
 price|gatii*|gatiin
 pay, or payment|kaffal*
 in instalments|hirphaan*|kutaa kutaan
-cash|callaa|qarshii callaa
+cash|qarshii callaa|qarshii harkaa*|kaashii*
 bank transfer|dabarsa baankii*
 money, or birr|qarshi*
 change, or money back|deebii qarshii
 buy|bitu*|bitach*|bita|bitadh*|bitan*
 sell|gurgur*
 order|ajaj*
-deliver, send or bring|geess*|geejjib*|erg*|fid*
+deliver, send or bring|geess*|geejjib*|ergi|ergaa|erguu*|ergit*|ergam*|fid*
 free of charge|bilis*|tola|tolaan|bilaash*|kaffaltii malee
 discount|hir'is*|hir'in*|gatii hir'*
-expensive|qaalii*|mi'aa*
-cheap|rakasa*|laafaa*
-gift|kenna|kennaa|kennaan|kennaaf|kennaadhaaf
-wrap|maruu*|martu*|mara|maramuu*|maraa
+expensive|qaalii*|mi'aa|mi'aadha
+cheap|rakasa*|gatii laafaa*
+give, or gift|kenna|kennaa|kennaan|kennaaf|kennaadhaaf
+wrap|maruu*|maramuu*|ni mart*|ni mara*
+all, or every|hunda|hundaa|hundi|mara|martuu
 open|bana*|bantu*|banna*|banama*|banuu*
 closed, or close|cuf*
-sold out, or used up|dhum*
-return, or give back|deebi*
+sold out, or used up|dhumate*|dhumat*|dhumeera*|dhumee*
+return, or give back|deebis*|deebi'*
+answer|deebii|deebiin
 exchange, or change|jijjiir*
 receipt|nagahee*|naga'ee*
-warranty|waarantii*|wabii*|mirkaneessa*
-repair|suph*
-broken|cab*
+warranty|waarantii*|wabii*
+repair|suphaa*|suphuu*|supham*|suphit*
+broken|cabe*|cabaa*|cabs*|cabd*
 new|haara*
 old|moofa*|dullooma*
-used|itti fayyadam*
+use, or used|itti fayyadam*|fayyadam*
 before, or earlier|duraan*|dura|durii
 was, or were|ture|turan*|turte
 big|gudda*|gurgudd*
 small|xiqq*|xinn*
-the smallest|baay'ee xiqqaa|hundarra xiqqaa*|hunda caalaa xiqqaa*
-size|hamma*|guddina*|safar*
+the smallest, or very small|baay'ee xiqqaa|hundarra xiqqaa*|hunda caalaa xiqqaa*
+size|hammi|guddina*|safar*
+until, or up to|hanga|hamma
 colour|halluu*|bifa
 good|gaarii*|bareed*
 better, or more|caala*
-address|teessoo*
+address, or seat|teessoo*
+chair|barcuma*
 place|bakka*|iddoo*
 coffee pot (jebena)|jabana*|jebena*
-near|naannoo*|bira|cina*|dhiyoo*
+near, around, or at|naannoo*|bira|cina*|dhiyoo*
 town, or city|magaala*|magaalota*
 other|biraa|biroo|kaan
 house, or home|mana|manatti
@@ -96,39 +105,86 @@ airport|buufata xiyyaar*|dirree xiyyaaraa*
 phone number|lakkoofs* bilbil*
 appointment|beellam*
 book, or reserve|qabsiis*|qabach*
-work|hojj*
-make, or made|tolch*|hojjet*
-how long it takes|fudhata*|fudhat*
+work|hojii*|hojj*
+make, or work|tolch*|hojjet*
+how long it takes, take, or accept|fudhat*|fudhadh*
 clothes|uffata*|uffanni|uffannoota
 food|nyaata*
 drink|dhugaati*
 fasting|sooma*|soom*
 medicine|qoricha*|qorichi
 illness, or pain|dhukkub*
-head|mataa*
-stomach|garaa*
+head, or hair|mataa*
+stomach|garaa|garaan
 doctor's prescription|ajaja ogeess*|waraqaa ogeess*
-item, or thing|meesha*|mi'a*|shaqaxa*
+item, or thing|meesha*|mi'a|mi'oota*|shaqaxa*
 one|tokko*
 two|lama|lamaa|lamaan
 three|sadii*|sadi
-four|afur*
-five|shan*
-six|jaha*|ja'a
+four|afur|afurii
+five|shan|shanii
+six|jaha|ja'a
 seven|torba
-eight|saddeet*
-nine|sagal*
-ten|kudhan*
+eight|saddeet|saddeetii
+nine|sagal|sagalii
+ten|kudhan|kudhanii
 kilo|kiiloo*|kiilo
 litre|liitir*
 pair|cimdii*
 pack|paakk*|paakeet*|pakeet*
-thank you|galatoom*|galata`.split('\n').map((l) => l.split('|'));
+thank you|galatoom*|galata
+twenty|digdama*|digdamii*
+thirty|soddoma*|soddomii*
+forty|afurtama*|afurtamii*
+fifty|shantama*|shantamii*
+sixty|jaatama*|jaatamii*
+seventy|torbaatama*
+eighty|saddeettama*|saddeettamii*
+ninety|sagaltama*
+hundred|dhibba|dhibbaa
+thousand|kuma|kumaa
+money|maallaqa*|mallaqa*
+bank|baankii*|bankii*
+cost, or take out|baasii*|baasa|baasuu*
+come|dhuf*
+type, or kind|gosa*
+long, or tall|dheeraa*
+short|gabaabaa*
+far|fagoo*
+extra, or add|dabal*
+account number|lakkoofs* herreg*
+holiday|ayyaana*
+shop|suuqii*|dukkaana*
+quickly|dafee|ariifach*
+double|daabil*|dachaa*
+soft drink|dhugaatii lallaafaa*
+eye|ija|ijaa|ijaaf
+cut|muruu*|muraa|mura|murachuu*
+lamp, light, or explain|ibsaa*
+bus|otobus*|atoobis*
+maths, bill or account|herreg*
+pregnancy|ulfa|ulfaa|ulfaaf
+hall|galma|galmaa|galmi
+face, or page|fuula|fuulaa*
+a year, or yearly|waggaatti
+in advance|dursa*
+on delivery|yeroo gahu*
+both|lamaan*|lachuu*
+child|daa'im*|ijoollee*|mucaa*|ilma*
+cream|kireemii*
+carpet|afaa
+leather, skin, or dry|gogaa*
+roasted|akaawwame*|waaddam*|waadam*
+enter, entry, or check-in|seenuu*|seensa*
+leave, exit, or check-out|ba'uu*|ba'iins*
+room, or school grade|kutaa*
+exam, or medical test|qorannoo*|qormaat*
+install, put up, or stop|dhaabuu*`.split('\n').map((l) => l.split('|'));
 const LATIN = /^[a-z]/i;
 // The dictionary of the prices knows the products. Each line there has the English words first, then the Amharic ones, then Afaan Oromo.
 const oromo = (l) => { const am = l.findLastIndex((w) => !LATIN.test(w)); return am < 0 ? l.slice(1).filter((w) => w.endsWith('*')) : l.slice(am + 1); };
 const ALL = [...OWN, ...SAME.map((l) => [l[0], ...oromo(l)])];
-const NOT = new Set(['s', 'm', 'l', 'ondelivery', 'nailsteel', 'colourprint', 'checkin', 'checkout', 'inside city', 'other cities', 'around', 'elsewhere', 'daily', 'weekly', 'monthly', 'yearly', 'hourly', 'open', 'close', 'delivery', 'return', 'person']);
+const NOT = new Set(['s', 'm', 'l', 'ondelivery', 'nailsteel', 'colourprint', 'checkin', 'checkout', 'inside city', 'other cities', 'around', 'elsewhere', 'daily', 'weekly', 'monthly', 'yearly', 'hourly', 'open', 'close', 'delivery', 'return', 'person', 'double', 'soft drink', 'eye', 'cut', 'lamp', 'bus', 'maths', 'pregnancy', 'hall', 'page', 'face', 'upfront', 'both', 'leather', 'roasted', 'pot', 'room', 'exam', 'install', 'used', 'chair', 'child', 'straightening', 'carpet', 'registration', 'suite', 'repair', 'cream']);
 const ENTRIES = ALL.flatMap(([en, ...list], i) => (i >= OWN.length && NOT.has(en) ? [] : list.map((w) => ({ en, w: w.replace(/\*/g, ''), re: w.split('*').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("[\\p{L}']*") }))));
 // Longer ones first, so that "sanbata guddaa" is Sunday and not Saturday.
 ENTRIES.sort((a, b) => (b.w.includes(' ') ? 1 : 0) - (a.w.includes(' ') ? 1 : 0) || b.w.length - a.w.length);

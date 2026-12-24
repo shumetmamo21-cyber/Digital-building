@@ -28,7 +28,7 @@
 
 ### What else changed after this test
 
-- **The dictionary** has about 280 everyday shop words of Afaan Oromo: days, money, products, "do you have". The AI had taken Dilbata (Sunday) for Tuesday. It serves every shop, and holds nothing about a single question. An AI wrote it, so a native speaker should read `src/gloss.js`.
+- **The dictionary** has several hundred everyday shop words of Afaan Oromo: days, money, products, "do you have". The AI had taken Dilbata (Sunday) for Tuesday. It serves every shop, and holds nothing about a single question. An AI wrote it and a second AI checked it, which corrected about 60 lines. No person who speaks Afaan Oromo has read it.
 - **Right answers that plain code still stopped:** "10 tablets 40 birr" says the pack as well as "a pack of 10". A range written "600 birr irraa hanga 1,800 birr". The smallest one, a kilo with its ending, and the other name of Sunday, in Afaan Oromo.
 - **Names:** only real names stay in Latin letters. The AI also left common words such as "scarves" or "floor" in English inside Amharic.
 - **A rule for a kind of thing** is given in the words of the facts: "For antibiotics we need a prescription".
