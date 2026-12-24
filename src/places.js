@@ -102,8 +102,12 @@ const covers = (a, b) => a === b || (a === ADDIS && areaOf.get(b)) || (b === ADD
 const ELSEWHERE = /(?<!\p{L})(?:other|another|any|all|every)\s+(?:\p{L}+\s+)?(?:cit(?:y|ies)|towns?|places?|areas?|regions?|parts?)|(?<!\p{L})(?:everywhere|anywhere|elsewhere|outside|nationwide|whole country|magaalota|magaalaa (?:biraa|kaan)|magaalaalee|bakka (?:biraa|hunda|kaan)|iddoo (?:biraa|hunda)|naannoo|naannolee|ala|alaa|biyya guutuu|otras? ciudad(?:es)?|autres? villes?|outras? cidades?|andere\p{L}* st(?:adt|ädte\p{L}*))(?!\p{L})|ሌላ|ሌሎች|ክልል|ክፍለ ሀገር|ክፍለ ሃገር|የትኛውም|ማንኛውም|ሁሉም ቦታ|በመላ|ውጭ|ውጪ|مدن أخرى|المدن الأخرى/iu;
 const ONLY = /(?<!\p{L})(?:only|just|no|not|don't|do not|can't|cannot|qofa|hin \p{L}+|malee|solo|sólo|seulement|que|ne|nur|nicht|apenas|só|não)(?!\p{L})|ብቻ|አን\p{L}+ም|አይ\p{L}+ም|የለ[ምን]|فقط|لا /iu;
 // Asked about one place, and answered about another. "We deliver only in Addis Ababa" does answer it, unless the facts say something for other places.
+// "I live in Adama. Where is your shop?" can only be answered with the place of the shop.
+const SEND = /deliver|shipp?(?:ing|ed)?(?!\p{L})|\bsend|\bbring|(?<!\p{L})(?:erg\p{L}+|geess\p{L}+|geejjib\p{L}*)|ማድረስ|ማድረሻ|ታደርሳ|እናደርስ|ይደርሳ|ለመላክ|ትልካ|እንልካ|env[ií]|livr|liefer|versand|entreg|توصيل/iu;
+const SHOP_AT = /(?<!\p{L})(?:where|address|location|located|eessa\p{L}*|teessoo\p{L}*|dónde|où|onde|wo)(?!\p{L})|የት|አድራሻ|أين/iu;
 export function otherPlace(question, answer, facts) {
   const asked = placesIn(question), said = placesIn(answer);
+  if (SHOP_AT.test(question) && !SEND.test(question)) return '';
   if (!asked.size || !said.size || ELSEWHERE.test(answer)) return '';
   if ([...asked].some((a) => [...said].some((b) => covers(a, b)))) return '';
   // "We do not deliver to other areas" is no offer for other places.
@@ -130,7 +134,7 @@ function pieces(text) {
 export function wrongTown(question, answer, facts) {
   const asked = placesIn(question);
   if (asked.size !== 1) return '';
-  const [a] = asked, all = facts.flatMap(pieces), names = all.some((p) => p.at?.includes(a)), area = areaOf.get(a);
+  const [a] = asked, all = facts.filter((f) => SEND.test(f) || OUT.test(f)).flatMap(pieces), names = all.some((p) => p.at?.includes(a)), area = areaOf.get(a);
   if (!all.some((p) => p.at)) return '';
   const mine = (p) => !p.at || p.at.includes(a) || (a === ADDIS && p.at.some((x) => areaOf.get(x))) || (area && p.at.includes(ADDIS)) || (!names && p.at.includes('out') && !(area && all.some((q) => q.at?.includes(ADDIS))) && a !== ADDIS);
   const fits = new Set(all.filter(mine).flatMap((p) => p.n)), others = new Set(all.filter((p) => !mine(p)).flatMap((p) => p.n));
