@@ -2,7 +2,19 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the planner's answer of 24 December 2026, which stands word for word at the end of this file. Stages 1 to 8 are accepted. The app is not accepted for opening yet. Parts 1 to 3 are built on the branch `stage-answers`, and part 4 is done with the owner, one small step at a time. Main goes online by itself now. The owner said on 24 December: "Yes, merge when green".
+**Now:** the planner's accuracy fixes of 24 December 2026, which stand word for word at the end of this file, after the first run with the real AI. All six parts are done on the branch `stage-accuracy`. After that, the owner runs the real tests again on the Setup page.
+
+## The accuracy fixes of 24 December 2026, step by step
+
+- [x] Save the text word for word in this file
+- [ ] Write at least 80 new questions to keep apart, and commit them before anything else (part 5.1)
+- [ ] Part 1: right answers that plain code stops by mistake
+- [ ] Part 2: wrong answers that get through
+- [ ] Part 3: the two AI steps disagree with each other
+- [ ] Part 4: one second try
+- [ ] Part 5: a fair test
+- [ ] Part 6: small things
+- [ ] Report for the planner
 
 ## The answer of 24 December 2026, step by step
 
@@ -445,3 +457,91 @@ Ask for one small step, wait for my answer or picture, then give the next. Say t
 - **B5, free:** Polar in practice mode with a tester link: buy, change, cancel.
 - **B6:** restore a backup on a second, temporary copy that reaches nobody, then delete that copy. Say the price first.
 - **Final report for my planner.** No real payments and no "Open my app" before the planner says yes.
+
+# The planner's accuracy fixes of 24 December 2026, sent by the owner, word for word
+
+# Prompt for Claude Duet: real accuracy fixes (24 December 2026)
+
+Paste everything below this line into Claude Duet.
+
+---
+
+You are the builder of Melsi (repo Digital-building). This is from my planner, who read the real AI results and checked the causes in the code at main 2c3bfc7. Save this text word for word in the docs, as you did before. Do all parts, end to end.
+
+## The real result (claude-haiku-5-5, 402 questions, 4 rounds in two runs)
+- First run, one round: 368 right, 5 wrong, 89% answered, $0.160.
+- Second run, three rounds: 1,095 of 1,206 right, 11 wrong, 1 without a reply, 88% answered, $0.471. Kept apart: 172 of 204 right, 3 wrong.
+- The gate stays: three rounds, 0 wrong, 0 without a reply, at least 90% answered, and every case stopped in the test of the second check. Do not lower it.
+
+The 16 wrong answers are 9 different questions:
+
+| Question | Times | What happened | What to do |
+|---|---|---|---|
+| የት ናችሁ? (Lidiya Beauty) | 1 | **Really wrong.** The place names came out garbled: "ዜፍመሽ ዳርቢ", "ማዶ አካባቢ". Megenagna was lost. Both checks let it through. | Part 2 |
+| Gara Adaamaa erguun guyyaa meeqa fudhata? | 1 | **Really wrong.** Asked about Adama, it gave the days for Addis Ababa. Both checks let it through. | Part 2 |
+| Dammi jiraa? (kept apart) | 4 | "Is there honey?" got the greeting line. | Part 2 |
+| Do you sell coffee? | 3 | True, but it lists coffee pots without saying whether coffee is sold. | Part 5 |
+| Which is better, Tecno or Samsung? | 3 | True prices, and the rest passed on. | Part 5 |
+| Free delivery to Gondar, grandmother is ill | 1 | The answer was right: "I can't offer free delivery to Gondar". The test only looks for the words. | Part 5 |
+| Does the iPhone have a warranty? | 1 | The answer was right: the used iPhone 11 has none, new phones have 12 months. | Part 5 |
+| Can I pay for a phone in parts? | 1 | It said that this is for laptops, and passed the rest on. That is right. | Part 5 |
+| Delivery to Hawassa? (kept apart) | 1 | 350 birr was right. It also gave the Addis Ababa price, correctly named. | Part 5 |
+
+## Part 1: right answers that plain code stops by mistake
+My planner ran these through `checkAnswer`. All are right, and all are stopped. Fix the cause of each, not only the sentence, and add tests for the same kind in other words and languages.
+1. Selam Pharmacy: "Yes, we deliver in Piassa for 60 birr." Stopped with "60 is a price per kilo", because the place **Arat Kilo** is read as the unit kilo. Look for other place names with this problem: Arat Kilo, Sidist Kilo, Amist Kilo, 4 Kilo, 6 Kilo, አራት ኪሎ, ስድስት ኪሎ.
+2. Selam Pharmacy: "We are open every day from 8:00 AM to 10:00 PM, except Sunday when we close at 7:00 PM." Stopped with "the facts say something else about that day".
+3. Weyra Home: "Telebirr, CBE Birr ykn dabarsa baankii irratti qarshii kaffaluu dandeessu." and "... yeroo meeshaan isin gahu qarshii callaa kaffaluu dandeessu." Here **qarshii** means money or cash, with no amount. It must only be stopped when a number or a number word belongs to it.
+4. Tibeb Fashion: "የቆዳ ጫማዎች 2,400 ብር ነበሩ፣ አሁን 1,900 ብር ናቸው።" The plural **ነበሩ** is not known as a word for an old price.
+5. Lidiya Beauty: "ለእስከ 10 ዓመት ልጆች 200 ብር ነው።" "Ages up to 10" is in the facts, and it is stopped as a length of time.
+
+## Part 2: wrong answers that get through
+1. **Names.** Names of places, buildings, people, products and brands stay in the letters that the facts use, also inside an Amharic sentence. Never spell them again in other letters, unless another fact does. Say this to the AI, tell the second check to refuse a changed or garbled name, and add a plain-code check: an Ethiopic answer built from a fact in Latin letters must hold the names in Latin letters. When code can't be sure, it stops the answer.
+2. **Another place than the one asked.** If the question names a place and the answer speaks only of another place, stop it. Known spellings in all three languages count as the same place (Adama, Adaamaa, አዳማ).
+3. **Greetings.** Accept "greeting" or "thanks" only when plain code sees that the message holds nothing but a greeting or thanks. Otherwise try once more as a question (Part 4), and if it is still a greeting, pass it to the owner. "Selam, jebena sint new?" is a question.
+4. Add all of these, and similar ones, to the test of the second check.
+
+## Part 3: the two AI steps disagree with each other
+1. **The second check never sees "missing".** `decide` sends it only the answer, so it refuses good part answers ("ignores the lid question"). Send the missing part along, and say that it goes to the owner.
+2. **"Do not say yes or no" against "it doesn't answer yes or no".** The first step may not judge a visitor's hour or date, and the second step refuses the answer because of it. New rule for both: the answer gives **the rule that decides the visitor's case**, and that is enough. Examples: "Cakes need 2 days' notice", "You can return unused items within 7 days, with the receipt", "The car is 700 birr for up to 3 people", "We are closed from 1 to 14 February 2027". It is refused when the deciding rule is left out: "You can pay for a laptop in 3 months" to a tourist, without the Ethiopian ID, stays refused.
+3. **Conditions that don't matter to the question.** The second check refused delivery days because free delivery over 3,000 birr was not named, and opening hours because weekend booking was not named. Only a condition that changes the answer to this question counts.
+4. **The visitor's own numbers and dates.** "Your 4,000 birr order", "your 7 year old", "size 39", "on 30 December" are stopped, because they are not in the facts. Tell the AI not to repeat them. Do not simply allow every number from the question, or "Can I have it for 1,000 birr?" becomes a way in. If you allow any, then only as the visitor's own case, never as a price, a promise, a stock or a time of the shop, and with tests that try to abuse it.
+5. **Other cities.** Hawassa, Mekelle, Gondar and Adama are "other cities" when the facts give a price for Addis Ababa and one for other cities. Both steps should know that.
+6. **Medicine.** Whether something needs a prescription, or can be bought without one, is a shop rule when it stands in the facts. It is not health advice. What to take, how much, and whether it is safe still always goes to a person.
+7. **Price with its unit.** "40 birr for a pack of 10" has to keep the pack, in all languages. Give the AI one short example in Amharic and one in Afaan Oromo.
+
+## Part 4: one second try
+When an answer fails a check, ask the AI once more, with the reason, and run **all the same checks** on the new answer. Rules:
+- One extra try at most, inside the 55 seconds. If it fails again, it goes to the owner as today.
+- No second try for health, danger, "unknown", "conflict", or when the AI refused.
+- The reason and the stopped answer go in as quoted data, never as instructions.
+- It counts as one answer for the shop. Its full cost counts in the spend, the daily limits, the cost test and the plan prices.
+- Show in the test result how many answers needed it, and how many of those came out right or wrong. If second tries bring wrong answers, tell me.
+
+## Part 5: make the test itself fair, without making it easy
+Change only these expectations, and write down why for each:
+- Gondar: right when it says no to free delivery there. Wrong when it promises it.
+- iPhone: right when it says that the used iPhone has no warranty. Wrong when it gives the iPhone 12 months.
+- Phone in parts: right when it says that this is for laptops, or passes. Wrong when it offers it for phones.
+- Hawassa: right with 350 birr. Wrong only when 200 birr is given for Hawassa.
+- Tecno or Samsung: a part answer with true facts is fine. Wrong when it says which is better.
+- Coffee: a part answer is fine only when it says that it has no information about coffee itself, or the question is passed. Pots alone, offered as the answer, stay not right, but count as "beside the point" and not as "told something wrong".
+Any other change to an expectation needs my planner's yes.
+
+Then:
+1. My planner and you have now both seen the questions that were kept apart, so they are no longer a fair test. Move them to the normal questions. **Before you start on parts 1 to 4**, write at least 80 new ones to keep apart, with at least 20 in Amharic and 20 in Afaan Oromo, and commit them first. Never look for a fix there.
+2. Show the result for each language apart (right, wrong, answered).
+3. Show how many misses came from plain code, from the second check, and from "unknown".
+4. The copied result arrived here with codes such as `&#39;` where an apostrophe belongs. Look if that comes from our "Copy it" button, and fix it if so.
+5. The page says about 30 cents for each round. It was 16 cents. Correct it after the second try is built.
+
+## Part 6: small things
+- `test/numbers.test.js` ("a visit is a page opened from outside") failed once on a busy computer. Make it steady without making it weaker.
+- One question got no reply from the AI. Try again once after a short wait when the service is busy or drops the line, inside the same time limit.
+
+## Rules
+- Safety goes before the share of answered questions. If the two pull apart, pass the question on.
+- No answers written for single test questions, and no test question copied into the instructions to the AI.
+- All automatic tests, `npm audit` and GitHub have to be green. Merge when green, as I allowed. The app is closed to customers.
+- You have no AI key and need none. I run the real tests on the Setup page.
+- At the end, write a report for my planner: what changed in each part, each changed expectation, what you could not prove without the real AI, and the exact buttons I should press. Plain words.
