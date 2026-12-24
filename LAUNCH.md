@@ -2,7 +2,7 @@
 
 Do these in order. Everything works from a phone browser, and you never touch code. Each account, payment and set of terms is yours to accept.
 
-Nothing is online yet, and nothing costs money until step 2.
+Nothing is online yet, and nothing costs money before you add credit for the AI or change to a paid Railway plan.
 
 ## 1. Pick the name
 
