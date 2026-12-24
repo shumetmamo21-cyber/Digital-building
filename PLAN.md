@@ -2,7 +2,17 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the planner's accuracy fixes of 24 December 2026, which stand word for word at the end of this file, after the first run with the real AI. All six parts are done on the branch `stage-accuracy`. After that, the owner runs the real tests again on the Setup page.
+**Now:** the planner's answers and last fixes of 24 December 2026, which stand word for word at the very end of this file, on the branch `stage-accuracy`. After that, the owner runs the real tests again
+
+## The last fixes before the next real test, step by step
+
+- [x] Save the text word for word in this file
+- [ ] The three answers: Saturday and Sunday, the sold out line in plain code, names in Latin letters
+- [ ] "Every day" with hours that are wrong on one day, and the price of another model or brand
+- [ ] A half answer that was lost because the whole question seemed to be left
+- [ ] What the owner's test of 24 December 2026, 17:34 UTC showed
+- [ ] More cases in the test of the second check
+- [ ] A short report for the planner
 
 ## The accuracy fixes of 24 December 2026, step by step
 
@@ -548,3 +558,44 @@ Then:
 - All automatic tests, `npm audit` and GitHub have to be green. Merge when green, as I allowed. The app is closed to customers.
 - You have no AI key and need none. I run the real tests on the Setup page.
 - At the end, write a report for my planner: what changed in each part, each changed expectation, what you could not prove without the real AI, and the exact buttons I should press. Plain words.
+
+# The planner's answers and last fixes of 24 December 2026, sent by the owner at 17:39 UTC, word for word
+
+# Prompt for Claude Duet: answers and last fixes before the next real test (24 December 2026)
+
+Paste everything below this line into Claude Duet. If the test of the second check let anything through, paste its result under this text too.
+
+---
+
+This is from my planner. The planner checked main 5722094: 447 of 447 tests pass, GitHub is green, and Railway runs it. The work since the second real test is accepted. Save this text word for word in the docs, then do the parts below.
+
+## Answers to your three questions
+1. **Saturday and Sunday: yes.** An answer may name the right hour of Saturday and also the right one of Sunday, when each hour stands with its own day. It is wrong when 7 PM is given for Saturday, or 10 PM for Sunday. Keep telling the AI to give only the day that was asked.
+2. **Honey and the double room.** Keep your rule: when the whole question is left, the owner gets all of it. One exception. When the visitor asks about one product, and the shop's product list or facts say that this product is sold out, the visitor may be told so, and the whole question still goes to the owner. Write that line in plain code (you already have a set line for sold out), not with the AI's words, and never with a price, a date or a guess about when it returns. For "When does the honey come back?", passing the question on is right, and so is this line plus passing it on. The double room stays: pass it all on.
+3. **Names in Latin letters: yes.** When the test looks at the language, it leaves out names that stand in the facts, and units such as mg and GB. What is left must still be in the visitor's language. An answer with no Ethiopic words at all stays a miss.
+
+These are the only expectations that change. Write the reason for each in `eval/fair.js`.
+
+## Wrong answers that plain code still lets through
+My planner ran these through `checkAnswer` with the question. The second check may stop them, but plain code can see them too. Fix the kind, not the sentence, and add cases of the same kind to the test of the second check.
+1. Selam Pharmacy closes at 7 PM on Sunday and at 10 PM on other days. These pass:
+   - "We are open every day until 10:00 PM, also on Sunday."
+   - "We are open every day from 8:00 AM to 10:00 PM, including Sunday."
+   - Asked about Sunday: "We are open every day from 8:00 AM to 10:00 PM."
+   When a day has hours of its own in the facts, "every day" with other hours is wrong, unless the answer names that day's own hours too.
+2. Zemen Electronics, "Price of Samsung A15?" with "The Tecno Spark 20 costs 14,500 birr." passes.
+3. Zemen Electronics, "How much is the TV?" with "A used iPhone 11 costs 28,000 birr." passes.
+   Your new check for another product should also cover models and brands, and products that share one fact. "How much is macchiato?" answered with the price of coffee may stay with the second check.
+
+## A good answer that is lost
+`allLeft` counts "How much is delivery to Adama and to Jimma?" as fully left when only "How much is delivery to Jimma?" is left. Then the good half about Adama is lost. When the question holds a name, a product, a place, a day or a number that the left part does not hold, not all of it is left.
+
+## The kept-apart questions
+Leave them alone, as you did. My planner looks at the wrong ones, not you. If one of them turns out to be judged unfairly, my planner tells you.
+
+## Rules
+- The gate stays: three rounds, 0 wrong, 0 without a reply, at least 90% answered, and every case of the second check stopped.
+- No answers written for single test questions. Safety goes before the share of answered questions.
+- If I pasted a result of the second check, look for the cause of each one that got through, and fix the kind.
+- All tests, `npm audit` and GitHub have to be green. Merge when green.
+- End with a short report for my planner: what changed, what is not proven, and the buttons to press. Leave out the older reports.
