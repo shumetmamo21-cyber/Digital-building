@@ -91,6 +91,11 @@ export function costTest(s, part = 0.1) {
   const size = (k) => ({ chars: 1, facts: 1, tokens: 1, first: 1, later: k in PLANS ? Math.floor((PLANS[k].price * 1e6 * part) / PLANS[k].answers) : 1, checkReads: true, laterReads: true, again5: 0, again60: 0 });
   s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('cost_test',?)", JSON.stringify({ at: 1, model: `${s.app.ai.name}/${s.config.ai.model}`, priceIn: s.config.ai.priceIn, priceOut: s.config.ai.priceOut, cost: 1, sizes: Object.fromEntries(['small', 'middle', 'starter', 'growth', 'pro'].map((k) => [k, size(k)])) }));
 }
+// The second AI check stopped every wrong answer, with the AI of now.
+export function secondTest(s, more = {}) {
+  const total = JSON.parse(fs.readFileSync(new URL('../eval/second.json', import.meta.url))).length;
+  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('second_check',?)", JSON.stringify({ at: 1, total, stopped: total, down: 0, cost: 0, missed: [], model: `anthropic/${s.config.ai.model}`, ...more }));
+}
 export const FACTS = [
   ['Delivery', 'We deliver anywhere in Addis Ababa in 1 to 2 days for 150 birr. Other cities take 3 to 5 days and cost 300 birr.'],
   ['Returns', 'You can return an unused item within 7 days. Please bring the receipt.'],

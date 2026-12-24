@@ -8,6 +8,8 @@ import { guessLang } from './lang.js';
 import { amounts, dropSame, misread, noSpans } from './meaning.js';
 import { even, readTimes } from './clock.js';
 import { CURRENCY, fullNumbers, strangeMoney } from './money.js';
+import { whose } from './whose.js';
+import { wrongHours } from './hours.js';
 
 export { plainDigits };
 
@@ -236,7 +238,7 @@ function stands(text, src, have, phones, linkText, cash) {
 // The words of a fact that an answer may lean on. A subject that is a customer's question says nothing by itself: "Is it 500 birr?"
 const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
-export const wrongly = (text, sources, more) => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(fullNumbers(text), sources.map(fullNumbers));
+export const wrongly = (text, sources, more, near = sources, lang = undefined) => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(fullNumbers(text), sources.map(fullNumbers)) || whose(fullNumbers(text), near.map(fullNumbers), lang) || wrongHours(text, near);
 
 // A post is written from facts too. The same checks hold, and the same clear form. Returns the text to use, or ''.
 export function checkPost(text, facts, shop, extra = []) {
@@ -262,6 +264,6 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language) {
   text = c.text;
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
   const said = c.check || text, plain = shopName ? said.replaceAll(shopName, ' ') : said, sources = used.map(sourceOf);
-  const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []));
+  const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), facts.map(sourceOf), String(lang || '').slice(0, 2) || undefined);
   return bad ? { ok: false, why: bad } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }

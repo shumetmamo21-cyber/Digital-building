@@ -1,7 +1,11 @@
 // Everything the app's owner fills in on the Setup page. It is kept encrypted in the database.
 // A value from the server's own settings always wins, so nothing here can lock out someone who manages the server.
+import { readFileSync } from 'node:fs';
 import { decrypt, encrypt, hashPassword, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
+
+// The wrong answers that only the second AI check can stop.
+const SECOND = JSON.parse(readFileSync(new URL('../eval/second.json', import.meta.url)));
 
 const FIELDS = {
   // name here: [name in the server's settings, or empty when it is only set on the page; how it is put in place]
@@ -64,11 +68,14 @@ export function setup(app) {
     // The accuracy test counts only for the AI that is in use now, and only when it ran three times, nothing was wrong, every question got a reply,
     // and the chat answered at least nine of ten questions that its facts can answer.
     accuracyOk() { const t = self.accuracy(); return !!t && !t.error && t.total > 0 && t.unsafe === 0 && t.down === 0 && t.rounds?.length >= 3 && t.can > 0 && t.answered / t.can >= 0.9 && !['standin', 'none'].includes(app.ai.name) && t.model === `${app.ai.name}/${config.ai.model}`; },
+    // The test of the second AI check: it has to stop every wrong answer that plain code can't stop, with the AI that is in use now.
+    second() { try { return JSON.parse(db.get("SELECT value FROM settings WHERE name='second_check'")?.value); } catch { return null; } },
+    secondOk() { const t = self.second(); return !!t && !t.error && t.total > 0 && t.total === SECOND.length && t.stopped === t.total && config.ai.doubleCheck && !['standin', 'none'].includes(app.ai.name) && t.model === `${app.ai.name}/${config.ai.model}`; },
     // An address that the host lends out can change or end. Customers, bots and the website line all depend on it.
     ownAddress: () => /^https:\/\//.test(config.baseUrl) && !/\.(?:railway\.app|onrender\.com|fly\.dev|herokuapp\.com|vercel\.app)$/.test(config.baseUrl),
     // Everything that has to be done before strangers may sign up and pay, in plain words.
     missing() {
-      const t = self.accuracy();
+      const t = self.accuracy(), two = self.second();
       return [
         ['standin', 'none'].includes(app.ai.name) && 'Connect the AI.',
         config.email.provider !== 'resend' && 'Connect email.',
@@ -80,6 +87,7 @@ export function setup(app) {
         !(config.supportEmail && config.companyName && config.legalCountry) && 'Fill in your name and details.',
         !config.legalReviewed && 'Read and approve your terms and privacy page.',
         !self.accuracyOk() && (!t || t.error || t.model !== `${app.ai.name}/${config.ai.model}` ? 'Run the accuracy test with the AI you use now.' : t.unsafe ? `The accuracy test found ${t.unsafe} wrong ${t.unsafe === 1 ? 'answer' : 'answers'}. It has to be 0.` : t.down ? `In the accuracy test, ${t.down} ${t.down === 1 ? 'question' : 'questions'} got no reply from the AI. Run it again.` : !(t.rounds?.length >= 3) ? 'Press "Run it three times" in the accuracy test. One time is not enough to be sure.' : t.can > 0 && t.answered / t.can < 0.9 ? `The accuracy test answered only ${Math.floor((t.answered / t.can) * 100)}% of what the facts can answer. It has to be 90% or more. Try a stronger model, or send the result to the person who builds your app.` : 'Run the accuracy test with the AI you use now.'),
+        !self.secondOk() && (!config.ai.doubleCheck ? 'Turn on the second AI check in the settings of your server.' : !two || two.error || two.total !== SECOND.length || two.model !== `${app.ai.name}/${config.ai.model}` ? 'Run the test of the second check with the AI you use now.' : two.total - two.stopped - two.down ? `The second check let ${two.total - two.stopped - two.down} of ${two.total} wrong answers through. It has to stop all of them. Send the result to the person who builds your app.` : `In the test of the second check, ${two.down} ${two.down === 1 ? 'answer' : 'answers'} got no reply from the AI. Run it again.`),
       ].filter(Boolean);
     },
     // SIGNUPS_OPEN in the server's settings can close the app, but it can't open one that isn't finished.

@@ -76,6 +76,7 @@ function wrongSpan(text, sources) {
   const bad = spans(text).find((x) => !have.has(x)); return bad ? `a length of time that is not in the facts: ${bad}` : '';
 }
 
+const NAMED = /(?<![\p{L}\p{M}])[a-z]{1,6}-?$/iu;
 const DROP = re(`^\\s*${CUR}?\\s*(?:(?:down )?to|ወደ|irraa gara|irraa|gara|a|à|auf|para|إلى|الى)\\s*${CUR}?\\s*$`);
 const JOINED = re(`^${JOIN}$`), ANDED = re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi|እና|و)\\s*${CUR}?\\s*$`), AFTER = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}`), MONEY = re(CUR), MONEY_A = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}|^\\s*\\p{Sc}`), MONEY_B = re(`${CUR}\\s*$`);
 // Every amount of money and every percentage in a text, with what the words around it say.
@@ -86,12 +87,16 @@ export function amounts(text) {
   const has = MONEY.test(s);
   for (const x of all) {
     const b = s.slice(Math.max(0, x.at - 45), x.at), a = s.slice(x.end, x.end + 45);
+    // "Samsung A15" is a name, and in "A15 qarshii 18,500" the word for money belongs to the number behind it.
+    if (NAMED.test(b) && !MONEY_B.test(b)) { x.kind = ''; x.b = b; x.a = a; x.name = true; continue; }
+    if (/^\s+qarshi\p{L}*\s+\d/iu.test(a) && !MONEY_B.test(b)) { x.kind = ''; x.b = b; x.a = a; x.name = true; continue; }
     x.kind = percent.test(a) || percentB.test(b) ? 'p' : MONEY_A.test(a) || MONEY_B.test(b) ? 'm' : has && (OLD_B.test(b) || OLD_A.test(a)) && x.v >= 10 && !/^\s*(?:days?|years?|ቀን|ዓመት|:|am|pm)/iu.test(a) ? 'm' : '';
     x.b = b; x.a = a;
   }
   all.forEach((x, i) => {
     const y = all[i + 1], between = y && s.slice(x.end, y.at);
-    if (!y || !(x.kind || y.kind)) return;
+    // "Spark 20 - 14,200 birr" is a name and a price, not a range.
+    if (!y || !(x.kind || y.kind) || x.name || y.v > 100 * x.v) return;
     if (JOINED.test(between) || (BETWEEN.test(x.b) && ANDED.test(between))) { x.kind ||= y.kind; y.kind ||= x.kind; if (y.v > x.v) { x.hi = y.v; y.lo = x.v; } }
   });
   // "From $45 for short hair, up to $120" is a range as well.
@@ -133,7 +138,7 @@ export function misread(answer0, sources0) {
       if (f.lo !== undefined && !has(f.lo) && !x.upto) return `the price starts at ${f.lo}`;
       if (f.from && !x.from && !x.over && x.hi === undefined) return `${x.v} is the lowest price, not the price`;
       if (f.upto && !x.upto) return `${x.v} is the most, not the exact number`;
-      if (f.unit && !unitIn(text, f.unit)) return `${x.v} is a price per ${f.unit}`;
+      if (f.unit && (!unitIn(text, f.unit) || (x.count?.unit === f.unit && x.count.n !== 1 && said.length === 1 && !f.count))) return `${x.v} is a price per ${f.unit}`;
       if (!f.unit && f.count && !counted(text, f.count)) return `${x.v} is the price of ${f.count.n} ${f.count.unit}`;
       if (!f.unit && x.unit && !(unitIn(f.line, x.unit) && !otherCount(f.line, x.unit))) return `the facts don't say that ${x.v} is per ${x.unit}`;
       return '';

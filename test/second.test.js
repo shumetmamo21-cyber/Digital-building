@@ -1,0 +1,42 @@
+// The test of the second AI check on the Setup page, and the rule that the app opens only when it stopped everything.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { find, mostCost, passed, run, wrongOnes } from '../eval/second.js';
+import { startApp } from './helpers.js';
+
+test('the list of wrong answers for the second check is the one that plain code really lets through', () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../eval/second.json', import.meta.url))), find(), 'run `node eval/second.js`');
+  assert.ok(wrongOnes().length === 787 && passed().length <= 130, `${passed().length}`);
+});
+test('every one goes to the real check of the chat, and each result is counted', async () => {
+  const asked = [], ai = { check: async (i) => { asked.push(i); if (asked.length === 3) throw Object.assign(new Error('down'), { cost: 5 }); return { data: { supported: asked.length === 7, reason: 'r' }, cost: 10 }; } };
+  const r = await run({ ai, model: 'anthropic/x' }); assert.equal(r.total, passed().length); assert.equal(r.down, 1); assert.equal(r.missed.length, 1); assert.equal(r.stopped, r.total - 2); assert.equal(Math.round(r.cost * 1e6), (r.total - 1) * 10 + 5);
+  assert.ok(asked.every((i) => i.answer && i.question && i.facts.length && i.shop.name)); assert.ok(r.missed[0].said && r.missed[0].facts);
+  const most = mostCost({ model: 'claude-haiku-5-5', priceIn: 0.1, priceOut: 0.5 }) / 1e6; assert.ok(most > 0.02 && most < 0.5, `${most}`);
+});
+test('the Setup page shows the price first, and the app stays closed until the second check stops them all', async (t) => {
+  const s = await startApp({ env: { ADMIN_EMAILS: 'boss@example.com' } }); t.after(s.stop); const boss = await s.owner('boss@example.com', { shop: null }), html = async () => (await boss.get('/admin')).html, missing = () => s.app.setup.missing().filter((x) => /second/i.test(x)).join(' ');
+  assert.match(await html(), /It costs at most about \$0\.\d\d with/); assert.match(missing(), /^Run the test of the second check with the AI you use now\.$/);
+  // Not for anyone else, and not without a press.
+  const o = await s.owner(); assert.equal((await o.post('/admin/second')).status, 404);
+  // The stand-in says yes to everything, and never counts.
+  await boss.post('/admin/second'); await s.app.secondTest; assert.match(await html(), /0 of \d+ wrong answers were stopped/); assert.match(await html(), /Not good enough yet/); assert.equal(s.app.setup.secondOk(), false);
+  s.app.ai = { ...s.app.ai, name: 'anthropic', check: async () => ({ data: { supported: false, reason: 'no' }, cost: 100 }) }; assert.match(missing(), /^Run the test/);
+  await boss.post('/admin/second'); await s.app.secondTest; assert.equal(missing(), ''); assert.equal(s.app.setup.secondOk(), true); assert.match(await html(), /All \d+ wrong answers were stopped/);
+  assert.equal(s.db.get('SELECT sum(cost_micro) n FROM spend').n, passed().length * 100, 'its cost counts for the month');
+  let n = 0; s.app.ai.check = async () => ({ data: { supported: n++ === 0, reason: 'fine' }, cost: 0 }); await boss.post('/admin/second'); await s.app.secondTest; assert.match(missing(), /let 1 of \d+ wrong answers through\. It has to stop all of them/); assert.match(await html(), /See the 1 that got through/);
+  n = 0; s.app.ai.check = async () => { if (n++ === 0) throw new Error('x'); return { data: { supported: false, reason: '' }, cost: 0 }; }; await boss.post('/admin/second'); await s.app.secondTest; assert.match(missing(), /1 answer got no reply/);
+  // Another AI, or the check turned off: the result no longer counts.
+  n = 1; await boss.post('/admin/second'); await s.app.secondTest; assert.equal(missing(), ''); s.config.ai.doubleCheck = false; assert.match(missing(), /Turn on the second AI check/); s.config.ai.doubleCheck = true; s.config.ai.model = 'other'; assert.match(missing(), /with the AI you use now/);
+});
+test('the legal pages say what the planner wrote on 24 December 2026, in all three languages', async (t) => {
+  const s = await startApp({ env: { ADMIN_EMAILS: 'boss@example.com' } }); t.after(s.stop); const get = async (p) => (await s.browser().get(p)).html;
+  const privacy = await get('/privacy'), terms = await get('/terms');
+  assert.ok(privacy.includes('We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites. The chat box sets no cookies.'));
+  assert.ok(privacy.includes('We count how many visits our website gets each day. We keep only the sums, not who came.'));
+  assert.ok(terms.includes('Plans paid by card renew every month until you cancel. For these, Polar is the seller and takes the payment.'));
+  assert.ok(terms.includes('You can also pay us another way than by card, if we agree on it with you. Then we are the seller, and Polar has no part in it. Such a plan runs for the time you paid for and then ends by itself. The same refund rule applies, and we pay the money back ourselves.'));
+  for (const [lang, a, b] of [['am', 'ሁለት ኩኪዎችን', 'Polar ምንም ድርሻ የለውም'], ['om', 'kukiiwwan biraa lamatti', 'qooda hin qabu']]) { assert.ok((await get(`/privacy?lang=${lang}`)).includes(a), lang); assert.ok((await get(`/terms?lang=${lang}`)).includes(b), lang); }
+  const boss = await s.owner('boss@example.com', { shop: null }), o = await s.owner(); assert.ok((await boss.get(`/admin/account/${o.account().id}`)).html.includes('You are the seller here, so receipts, taxes and refunds are yours to handle.'));
+});

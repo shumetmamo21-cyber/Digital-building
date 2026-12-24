@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { checkAnswer, checkPost, clean, reader } from '../src/guard.js';
 import { guessLang } from '../src/lang.js';
 import { RIGHT as FIX } from './fixtures/right-answers.js';
-import { CUSTOMERS, CUSTOMERS2 } from './fixtures/customer-answers.js';
+import { CUSTOMERS, CUSTOMERS2 } from '../eval/customer-answers.js';
 import { FACTS } from './helpers.js';
 
 const facts = [...FACTS, ['Contact', 'Call +251 911 234 567 or see weyra.example/shop.'], ['Pots', 'A clay pot costs 450 birr. A large pot costs 700 birr.']].map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: 1 }));
