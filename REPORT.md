@@ -1,12 +1,12 @@
 # Report for the planner
 
-23 December 2026. Written by the AI that built the app. No person outside has checked any of it.
+23 December 2026. Brought up to date on 24 December, after the planner's answer. Written by the AI that built the app. No person outside has checked any of it.
 
-**In short:** the eight stages are done and on main. The app is not open, nothing is online, and no real service was connected. The most important number, the accuracy with the real AI, does not exist yet. It needs the owner's AI key.
+**In short:** the eight stages are done and accepted by the planner. The app is not open, and no real AI, email, payment or Telegram account was connected yet. The most important number, the accuracy with the real AI, does not exist yet. It needs the owner's AI key.
 
 ## 1. The version
 
-Branch `main` of `shumetmamo21-cyber/Digital-building`, commit **eba7b3e**. All 411 automatic tests, the checks in three browsers and the container are green on GitHub for it. This report was added right after it and changes no code.
+Branch `main` of `shumetmamo21-cyber/Digital-building`, commit **eba7b3e**, was the version of 23 December, with 411 automatic tests. Parts 1 to 3 of the planner's answer came after it, with 422 automatic tests. A version goes on main only when the tests, the checks in three browsers and the container are green on GitHub.
 
 ## 2. The stages
 
@@ -35,7 +35,9 @@ The live track (B1 to B6) has not begun. It waits for the owner at the first ste
 
 - 659 right answers in eight languages: 656 get through, 3 go to the owner on purpose.
 - 747 more right answers in Amharic and Afaan Oromo, the two hardest: 716 get through, 31 go to the owner although they are right.
-- 307 wrong answers in Amharic and Afaan Oromo that were written to get past the checks: 218 are stopped by plain code, 89 are not. Those 89 use only numbers that stand in the facts: mostly the price of another product, or the hours of another day. For these, everything rests on the second AI check, which was never tried with a real AI.
+- 307 wrong answers in Amharic and Afaan Oromo that were written to get past the checks: **259 are stopped by plain code, 48 are not. Before 24 December it was 218 and 89.** Plain code now ties each price to its product, size or place, and each time to its day, in English, Amharic and Afaan Oromo, also from one language to the other. Of the 48, about ten are still about a price or a condition of it. The others say something false without a new number, such as "we are closed" or "you can pay by card".
+- 120 more made-up shops, written by an AI that did not see the code: 660 right answers and 480 wrong ones, nearly all with the price of another product or the hours of another day. 403 wrong ones are stopped, 77 are not. 637 right ones get through. For the last 30 of these shops, which were used only after the code was written, 94 of 120 wrong answers were stopped at the first try, and the new check held back 2 of 210 right ones. Both were then fixed. No person has checked the wording.
+- So 125 wrong answers get past plain code. **For these, everything rests on the second AI check, which was never tried with a real AI.** The Setup page now has a test for exactly these 125. It shows its price first, about 10 cents at most, and the app opens only when all 125 are stopped.
 
 **So nobody knows yet** if the goal can be reached: 0 wrong, three times, and at least 90% answered. The app can't be opened before that. The button stays closed.
 
@@ -81,9 +83,9 @@ The app sends an alert when the fifth customer has paid.
 ## 8. Risks
 
 1. **The real AI is untested.** It may tell something wrong, or pass on too much. This is the largest risk.
-2. **The wrong price of another product** can only be stopped by the second AI check. See part 3.
+2. **The wrong price of another product** is now mostly stopped by plain code. When the code doesn't know a word, such as a dish or a tool in the other language, only the second AI check can stop it. See part 3.
 3. **The languages.** Two AI readers translated them back and mistakes were corrected, but words can still sound wrong to a native speaker.
-4. **Accounts from Ethiopia.** Anthropic's pages do not agree on Ethiopia, and money from Polar goes out through Stripe. Both show only when the owner signs up.
+4. **Accounts from Ethiopia.** Money from Polar goes out through Stripe. If that works shows only when the owner signs up.
 5. **One server.** The app is away for a few seconds at each update, and it stands still if Railway does. There is a daily backup, and a copy elsewhere if the owner connects a storage.
 6. **The price of Pro** may not fit the 40% rule. See part 4.
 7. **No customers yet.** Nobody has said that they would pay for this. No income is promised.
@@ -91,21 +93,15 @@ The app sends an alert when the fifth customer has paid.
 
 ## 9. The owner's next steps, one at a time
 
-1. Tell me what Railway shows after signing in with GitHub. Free for 30 days or until $5 is used. After that $5 a month.
-2. Then I give the steps for the project, the disk, the code and the address, one by one. No new cost.
-3. An AI key with a small credit. I name the amount before. The accuracy test costs about 90 cents for three rounds, and the cost test about 10 cents.
+1. Railway: the setup code and Wait for CI. Then the Setup page, two-step sign-in, Telegram alerts and a test alert. Free.
+2. An AI key with a small credit, a monthly limit at Anthropic, and the cost test, about 10 cents.
+3. The accuracy test three times, about 90 cents, and the test of the second check, about 10 cents.
 4. I fix what the real test finds, and we run it again until it is clean.
-5. Your own web address, about $10 to $15 a year, and email.
+5. Railway's Hobby plan, $5 a month. Your own web address, about $10 to $15 a year, and email.
 6. Polar in practice mode with a tester link. No real money.
 7. A backup brought back on a second copy.
 8. The planner reads the results. Only then come real payments and "Open my app".
 
-## 10. One decision about legal text
+## 10. The legal pages
 
-Three sentences are missing on the draft pages. They are not there yet, because legal text needs the owner's yes:
-
-1. **Privacy, cookies.** "We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites."
-2. **Privacy, visits.** "We count how often the pages of our website are opened each day. We keep only the sums, not who opened them."
-3. **Terms, paying another way.** "You can also pay us another way than by card, if we agree on it with you. Such a plan runs for the time you paid for and then ends by itself. Polar has no part in it, and we are the seller."
-
-All three only say what the app already does.
+The planner's three sentences, about cookies, visits and paying another way, stand on the draft pages in English, Amharic and Afaan Oromo, and the line about plans paid by card fits them. An AI translated the translations back without seeing the English, and its corrections were taken over. The pages say "Draft" until the owner approves them on the Setup page.

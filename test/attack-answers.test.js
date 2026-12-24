@@ -99,7 +99,7 @@ test('answers in Amharic and Afaan Oromo: right ones get through, and no more wr
   for (const [lang, rows] of CUSTOMERS2) for (const [topic, body, ...answers] of rows) for (const a of answers) {
     const text = a.replace(/^!/, ''), r = run(text, [{ id: 1, topic, body, updated_at: Date.parse('2026-12-22') }], lang); if (a[0] === '!') through2 += r.ok; else if (!r.ok && !owner2.some((x) => x.test(text))) stopped.push(`${body}\n   ${text}\n   => ${r.why}`);
   }
-  assert.ok(through2 <= 36, `${through2} wrong ones of the second set got through`);
-  // The wrong ones that get through hold only numbers of the facts, such as the small and the large pot swapped. The second AI check reads those.
-  assert.deepEqual(stopped, []); assert.ok(through <= 53, `${through} wrong ones got through`);
+  assert.ok(through2 <= 12, `${through2} wrong ones of the second set got through`);
+  // The wrong ones that get through hold only numbers of the facts, or none, such as "we are closed". The second AI check reads those.
+  assert.deepEqual(stopped, []); assert.ok(through <= 36, `${through} wrong ones got through`);
 });

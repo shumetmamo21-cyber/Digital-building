@@ -32,6 +32,11 @@ test('when plain code can not tell which thing is meant, it leaves the answer to
   assert.equal(run('ልዩ ሳህኑ 180 ብር ነው።', 'am', [['Menu', 'Chef platter 180 birr. House special 240 birr.']]).ok, true);
   assert.equal(run('It is 60 birr.', 'en', MENU).ok, true);
 });
+test('a measure is no price, a price for one night is not for two, and a closed date has no hours', () => {
+  assert.equal(run('Bishaan liitira 20 qarshii 20 dha.', 'om', [['Bishaan', 'Bishaan liitira 20 qarshii 120 dha.']]).ok, false); assert.equal(run('Bishaan liitira 20 qarshii 120 dha.', 'om', [['Bishaan', 'Bishaan liitira 20 qarshii 120 dha.']]).ok, true);
+  const room = [['Rooms', 'A double room costs 2,100 birr per night.']]; assert.equal(run('ክፍሉ ለሁለት ሌሊት 2,100 ብር ነው።', 'am', room).ok, false); assert.equal(run('Two nights cost 2,100 birr.', 'en', room).ok, false); assert.equal(run('ክፍሉ በአንድ ሌሊት 2,100 ብር ነው።', 'am', room).ok, true);
+  const genna = [['Christmas', 'On 7 January 2027 we are closed. We open again on 8 January 2027 at 9 AM.']]; assert.equal(run('On January 7, 2027 we open at 9 AM.', 'en', genna).ok, false); assert.equal(run('On January 8, 2027 we open at 9 AM.', 'en', genna).ok, true);
+});
 test('a post does not swap prices either', () => {
   assert.equal(checkPost('Burgers for 60 birr today!', listed(MENU), shop), ''); assert.notEqual(checkPost('Burgers for 350 birr. Come and try one!', listed(MENU), shop), '');
 });

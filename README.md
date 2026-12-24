@@ -67,6 +67,8 @@ This makes wrong answers rare, not impossible.
 | `src/products.js`, `src/sheet.js` | Products, their facts, and reading a pasted list or a table file |
 | `src/orders.js`, `src/bot-order.js`, `src/order-words.js` | Requests from customers, in the chat box and in Telegram |
 | `public/widget.js`, `public/order.js` | The chat box, and its part for ordering, which loads only when somebody opens it |
+| `src/whose.js`, `src/hours.js` | Whether a price belongs to that product, and hours to that day |
+| `eval/second.js` | The test of the second AI check. Run `node eval/second.js` after a change to the checks, to renew its list |
 | `eval/` | The accuracy test: eight made-up shops and 402 questions. `eval/apart.js` holds 68 that nobody ever tunes for |
 | `scripts/load.js`, `scripts/big.js` | Many people asking at the same time, and a very large database, on a throwaway copy |
 | `scripts/words.js` | Lists every text without a translation |

@@ -132,6 +132,8 @@ What only the second AI check can catch, because plain code can't know it: the p
 - **Facts that disagree or are old** stand on the facts page, each with one button. While two facts surely disagree, no customer is told either of them.
 - **Questions about health** always go to the shop. Someone in danger first reads where to find help.
 - **Owners see** which facts an answer came from, and in plain words why a question went to them.
+- **A price or an hour of something else (24 December 2026).** Plain code ties each price to its product, size or place, and each time to its day, across English, Amharic and Afaan Oromo. It stops only what it is sure of, and leaves the rest to the second AI check. Of 307 hand-written wrong answers, 48 still get past it, instead of 89. No right answer is blocked more than before.
+- **The test of the second check** on the Setup page sends the 125 wrong answers that plain code can't stop to the real second AI check, with the price beside the button. The app opens only when all are stopped.
 - **The accuracy test** grew from 99 to 372 questions over seven made-up shops, and in Stage 4 to 402 over eight. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
 - **Not done:** the test with the real AI. It needs the AI key.
 
@@ -150,7 +152,7 @@ What only the second AI check can catch, because plain code can't know it: the p
 
 ## Test results
 
-- Automatic tests: 411 of 411 pass.
+- Automatic tests: 422 of 422 pass.
 - Browser checks: all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
 - The container builds, starts, is set up and restarts on GitHub.
 - Each stage had a strict review, and there were three attacks. The last check went through everything twice. All of it was done by AI, not by people. What was found is fixed, except what stands above as a choice and under "Later" in PLAN.md.

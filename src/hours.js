@@ -65,21 +65,23 @@ function hours(text) {
       out.push({ m: t.m, role: t.role || '', to: t.to?.m, days: d && !d.rest ? d.days : null, rest: !!d?.rest, single: !t.to && !t.from, open: OPEN.test(s) || !!t.to || !!t.from, line: s });
     }
   }
+  out.named = named;
   for (const x of out) if (x.rest) x.days = EVERY.filter((d) => !named.has(d));
   return out;
 }
-const kept = new Map(), ofFact = (s) => { let r = kept.get(s); if (!r) { if (kept.size > 5000) kept.clear(); r = hours(s.replace('\n', '. ')).map((x) => ({ ...x, src: s })); kept.set(s, r); } return r; };
+const kept = new Map(), ofFact = (s) => { let r = kept.get(s); if (!r) { if (kept.size > 20000) kept.clear(); r = hours(s.replace('\n', '. ')); r.forEach((x) => { x.src = s; }); kept.set(s, r); } return r; };
 
 // Returns '' or what is wrong with the hours in an answer.
 export function wrongHours(text, facts) {
-  const have = facts.flatMap(ofFact); if (!have.length) return '';
-  for (const x of hours(text)) {
+  const said = hours(text); if (!said.length) return '';
+  const have = facts.flatMap(ofFact), dates = new Set(facts.flatMap((f) => [...ofFact(f).named])); if (!have.length) return '';
+  for (const x of said) {
     const same = have.filter((f) => f.m === x.m); if (!same.length) continue;
     if (x.to !== undefined && !have.some((f) => f.m === x.m && f.to === x.to) && have.some((f) => f.m === x.to && f.to === x.m)) return 'the opening and closing hours are the wrong way round';
     if (x.single && x.role && same.every((f) => f.role && f.role !== x.role)) return 'the opening and closing hours are the wrong way round';
     if (!x.days?.length || x.rest) continue;
     for (const d of x.days) {
-      if (typeof d === 'string' && !have.some((f) => f.days?.includes(d))) continue;
+      if (typeof d === 'string' && !dates.has(d)) continue;
       const good = same.some((f) => {
         if (f.days && !f.days.includes(d)) return false;
         // "Open 6 AM to 9 PM, on Sunday from 8 AM to 1 PM": what is said for Sunday alone goes before what is said for all days.

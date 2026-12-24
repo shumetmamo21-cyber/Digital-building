@@ -11,7 +11,7 @@ Nothing is online yet, and nothing costs money before you add credit for the AI 
 
 ## 2. Put the app online (Railway)
 
-1. Open railway.com and sign in with GitHub. A new account may get a trial: $5 of use for 30 days. After it, or without it, you have the **Free** plan: $5 of use each month, no card. If Railway cannot confirm your GitHub account, the app may not reach the AI, email or Telegram. Then only the paid plan helps.
+1. Open railway.com and sign in with GitHub. A new account may get a trial: $5 of use for 30 days. After it, or without it, you have the **Free** plan: $5 of use each month, no card. If Railway cannot confirm your GitHub account, the app may not reach the AI, email or Telegram. Then only the paid plan helps. The Free plan holds 0.5 GB of memory and 0.5 GB of storage. That is enough for trying the app. ([Railway's page about it](https://docs.railway.com/pricing/free-plan))
 2. Railway only lists the repos it may see. If **Digital-building** is missing, tap **Configure GitHub App**, give it access on GitHub, save, and tap **Refresh** in Railway.
 3. Make a project from **Digital-building**. Look twice at the name, because Railway starts it straight away. The first start is only a try, and the app then asks for a volume.
 4. Attach a **volume** to the service. Type `/data` as the mount path. This is where your data is kept.
@@ -21,7 +21,7 @@ Nothing is online yet, and nothing costs money before you add credit for the AI 
 6. Open **Settings**. Under **Healthcheck**, type `/healthz`. Under **Networking**, press **Generate Domain**.
 7. Press **Deploy** to apply the changes. Wait until it says the app is running, then open that address.
 
-**The Free plan is enough to try the app, and not enough to open it.** There the app falls asleep after 5 to 10 quiet minutes, so planned posts and alerts come late, and your own web address can't be used. Before the step **Web address**, change to the **Hobby** plan: $5 a month, which includes $5 of use, and it needs a card. Then look in **Settings** that **Serverless** is off.
+**The Free plan is enough to try the app, and not enough to open it.** There the app falls asleep after 5 to 10 quiet minutes, so planned posts and alerts come late, and your own web address can't be used. It is fine for the Setup page, the AI and the accuracy tests. Before the step **Web address**, and before you open, change to the **Hobby** plan: $5 a month, which includes $5 of use, and it needs a card. Then look in **Settings** that **Serverless** is off.
 
 Keep it at **one** copy (one replica). The app is made for one server.
 
@@ -40,12 +40,13 @@ Your new app opens on its own setup page. Type your code, your email and a passw
 | **Your name and details** | The app's name, your name or company, country, and an email address for customers |
 | **AI** | A key from platform.claude.com, with a little credit on the account. Set a monthly limit there too. The most the app spends in one day is on the same step, and you can change it at any time. |
 | **Accuracy test** | Press **Run it three times**. It asks 402 questions about eight made-up shops each time, takes a few minutes, and costs about 30 cents each time. **Don't open if any answer told the visitor something wrong,** or if it answered less than 90% of what the facts can answer. Tell me what it shows, and I can fix it. |
+| **Test of the second check** | Press it once. It sends the made-up wrong answers that plain code can't stop to your AI's second check, such as a burger with the price of a coffee. The price stands beside the button, about 10 cents. **The app opens only when all of them were stopped.** If one got through, copy the result and send it to me. |
 | **Email** | A free account at resend.com. It gives you a few records to add where you bought your web address. |
 | **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. Afterwards you sign in once more, at the new address. |
 | **Plans for sale** | Press **Run the cost test**. It costs about 10 cents, and shows what each plan costs you in AI. Growth and Pro start switched off. A plan can only be sold when its AI costs at most 40% of its price. |
 | **Payments** | An account at polar.sh. Paste one token, and the plans you have on sale are made for you. For practice, use a token from sandbox.polar.sh and tick the box for practice. Before you open, paste a token of your real Polar account in its place. |
-| **Terms and privacy** | **Before you approve:** three sentences, about cookies, visits and paying another way, wait for your yes. Ask me for them first. Then read both pages, write your refund rule, and approve them. A lawyer's look is wise, because you sell worldwide. |
-| **Open to customers** | One press. It stays closed until all steps above are done, and says what is missing. The accuracy test must show 0 wrong answers, and every question must have got a reply. |
+| **Terms and privacy** | Read both pages, write your refund rule, and approve them. A lawyer's look is wise, because you sell worldwide. |
+| **Open to customers** | One press. It stays closed until all steps above are done, and says what is missing. The accuracy test must show 0 wrong answers, every question must have got a reply, and the second check must have stopped everything. |
 
 Below the steps, under **Keep it safe**, there are three more. Do the first two before you open:
 
@@ -57,7 +58,7 @@ If you ever lose both your phone and the recovery codes: in Railway, open **Vari
 
 Two things to check first:
 
-- **Claude in Ethiopia:** one Anthropic page lists Ethiopia as supported, and another page of theirs does not. The sign-up shows you which is right. If you can't sign up, open **Use another AI service** in the AI step. Any "OpenAI-compatible" service can be used.
+- **If you can't sign up for the AI:** open **Use another AI service** in the AI step. Any "OpenAI-compatible" service can be used.
 - **Polar in Ethiopia:** Polar lists Ethiopia, and pays out through Stripe Connect Express. Confirm in your account that payouts to your bank work. You can practise first at sandbox.polar.sh.
 
 ## 4. Try it yourself before you open
@@ -145,4 +146,4 @@ The app then sends you an alert. That is the time to pay two people. Until then,
 
 So a start costs roughly **$6 to $10 a month**. From a $19 plan, about $17 is left after Polar's fee, before AI cost and your own taxes. No sales are promised: the app only earns when shops buy it.
 
-Prices were read on 22 and 23 December 2026. Check them when you sign up.
+Prices were read on 22 to 24 December 2026. Check them when you sign up.

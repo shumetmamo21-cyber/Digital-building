@@ -2,15 +2,15 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the planner's answer of 24 December 2026, which stands word for word at the end of this file. Stages 1 to 8 are accepted. The app is not accepted for opening yet. Parts 1 to 3 are built on the branch `stage-answers`, and part 4 is done with the owner, one small step at a time. Main now goes online by itself, so nothing is merged before the owner's own yes.
+**Now:** the planner's answer of 24 December 2026, which stands word for word at the end of this file. Stages 1 to 8 are accepted. The app is not accepted for opening yet. Parts 1 to 3 are built on the branch `stage-answers`, and part 4 is done with the owner, one small step at a time. Main goes online by itself now. The owner said on 24 December: "Yes, merge when green".
 
 ## The answer of 24 December 2026, step by step
 
 - [x] Save the answer word for word in this file
-- [ ] Part 1: stop prices of another product and hours of another day, in plain code
-- [ ] Part 1: a test of the second AI check on the Setup page. The app opens only when it stops all of them
-- [ ] Part 2: the three sentences on the draft legal pages, in all three languages, and the line on Admin
-- [ ] Part 3: LAUNCH.md and REPORT.md
+- [x] Part 1: stop prices of another product and hours of another day, in plain code
+- [x] Part 1: a test of the second AI check on the Setup page. The app opens only when it stops all of them
+- [x] Part 2: the three sentences on the draft legal pages, in all three languages, and the line on Admin
+- [x] Part 3: LAUNCH.md and REPORT.md
 - [ ] Part 4, B1 (free): setup code, Wait for CI, Setup page, two-step sign-in, Telegram alerts, a test alert
 - [ ] Part 4, B2 (a little AI credit): AI key, monthly limit, the size of Amharic text, cost test
 - [ ] Part 4, B3 (about $1): accuracy test three times and the test of the second check, then a short report
@@ -84,12 +84,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 **Stages 1 to 7 are done and on main.** Only 1.6 waits, for the AI key. The real accuracy test then runs for stages 1, 3, 4 and 8 together. The real services wait for the owner's own accounts.
 
-**Waits for the owner's yes, because it is legal text.** Nothing of this is on the pages yet:
-
-1. Privacy, cookies. The draft says "We use one cookie, to keep you signed in". Proposed: "We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites."
-2. Privacy, visits. Proposed: "We count how often the pages of our website are opened each day. We keep only the sums, not who opened them."
-3. Terms, plans that are paid another way. Proposed: "You can also pay us another way than by card, if we agree on it with you. Such a plan runs for the time you paid for and then ends by itself. Polar has no part in it, and we are the seller."
-4. The sentences about yearly plans and about invitations stand in the code. They join the terms by themselves in the moment the owner switches that on. Admin shows the exact words beside the button, so pressing it is the yes.
+**Legal text.** The three sentences about cookies, visits and paying another way stand on the draft pages since 24 December 2026, in the planner's words. The owner approves the finished pages on the Setup page. The sentences about yearly plans and about invitations stand in the code. They join the terms by themselves in the moment the owner switches that on. Admin shows the exact words beside the button, so pressing it is the yes.
 
 ### Stage 2, what "finished" means
 
@@ -189,6 +184,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 Ideas that are not in the plan. Nothing here is built until the owner says yes.
 
+- When a customer asks for the price of a burger and the answer only says "It costs 60 birr", plain code could look at the question too. Today only the second AI check does.
 - **A paused customer can delete the account and sign up again** with the same address. They get no new trial, but can buy a plan. Stopping it means keeping a note about them after deletion, and the privacy page would have to say so. The planner decided on 23 December 2026 to leave it as it is, and to look at it again if it really happens.
 
 ## Decisions of the planner, 23 December 2026

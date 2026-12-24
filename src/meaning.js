@@ -38,7 +38,7 @@ const JOIN = `\\s*${CUR}?\\s*(?:-|–|—|to|bis|à|a|até|እስከ|hanga|إل�
 // "2 kilo chicken 900 birr" and "3 nights for $300": the price of a number of things. A price per kilo or per night is something else.
 const HALF = 'half(?: an?)?|ግማሽ|walakkaa|medio|media|demi|meio|meia|halb\\p{L}*', NUMBER = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, አንድ: 1, ሁለት: 2, ሦስት: 3, ሶስት: 3, አራት: 4, አምስት: 5, tokko: 1, lama: 2, sadii: 3, afur: 4, shan: 5, dos: 2, tres: 3, deux: 2, trois: 3, dois: 2, duas: 2, três: 3, zwei: 2, drei: 3 };
 const COUNTED = UNITS.filter(([k]) => ['kilo', 'gram', 'pair', 'metre', 'litre', 'night', 'dozen'].includes(k)), HOW_MANY = `(\\d+(?:[.,]\\d+)?|${HALF}|${Object.keys(NUMBER).join('|')})`;
-const countRe = COUNTED.map(([k, v]) => [k, re(`(?:(?<![\\p{L}\\p{M}\\d.,])|(?<=(?<![\\p{L}\\p{M}])[በለየ]))${HOW_MANY}[\\s-]*(?:${v})\\p{L}{0,4}${E}|(?<![\\p{L}\\p{M}])(?:${v})\\s+(\\d+(?:[.,]\\d+)?|walakkaa|tokko|lama|sadii)(?:of|tti|f)?(?![\\d.,\\p{L}])`)]);
+const countRe = COUNTED.map(([k, v]) => [k, re(`(?:(?<![\\p{L}\\p{M}\\d.,])|(?<=(?<![\\p{L}\\p{M}])[በለየ]))${HOW_MANY}[\\s-]*(?:${v})\\p{L}{0,4}${E}|(?<![\\p{L}\\p{M}])(?:${v})\\s+(\\d+(?:[.,]\\d+)?|walakkaa|tokko|lama|sadii)(?:af|of|tti|f)?(?![\\d.,\\p{L}])`)]);
 const many = (w) => (/^[\d.,]+$/.test(w) ? Number(w.replace(',', '.')) : NUMBER[w.toLowerCase()] ?? 0.5);
 function countOf(s, x) {
   // Only what stands in the same part of the sentence counts.

@@ -7,7 +7,7 @@ import { startApp } from './helpers.js';
 
 test('the list of wrong answers for the second check is the one that plain code really lets through', () => {
   assert.deepEqual(JSON.parse(readFileSync(new URL('../eval/second.json', import.meta.url))), find(), 'run `node eval/second.js`');
-  assert.ok(wrongOnes().length === 787 && passed().length <= 130, `${passed().length}`);
+  assert.ok(wrongOnes().length === 787 && passed().length <= 125, `${passed().length}`);
 });
 test('every one goes to the real check of the chat, and each result is counted', async () => {
   const asked = [], ai = { check: async (i) => { asked.push(i); if (asked.length === 3) throw Object.assign(new Error('down'), { cost: 5 }); return { data: { supported: asked.length === 7, reason: 'r' }, cost: 10 }; } };

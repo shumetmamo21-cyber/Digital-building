@@ -379,17 +379,22 @@ function factPrices(src) {
   }
   // "Free in Adama, other towns 500 birr": for Adama the price is nothing, so 500 birr is not the price for Adama.
   if (out.length) for (const p of body.split(STOP).flatMap(parts)) if (givesFree(p)) { const own = words(p.replace(FREELY, ' ')); if (own.length) out.push({ v: [0], kind: 'm', x: {}, words: [...own, ...head], name: own, also: [], src, lang: langOf(src) }); }
-  if (seen.size > 5000) seen.clear();
+  if (seen.size > 20000) seen.clear();
   seen.set(src, out);
   return out;
 }
+const measureOnly = (v, all) => { let n = 0; for (const s of all) for (const m of s.matchAll(MEASURE)) if (Number(m[1].replace(',', '.')) === v) { if (!m[2] && !/(?:kiiloo|liitira|giraama|meetira)\s*$/iu.test(s.slice(0, m.index))) return false; n++; } return n > 0; };
 // Returns '' or whose price it is. `all` are the facts it is held against, also those that the AI did not name.
 export function whose(text, all, lang = guessLang(text) || 'en') {
+  const said = prices(text, ['m', 'p']); if (!said.length) return '';
   const items = all.flatMap(factPrices); if (!items.length) return '';
   const inside = (w, list) => list.some((x) => same(w, x)), known = (w) => items.some((i) => inside(w, i.words));
-  for (const g of owned(prices(text, ['m', 'p']), known)) {
+  for (const g of owned(said, known)) {
     if (g.x.over || g.x.old || g.x.upto) continue;
-    const mine = items.filter((i) => i.kind === g.kind && g.v.some((v) => i.v.includes(v))); if (!mine.length || mine.some((i) => i.over)) continue;
+    const mine = items.filter((i) => i.kind === g.kind && g.v.some((v) => i.v.includes(v)));
+    // "20 litres of water, 120 birr": 20 is a measure, and no price.
+    if (!mine.length && g.kind === 'm' && measureOnly(g.x.v, all)) return `${g.x.v} is no price in the facts`;
+    if (!mine.length || mine.some((i) => i.over)) continue;
     const others = items.filter((i) => i.kind === g.kind && !i.over && !g.v.some((v) => i.v.includes(v))); if (!others.length) continue;
     const strong = g.sure.filter((w) => !weak(w)), sets = strong.length < g.sure.length && strong.some(known) ? [strong, g.sure] : [g.sure], far = away([...g.sure, ...g.maybe]);
     const wrong = mine.every((i) => {
