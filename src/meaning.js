@@ -22,8 +22,8 @@ const UNITS = Object.entries({
 }).map(([k, v]) => [k, v]);
 const PER = "(?:/|per\\s|an?\\s|for (?:an?|one|1)\\s|the\\s|በአንድ\\s|ለአንድ\\s|ለ|በ|የአንድ\\s|por\\s|el\\s|la\\s|al\\s|a la\\s|par\\s|le\\s|pro\\s|je\\s|das\\s|die\\s|das\\s|o\\s|a\\s|ao\\s|لل|بال|في ال|لكل\\s|1\\s?|one\\s)";
 const FLOW = new Set(['person', 'night', 'hour', 'day', 'week', 'month']); // these need "per" or "a" in front, because "in 2 days" is no unit
-const unitAfter = UNITS.map(([k, v]) => [k, re(`^\\s*${PER}${FLOW.has(k) ? '' : '?'}\\s*(?:${v})(?:tti|itti|dhaan|tokkotti|tokkoof|f)?${E}`), re(`^\\s*(?:${v})\\s*(?:tokko|tokkotti|tokkoof|tti)${E}`)]);
-const unitBefore = UNITS.map(([k, v]) => [k, re(`(?:^|[\\s(,:])(?:(?:1|one|an?|per|በአንድ|ለአንድ|አንድ|የአንድ|በ|ለ|ein|eine|un|una|une|um|uma)\\s?)${FLOW.has(k) ? '' : '?'}(?:${v})(?:\\s?tokko(?:of|tti)?|tti|un|u|ን|ው)?\\s*(?:costs?|is|for|at|:|=|-|–|በ|cuesta|coûte|custa|kostet|بـ?)?\\s*${CUR}?\\s*$`)]);
+const unitAfter = UNITS.map(([k, v]) => [k, re(`^\\s*${PER}${FLOW.has(k) ? '' : '?'}\\s*(?:${v})(?:tti|itti|dhaan|tokkotti|tokkoof|f)?${E}`), re(`^\\s*(?:${v})\\s*(?:tokko|tokkoon|tokkootti|tokkotti|tokkoof|tokkoo|tti)${E}`)]);
+const unitBefore = UNITS.map(([k, v]) => [k, re(`(?:^|[\\s(,:])(?:(?:1|one|an?|per|በአንድ|ለአንድ|አንድ|የአንድ|በ|ለ|ein|eine|un|una|une|um|uma)\\s?)${FLOW.has(k) ? '' : '?'}(?:${v})(?:\\s?tokk?oo?(?:n|f|tti)?|tti|un|u|ን|ው)?\\s*(?:costs?|is|for|at|:|=|-|–|በ|cuesta|coûte|custa|kostet|بـ?)?\\s*${CUR}?\\s*$`)]);
 const FROM_B = re(`(?:${W}(?:from|start(?:s|ing)?(?: at| from)?|begin(?:s|ning)?(?: at| from)?|(?:empiezan?|comienzan?)(?: en| desde| a)?|començ\\p{L}+ (?:em|a|a partir de)|começ\\p{L}+ (?:em|a partir de|de)|(?:beginnt|beginnen|startet|starten)(?: bei| ab)?|commenc\\p{L}+ (?:à|de)|débute\\p{L}* à|beginning at|begin at|at least|minimum(?: of)?|desde|a partir de|à partir de|dès|ab|ابتداء من|ابتداءً من|يبدأ من|تبدأ من|تبدأ الأسعار من|من)|መነሻው?|መነሻ ዋጋው?)\\s*:?\\s*${CUR}?\\s*$`);
 const FROM_A = re(`^\\s*${CUR}?\\s*(?:ጀምሮ|ይጀምራል|ይጀምራሉ|የሚጀምር|irraa\\s+(?:eegala|eegalee|jalqaba|jalqabee|kaasee|ka'a)|and up|upwards?|onwards?|y más|et plus|\\+)`);
 const UP_B = re(`(?:${W}(?:up to|at most|max(?:imum)?(?: \\p{L}+){0,3}|no more than|hasta|jusqu'à|até|bis zu|höchstens|maximal|hanga|حتى|تصل إلى|يصل إلى)|እስከ)\\s*${CUR}?\\s*$`);
@@ -47,6 +47,8 @@ function countOf(s, x) {
   return null;
 }
 const counted = (text, c) => [...text.matchAll(new RegExp(countRe.find(([k]) => k === c.unit)[1].source, 'giu'))].some((m) => many(m[1] || m[2]) === c.n) || (c.n === 1 && unitIn(text, c.unit));
+// "Sunflower oil, 1 litre: it costs 290 birr" is the price of 1 litre. It is told by the subject here, and not by the line with the price.
+const ofOne = (src, unit) => new RegExp(`(?<![\\d.,])1[\\s-]*(?:${UNITS.find(([k]) => k === unit)[1]})${E}`, 'iu').test(src) && !otherCount(src, unit);
 const otherCount = (line, unit) => { const v = UNITS.find(([k]) => k === unit)?.[1]; return !!v && [...line.matchAll(new RegExp(`(?<![\\p{L}\\p{M}\\d.,])${HOW_MANY}[\\s-]*(?:${v})${E}`, 'giu'))].some((m) => many(m[1]) !== 1); };
 
 // How long something takes or lasts. "6 months" is not "6 years", and "14 days" is "2 weeks".
@@ -141,7 +143,7 @@ const HOLDS = /(?:packs?|packets?|box(?:es)?|sets?|strips?|bags?)\s+(?:of|with)\
 const whole = (f, x) => { const m = ['pack', 'box'].includes(f.unit) && HOLDS.exec(f.line), n = m && Number(m.slice(1).find(Boolean)); return !!n && n > 1 && n !== x.v && new RegExp(`(?<![\\d.,])${n}(?![\\d.,]*\\d)`, 'u').test(x.line); };
 export function misread(answer0, sources0) {
   const answer = noArea(answer0), sources = sources0.map(noArea);
-  const facts = sources.flatMap((s) => amounts(s)), said = amounts(answer), text = even(answer);
+  const facts = sources.flatMap((s) => amounts(s).map((f) => ({ ...f, src: s }))), said = amounts(answer), text = even(answer);
   const span = wrongSpan(answer, sources); if (span) return span;
   if (!facts.length) return '';
   const has = (v) => said.some((x) => x.v === v);
@@ -156,7 +158,7 @@ export function misread(answer0, sources0) {
       if (f.upto && !x.upto) return `${x.v} is the most, not the exact number`;
       if (f.unit && !whole(f, x) && (!unitIn(text, f.unit) || (x.count?.unit === f.unit && x.count.n !== 1 && said.length === 1 && !f.count))) return `${x.v} is a price per ${f.unit}`;
       if (!f.unit && f.count && !counted(text, f.count)) return `${x.v} is the price of ${f.count.n} ${f.count.unit}`;
-      if (!f.unit && x.unit && !(unitIn(f.line, x.unit) && !otherCount(f.line, x.unit))) return `the facts don't say that ${x.v} is per ${x.unit}`;
+      if (!f.unit && x.unit && !(unitIn(f.line, x.unit) && !otherCount(f.line, x.unit)) && !(x.count?.n === 1 && ofOne(f.src, x.unit))) return `the facts don't say that ${x.v} is per ${x.unit}`;
       return '';
     });
     if (!why.includes('')) return why[0];

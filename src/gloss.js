@@ -108,7 +108,7 @@ book, or reserve|qabsiis*|qabach*
 work|hojii*|hojj*
 make, or work|tolch*|hojjet*
 how long it takes, take, or accept|fudhat*|fudhadh*
-clothes|uffata*|uffanni|uffannoota
+clothes, or dress|uffata*|uffanni*|uffannoota
 food|nyaata*
 drink|dhugaati*
 fasting|sooma*|soom*

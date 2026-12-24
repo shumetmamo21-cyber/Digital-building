@@ -7,12 +7,13 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 ## The last fixes before the next real test, step by step
 
 - [x] Save the text word for word in this file
-- [ ] The three answers: Saturday and Sunday, the sold out line in plain code, names in Latin letters
-- [ ] "Every day" with hours that are wrong on one day, and the price of another model or brand
-- [ ] A half answer that was lost because the whole question seemed to be left
-- [ ] What the owner's test of 24 December 2026, 17:34 UTC showed
-- [ ] More cases in the test of the second check
-- [ ] A short report for the planner
+- [x] The three answers: Saturday and Sunday, the sold out line in plain code, names in Latin letters
+- [x] "Every day" with hours that are wrong on one day, and the price of another model or brand
+- [x] A half answer that was lost because the whole question seemed to be left
+- [x] What the owner's test of 24 December 2026, 17:34 UTC showed
+- [x] More cases in the test of the second check
+- [x] A short report for the planner
+- [ ] The owner runs the test of the second check and the accuracy test three times on the new version
 
 ## The accuracy fixes of 24 December 2026, step by step
 

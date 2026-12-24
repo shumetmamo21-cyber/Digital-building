@@ -35,7 +35,7 @@ function daysIn(s) {
   }
   return out;
 }
-const OPENS = /(?:\bopen(?:s|ed|ing)?(?: (?:again|up|the doors?))?(?: (?:at|from))?|\bfrom|\bstarts?(?: (?:at|from))?|(?<![\p{L}])ከ)\s*$/iu, CLOSES = /(?:\bclos(?:e|es|ing)(?: (?:the doors?))?(?: at)?|\buntil|\btill|\bto|እስከ|\bhanga)\s*(?:sa'aatii\s*)?$/iu;
+const OPENS = /(?:\bopen(?:s|ed|ing)?(?: (?:again|up|the doors?))?(?: (?:at|from))?|\bfrom|\bstarts?(?: (?:at|from))?|(?<![\p{L}])ከ)\s*$/iu, CLOSES = /(?:\bclos(?:e|es|ing)(?: (?:the doors?))?(?: at)?|\buntil|\btill|\bto|እስከ|\bhanga)\s*(?:sa'aatii\s*)?(?:ጠዋቱ?|ቀኑ|ከሰዓት|ምሽቱ?|ማታ|ሌሊቱ?|ganamaa?|galgalaa?|halkan)?\s*$/iu;
 const OPENS_A = /ጀምሮ|ከፍ|(?<!\p{L})(?:irraa eega\p{L}*|irraa jalqab\p{L}*|bann\p{L}*|banam\p{L}*)/iu, CLOSES_A = /ዘጋ|(?<!\p{L})cufn\p{L}*|(?<!\p{L})cufam\p{L}*/iu, SIDE = /^\s*(?:በፊት|በኋላ|dura|booda|duratti|booddee)|(?:before|after|by|around)\s*$/iu;
 const BREAK = /(?<!\p{L})(?:breaks?|boqonnaa|pausa|pause)(?!\p{L})|እረፍት/iu;
 // Each time of a sentence, with the end of the day that it stands for: "o" for opening, "c" for closing.
@@ -74,9 +74,14 @@ function hours(text) {
 }
 const kept = new Map(), ofFact = (s) => { let r = kept.get(s); if (!r) { if (kept.size > 20000) kept.clear(); r = hours(s.replace('\n', '. ')); r.forEach((x) => { x.src = s; }); kept.set(s, r); } return r; };
 
-// Returns '' or what is wrong with the hours in an answer.
-export function wrongHours(text, facts) {
+// The one day that a question asks about, or -1.
+const dayAsked = (q) => { const d = DAYS.flatMap((re, i) => (re.test(q) ? [i] : [])); return d.length === 1 ? d[0] : -1; };
+// Returns '' or what is wrong with the hours in an answer. "We are open until 10 PM" speaks of Sunday when Sunday was asked about.
+export function wrongHours(text, facts, asked = '') {
   const said = hours(text); if (!said.length) return '';
+  const day = said.named.size ? -1 : dayAsked(asked); if (day >= 0) for (const x of said) x.days ??= [day];
+  // "Every day until 10 PM. On Sunday until 7 PM": what the answer says for one day alone goes before what it says for all of them.
+  const apart = (x, d) => said.some((y) => y !== x && y.days?.includes(d) && y.days.length < x.days.length && (y.role === x.role || !y.role || !x.role));
   const have = facts.flatMap(ofFact), dates = new Set(facts.flatMap((f) => [...ofFact(f).named])); if (!have.length) return '';
   for (const x of said) {
     const same = have.filter((f) => f.m === x.m); if (!same.length) continue;
@@ -85,6 +90,7 @@ export function wrongHours(text, facts) {
     if (!x.days?.length || x.rest) continue;
     for (const d of x.days) {
       if (typeof d === 'string' && !dates.has(d)) continue;
+      if (apart(x, d)) continue;
       const good = same.some((f) => {
         if (f.days && !f.days.includes(d)) return false;
         // "Open 6 AM to 9 PM, on Sunday from 8 AM to 1 PM": what is said for Sunday alone goes before what is said for all days.

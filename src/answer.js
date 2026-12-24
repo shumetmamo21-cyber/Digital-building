@@ -8,7 +8,11 @@ import { wordsOf } from './gloss.js';
 import { onlyGreeting } from './greeting.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
+import { SOLD, soldOut } from './sold.js';
 import { localParts, weekday } from './time.js';
+import { placesIn } from './places.js';
+import { DAYS } from './claims.js';
+import { group, same, thing, words } from './whose.js';
 import { entitlement } from './plans.js';
 import { T, isUi, later, withLang } from './i18n.js';
 
@@ -94,7 +98,6 @@ const within = (ms, work, late) => new Promise((resolve, reject) => {
 
 // A product that is sold out is never talked about as if it could be bought. When the answer leaves that out, plain code adds it.
 // It counts as said only in a sentence that names the product. "Delivery is not available on Sunday" says nothing about the pot.
-const SOLD = /sold[ -]?out|out of stock|አልቋል|ያለቀ|አለቀ|dhumat|agotad|épuisé|esgotad|ausverkauft|نفد|نفذ/iu;
 function gone(db, shop, { used, text }, byId, lang) {
   const said = text.split(/(?<=[.!?።؟])\s+|\n+/).filter((s) => SOLD.test(s)).join('\n').toLowerCase();
   const out = sameThing(db, shop, [...byId.values()], used.map((f) => f.id)).filter((f) => {
@@ -110,14 +113,37 @@ const PLAIN = new Set('the a an is are do does did you your can could i my me it
 const say = (s) => [...new Set(oneMark(s).toLowerCase().normalize('NFKC').match(/[\p{L}\p{M}\p{N}']+/gu) || [])].filter((w) => !PLAIN.has(w));
 export function allLeft(question, missing) {
   const q = say(question), m = say(missing), like = (a, b) => a === b || (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, Math.max(4, b.length - 2))) || b.startsWith(a.slice(0, Math.max(4, a.length - 2)))));
-  return q.length > 0 && q.filter((w) => m.some((x) => like(w, x))).length / q.length >= 0.75;
+  return q.length > 0 && q.filter((w) => m.some((x) => like(w, x))).length / q.length >= 0.75 && !leftOut(question, missing);
+}
+// "How much is delivery to Adama and to Jimma?", and only Jimma is left: nearly all words are the same, but Adama was answered. So a name, a
+// product, a place, a day or a number of the question that the left part does not hold says that something was answered. A word such as "it" can
+// stand for the only product.
+const IT = /(?<!\p{L})(?:it|its|they|them|this|that|one|ones|inni|isheen|isaan|isa|ishee)(?!\p{L})|እሱ|እሷ|እነሱ|ይህ/iu;
+const NAMES = /(?<=[\p{L}\p{M}\d,;:]\s+)\p{Lu}[\p{L}\p{M}'-]{2,}/gu;
+export function leftOut(question, missing) {
+  const q = words(question), m = words(missing), gone = (list) => list.some((w) => !m.some((x) => same(x, w)));
+  const days = (s) => DAYS.flatMap((d, i) => (d.test(s) ? [i] : [])), there = placesIn(missing), low = missing.toLowerCase();
+  if ([...placesIn(question)].some((p) => !there.has(p)) || days(question).some((d) => !days(missing).includes(d))) return true;
+  if ((oneMark(question).match(/\d+(?:[.,:]\d+)*/g) || []).some((n) => !oneMark(missing).includes(n))) return true;
+  const things = q.filter(thing), kinds = new Set(things.map(group)).size;
+  if (gone(things) && !(kinds === 1 && IT.test(missing))) return true;
+  return (question.match(NAMES) || []).some((n) => !low.includes(n.toLowerCase().slice(0, Math.max(3, n.length - 2))) && !m.some((x) => words(n).some((w) => same(w, x))) && !placesIn(n).size && !days(n).length);
 }
 
 // The hours of an answer are read the way of its own language, whatever language the question seemed to be in.
 const writtenIn = (text, lang) => (script(text) === 'ethiopic' ? 'am' : guessLang(text) === 'om' ? 'om' : lang);
 
-// Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
+// Whether something is safe for somebody is for a person to say, with nothing in front of it.
+const CARE = /(?<!\p{L})(?:safe|safely|healthy|allerg\p{L}*|bab(?:y|ies)|pregnan\p{L}*|breastfeed\p{L}*|side effects?|nagaa dha|daa'im\p{L}*|ulfaa?)(?!\p{L})|ሕፃን|ህፃን|ነፍሰ ጡር|አለርጂ|ጉዳት/iu;
+// A question that goes to the owner, about one product that is sold out: the visitor hears that much, and the owner gets the whole question.
 export async function decide(app, shop, question, history, uiLang, before = '') {
+  const r = await work(app, shop, question, history, uiLang, before);
+  if (r.status !== 'passed' || !['unknown', 'checked'].includes(r.reason) || HEALTH.test(r.why || '') || aboutHealth(question) || CARE.test(question)) return r;
+  const topic = soldOut(question, clearAll(app.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), shop), app.now());
+  return topic ? { ...r, sold: topic, text: `${t(r.lang, 'soldOut').replace('{1}', () => topic)}\n\n${t(r.lang, 'partial')}` } : r;
+}
+// Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
+async function work(app, shop, question, history, uiLang, before) {
   const { db, config, ai } = app, now = app.now();
   const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id);
   const guess = pickLang(guessLang(question), uiLang);

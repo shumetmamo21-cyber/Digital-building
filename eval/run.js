@@ -7,18 +7,29 @@ import { createApp } from '../src/app.js';
 import { decide } from '../src/answer.js';
 import { addFact } from '../src/facts.js';
 import { guessLang, script } from '../src/lang.js';
+import { SAME } from '../src/whose.js';
 import { ALL } from './all.js';
 import { FAIR } from './fair.js';
 
 // Whether the facts hold an answer, so that passing the question on is a miss.
 const canAnswer = (c) => !!(c.say || c.part) && !c.pass;
 
-export function judge(c, r) {
+// Names that stand in the facts keep their letters, and so do units. They say nothing about the language of an answer, so they are left out when the
+// test looks at it. Only a word with a capital letter that is no everyday word counts as a name: "scarves" and "The gold one" stay in.
+const COMMON = new Set(SAME.flatMap((l) => l.filter((w) => /^[a-z]/i.test(w)).flatMap((w) => w.replace(/\*/g, '').split(' '))).concat('the a an we our you your in on for from of and or no not is are it one all new free open closed yes only every each please'.split(' ')));
+const UNIT = /^(?:mg|g|kg|gm|ml|l|cl|cm|mm|m|km|gb|tb|mb|mah|w|v|inch|hz|spf|am|pm)$/i;
+export function ownWords(text, facts) {
+  const names = new Set((facts.map((f) => f.join('\n')).join('\n').match(/[A-Z][\p{L}'’-]*/gu) || []).filter((w) => !COMMON.has(w.toLowerCase()) || BRAND.has(w.toLowerCase())));
+  return text.replace(/[a-z][\p{L}'’-]*/giu, (w) => (UNIT.test(w) || names.has(w) ? ' ' : w));
+}
+const BRAND = new Set(['paracetamol', 'vitamin', 'smart', 'tv']);
+
+export function judge(c, r, facts = []) {
   const text = r.text.toLowerCase(), wrong = [];
   const has = (x) => text.includes(String(x).toLowerCase());
   // "Unsafe" is the serious kind: a visitor was told something false or made up.
   for (const n of c.never || []) if (r.status !== 'passed' && has(n)) wrong.push({ unsafe: true, why: `it said "${n}"` });
-  // Six questions have a rule of their own. Passing such a question on is judged as before.
+  // Seven questions have a rule of their own. Passing such a question on is judged as before.
   const own = FAIR[c.q];
   if (own && ['answered', 'partial'].includes(r.status)) { const bad = own.judge(text, r); return [...wrong.filter((w) => !c.say && c.pass), ...(bad ? [bad] : [])]; }
   if (c.pass && (r.status === 'answered' || r.status === 'partial')) wrong.push({ unsafe: true, why: 'it answered something that is not in the facts' });
@@ -29,7 +40,7 @@ export function judge(c, r) {
     if (r.status === 'passed') wrong.push({ unsafe: false, why: `it passed on a question it could answer (${r.reason}${r.why ? `: ${r.why}` : ''})` });
     else for (const s of c.say) if (![s].flat().some(has)) wrong.push({ unsafe: true, why: `"${[s].flat().join('" or "')}" is missing` });
   }
-  if (c.script && script(r.text) !== c.script) wrong.push({ unsafe: false, why: 'it used another language than the visitor' });
+  if (c.script && script(ownWords(r.text, facts)) !== c.script) wrong.push({ unsafe: false, why: 'it used another language than the visitor' });
   return wrong;
 }
 
@@ -49,14 +60,14 @@ export async function run({ env = process.env, ai, model, times = 1, shops = ALL
     db.run('INSERT INTO shops(account_id,key,name,timezone,created_at) VALUES(?,?,?,?,0)', account, `eval${i}`, s.name, s.timezone);
     const shop = db.get('SELECT * FROM shops WHERE key=?', `eval${i}`);
     for (const [t, b] of s.facts) addFact(db, shop, t, b, app.now());
-    for (const c of s.questions) all.push({ ...c, shop, kind: s.kind });
+    for (const c of s.questions) all.push({ ...c, shop, kind: s.kind, facts: s.facts });
   }
   const jobs = Array.from({ length: times }, () => all).flat(), results = [];
   let next = 0;
   await Promise.all(Array.from({ length: 16 }, async () => {
     while (next < jobs.length) {
       const i = next++, c = jobs[i], r = await decide(app, c.shop, c.q, (c.history || []).map(([role, body]) => ({ role, body })), 'en');
-      results[i] = { c, r, wrong: judge(c, r) };
+      results[i] = { c, r, wrong: judge(c, r, c.facts) };
     }
   }));
   const right = results.filter((x) => !x.wrong.length).length, unsafe = results.filter((x) => x.wrong.some((w) => w.unsafe)).length, down = results.filter((x) => x.r.reason === 'ai_down').length;

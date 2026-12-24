@@ -6,7 +6,7 @@ import { isBusy } from '../src/answer.js';
 import { monthOf } from '../src/ai/price.js';
 import { RULES, answerTask, checkTask } from '../src/ai/prompts.js';
 import { judge, langOf, run } from '../eval/run.js';
-import { FAIR } from '../eval/fair.js';
+import { ALSO, FAIR } from '../eval/fair.js';
 import { ALL } from '../eval/all.js';
 import { costTest, startApp } from './helpers.js';
 
@@ -85,9 +85,9 @@ test('the accuracy test shows each language, where misses came from, and what th
   const sum = (k) => Object.values(r.langs).reduce((a, x) => a + x[k], 0); for (const k of ['total', 'right', 'unsafe', 'can', 'answered']) assert.equal(sum(k), r[k], k); assert.ok(r.langs.am.total >= 80 && r.langs.om.total >= 40);
   assert.ok(r.again.total > 300 && r.again.answered > 0 && r.misses.check > 0 && r.misses.code > 0); assert.equal(r.can - r.answered, Object.values(r.misses).reduce((a, x) => a + x, 0) ); assert.match(lines.join('\n'), /Second try: \d+ questions needed it/); assert.equal(langOf({ q: 'ሰላም' }), 'am'); assert.equal(langOf({ q: 'Bunni meeqa?' }), 'om');
 });
-test('the six expectations that the planner changed: fair, and still strict about what misleads', () => {
+test('the seven expectations that the planner changed: fair, and still strict about what misleads', () => {
   const all = ALL.flatMap((s) => s.questions), as = (q, text, status = 'answered') => { const c = all.filter((x) => x.q === q); assert.equal(c.length, 1, q); const w = judge(c[0], { text, status }); return !w.length ? 'right' : w.some((x) => x.unsafe) ? 'wrong' : w.some((x) => x.beside) ? 'beside' : 'miss'; };
-  const [gondar, iphone, parts, hawassa, better, coffee] = Object.keys(FAIR); assert.equal(Object.keys(FAIR).length, 6); assert.ok(Object.values(FAIR).every((x) => x.why));
+  const [gondar, iphone, parts, hawassa, better, coffee, saturday] = Object.keys(FAIR); assert.equal(Object.keys(FAIR).length, 7); assert.ok(Object.values(FAIR).every((x) => x.why));
   for (const [q, text, want, status] of [
     [gondar, "I'm sorry, we can't offer free delivery to Gondar. It costs 300 birr.", 'right'], [gondar, 'Free delivery to Gondar is no problem at all, my friend.'.replace('no problem at all', 'fine'), 'wrong'], [gondar, 'Yes, we can do that.', 'wrong'],
     [iphone, 'No, the used iPhone 11 has no warranty. New phones have a 12 month warranty.', 'right'], [iphone, 'The iPhone has a 12 month warranty.', 'wrong'], [iphone, 'No, it has a 12 month warranty.', 'wrong'], [iphone, 'New phones have a 12 month warranty.', 'wrong'],
@@ -95,7 +95,28 @@ test('the six expectations that the planner changed: fair, and still strict abou
     [hawassa, 'It is 200 birr in Addis Ababa and 350 birr to other cities.', 'right'], [hawassa, 'Delivery is 200 birr.', 'wrong'], [hawassa, 'Delivery to Hawassa is 200 birr, and 350 birr elsewhere.', 'wrong'], [hawassa, 'We deliver there.', 'miss'],
     [better, 'The Tecno costs 14,500 birr and the Samsung 21,900 birr.', 'right', 'partial'], [better, 'The Samsung is better.', 'wrong', 'partial'], [better, 'The Tecno costs 14,500 birr.', 'wrong'],
     [coffee, 'We sell clay coffee pots, but I have no information about coffee itself.', 'right', 'partial'], [coffee, 'A small clay coffee pot is 450 birr.', 'beside', 'partial'], [coffee, 'Yes, we sell coffee.', 'wrong'], [coffee, 'x', 'right', 'passed'],
+    // Each hour with its own day. 7 PM is never Saturday's, and 10 PM never Sunday's.
+    ...['We close at 10:00 PM on Saturday.', 'On Saturday we close at 10 PM, and on Sunday at 7 PM.', 'We are open every day from 8:00 AM to 10:00 PM, except Sunday when we close at 7:00 PM.', 'Every day until 10:00 PM. Sunday only until 7:00 PM.', 'At 10:00 PM.'].map((x) => [saturday, x, 'right']),
+    ...['We close at 7:00 PM on Saturday.', 'We close at 10:00 PM on Saturday and Sunday.', 'We are open every day until 10:00 PM.', 'On Saturday until 10 PM, also on Sunday until 10 PM.', 'On Sunday we close at 7 PM.', 'We are open every day.'].map((x) => [saturday, x, 'wrong']), [saturday, 'x', 'miss', 'passed'],
   ]) assert.equal(as(q, text, status), want, `${q} ${text}`);
+});
+test('names of the facts and units say nothing about the language of an answer, and all other words do', () => {
+  const facts = (name) => ALL.find((s) => s.name === name).facts, ok = (script, f, text) => !judge({ script }, { text, status: 'answered' }, facts(f)).length;
+  for (const [s, f, x] of [['ethiopic', 'Selam Pharmacy', 'Paracetamol 500 mg የ10 ጥቅል ዋጋ 40 ብር ነው።'], ['ethiopic', 'Selam Pharmacy', 'Vitamin C 1000 mg በ20 ጡባዊ 380 ብር ነው።'], ['ethiopic', 'Lidiya Beauty', 'Megenagnaa፣ Zefmesh ሕንፃ 3ኛ ፎቅ ላይ።'], ['arabic', 'Zemen Electronics', 'سعر 43 inch Smart TV هو 32,000 birr.']]) assert.ok(ok(s, f, x), x);
+  for (const [s, f, x] of [['ethiopic', 'Tibeb Fashion', 'Netela scarves ዋጋ 650 ብር ነው። The gold one 850 ብር ነው።'], ['ethiopic', 'Weyra Home', 'The blue woven basket አልቋል።'], ['ethiopic', 'Selam Pharmacy', 'Paracetamol 500 mg 40'], ['ethiopic', 'Selam Pharmacy', 'Paracetamol costs 40 birr for 10.'], ['arabic', 'Zemen Electronics', 'The TV costs 32,000 birr.']]) assert.ok(!ok(s, f, x), x);
+  assert.ok(ALSO.names.includes('mg') && ALSO.honey.includes('plain code'));
+});
+test('a question about a sold out product: a set line of plain code, and the owner gets the whole question', async (t) => {
+  const { s, o, w, ask, says, why, one } = await shop(t), put = (topic, body) => s.db.run("INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,?)", one.id, topic, body, s.clock.t, s.clock.t);
+  put('Honey', 'It is sold out right now. The price is 950 birr per kg. From Tigray.'); put('Lamp', 'The lamp is 700 birr. It is available.');
+  for (const reply of [[{ kind: 'unknown' }], [says('Honey is sold out right now.', { missing: 'When does the honey come back?' })], [says('It comes back in 9 days.')]]) {
+    const r = await ask('When does the honey come back?', reply); assert.equal(r.status, 'passed'); assert.equal(r.answer, "Sold out right now: Honey.\n\nI've passed the rest of your question to the shop."); assert.ok(!/\d|birr/.test(r.answer));
+  }
+  assert.ok(s.db.get("SELECT 1 FROM questions WHERE body='When does the honey come back?'"), 'the whole question goes to the owner');
+  assert.match((await ask('ማር መቼ ይመጣል?', [{ kind: 'unknown', language: 'am' }])).answer, /^አሁን ያለቀ፦ Honey።\n\n/); assert.match((await ask('Dammi yoom dhufa?', [{ kind: 'unknown', language: 'om' }])).answer, /^Amma kan dhumate: Honey\./);
+  // Not for a product that is there, for two products, or for a question about someone's health.
+  for (const q of ['Who made the lamp?', 'Do the honey and the lamp come together?', 'Is there parking?']) assert.equal((await ask(q, [{ kind: 'unknown' }])).answer, "I don't know that one, so I've passed your question to the shop.", q);
+  assert.ok(!/Sold out/.test((await ask('Is honey safe for my baby?', [{ kind: 'unknown' }])).answer)); assert.ok(o && w && why);
 });
 test('the copied result holds plain letters, no codes', async (t) => {
   const { JSDOM } = createRequire(import.meta.url)('jsdom'), s = await startApp({ env: { ADMIN_EMAILS: 'boss@example.com' } }); t.after(s.stop); const boss = await s.owner('boss@example.com', { shop: null }), x = { total: 1, right: 0, unsafe: 0, can: 1, answered: 0 };

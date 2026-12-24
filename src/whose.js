@@ -89,7 +89,13 @@ student|students|ተማሪ*|barat*
 phone|phones|mobile|ስልክ*|ስልኮ*|bilbil*
 screen|display|ስክሪን*|iskiriinii*|shaashaa*
 battery|ባትሪ*|baatirii*
-charger|ቻርጀር*|chaarjarii*
+charger|chargers|ቻርጀር*|chaarjarii*
+tv|television|televisions|smart tv|ቴሌቪዥን*|ቲቪ*|televizhinii*|televiziyoonii*|tiivii*
+power bank|powerbank|power banks|ፓወር ባንክ*|paawar baankii*
+headphones|earphones|headphone|ማዳመጫ*
+printer|printers|ፕሪንተር*|piriintarii*
+fridge|refrigerator|ፍሪጅ*|firiijii*
+camera|cameras|ካሜራ*|kaameeraa*
 laptop|laptops|ላፕቶፕ*|laaptoop*
 photo|photos|picture|ፎቶ*|suur*
 passport|ፓስፖርት*|paaspoort*
@@ -290,7 +296,7 @@ const groupOf = (w) => { for (const c of cuts(w)) { if (EXACT.has(c)) return EXA
 const phraseRe = new RegExp(`(?<![\\p{L}\\p{M}\\d])(?:${PHRASES.map((g) => `(${g.w.replace(/[.]/g, '\\.')}${g.open ? '[\\p{L}\\p{M}]*' : ''})`).join('|')})(?![\\p{L}\\p{M}\\d])`, 'giu');
 const MONEYS = new RegExp(CURRENCY, 'giu'), MEASURE = new RegExp(`(?<![\\d.,])(\\d+(?:[.,]\\d+)?)[\\s-]*(?:(${UNIT})(?![\\p{L}\\p{M}]))?`, 'giu');
 const NUMS = Object.keys(COUNT).join('|'), COUNTED = new RegExp(`(?<![\\p{L}\\p{M}])(?:(${NUMS})\\s+(?=(?:${UNIT})(?![\\p{L}\\p{M}]))|(kiiloo|liitira|giraama|ji'a|meetira) (${NUMS})(?![\\p{L}\\p{M}]))`, 'gu');
-function words(text) {
+export function words(text) {
   const out = []; let s = text.toLowerCase().replace(MONEYS, ' ');
   s = s.replace(COUNTED, (m, n, a, b) => (n ? `${COUNT[n]} ` : `${a} ${COUNT[b]}`));
   // Afaan Oromo says "kilo 2" where others say "2 kilos".
@@ -304,7 +310,7 @@ function words(text) {
   }
   return out;
 }
-const same = (a, b) => a.k === b.k || (!/^[=#]/.test(a.k) && !/^[=#]/.test(b.k) && alike(a.k, b.k));
+export const same = (a, b) => a.k === b.k || (!/^[=#]/.test(a.k) && !/^[=#]/.test(b.k) && alike(a.k, b.k));
 
 // ---- Which words belong to which price.
 const BREAK = /[,;፣፤،:(]\s+(?!\d+\s*(?:ml|g)\b)|\n|\s(?:and|or|but|while|whereas|with|plus|እና|ወይም|ግን|ሲሆን|fi|yookiin|yookaan|yoo ta'u)\s/giu, STOP = /(?<=[.!?።])\s+|\n+/u;
@@ -351,7 +357,7 @@ function owned(list, known) {
   });
   return list;
 }
-const plain = (w) => w.k[0] !== '=' && w.k[0] !== '#', group = (w) => (w.k[0] === '=' ? Number(w.k.slice(1)) : -1);
+export const plain = (w) => w.k[0] !== '=' && w.k[0] !== '#', group = (w) => (w.k[0] === '=' ? Number(w.k.slice(1)) : -1);
 // "Per hour" and "a night" tell the unit of a price, and seldom which thing it is for.
 const WEAK = new Set([...KIN[1], at('night'), at('person')]), weak = (w) => WEAK.has(group(w));
 const OUT = new Set(['other cities', 'outside', 'elsewhere', 'around'].map(at)), away = (l) => l.some((w) => OUT.has(group(w)));
@@ -387,22 +393,44 @@ function factPrices(src) {
 const measureOnly = (v, all) => { let n = 0; for (const s of all) for (const m of s.matchAll(MEASURE)) if (Number(m[1].replace(',', '.')) === v) { if (!m[2] && !/(?:kiiloo|liitira|giraama|meetira)\s*$/iu.test(s.slice(0, m.index))) return false; n++; } return n > 0; };
 // Groups that are no product: sizes, times, places, ways to get or to pay.
 const NO_THING = new Set([...KIN.flat(), ...OUT, ...WEAK, ...['delivery', 'return', 'inside city', 'town', 'rural', 'addis ababa', 'open', 'close', 'checkin', 'checkout', 'pickup', 'upfront', 'ondelivery', 'both', 'white', 'black', 'red', 'blue', 'green', 'gold', 'silver', 'used', 'new', 'hot', 'cold', 'raw', 'install', 'repair', 'men', 'women', 'child', 'baby', 'adult', 'student', 'person', 'family'].map(at)]);
-const thing = (w) => group(w) >= 0 && !NO_THING.has(group(w));
-// Asked for the price of teff, and given the price of coffee. It only speaks up when the facts have a price for what was asked, the answer
-// never names it, and the price in the answer stands with another product.
+export const thing = (w) => group(w) >= 0 && !NO_THING.has(group(w));
+// Models: "A15", "Galaxy S24", "iPhone 11", "Spark 20". The name in front of the number has to be a name, so months, sizes and rooms are left out.
+const NO_MODEL = /^(?:sizes?|rooms?|ages?|numbers?|nr|no|shop|from|for|over|under|than|about|until|till|and|with|only|costs?|spf|day|days|table|floor|orders?|birr|etb|usd|eur|kiiloo|liitira|guyyaa|torban|umrii|hanga|qarshii|sa'aatii|jan\p{L}*|feb\p{L}*|mar\p{L}*|apr\p{L}*|may|june?|july?|aug\p{L}*|sep\p{L}*|oct\p{L}*|nov\p{L}*|dec\p{L}*|\p{L}+day)$/iu;
+const models = (s) => [...[...s.matchAll(/(?<![\p{L}\d])([a-z]{1,4})-?(\d{1,4})([a-z]{0,2})(?![\p{L}\d])/giu)].map((m) => ({ base: '', code: `${m[1]}${m[2]}${m[3]}`.toLowerCase() })), ...[...s.matchAll(/(?<![\p{L}\d])([a-z]{3,}) (\d{1,4})(?![\d,.:]*\d|\p{L})/giu)].filter((m) => !NO_MODEL.test(m[1])).map((m) => ({ base: m[1].toLowerCase(), code: `${m[1]}${m[2]}`.toLowerCase() }))];
+function otherModel(question, answer, all) {
+  const want = models(question); if (!want.length) return false;
+  const said = models(answer), facts = new Set(all.flatMap(models).map((m) => m.code));
+  if (!said.length || said.some((m) => want.some((w) => w.code === m.code)) || want.some((w) => w.base && words(answer).some((x) => x.k === w.base) && facts.has(w.code) && !said.some((m) => m.base === w.base))) return false;
+  return said.some((m) => facts.has(m.code) && want.some((w) => w.base === m.base));
+}
+// Words that only ask.
+const ASKS = /^(?:how|much|many|what|which|when|where|who|does|have|there|tell|know|show|give|cheap\p{L}*|expensive|price\p{L}*|please|meeqa\p{L}*|maal\p{L}*|eessa\p{L}*|yoom|akkam\p{L}*|kam\p{L}*|natti|naaf|himaa\p{L}*|ስንት\p{L}*|ምን\p{L}*|የት\p{L}*|መቼ|እንዴት|የቱ|ንገሩኝ|አላችሁ\p{L}*|ይሸጣል|ይሸጣሉ|ሽያጭ|ዋጋ\p{L}*)$/iu;
+// Asked for the price of teff, and given the price of coffee. Or asked for one phone of a fact, and given the price of the other one. It only
+// speaks up when the facts have a price for what was asked, the answer never names it, and the price in the answer stands with something else.
 export function otherThing(question, answer, all) {
+  const given = prices(answer, ['m']); if (!given.length || !question) return '';
+  const OTHER = 'it gives the price of another product than the one asked about';
+  if (otherModel(question, answer, all)) return OTHER;
   // The dictionary knows English, Amharic and Afaan Oromo.
   const items = all.flatMap(factPrices), asked = words(question);
   if (!items.length || !['', 'en', 'am', 'om'].includes(guessLang(question)) || asked.some((w) => group(w) === at('delivery'))) return '';
-  const want = asked.filter((w) => (thing(w) || (plain(w) && w.k.length > 3)) && items.some((i) => i.name.some((x) => same(w, x))));
-  if (!want.length || words(answer).some((w) => want.some((x) => same(x, w)))) return '';
-  const told = words(answer).filter((w) => w.k[0] !== '#' && !weak(w));
-  return prices(answer, ['m']).some((g) => {
-    const mine = items.filter((i) => i.kind === 'm' && g.v.some((v) => i.v.includes(v)));
-    // A fact that speaks of the right product somewhere may be the right one: "Coffee: ... roasted beans 900 birr per kilo."
-    if (!mine.length || mine.some((i) => words(i.src).some((x) => want.some((w) => same(w, x))))) return false;
-    return !told.length || told.some((w) => thing(w) && mine.some((i) => i.name.some((x) => x.k === w.k)));
-  }) ? 'it gives the price of another product than the one asked about' : '';
+  const said = words(answer), names = (i, w) => i.name.some((x) => same(w, x)), about = (i, w) => i.words.some((x) => same(w, x)), mineOf = (g) => items.filter((i) => i.kind === 'm' && g.v.some((v) => i.v.includes(v)));
+  // "The large pot" and "5 litres": the price of the small one, or of 1 litre, is no answer when the answer never says the asked size.
+  const sized = asked.filter((w) => ((RIVAL.has(group(w)) && !weak(w)) || /^#[\d.]+[a-z]+$/.test(w.k)) && !said.some((x) => x.k === w.k));
+  if (sized.some((w) => given.every((g) => { const mine = mineOf(g); return mine.length && mine.every((i) => !names(i, w) && items.some((o) => o !== i && names(o, w) && (o.src === i.src || o.name.some((x) => (thing(x) || plain(x)) && names(i, x))))); }))) return 'it gives the price of another size or kind than the one asked about';
+  const want = asked.filter((w) => (thing(w) || (plain(w) && w.k.length > 3)) && items.some((i) => about(i, w)));
+  if (!want.length || said.some((w) => want.some((x) => same(x, w)))) return '';
+  const told = said.filter((w) => w.k[0] !== '#' && !weak(w)), top = (src) => words(src.includes('\n') ? src.slice(0, src.indexOf('\n')) : '');
+  // A fact that speaks of the right product somewhere may be the right one: "Coffee: ... roasted beans 900 birr per kilo." But when another price of
+  // the same fact stands with the asked name, and the subject doesn't hold it, this price belongs to something else: "Tecno 14,500, Samsung 21,900".
+  const fits = (i) => want.some((w) => about(i, w) || (words(i.src).some((x) => same(w, x)) && (top(i.src).some((x) => same(w, x)) || !items.some((o) => o !== i && o.src === i.src && names(o, w)))));
+  // "What does it cost to have a dress sewn?" asks for something that stands in no price here under that name. The second check looks at it.
+  const open = asked.some((w) => plain(w) && w.k.length > 3 && !ASKS.test(w.k) && !items.some((i) => about(i, w)));
+  return given.some((g) => {
+    const mine = mineOf(g);
+    if (!mine.length || mine.some(fits)) return false;
+    return !told.length || told.some((w) => (thing(w) || (plain(w) && !open)) && mine.some((i) => about(i, w)));
+  }) ? OTHER : '';
 }
 // Returns '' or whose price it is. `all` are the facts it is held against, also those that the AI did not name.
 export function whose(text, all, lang = guessLang(text) || 'en') {
