@@ -2,7 +2,19 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the eight stages of the plan of 23 December 2026 are done and on main. That plan stands word for word further down in this file. It replaces the old Phases 3 and 4 and holds Part B. The report for the planner is in REPORT.md. **Exact next step:** B1 of the live track. It waits for what Railway shows the owner after signing in with GitHub. Then the AI key (B2) and the real accuracy test (B3). Without these, only ideas under "Later" are left, and they wait for the planner.
+**Now:** the planner's answer of 24 December 2026, which stands word for word at the end of this file. Stages 1 to 8 are accepted. The app is not accepted for opening yet. Parts 1 to 3 are built on the branch `stage-answers`, and part 4 is done with the owner, one small step at a time. Main now goes online by itself, so nothing is merged before the owner's own yes.
+
+## The answer of 24 December 2026, step by step
+
+- [x] Save the answer word for word in this file
+- [ ] Part 1: stop prices of another product and hours of another day, in plain code
+- [ ] Part 1: a test of the second AI check on the Setup page. The app opens only when it stops all of them
+- [ ] Part 2: the three sentences on the draft legal pages, in all three languages, and the line on Admin
+- [ ] Part 3: LAUNCH.md and REPORT.md
+- [ ] Part 4, B1 (free): setup code, Wait for CI, Setup page, two-step sign-in, Telegram alerts, a test alert
+- [ ] Part 4, B2 (a little AI credit): AI key, monthly limit, the size of Amharic text, cost test
+- [ ] Part 4, B3 (about $1): accuracy test three times and the test of the second check, then a short report
+- [ ] Part 4, B4 to B6 and the final report
 
 ## Phase 1: safe to open
 
@@ -392,3 +404,48 @@ FINAL REPORT FOR MY PLANNER
 Commit; each stage with done and not done; accuracy numbers with every wrong answer, and whether they come from the real AI or the stand-in; cost for each plan; speed numbers; safe limits; what a human should review after 5 paying customers; risks; and my next steps, one at a time. If you need a decision that changes prices, legal text or the goal, ask. Decide the rest yourself.
 
 Start now: save the plan, give me the first Railway step, and begin Stage 1 without waiting.
+
+# The planner's answer of 24 December 2026, sent by the owner, word for word
+
+# Answer from my planner, 24 December 2026
+
+My planner checked main at 163c321 (eba7b3e plus the report). The Railway notes you added after it (909686d) were read too. All 411 tests passed there too, GitHub is green, there are no known package weaknesses, and the Ethiopian clock is now right. **Stages 1 to 8 are accepted. The app is not accepted for opening yet**, because no real AI or real service has been tried.
+
+Save this answer word for word in PLAN.md. Then do parts 1 to 3 while you wait for me, and part 4 with me, one small step at a time. Work on a branch, and merge only when all GitHub checks are green.
+
+## 1. Stop prices that belong to another product
+This is the most important fix. With the fact "Macchiato 60 birr. Burger 350 birr. ...", the plain-code check lets "A burger costs 60 birr." through, in English and in Amharic. It is the group of 89 wrong answers in your report. Only the second AI check can catch them today, and nobody has tested it.
+
+- When an answer names a product and gives a price, the price has to be one that the facts or the product list give for that product. Do the same for the hours of a day.
+- When the code can't tell which product or day is meant, it leaves the decision to the second AI check. Right answers must not be blocked more often than now: 656 of 659 and 716 of 747 pass today.
+- Add the examples above as tests, in English, Amharic and Afaan Oromo. Tell me how many of your 307 wrong answers are still not stopped.
+- Prepare one more test for the Setup page: it sends the wrong answers that plain code can't stop to the real second AI check, and shows how many it stops. Show the cost before it runs. **The app may open only when it stops all of them.** If it can't, tell my planner before you change this rule.
+
+## 2. The three sentences for the legal pages
+Put them on the draft pages, in English and in the translations. I approve the finished pages myself on the Setup page.
+
+1. **Privacy, cookies. Yes, as you wrote it, and keep the line about the chat box:** "We use one cookie to keep you signed in, and two more to remember your language and your light or dark choice. None of them follow you to other websites. The chat box sets no cookies."
+2. **Privacy, visits. Yes, with a small change,** because the app counts visits and not every page: "We count how many visits our website gets each day. We keep only the sums, not who came."
+3. **Terms, paying another way. Yes, with a change,** because refunds were missing: "You can also pay us another way than by card, if we agree on it with you. Then we are the seller, and Polar has no part in it. Such a plan runs for the time you paid for and then ends by itself. The same refund rule applies, and we pay the money back ourselves."
+
+The line before it must fit too. Change "Paid plans renew every month until you cancel. Polar is the seller and takes the payment." to: "Plans paid by card renew every month until you cancel. For these, Polar is the seller and takes the payment."
+
+On Admin, beside "Paid another way", add one line: "You are the seller here, so receipts, taxes and refunds are yours to handle."
+
+## 3. Correct LAUNCH.md
+- I am on Railway's Free plan. Your new steps say what matters. Add the memory (0.5 GB) and storage (0.5 GB) limits: https://docs.railway.com/pricing/free-plan
+- So the Free plan is fine for B1 to B3. **Hobby ($5 a month) is needed before B4 and before opening.** Don't build a trick to keep the app awake.
+- The new Railway steps in LAUNCH.md and the removed `railway.json` (745eb49) are right. Keep them.
+- Ethiopia now stands on both of Anthropic's pages. Take out the note that they disagree, there and in REPORT.md.
+
+## 4. The live track, with me
+Ask for one small step, wait for my answer or picture, then give the next. Say the price before each cost. Never ask me to paste a key, code or password here. They go only into Railway or the Setup page.
+
+- **B1, free. My planner has set up Railway for me:** the project, storage at `/data`, one copy, healthcheck `/healthz`, 20 seconds to stop, and the address https://digital-building-production.up.railway.app. Every merge to main now goes online by itself, so merge only when GitHub is green. What is left for me: `SETUP_CODE` and Wait for CI in Railway, then the Setup page, two-step sign-in, Telegram alerts and one test alert. Go on with me from there.
+- **B2, a little AI credit:** the AI key, a monthly limit at Anthropic, the real size of Amharic text, and the cost test.
+- **B3, about $1:** the accuracy test three times, and the new test from part 1. Fix what is wrong and run it again. The goal is 0 wrong answers and at least 90% answered.
+- **Stop here and write a short report for my planner,** with the real numbers for accuracy and cost.
+- **B4, Hobby $5 a month and a web address:** own address, and email in a real inbox.
+- **B5, free:** Polar in practice mode with a tester link: buy, change, cancel.
+- **B6:** restore a backup on a second, temporary copy that reaches nobody, then delete that copy. Say the price first.
+- **Final report for my planner.** No real payments and no "Open my app" before the planner says yes.
