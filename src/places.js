@@ -34,6 +34,7 @@ Akaki|Aqaaqii|አቃቂ
 Tor Hailoch|Torhailoch|ጦር ኃይሎች|ጦር ሃይሎች
 Olympia|ኦሎምፒያ
 Shola|ሾላ
+Sebategna|Sebatenya
 Kotebe|Kottebee|ኮተቤ
 Goro|ጎሮ
 Yeka|Yekka|የካ ክፍለ ከተማ`, true),
@@ -74,7 +75,7 @@ Holeta|Hoolotaa|ሆለታ
 Mojo|Moojoo|ሞጆ
 Dukem|ዱከም
 Legetafo|ለገጣፎ
-Metu|Mattuu|መቱ
+Metu|Mattuu
 Bale Robe|Baalee Roobee|ባሌ ሮቤ
 Debre Tabor|ደብረ ታቦር
 Yirgacheffe|Yirga Chefe|Yirgachefe|ይርጋጨፌ|ይርጋ ጨፌ

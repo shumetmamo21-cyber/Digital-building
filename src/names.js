@@ -31,7 +31,7 @@ const DAILY = new Set(`ቴሌብር ቴሌ ብር ሲቢኢ ሲቢኢብር ሞ�
 ኬክ ኬኮች ኬኮቻችን በርገር በርገሮች ፒዛ ፓስታ ሳንድዊች ሳንድዊቾች ጁስ ሻይ ቡና ማኪያቶ ማኪያቶና ካፑቺኖ ላቴ ኤስፕሬሶ ቸኮሌት ቫኒላ ክሬም ዶናት ኩኪስ ኩኪዎች ሰላጣ ሩዝ ፓኬት ኪሎ ግራም ሊትር ሜትር ሴንቲሜትር ደርዘን
 እንጀራ ሽሮ ክትፎ ጥብስ ዶሮ ወጥ በርበሬ ሚጥሚጣ ቅቤ ማር ጠጅ ጠላ ቆጮ ቂንጬ ቆሎ ዳቦ ምስር በያይነቱ ጾም ፆም ዱለት ጀበና ጀበናው ጀበናዎች ሲኒ ረከቦት መሶብ ሀበሻ ሐበሻ ሃበሻ ቀሚስ ቀሚሶች ነጠላ ነጠላዎች ጋቢ ጋቢዎች ኩታ ጥበብ ጥለት
 ቲሸርት ቲሸርቶች ሸሚዝ ሹራብ ጃኬት ጃኬቶች ጂንስ ሱሪ ካልሲ ካልሲዎች ሻርፕ ሻርፖች ሶፋ ላምፕ ስኒከር ስኒከሮች ቦት ሳንዳል ቦርሳ ማሳጅ ሜካፕ ማኒኪውር ፔዲኪውር ሻምፑ ፓራሲታሞል አሞክሲሲሊን አሞክሳሲሊን ኢቡፕሮፌን ቫይታሚን ፓስፖርት ቪዲዮ ፎቶ ኮርስ ዲዛይን ፕሮግራም ሰርተፊኬት ኦንላይን ክፍል ዴሊቨሪ ዲሊቨሪ ሜኑ ዋስትና ጋራንቲ
-ጃንዋሪ ጃንዩወሪ ጥር ፌብሩዋሪ ፌብሩወሪ ማርች ኤፕሪል ሜይ ጁን ጁላይ ኦገስት ሴፕቴምበር ኦክቶበር ኖቬምበር ዲሴምበር ሰላም ገና ፋሲካ ጥምቀት ኢትዮጵያ ኢትዮጵያዊ ኢትዮጵያውያን እንግሊዝኛ እንግሊዘኛ አማርኛ ኦሮምኛ`.split(/\s+/));
+ጃንዋሪ ጃንዩወሪ ጥር ፌብሩዋሪ ፌብሩወሪ ማርች ኤፕሪል ሜይ ጁን ጁላይ ኦገስት ሴፕቴምበር ኦክቶበር ኖቬምበር ዲሴምበር ሰላም ገና ፋሲካ ጥምቀት ሰባተኛ ጣይቱ ጎጃም ትግራይ ወሎ ሸዋ ኦሮሚያ አማራ አፋር ሶማሌ ወለጋ አርሲ ባሌ ኢትዮጵያ ኢትዮጵያዊ ኢትዮጵያውያን እንግሊዝኛ እንግሊዘኛ አማርኛ ኦሮምኛ`.split(/\s+/));
 const HEADS = ['', 'በ', 'ከ', 'ለ', 'የ', 'እና', 'ስለ', 'እንደ', 'እስከ', 'ወደ'], TAILS = ['', 'ን', 'ም', 'ና', 'ንና', 'ንም', 'ው', 'ዎች', 'ዎቹ', 'ዎችን', 'ዎችና', 'ች', 'ቻችን', 'ኖች', 'ዋ', 'ችን'];
 const everyday = (w) => HEADS.some((h) => w.startsWith(h) && TAILS.some((e) => w.endsWith(e) && DAILY.has(w.slice(h.length, w.length - e.length))));
 
@@ -47,7 +47,7 @@ const latin = (s) => {
   const inside = new Set(all.filter((x) => !x.first || /^ \p{Lu}\p{L}/u.test(x.next)).map((x) => x.w));
   return all.filter((x) => !/^\p{Lu}{1,3}$/u.test(x.w) && (inside.has(x.w) || BRANDS.test(x.w) || placesIn(x.w).size)).map((x) => x.w).filter((w) => !COMMON.test(w));
 };
-const COMMON = /^(?:We|Our|The|You|Your|It|Address|Location|Where|Near|Next|Opposite|Behind|Find|Shop|Open|Closed|Every|Free|No|Yes|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|Mon|Tue|Wed|Thu|Fri|Sat|January|February|March|April|May|June|July|August|September|October|November|December|Wiixata|Kibxata|Roobii|Kamisa|Jimaata|Sanbata|Dilbata|Floor|Ground|English|Amharic|Amaariffa|Afaan|Oromo|Oromoo|Ingiliffa|Arabic|French|Internet|Christmas|Easter|Genna|Meskel|Ethiopia|Ethiopian|Itoophiyaa|Birr|Bank|Sanb[a-z]+|Men|Women|Kids|Hall|Shoes?|Mall|Building|Tower|Hotel|Cafe|Street|Road|Certificate|Grand)$/iu;
+const COMMON = /^(?:In|On|At|To|From|For|With|By|And|Or|All|Any|Smart|Square|Special|New|Used|Small|Large|Big|We|Our|The|You|Your|It|Address|Location|Where|Near|Next|Opposite|Behind|Find|Shop|Open|Closed|Every|Free|No|Yes|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|Mon|Tue|Wed|Thu|Fri|Sat|January|February|March|April|May|June|July|August|September|October|November|December|Wiixata|Kibxata|Roobii|Kamisa|Jimaata|Sanbata|Dilbata|Floor|Ground|English|Amharic|Amaariffa|Afaan|Oromo|Oromoo|Ingiliffa|Arabic|French|Internet|Christmas|Easter|Genna|Meskel|Ethiopia|Ethiopian|Itoophiyaa|Birr|Bank|Sanb[a-z]+|Men|Women|Kids|Hall|Shoes?|Mall|Building|Tower|Hotel|Cafe|Street|Road|Certificate|Grand)$/iu;
 // `used` are the facts of the answer, `all` every fact, `asked` the visitor's words.
 export function garbled(text, used, all = used, asked = '') {
   if (!ETH.test(text)) return '';
