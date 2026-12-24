@@ -11,12 +11,17 @@ Nothing is online yet, and nothing costs money until step 2.
 
 ## 2. Put the app online (Railway)
 
-1. Open railway.com and sign in with GitHub. New accounts get a free trial: $5 of use for 30 days, with no card. If Railway cannot confirm your GitHub account, you get a limited trial, and then the app may not reach the AI, email or Telegram. After the trial, the **Hobby** plan is $5 a month, includes $5 of use, and needs a credit card. Change to it before the trial ends, or the app stops.
-2. Make a new project from your GitHub repo **Digital-building**.
-3. Attach a **volume** to the service. Type `/data` as the mount path. This is where your data is kept.
-4. Open **Variables** and add one: the name is `SETUP_CODE`, and the value is a code you make up, 8 characters or more. Remember it for a minute.
-5. Open **Settings**, then **Networking**, and press **Generate Domain**.
-6. Wait until it says the app is running, then open that address.
+1. Open railway.com and sign in with GitHub. A new account may get a trial: $5 of use for 30 days. After it, or without it, you have the **Free** plan: $5 of use each month, no card. If Railway cannot confirm your GitHub account, the app may not reach the AI, email or Telegram. Then only the paid plan helps.
+2. Railway only lists the repos it may see. If **Digital-building** is missing, tap **Configure GitHub App**, give it access on GitHub, save, and tap **Refresh** in Railway.
+3. Make a project from **Digital-building**. Look twice at the name, because Railway starts it straight away. The first start is only a try, and the app then asks for a volume.
+4. Attach a **volume** to the service. Type `/data` as the mount path. This is where your data is kept.
+5. Open **Variables** and add two:
+   - `SETUP_CODE`, with a code you make up, 8 characters or more. Remember it for a minute.
+   - `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, with the value `20`. It lets the app finish what it is doing before an update.
+6. Open **Settings**. Under **Healthcheck**, type `/healthz`. Under **Networking**, press **Generate Domain**.
+7. Press **Deploy** to apply the changes. Wait until it says the app is running, then open that address.
+
+**The Free plan is enough to try the app, and not enough to open it.** There the app falls asleep after 5 to 10 quiet minutes, so planned posts and alerts come late, and your own web address can't be used. Before the step **Web address**, change to the **Hobby** plan: $5 a month, which includes $5 of use, and it needs a card. Then look in **Settings** that **Serverless** is off.
 
 Keep it at **one** copy (one replica). The app is made for one server.
 

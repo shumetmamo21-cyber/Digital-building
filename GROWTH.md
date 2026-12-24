@@ -36,7 +36,7 @@ The same with 2,000 shops and 4,008,000 messages: a file of 619 MB. The pages of
 
 The app watches the first three by itself and tells you. Look at the others once a month.
 
-**1. "The disk of your server is 80% full."** The data, its seven daily copies and the photos of the shops all lie there. Railway's free trial has 0.5 GB, the Hobby plan 5 GB, and the Pro plan 50 GB.
+**1. "The disk of your server is 80% full."** The data, its seven daily copies and the photos of the shops all lie there. Railway's Free plan has 0.5 GB, the Hobby plan 5 GB, and the Pro plan 50 GB.
 - Cost: $0.15 for each GB in a month. 5 GB cost $0.75 of the $5 that the Hobby plan includes. The Pro plan costs $20 a month and includes $20 of use.
 - Steps: in Railway, open the volume, choose a larger size, confirm. The app keeps running. A volume can never be made smaller again, so go up in small steps.
 
