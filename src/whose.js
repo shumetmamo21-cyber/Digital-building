@@ -8,7 +8,7 @@ import { amounts } from './meaning.js';
 import { CURRENCY } from './money.js';
 
 // Words of shops that mean the same in English, Amharic and Afaan Oromo. Each group stands for one thing. Endings are left open with "*".
-const SAME = `
+export const SAME = `
 small|smaller|smallest|mini|s|ትንሽ|ትንሹ|ትንሿ|ትናንሽ|አነስተኛ|አነስ ያለ*|xiqq*|xinn*
 medium|mid|middle|regular|m|መካከለኛ*|መለስተኛ*|giddu galees*|giddugale*|jiddu gale*
 large|larger|largest|big|bigger|l|ትልቅ|ትልቁ|ትልቋ|ትላልቅ|gudd*
@@ -217,7 +217,7 @@ new|brand-new|አዲስ|አዲሱ|haaraa*|haara*
 hot|ትኩስ*|ho'aa*
 cold|iced|ቀዝቃዛ*|qorraa*
 raw|ጥሬ*|dheedhii*
-roasted|የተቆላ*|akaawwame*
+roasted|የተቆላ*|akaawwame*|waaddam*|waadam*|affeelam*
 pot|pots|ጀበና*|jabana*|jebena*
 basket|baskets|ቅርጫት*|ቅርጫቶ*|gaanbaa*|guuboo*
 key|keys|furtuu*
@@ -385,6 +385,25 @@ function factPrices(src) {
   return out;
 }
 const measureOnly = (v, all) => { let n = 0; for (const s of all) for (const m of s.matchAll(MEASURE)) if (Number(m[1].replace(',', '.')) === v) { if (!m[2] && !/(?:kiiloo|liitira|giraama|meetira)\s*$/iu.test(s.slice(0, m.index))) return false; n++; } return n > 0; };
+// Groups that are no product: sizes, times, places, ways to get or to pay.
+const NO_THING = new Set([...KIN.flat(), ...OUT, ...WEAK, ...['delivery', 'return', 'inside city', 'town', 'rural', 'addis ababa', 'open', 'close', 'checkin', 'checkout', 'pickup', 'upfront', 'ondelivery', 'both', 'white', 'black', 'red', 'blue', 'green', 'gold', 'silver', 'used', 'new', 'hot', 'cold', 'raw', 'install', 'repair', 'men', 'women', 'child', 'baby', 'adult', 'student', 'person', 'family'].map(at)]);
+const thing = (w) => group(w) >= 0 && !NO_THING.has(group(w));
+// Asked for the price of teff, and given the price of coffee. It only speaks up when the facts have a price for what was asked, the answer
+// never names it, and the price in the answer stands with another product.
+export function otherThing(question, answer, all) {
+  // The dictionary knows English, Amharic and Afaan Oromo.
+  const items = all.flatMap(factPrices), asked = words(question);
+  if (!items.length || !['', 'en', 'am', 'om'].includes(guessLang(question)) || asked.some((w) => group(w) === at('delivery'))) return '';
+  const want = asked.filter((w) => (thing(w) || (plain(w) && w.k.length > 3)) && items.some((i) => i.name.some((x) => same(w, x))));
+  if (!want.length || words(answer).some((w) => want.some((x) => same(x, w)))) return '';
+  const told = words(answer).filter((w) => w.k[0] !== '#' && !weak(w));
+  return prices(answer, ['m']).some((g) => {
+    const mine = items.filter((i) => i.kind === 'm' && g.v.some((v) => i.v.includes(v)));
+    // A fact that speaks of the right product somewhere may be the right one: "Coffee: ... roasted beans 900 birr per kilo."
+    if (!mine.length || mine.some((i) => words(i.src).some((x) => want.some((w) => same(w, x))))) return false;
+    return !told.length || told.some((w) => thing(w) && mine.some((i) => i.name.some((x) => x.k === w.k)));
+  }) ? 'it gives the price of another product than the one asked about' : '';
+}
 // Returns '' or whose price it is. `all` are the facts it is held against, also those that the AI did not name.
 export function whose(text, all, lang = guessLang(text) || 'en') {
   const said = prices(text, ['m', 'p']); if (!said.length) return '';

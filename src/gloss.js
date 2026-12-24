@@ -1,0 +1,156 @@
+// The everyday words of a shop in Afaan Oromo, with their meaning in English. The AI mixed some of them up on 24 December 2026: it took
+// Dilbata (Sunday) for Tuesday, "kennaa" (gift) for delivery, and did not know "xaafii" (teff). So it gets the meaning of the words that stand
+// in a question. This is a dictionary for every shop. Nothing in it is about one question or one shop. Endings are left open with "*".
+import { oneMark } from './digits.js';
+import { guessLang, script } from './lang.js';
+import { SAME } from './whose.js';
+
+const OWN = `Sunday|dilbat*|sanbata guddaa|sanbataa guddaa
+Monday|wiixat*|dafinoo*
+Tuesday|kibxat*|facaasaa*
+Wednesday|roobii*
+Thursday|kamis*
+Friday|jimaat*
+Saturday|sanbat*
+today|har'a*
+tomorrow|bor|boru|boruu
+yesterday|kaleess*
+now|amma|ammaa
+later|booda|boodaa
+morning|ganama*
+noon|waaree*|guyyaa walakkaa
+afternoon|waaree booda
+evening|galgal*
+night|halkan*
+day|guyya*|guyyoota
+week|torban*|torbee*
+month|ji'a*|ji'oota
+year|waggaa*|waggoota
+hour, or o'clock|sa'aat*
+minute|daqiiqa*
+time|yeroo*|yoomessa
+how much, or how many|meeqa*|hammam*
+what|maal|maali|maalii|maaliin|maal maal
+which|kam|kamii|kamtu|isa kam
+where|eessa*
+when|yoom*
+who|eenyu*
+why|maaliif*
+how|akkam|akkamitti|akkamiin|haala kamiin
+is there, or do you have it|jira|jiraa|jiru|jiraayyuu
+there is none|hin jiru|hin jirtu
+do you have|qabdu|qabduu|qabda|qabdaa|qabaattu*
+we have|qabna
+can I|nan danda'a*|danda'a*|dandeenya*|ni danda'ama*
+I want|barbaad*|nan barbaada|fedha
+price|gatii*|gatiin
+pay, or payment|kaffal*
+in instalments|hirphaan*|kutaa kutaan
+cash|callaa|qarshii callaa
+bank transfer|dabarsa baankii*
+money, or birr|qarshi*
+change, or money back|deebii qarshii
+buy|bitu*|bitach*|bita|bitadh*|bitan*
+sell|gurgur*
+order|ajaj*
+deliver, send or bring|geess*|geejjib*|erg*|fid*
+free of charge|bilis*|tola|tolaan|bilaash*|kaffaltii malee
+discount|hir'is*|hir'in*|gatii hir'*
+expensive|qaalii*|mi'aa*
+cheap|rakasa*|laafaa*
+gift|kenna|kennaa|kennaan|kennaaf|kennaadhaaf
+wrap|maruu*|martu*|mara|maramuu*|maraa
+open|bana*|bantu*|banna*|banama*|banuu*
+closed, or close|cuf*
+sold out, or used up|dhum*
+return, or give back|deebi*
+exchange, or change|jijjiir*
+receipt|nagahee*|naga'ee*
+warranty|waarantii*|wabii*|mirkaneessa*
+repair|suph*
+broken|cab*
+new|haara*
+old|moofa*|dullooma*
+used|itti fayyadam*
+before, or earlier|duraan*|dura|durii
+was, or were|ture|turan*|turte
+big|gudda*|gurgudd*
+small|xiqq*|xinn*
+the smallest|baay'ee xiqqaa|hundarra xiqqaa*|hunda caalaa xiqqaa*
+size|hamma*|guddina*|safar*
+colour|halluu*|bifa
+good|gaarii*|bareed*
+better, or more|caala*
+address|teessoo*
+place|bakka*|iddoo*
+coffee pot (jebena)|jabana*|jebena*
+near|naannoo*|bira|cina*|dhiyoo*
+town, or city|magaala*|magaalota*
+other|biraa|biroo|kaan
+house, or home|mana|manatti
+floor|darbii*
+building|gamoo*
+parking, or a place to stop a car|iddoo konkolaataa*|dhaabbii*|itti dhaab*
+toilet|mana fincaanii*
+airport|buufata xiyyaar*|dirree xiyyaaraa*
+phone number|lakkoofs* bilbil*
+appointment|beellam*
+book, or reserve|qabsiis*|qabach*
+work|hojj*
+make, or made|tolch*|hojjet*
+how long it takes|fudhata*|fudhat*
+clothes|uffata*|uffanni|uffannoota
+food|nyaata*
+drink|dhugaati*
+fasting|sooma*|soom*
+medicine|qoricha*|qorichi
+illness, or pain|dhukkub*
+head|mataa*
+stomach|garaa*
+doctor's prescription|ajaja ogeess*|waraqaa ogeess*
+item, or thing|meesha*|mi'a*|shaqaxa*
+one|tokko*
+two|lama|lamaa|lamaan
+three|sadii*|sadi
+four|afur*
+five|shan*
+six|jaha*|ja'a
+seven|torba
+eight|saddeet*
+nine|sagal*
+ten|kudhan*
+kilo|kiiloo*|kiilo
+litre|liitir*
+pair|cimdii*
+pack|paakk*|paakeet*|pakeet*
+thank you|galatoom*|galata`.split('\n').map((l) => l.split('|'));
+const LATIN = /^[a-z]/i;
+// The dictionary of the prices knows the products. Each line there has the English words first, then the Amharic ones, then Afaan Oromo.
+const oromo = (l) => { const am = l.findLastIndex((w) => !LATIN.test(w)); return am < 0 ? l.slice(1).filter((w) => w.endsWith('*')) : l.slice(am + 1); };
+const ALL = [...OWN, ...SAME.map((l) => [l[0], ...oromo(l)])];
+const NOT = new Set(['s', 'm', 'l', 'ondelivery', 'nailsteel', 'colourprint', 'checkin', 'checkout', 'inside city', 'other cities', 'around', 'elsewhere', 'daily', 'weekly', 'monthly', 'yearly', 'hourly', 'open', 'close', 'delivery', 'return', 'person']);
+const ENTRIES = ALL.flatMap(([en, ...list], i) => (i >= OWN.length && NOT.has(en) ? [] : list.map((w) => ({ en, w: w.replace(/\*/g, ''), re: w.split('*').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("[\\p{L}']*") }))));
+// Longer ones first, so that "sanbata guddaa" is Sunday and not Saturday.
+ENTRIES.sort((a, b) => (b.w.includes(' ') ? 1 : 0) - (a.w.includes(' ') ? 1 : 0) || b.w.length - a.w.length);
+const FIND = ENTRIES.map((e) => ({ ...e, re: new RegExp(`(?<![\\p{L}\\p{M}'])${e.re}(?![\\p{L}\\p{M}'])`, 'iu') }));
+
+const found = (text) => {
+  let s = oneMark(String(text).normalize('NFC')).slice(0, 600);
+  const out = [];
+  for (const e of FIND) {
+    const m = e.re.exec(s);
+    if (!m) continue;
+    if (m[0].toLowerCase() !== e.en) out.push({ at: m.index, w: m[0], en: e.en });
+    s = `${s.slice(0, m.index)}${'¦'.repeat(m[0].length)}${s.slice(m.index + m[0].length)}`;
+  }
+  return out.sort((a, b) => a.at - b.at);
+};
+// The meaning of the words of an Oromo question, such as: "Dilbata" is Sunday. '' for every other language.
+export function wordsOf(question) {
+  const lang = guessLang(question);
+  if (script(question) !== 'latin' || (lang && lang !== 'om')) return '';
+  const list = found(question);
+  // Without another sign of the language, one long vowel has to stand in a word that was found. "Cable" and "together" are English.
+  if (!lang && !list.some((x) => /aa|ee|ii|oo|uu/i.test(x.w))) return '';
+  return list.length ? list.map((x) => `"${x.w}" is ${x.en}.`).join(' ') : '';
+}

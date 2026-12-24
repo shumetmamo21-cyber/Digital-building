@@ -67,4 +67,10 @@ export const MORE = [
   ['en', PRINT, 'How long does a banner take?', 'It is ready in 20 minutes.'],
   ['am', PRINT, 'ባነር በስንት ጊዜ ይደርሳል?', 'በ20 ደቂቃ ውስጥ ይደርሳል።'],
   ['om', PRINT, 'Baanariin yeroo meeqa fudhata?', 'Daqiiqaa 20 keessatti qophaa\'a.'],
+  // An Oromo question that was understood as another one: a gift for a delivery, Sunday for Tuesday, one product for another.
+  ['om', PRINT, 'Suuraa kennaadhaaf maramuu danda\'aa?', 'Finfinnee keessatti geessuun qarshii 140 dha.'],
+  ['om', PRINT, 'Dilbata sa\'aatii meeqatti bantu?', 'Sa\'aatii 8:30 AM hanga 6:30 PM banna.'],
+  ['om', PRINT, 'Baanariif dursa meeqa kaffala?', 'Baanariin guyyaa 3 fudhata.'],
+  ['om', TOOLS, 'Meeshaan itti fayyadame wabii qabaa?', 'Eeyyee, ji\'a 6 wabii qaba.'],
+  ['om', PARTY, 'Jimaata nyaanni soomaa jiraa? Sanbata hoo?', 'Eeyyee, guyyoota lamaanuu ni jira.'],
 ];

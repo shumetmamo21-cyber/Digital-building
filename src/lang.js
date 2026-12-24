@@ -97,7 +97,7 @@ export const t = (lang, key) => (STRINGS[lang] || STRINGS.en)[key];
 const HINTS = {
   // Amharic in Latin letters. Words that English has too are left out.
   am: 'selam sint sintnew sintinew nw alachihu alachu alacheu aleh yelem yelachihum endet waga wagaw wagaw ameseginalehu amesegenalehu amesegnalehu amesegnalew betam yihonal efelgalehu mefelg dehna ebakih ebakachihu ebakih sentnew meche',
-  om: "akkam meeqa meeshaa maaloo galatoomaa geejjiba geejjibni geessuun geessitu martuu eessa yoom maali maal qabdu qabduu suuqii kaffaltii dandaa danda'a kennaa jirtu jirtuu sa'aatii gatii gatiin nan ni fi keessan keessa hojii deebisuu naaf isin",
+  om: "akkam meeqa jiraa jirtanii banaa dha bantu bantuu cuftu cuftuu guyyaa guyyaan har'a boru kamitti eenyu maaliin meeqatti irraa hanga tokko barbaada amma duraan ture meeqaa meeqatu kiiloo nagahee meeshaa maaloo galatoomaa geejjiba geejjibni geessuun geessitu martuu eessa yoom maali maal qabdu qabduu suuqii kaffaltii dandaa danda'a kennaa jirtu jirtuu sa'aatii gatii gatiin nan ni fi keessan keessa hojii deebisuu naaf isin",
   es: 'hola cuánto cuanto cuesta dónde donde qué cómo puedo tienen envío envio gracias horario abren está están una para los las devolver precio hacen usted',
   fr: 'bonjour combien où quand est-ce livraison vous avez puis-je merci quels quelle sont les des une pour horaires ouvert retour prix livrez avez',
   pt: 'olá ola quanto custa onde vocês voces têm posso entrega obrigado obrigada horário uma para não são fazem devolver preço abrem',

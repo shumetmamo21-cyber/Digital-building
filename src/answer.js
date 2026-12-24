@@ -4,6 +4,7 @@ import { askedTimes, forAi } from './clear.js';
 import { addFact, clearAll, clash, notePair, sameThing } from './facts.js';
 import { checkAnswer, clean, withoutLinks } from './guard.js';
 import { aboutHealth, inDanger } from './health.js';
+import { wordsOf } from './gloss.js';
 import { onlyGreeting } from './greeting.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
@@ -103,6 +104,15 @@ function gone(db, shop, { used, text }, byId, lang) {
   return out.length ? `\n\n${t(lang, 'soldOut').replace('{1}', () => out.map((f) => f.topic).join(' · '))}` : '';
 }
 
+// "When does it come back?" with an answer that it is sold out, and "When does it come back?" left for the owner: nothing was answered.
+// The words of the question that say something are counted, and nearly all of them have to stand in the part that is left.
+const PLAIN = new Set('the a an is are do does did you your can could i my me it to of in on for and or please hi hello selam ሰላም እባክዎ እባካችሁ akkam maaloo ni kan fi le la les de des du el los das der die ein eine o os um uma'.split(' '));
+const say = (s) => [...new Set(oneMark(s).toLowerCase().normalize('NFKC').match(/[\p{L}\p{M}\p{N}']+/gu) || [])].filter((w) => !PLAIN.has(w));
+export function allLeft(question, missing) {
+  const q = say(question), m = say(missing), like = (a, b) => a === b || (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, Math.max(4, b.length - 2))) || b.startsWith(a.slice(0, Math.max(4, a.length - 2)))));
+  return q.length > 0 && q.filter((w) => m.some((x) => like(w, x))).length / q.length >= 0.75;
+}
+
 // The hours of an answer are read the way of its own language, whatever language the question seemed to be in.
 const writtenIn = (text, lang) => (script(text) === 'ethiopic' ? 'am' : guessLang(text) === 'om' ? 'om' : lang);
 
@@ -148,7 +158,7 @@ export async function decide(app, shop, question, history, uiLang, before = '') 
     asked = true;
     done = p.hold(shop.id, p.guess(shop.id, facts, config.ai), isUnpaid(account, now));
     const local = localParts(now, shop.timezone);
-    const input = { shop, facts: facts.map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question, asked: askedTimes(question), history: history.map((m) => ({ ...m, body: forAi(m.body) })), now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
+    const input = { shop, facts: facts.map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question, asked: askedTimes(question), words: wordsOf(question), history: history.map((m) => ({ ...m, body: forAi(m.body) })), now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
     const seen = script(question);
     // One call to the AI, with one more after a short wait when the service was busy. All of it stays inside the same time.
     const call = async (fn) => {
@@ -173,7 +183,7 @@ export async function decide(app, shop, question, history, uiLang, before = '') 
       // "Selam, sint new" is Amharic in Latin letters. A brand name or a short "ok thanks" changes nothing in a talk that is under way.
       const short = history.length > 0 && question.split(/\s+/).length <= 3 && (!guessLang(question) || (guessLang(question) === 'en' && ['greeting', 'thanks'].includes(reply.kind)));
       const lang = seen === 'ethiopic' ? 'am' : seen === 'arabic' ? 'ar' : short ? pickLang(before, uiLang) : LANGS.includes(said) && said !== 'ar' ? said : guess;
-      const stop = (by, why, answer = '') => ({ ...pass('checked', lang, why), by, stop: { why, answer } });
+      const stop = (by, why, answer = '') => ({ ...pass('checked', lang, why), by, stopped: answer ? [answer] : [], stop: { why, answer } });
       if (reply.kind === 'greeting' || reply.kind === 'thanks') {
         // Plain code has to see too that it is nothing but a greeting. "Is there honey?" once got a hello for an answer.
         if (!onlyGreeting(question, shop.name)) return stop('greeting', 'the message holds more than a greeting or thanks, so it is a question');
@@ -191,6 +201,8 @@ export async function decide(app, shop, question, history, uiLang, before = '') 
       const two = clash(db, shop, own, result.used.map((f) => f.id));
       if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
       const missing = clean(reply.missing).slice(0, 500);
+      // The part that goes to the owner is the whole question: then the answer only says something beside it, and the owner gets all of it.
+      if (missing && allLeft(question, missing)) return pass('unknown', lang);
       if (config.ai.doubleCheck) {
         try {
           const c = await call(() => ai.check({ ...input, answer: result.text, missing }));
@@ -215,7 +227,7 @@ export async function decide(app, shop, question, history, uiLang, before = '') 
       const last = { ...second };
       delete last.stop;
       // "I don't know" after a stopped answer: the owner reads why the first one was stopped.
-      return { ...(last.reason === 'unknown' ? { ...out, lang: last.lang, text: last.text } : last), again: true };
+      return { ...(last.reason === 'unknown' ? { ...out, lang: last.lang, text: last.text } : last), stopped: [...out.stopped, ...(last.stopped || [])], again: true };
     } finally { more(0); }
   } finally {
     done(failed ? 0 : cost);

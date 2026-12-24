@@ -18,7 +18,7 @@ const UNITS = Object.entries({
   pair: 'pairs?|ጥን[ድዱ]|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: 'met(?:er|re)s?|ሜት[ርሩ]|meetir\\p{L}*|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|(?<!ሚሊ\\s?)ሊት[ርሩ]|liitir\\p{L}*|litros?|لتر',
   person: 'persons?|people|guest|ሰው|ነፍስ ወከፍ|nam(?:a|ni)|persona|personne|pessoa|شخص', night: 'nights?|አዳር|ሌሊት|halkan|noche|nuit|noite|nacht|ليلة', hour: "hours?|hr|ሰዓት|sa'aatii|sa'a|hora|heure|stunde|ساعة",
   day: "days?|ቀን|guyyaa|día|dia|jour|tag|يوم", week: 'weeks?|ሳምንት|torban|semana|semaine|woche|أسبوع', month: "months?|ወር|ji'a|mes|mois|mês|monat|شهر", dozen: 'dozens?|ደርዘ[ንኑ]|darza(?:na|nni)|docena|douzaine|dúzia|dutzend|دزينة',
-  pack: 'packs?|packets?|ፓኬ[ትቱ]|እሽ[ግጉ]|paakk?ee?tt?ii(?:n|dhaan)?|paquete|paquet|pacote|packung|عبوة', box: 'box(?:es)?|ካርቶ[ንኑ]|ሳጥ[ንኑ]|kaartoonii|saanduqa|saanduqni|saanduqaa?n|caja|boîte|caixa|schachtel|karton|علبة', square: 'square met(?:er|re)|m2|ካሬ|ካሬ ሜትር|m²',
+  pack: 'packs?|packets?|ፓኬ[ትቱ]|እሽ[ግጉ]|paakk?ee?tt?ii(?:n|dhaan)?|pakk?ee?tt?ii(?:n|dhaan)?|paakk?ii(?:n|dhaan)?|ፓክ|ፓኮ|ጥቅል|paquete|paquet|pacote|packung|عبوة', box: 'box(?:es)?|ካርቶ[ንኑ]|ሳጥ[ንኑ]|kaartoonii|saanduqa|saanduqni|saanduqaa?n|caja|boîte|caixa|schachtel|karton|علبة', square: 'square met(?:er|re)|m2|ካሬ|ካሬ ሜትር|m²',
 }).map(([k, v]) => [k, v]);
 const PER = "(?:/|per\\s|an?\\s|for (?:an?|one|1)\\s|the\\s|በአንድ\\s|ለአንድ\\s|ለ|በ|የአንድ\\s|por\\s|el\\s|la\\s|al\\s|a la\\s|par\\s|le\\s|pro\\s|je\\s|das\\s|die\\s|das\\s|o\\s|a\\s|ao\\s|لل|بال|في ال|لكل\\s|1\\s?|one\\s)";
 const FLOW = new Set(['person', 'night', 'hour', 'day', 'week', 'month']); // these need "per" or "a" in front, because "in 2 days" is no unit
@@ -33,7 +33,7 @@ const OVER_B = re(`(?:${W}(?:under|below|less than|unter|moins de|menos de|abaix
 const OVER_A = re(`^\\s*\\+|^\\s*${CUR}?\\s*(?:በታች|gadi|fi isaa ol|isaa ol|በላይ|and get|to get|for free|y recibe|እና ከዚያ በላይ|ና ከዚያ በላይ|or more|and (?:over|above|more)|irra caal\\w*|ol|o más|ou plus|ou mais|oder mehr|أو أكثر|فأكثر)${E}`);
 const FREE = re(FREE_WORDS);
 const OFF = /(?<!\p{L})(?:off|discount|rabatt|descuento|desconto|remise|réduction|hir'ina)(?!\p{L})|ቅናሽ|خصم/iu;
-const JOIN = `\\s*${CUR}?\\s*(?:-|–|—|to|bis|à|a|até|እስከ|hanga|إلى|الى)\\s*${CUR}?\\s*`, BETWEEN = re(`${W}(?:between|entre|zwischen|gidduu|بين)\\s*${CUR}?\\s*$`);
+const JOIN = `\\s*${CUR}?\\s*(?:-|–|—|to|bis|à|a|até|እስከ|(?:irraa\\s+)?hanga|إلى|الى)\\s*${CUR}?\\s*`, BETWEEN = re(`${W}(?:between|entre|zwischen|gidduu|بين)\\s*${CUR}?\\s*$`);
 
 // "2 kilo chicken 900 birr" and "3 nights for $300": the price of a number of things. A price per kilo or per night is something else.
 const HALF = 'half(?: an?)?|ግማሽ|walakkaa|medio|media|demi|meio|meia|halb\\p{L}*', NUMBER = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, አንድ: 1, ሁለት: 2, ሦስት: 3, ሶስት: 3, አራት: 4, አምስት: 5, tokko: 1, lama: 2, sadii: 3, afur: 4, shan: 5, dos: 2, tres: 3, deux: 2, trois: 3, dois: 2, duas: 2, três: 3, zwei: 2, drei: 3 };
@@ -126,7 +126,7 @@ export function amounts(text) {
   return out;
 }
 // "The smallest one is 600 birr", where the facts say "600 to 1,800 birr".
-const LEAST = /(?<!\p{L})(?:smallest|cheapest|lowest|inni xiqqaan|inni xiqqaa|hundarra xiqqaa\p{L}*|hunda caalaa xiqqaa\p{L}*|gadi aanaa\p{L}*|le plus petit|la plus petite|moins cher|más pequeñ\p{L}*|más barat\p{L}*|menor|mais barat\p{L}*|kleinst\p{L}*|günstigst\p{L}*)(?!\p{L})|በጣም ትንሹ|ከሁሉም ትንሹ|ዝቅተኛው|በጣም ርካሹ/iu;
+const LEAST = /(?<!\p{L})(?:smallest|cheapest|lowest|inni xiqqaan|inni xiqqaa|isa xiqqaa\p{L}*|baay'ee xiqqaa\p{L}*|xixiqqaa\p{L}*|hundarra xiqqaa\p{L}*|hunda caalaa xiqqaa\p{L}*|gadi aanaa\p{L}*|le plus petit|la plus petite|moins cher|más pequeñ\p{L}*|más barat\p{L}*|menor|mais barat\p{L}*|kleinst\p{L}*|günstigst\p{L}*)(?!\p{L})|በጣም ትንሹ|ከሁሉም ትንሹ|ዝቅተኛው|በጣም ርካሹ/iu;
 const STOP = new Set('free with from over above orders order more than your you our the for and are is all it we get birr when what gratis kostenlos gratuit gratuita gratuite bilisa kan dha ነፃ ነጻ ነው ብር በላይ'.split(' '));
 const facts0 = (sources) => sources.flatMap((s) => even(s).split(/[.!?።፤\n;]\s*/)).map((l) => l.trim()).filter(Boolean);
 const stems = (s) => s.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu)?.filter((w) => !STOP.has(w)).map((w) => w.slice(0, 5)) || [];
@@ -136,6 +136,9 @@ const unitIn = (s, k) => LY[k]?.test(s) || new RegExp(`(?:${UNITS.find(([x]) => 
 // Returns '' when each amount in the answer is meant as the facts mean it, or what is wrong.
 // "2 x 3 metres" is a size, and no price for each metre.
 const AREA = /\d[\d.,]*\s*(?:(?:cm|mm|m|met(?:er|re)s?|meetira|ሜትር|ሳ\.?ሜ|ሴ\.?ሜ|sm)\.?\s*(?:[x×]|በ)|[x×]|በ(?=\s*\d[\d.,]*\s*(?:ሜትር|ሳ\.?ሜ|ሴ\.?ሜ)))\s*\d[\d.,]*(?:\s*[x×]\s*\d[\d.,]*)?(?:\s*(?:cm|mm|m|met(?:er|re)s?|metros?|mètres?|meetira|ሜትር|ሳ\.?ሜ|ሴ\.?ሜ|inch(?:es)?|feet|ft)(?!\p{L}))?/giu, noArea = (s) => s.replace(AREA, ' ¦ ');
+// "40 birr for a pack of 10" and "10 tablets 40 birr" say the same. How many are in the pack tells it as well as the word "pack".
+const HOLDS = /(?:packs?|packets?|box(?:es)?|sets?|strips?|bags?)\s+(?:of|with)\s+(\d+)|(?:ፓኬ[ትቱ]|ሳጥ[ንኑ]|ካርቶ[ንኑ]|እሽ[ግጉ])\s*\(?\s*(\d+)|(\d+)\s*(?:ፍሬ\s*)?(?:የያዘ|ያለው)|(?:paakk?ee?tt?ii|saanduqa|saanduqni)\s+(\d+)\s+qab/iu;
+const whole = (f, x) => { const m = ['pack', 'box'].includes(f.unit) && HOLDS.exec(f.line), n = m && Number(m.slice(1).find(Boolean)); return !!n && n > 1 && n !== x.v && new RegExp(`(?<![\\d.,])${n}(?![\\d.,]*\\d)`, 'u').test(x.line); };
 export function misread(answer0, sources0) {
   const answer = noArea(answer0), sources = sources0.map(noArea);
   const facts = sources.flatMap((s) => amounts(s)), said = amounts(answer), text = even(answer);
@@ -151,7 +154,7 @@ export function misread(answer0, sources0) {
       if (f.lo !== undefined && !has(f.lo) && !x.upto) return `the price starts at ${f.lo}`;
       if (f.from && !x.from && !x.over && x.hi === undefined && !LEAST.test(x.line)) return `${x.v} is the lowest price, not the price`;
       if (f.upto && !x.upto) return `${x.v} is the most, not the exact number`;
-      if (f.unit && (!unitIn(text, f.unit) || (x.count?.unit === f.unit && x.count.n !== 1 && said.length === 1 && !f.count))) return `${x.v} is a price per ${f.unit}`;
+      if (f.unit && !whole(f, x) && (!unitIn(text, f.unit) || (x.count?.unit === f.unit && x.count.n !== 1 && said.length === 1 && !f.count))) return `${x.v} is a price per ${f.unit}`;
       if (!f.unit && f.count && !counted(text, f.count)) return `${x.v} is the price of ${f.count.n} ${f.count.unit}`;
       if (!f.unit && x.unit && !(unitIn(f.line, x.unit) && !otherCount(f.line, x.unit))) return `the facts don't say that ${x.v} is per ${x.unit}`;
       return '';

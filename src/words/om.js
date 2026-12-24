@@ -1715,4 +1715,5 @@ export default {
   "The AI left the names out of your address. So the answer was stopped.": "AI'n maqaalee teessoo keessan keessa jiran hin barreessine. Kanaaf deebiin sun dhaabbateera.",
   "The customer asked about one place, and the AI answered about another. So the answer was stopped.": "Maamilli waa'ee bakka tokkoo gaafate, AI'n garuu waa'ee bakka biraa deebise. Kanaaf deebiin sun dhaabbateera.",
   "The AI took this question for a greeting, so nobody answered it yet.": "AI'n gaaffii kana akka nagaa gaafachuutti fudhate, kanaaf namni tokko illee ammayyuu hin deebisne.",
+  "The customer asked about one product, and the AI gave the price of another. So the answer was stopped.": "Maamilli waa'ee meeshaa tokkoo gaafate, AI'n garuu gatii meeshaa biraa kenne. Kanaaf deebiin sun dhaabbateera.",
 };

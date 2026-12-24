@@ -1715,4 +1715,5 @@ export default {
   "The AI left the names out of your address. So the answer was stopped.": "AI አድራሻዎን ሲጽፍ በውስጡ ያሉትን ስሞች አልጻፈም። ስለዚህ መልሱ ቆሟል።",
   "The customer asked about one place, and the AI answered about another. So the answer was stopped.": "ደንበኛው ስለ አንድ ቦታ ጠየቀ፤ AI ግን ስለ ሌላ ቦታ መለሰ። ስለዚህ መልሱ ቆሟል።",
   "The AI took this question for a greeting, so nobody answered it yet.": "AI ይህን ጥያቄ እንደ ሰላምታ ስለወሰደው እስካሁን ማንም አልመለሰውም።",
+  "The customer asked about one product, and the AI gave the price of another. So the answer was stopped.": "ደንበኛው ስለ አንድ ዕቃ ጠየቀ፤ AI ግን የሌላ ዕቃ ዋጋ ሰጠ። ስለዚህ መልሱ ቆሟል።",
 };

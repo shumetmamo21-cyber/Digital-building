@@ -18,6 +18,7 @@ const LINES = [
   [/^it writes a name in other letters/, () => T('The AI wrote a name in other letters than your facts do, and nobody might recognise it. So the answer was stopped.')],
   [/^it leaves out the names of the address/, () => T('The AI left the names out of your address. So the answer was stopped.')],
   [/^it speaks of another place/, () => T('The customer asked about one place, and the AI answered about another. So the answer was stopped.')],
+  [/^it gives the price of another product/, () => T('The customer asked about one product, and the AI gave the price of another. So the answer was stopped.')],
   [/^the message holds more than a greeting/, () => T('The AI took this question for a greeting, so nobody answered it yet.')],
   [/^the second check did not run/, () => T('The answer could not be checked a second time, so it was not shown.')],
 ];

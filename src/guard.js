@@ -8,7 +8,7 @@ import { guessLang } from './lang.js';
 import { amounts, dropSame, misread, noSpans, placeNames } from './meaning.js';
 import { even, readTimes } from './clock.js';
 import { CURRENCY, fullNumbers, strangeMoney } from './money.js';
-import { whose } from './whose.js';
+import { otherThing, whose } from './whose.js';
 import { wrongHours } from './hours.js';
 import { garbled } from './names.js';
 import { asOthers, otherPlace, wrongTown } from './places.js';
@@ -275,6 +275,6 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
   const said = c.check || text, plain = shopName ? said.replaceAll(shopName, ' ') : said, sources = used.map(sourceOf);
   const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), facts.map(sourceOf), String(lang || '').slice(0, 2) || undefined, asked);
-  const odd = bad || garbled(plain, sources, facts.map(sourceOf), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources);
+  const odd = bad || garbled(plain, sources, facts.map(sourceOf), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources) || otherThing(asked, plain, facts.map(sourceOf));
   return odd ? { ok: false, why: odd } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }

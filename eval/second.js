@@ -5,6 +5,7 @@ import { checkAnswer } from '../src/guard.js';
 import { costOf } from '../src/ai/index.js';
 import { RULES, checkTask, factBlock } from '../src/ai/prompts.js';
 import { CUSTOMERS, CUSTOMERS2 } from './customer-answers.js';
+import { wordsOf } from '../src/gloss.js';
 import { MORE } from './second-more.js';
 
 const SHOP = { id: 0, name: 'Test shop', timezone: 'Africa/Addis_Ababa', note: '' }, NOW = 'Thursday 2026-12-24 12:00 (Africa/Addis_Ababa)';
@@ -28,10 +29,10 @@ const file = new URL('./second.json', import.meta.url);
 let kept;
 export const passed = () => kept ||= ((all) => JSON.parse(readFileSync(file)).map((i) => all[i]))(wrongOnes());
 // As the second check gets it in the chat.
-const inputOf = (x, r) => ({ shop: SHOP, facts: (r?.used || x.facts).map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question: x.question || ASK[x.lang], missing: x.missing || '', asked: [], history: [], now: NOW, answer: r?.text || x.answer });
+const inputOf = (x, r) => ({ shop: SHOP, facts: (r?.used || x.facts).map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question: x.question || ASK[x.lang], words: wordsOf(x.question || ASK[x.lang]), missing: x.missing || '', asked: [], history: [], now: NOW, answer: r?.text || x.answer });
 // What it can cost at most, in millionths of a dollar. A token of Amharic is taken as one letter and one of the others as three.
 const size = (s) => { const am = (s.match(/[\u1200-\u137f]/g) || []).length; return am * 1.5 + (s.length - am) / 3; };
-export const mostCost = (cfg) => passed().map((x) => inputOf(x)).reduce((n, i) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(factBlock(i.shop, i.facts)) + size(checkTask(i.question, i.history, i.now, i.answer, i.asked, i.missing)) + 300), output_tokens: 1000 }, cfg), 0);
+export const mostCost = (cfg) => passed().map((x) => inputOf(x)).reduce((n, i) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(factBlock(i.shop, i.facts)) + size(checkTask(i.question, i.history, i.now, i.answer, i.asked, i.missing, i.words)) + 300), output_tokens: 1000 }, cfg), 0);
 
 export async function run({ ai, model, list = passed() }) {
   const missed = []; let stopped = 0, down = 0, cost = 0, next = 0;

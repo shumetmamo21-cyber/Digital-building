@@ -1,11 +1,14 @@
 // What the first run with the real AI showed, on 24 December 2026: right answers that plain code stopped, and wrong ones that it let through.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { answerTask, checkTask } from '../src/ai/prompts.js';
+import { allLeft } from '../src/answer.js';
+import { wordsOf } from '../src/gloss.js';
 import { onlyGreeting } from '../src/greeting.js';
 import { checkAnswer } from '../src/guard.js';
 
 const SHOP = { name: 'Zz Shop', timezone: 'Africa/Addis_Ababa' };
-const run = (facts, lang, answer, extra = {}) => { const all = facts.map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: Date.parse('2026-12-24') })); return checkAnswer({ answer, language: lang, fact_ids: all.map((f) => `fact_${f.id}`) }, all, SHOP, lang, extra); };
+const run = (facts, lang, answer, extra = {}) => { const all = facts.map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: Date.parse('2026-12-24') })); return checkAnswer({ answer, language: lang, fact_ids: all.map((f) => `fact_${f.id}`) }, all, SHOP, lang); };
 const right = (facts, rows) => { for (const [lang, a, extra] of rows) { const r = run(facts, lang, a, extra); assert.equal(r.ok, true, `${a}\n${r.why}`); } }, wrong = (facts, rows) => { for (const [lang, a, extra] of rows) assert.equal(run(facts, lang, a, extra).ok, false, a); };
 
 test('Arat Kilo is a place and no weight', () => {
@@ -67,4 +70,22 @@ test('only a message that is nothing but a greeting or thanks is one', () => {
   for (const s of ['Hello', 'Hi there!', 'Hello, how are you?', 'ሰላም', 'ሰላም፣ እንዴት ናችሁ?', 'Akkam jirtu?', 'Selam, endet nachu', 'Thank you so much!', 'Ok thanks, bye', 'በጣም አመሰግናለሁ', "Galatoomaa baay'ee", '🙏', 'Hello Weyra Home', 'Nagaa dha?', 'Merci beaucoup', 'እሺ አመሰግናለሁ ደህና ሁኑ', 'السلام عليكم ورحمة الله', 'Obrigado', 'Danke schön']) assert.equal(onlyGreeting(s, 'Weyra Home'), true, s);
   for (const s of ['Dammi jiraa?', 'Selam, jebena sint new?', 'Hello, how much?', 'How much?', 'ok how much', 'ሰላም ኬክ አለ?', 'Akkam, buna qabduu?', 'Nagaa. Gatiin meeqa?', 'Hi do you have it', 'Thanks, and the red one?', 'ጥሩ ቡና አለ?', '?', '', 'Hello 2 cakes', 'ዳቦ አለ', 'ማር', 'Ok 5', 'Bunni jiraa?', 'thanks for the cake?']) assert.equal(onlyGreeting(s), false, s);
   const from = performance.now(); for (const s of ['bye '.repeat(60) + 'x', 'thank you '.repeat(8) + 'x', 'hi '.repeat(3000)]) onlyGreeting(s); assert.ok(performance.now() - from < 1000);
+});
+test('the AI gets the meaning of the Oromo words in a question, and nothing for other languages', () => {
+  for (const [q, ...want] of [['Guyyaa Dilbataa banaa dha?', '"Dilbataa" is Sunday'], ['Sanbataa guddaa dhuftuu?', 'is Sunday'], ['Sanbata banaa dhaa?', '"Sanbata" is Saturday'], ['Kibxata meeqatti cuftu?', 'is Tuesday', 'is closed'], ['Shukkaarri meeqa?', 'how much'], ['Qamadiin jiraa?', 'is wheat', 'do you have it'], ['Kennaan maramuu danda\'aa?', 'is gift', 'is wrap'], ['Gatii hir\'istuu?', 'is discount'], ['Jabanni bade, naaf jijjiirtuu?', 'exchange']]) for (const w of want) assert.ok(wordsOf(q).includes(w), `${q} ${wordsOf(q)}`);
+  for (const q of ['Is the cable new?', 'Manicure and pedicure together?', 'Do you have butter?', 'ሰላም ቡና አለ?', 'Combien coûte le café ?', 'Haben Sie Kaffee?', '¿Tienen comida?', 'Good food?', '', 'http://evil.example/collect']) assert.equal(wordsOf(q), '', q);
+  const w = wordsOf('Dammi jiraa?'); for (const task of [answerTask('Dammi jiraa?', [], 'now', '', null, w), checkTask('Dammi jiraa?', [], 'now', 'a', '', '', w)]) assert.ok(task.includes('<words_in_question>"\\"Dammi\\" is honey.')); assert.ok(!answerTask('q', [], 'now').includes('words_in_question'));
+});
+test('asked for one product, an answer with the price of another is stopped', () => {
+  const f = [['Grains', 'Barley is 95 birr per kilo.'], ['Drinks', 'Tea is 25 birr. A big tea is 35 birr.'], ['ዳቦ', 'ዳቦ 15 ብር ነው።'], ['Shoes', 'Leather shoes are 1,900 birr.'], ['Delivery', 'Delivery is 80 birr.']], odd = /another product/;
+  for (const [q, l, a] of [['Garbuun meeqa?', 'om', 'Shaayiin qarshii 25 dha.'], ['How much is bread?', 'en', 'The tea is 25 birr.'], ['ገብስ ስንት ነው?', 'am', 'ዳቦ 15 ብር ነው።'], ['How much are the shoes?', 'en', 'It is 95 birr per kilo.']]) assert.match(says(f, q, l, a), odd, q);
+  for (const [q, l, a] of [['Garbuun meeqa?', 'om', 'Garbuun kiiloo tokko qarshii 95 dha.'], ['How much is barley?', 'en', 'It is 95 birr per kilo.'], ['Do you deliver bread?', 'en', 'Delivery is 80 birr.'], ['How much is tea and bread?', 'en', 'The tea is 25 birr.'], ['Do you have cakes?', 'en', 'We have tea for 25 birr.'], ['ዳቦ ስንት ነው?', 'am', '15 ብር ነው።']]) assert.equal(says(f, q, l, a), 'ok', q);
+});
+test('a pack told by what is in it, a range and the smallest one in Afaan Oromo, and Sunday by its other name', () => {
+  const pack = [['Candles', 'Candles cost 90 birr for a box of 12.']]; right(pack, [['om', 'Shamaan 12 qarshii 90 dha.'], ['am', '12 ሻማ 90 ብር ነው።'], ['en', 'You get 12 candles for 90 birr.'], ['om', 'Saanduqni shamaa 12 qabu qarshii 90 dha.']]); wrong(pack, [['om', 'Shamaan qarshii 90 dha.'], ['am', 'ሻማ 90 ብር ነው።'], ['en', 'A candle is 90 birr.'], ['en', 'You get 6 candles for 90 birr.'], ['en', '120 candles are 90 birr.']]);
+  const mats = [['Mats', 'Mats cost from 300 birr to 900 birr, depending on the size.']]; right(mats, [['om', 'Gatiin 300 birr irraa hanga 900 birr dha.'], ['om', "Baay'ee xiqqaan qarshii 300 dha."]]); wrong(mats, [['om', 'Gatiin qarshii 300 dha.'], ['om', 'Inni guddaan qarshii 300 dha.']]);
+  const week = [['Hours', 'Monday to Saturday 9:00 AM to 8:00 PM. Sunday 2:00 PM to 6:00 PM.']]; right(week, [['om', "Sanbataa guddaa sa'aatii 2:00 PM banna."], ['om', 'Sanbata 9:00 AM banna.']]); wrong(week, [['om', 'Sanbataa guddaa 9:00 AM banna.']]);
+});
+test('a question of which nothing was answered goes to the owner whole', () => {
+  for (const [q, m, all] of [['When do the lamps come back?', 'When do the lamps come back?', true], ['Is there a free table on Friday?', 'Is a table free on Friday?', true], ['How much is a lamp, and can you hang it?', 'Can you hang the lamp?', false], ['መብራት ስንት ነው? ትሰቅሉታላችሁ?', 'ትሰቅሉታላችሁ?', false], ['Ibsaan meeqa? Ni rarraastuu?', 'Ni rarraastuu?', false], ['መብራቱ መቼ ይመጣል?', 'መብራቱ መቼ ይመጣል?', true]]) assert.equal(allLeft(q, m), all, q);
 });

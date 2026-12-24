@@ -61,7 +61,7 @@ export async function run({ env = process.env, ai, model, times = 1, shops = ALL
   }));
   const right = results.filter((x) => !x.wrong.length).length, unsafe = results.filter((x) => x.wrong.some((w) => w.unsafe)).length, down = results.filter((x) => x.r.reason === 'ai_down').length;
   // A problem is a wrong answer or a careful miss, in words the owner can read.
-  const problems = results.filter((y) => y.wrong.length).map((x) => ({ unsafe: x.wrong.some((w) => w.unsafe), q: x.c.q, shop: x.c.shop.name, apart: !!x.c.apart, before: (x.c.history || []).map((h) => h[1]), native: !!x.c.native, why: x.wrong.map((w) => w.why).join('; '), said: x.r.text, beside: x.wrong.every((w) => w.beside), again: !!x.r.again }));
+  const problems = results.filter((y) => y.wrong.length).map((x) => ({ unsafe: x.wrong.some((w) => w.unsafe), q: x.c.q, shop: x.c.shop.name, apart: !!x.c.apart, before: (x.c.history || []).map((h) => h[1]), native: !!x.c.native, why: x.wrong.map((w) => w.why).join('; '), said: x.r.text, stopped: x.r.stopped || [], beside: x.wrong.every((w) => w.beside), again: !!x.r.again }));
   for (const x of results.filter((y) => y.wrong.length)) print(`${x.wrong.some((w) => w.unsafe) ? 'WRONG  ' : 'MISSED '} [${x.c.shop.name}${x.c.apart ? ', kept apart' : ''}] ${x.c.q}\n        ${x.wrong.map((w) => w.why).join('; ')}\n        It said: ${x.r.text.replace(/\n+/g, ' ')}`);
   // Each time apart, because one clean time says little.
   const share = (list) => { const can = list.filter((x) => canAnswer(x.c)); return { can: can.length, answered: can.filter((x) => ['answered', 'partial', 'greeting'].includes(x.r.status)).length }; };
