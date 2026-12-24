@@ -2,7 +2,7 @@
 import { html } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
 import { MOST, percent } from '../sale.js';
-import { SIZES } from '../ai/price.js';
+import { AGAIN, SIZES } from '../ai/price.js';
 import { PAID, PLANS, entitlement, itemOf, priceOf } from '../plans.js';
 import { YEAR_TERMS } from './legal.js';
 import { INVITE_PRIVACY, INVITE_TERMS, MOST_YEAR, SIGNS, WAIT_DAYS } from '../invites.js';
@@ -39,13 +39,14 @@ ${list.length > 0 && html`<ul class="items">${list.map((i) => html`<li><b>${i.by
     const t = sale.test(), old = !t && sale.lastTest(), real = !['standin', 'none'].includes(app.ai.name);
     return show(ctx, 'Plans for sale', html`${note('bad', error)}<p>A plan can go on sale when its AI costs you at most ${percent(MOST)} of its price, also for a shop that uses everything. A plan that is off is not shown to new customers. People who already have it keep it.</p>
 <ul class="items">${PAID.map((k) => { const on = sale.on(k), m = sale.month(k), bad = sale.problem(k); return html`<li><b>${PLANS[k].name}, $${PLANS[k].price} a month</b><p><span class="tag ${on ? 'sent' : ''}">${on ? 'On sale' : 'Off'}</span>${m && html` At full use, its AI costs about ${usd(m.full)} a month, which is ${percent(m.full / 1e6 / PLANS[k].price)} of its price.`}</p>${bad && html`<p class="soft small">${bad}</p>`}${on || !bad ? html`<form method="post" action="/admin/plans/${k}">${csrf(ctx)}<button class="${on ? '' : 'go'}" name="on" value="${on ? 'no' : 'yes'}" aria-label="${on ? 'Take it off sale' : 'Put it on sale'}: ${PLANS[k].name}">${on ? 'Take it off sale' : 'Put it on sale'}</button></form>` : ''}${on && yearBox(ctx, k)}</li>`; })}</ul>
-${inviteBox(ctx)}<h2 class="after">Cost test</h2><p>This asks the real AI ${Object.keys(SIZES).length * 3} questions about made-up shops, from few facts to the most each plan allows, all in Amharic. It costs you about 10 cents.</p>
+${inviteBox(ctx)}<h2 class="after">Cost test</h2><p>This asks the real AI ${Object.keys(SIZES).length * 4} questions about made-up shops, from few facts to the most each plan allows, all in Amharic. It costs you about 15 cents.</p>
 ${sale.running ? note('warn', 'The test is running. Refresh this page in a minute or two.') : real ? html`<form method="post" action="/admin/plans/test">${csrf(ctx)}<button class="${t && !t.error ? '' : 'go'}">Run the cost test</button></form>` : html`<p class="soft">Connect the AI first.</p>`}
 ${old?.at && note('warn', 'The last test was made with another AI or other prices. Please run it again.')}${t?.error && note('bad', `The test stopped: ${t.error}`)}
 ${t?.sizes && html`<p>Run on ${showTime(t.at, 'UTC')} UTC. The test cost ${usd(t.cost, 3)}.</p>${PAID.concat('small', 'middle').some((k) => !t.sizes[k].checkReads) && note('warn', 'The second check did not always reuse the facts of the first one, so answers cost more than they should. Please tell the person who builds your app.')}
 <div class="scroll" role="region" aria-label="Cost of one answer" tabindex="0"><table><thead><tr><th>One answer</th><th>Letters</th><th>Tokens</th><th>Quiet shop</th><th>Busy shop</th></tr></thead><tbody>${Object.keys(NAMES).map((k) => { const s = t.sizes[k]; return html`<tr><td>${NAMES[k]}</td><td>${n(s.chars)}</td><td>${n(s.tokens)}</td><td>${usd(s.first, 4)}</td><td>${usd(s.later, 4)}</td></tr>`; })}</tbody></table></div>
 <p class="soft small">Quiet: nobody asked in the last minutes, so the AI reads all facts again. Busy: it still has them ready.</p>
 <div class="scroll" role="region" aria-label="Cost of a plan in one month" tabindex="0"><table><thead><tr><th>Plan at full use</th><th>AI cost</th><th>Part of the price</th><th>At the very worst</th></tr></thead><tbody>${PAID.map((k) => { const m = sale.month(k); return html`<tr><td>${PLANS[k].name}: ${n(PLANS[k].answers)} answers</td><td>${usd(m.full)}</td><td>${percent(m.full / 1e6 / PLANS[k].price)}</td><td>${usd(m.worst)}, ${percent(m.worst / 1e6 / PLANS[k].price)}</td></tr>`; })}</tbody></table></div>
+<p class="soft small">Some answers fail a check and get one more try. The plans above count this for ${Math.round(sale.again() * 100)} of 100 answers, ${app.setup.accuracy()?.again && sale.again() !== AGAIN ? 'as in your last accuracy test' : 'until your accuracy test shows the real number'}, and at the very worst for all of them.</p>
 <p class="soft small">Full use: every answer of the month, spread over 12 hours a day, and every shop of the plan has the most facts allowed. The very worst: the questions come so that the AI has to read all facts again as often as possible, day and night.</p>`}`, status);
   };
   router.get('/admin/plans', (ctx) => plansPage(ctx));

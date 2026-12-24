@@ -10,6 +10,8 @@ import { even, readTimes } from './clock.js';
 import { CURRENCY, fullNumbers, strangeMoney } from './money.js';
 import { whose } from './whose.js';
 import { wrongHours } from './hours.js';
+import { garbled } from './names.js';
+import { asOthers, otherPlace, wrongTown } from './places.js';
 
 export { plainDigits };
 
@@ -151,7 +153,7 @@ export function numbers(text, asFact = false) {
 // A phone number may leave out the shop's own country code. It never gets another one, and no digits in front.
 const samePhone = (fact, said, plus) => fact === said || (said === `251${fact}` && fact.length === 9) || (!plus && said.length >= 8 && fact.endsWith(said) && fact.length - said.length <= 3);
 
-const LINKS = /(?:[a-z][a-z0-9+.-]*:\/+|www\.)[^\s<>"'“”،؛]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.])@\w{3,}|(?<![\w@.-])(?:[\p{L}\p{M}\p{N}-]+\.)+(?:(?:[a-z]{2,24}|[A-Z]{2,24})\b|(?:рф|укр|бел|срб|қаз|онлайн|москва|рус|бг|сайт|مصر|السعودية|امارات|عمان|قطر|中国|한국|भारत)(?!\p{L}))(?:\/[^\s<>"'“”،؛]*)?/giu;
+const LINKS = /(?:[a-z][a-z0-9+.-]*:\/+|www\.)[^\s<>"'“”،؛]+|(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.])@\w{3,}|(?<![\w@.-])(?:[\p{L}\p{M}\p{N}-]+\.)+(?:(?:[a-z]{2,24}|[A-Z]{2,24})\b|(?:рф|укр|бел|срб|қаз|онлайн|москва|рус|бг|сайт|مصر|السعودية|امارات|عمان|قطر|中国|한국|भारत)(?!\p{L}))(?:\/[^\s<>"'“”،؛]*)?/giu;
 const isLink = (x) => {
   if (/^(?:[a-z][a-z0-9+.-]*:\/+|www\.)|@/i.test(x)) return true;
   const parts = x.split('/')[0].split('.');
@@ -245,7 +247,7 @@ function stands(text, src, have, phones, linkText, cash) {
 const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
 const meant = (s) => placeNames(fullNumbers(s));
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
-export const wrongly = (text, sources, more, near = sources, lang = undefined) => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || whose(meant(text), near.map(meant), lang) || wrongHours(text, near);
+export const wrongly = (text, sources, more, near = sources, lang = undefined, asked = '') => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || whose(meant(asOthers(text, asked, near.join('\n'), lang || guessLang(text))), near.map(meant), lang) || wrongHours(text, near);
 
 // A post is written from facts too. The same checks hold, and the same clear form. Returns the text to use, or ''.
 export function checkPost(text, facts, shop, extra = []) {
@@ -256,7 +258,8 @@ export function checkPost(text, facts, shop, extra = []) {
 }
 
 // The full check on one answer. `reply` is what the AI returned. `text` is the answer in the clear form, and `shown` is what the customer sees.
-export function checkAnswer(reply, all, shop = {}, lang = reply?.language) {
+// `asked` is the visitor's question, for the check of names and places. A checked answer also says which kind of fault stopped it.
+export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked = '') {
   const shopName = typeof shop === 'string' ? shop : shop.name || '', facts = all.map((f) => (f.clear === true ? f : clearFact(f, typeof shop === 'string' ? {} : shop)));
   if (!reply || typeof reply.answer !== 'string' || !Array.isArray(reply.fact_ids)) return { ok: false, why: 'the AI reply had the wrong shape' };
   let text = clean(reply.answer);
@@ -271,6 +274,7 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language) {
   text = c.text;
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
   const said = c.check || text, plain = shopName ? said.replaceAll(shopName, ' ') : said, sources = used.map(sourceOf);
-  const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), facts.map(sourceOf), String(lang || '').slice(0, 2) || undefined);
-  return bad ? { ok: false, why: bad } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
+  const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), facts.map(sourceOf), String(lang || '').slice(0, 2) || undefined, asked);
+  const odd = bad || garbled(plain, sources, facts.map(sourceOf), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources);
+  return odd ? { ok: false, why: odd } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }

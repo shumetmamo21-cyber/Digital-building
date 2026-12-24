@@ -9,14 +9,15 @@ import { startApp } from './helpers.js';
 import { openDb } from '../src/db.js';
 
 const DAY = 24 * 3600000, UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36';
-const open = (s, p, h = {}) => fetch(s.base + p, { headers: { 'user-agent': UA, 'x-forwarded-for': '203.0.113.77', ...h }, redirect: 'manual' });
+// Each page is read to its end on a line of its own, so no half-read page is still open when the next one is asked for.
+const whole = async (r) => { await r.arrayBuffer(); return r; }, open = async (s, p, h = {}) => whole(await fetch(s.base + p, { headers: { 'user-agent': UA, 'x-forwarded-for': '203.0.113.77', connection: 'close', ...h }, redirect: 'manual' }));
 const all = (s) => Object.fromEntries(s.db.all('SELECT what, sum(n) n FROM counts GROUP BY what').map((r) => [r.what, r.n]));
 
 test('a visit is a page opened from outside, without robots and without a trace of who it was', async (t) => {
   const s = await startApp(); t.after(s.stop); const boss = await s.owner('boss@example.com', { shop: null }); const before = all(s).visit || 0;
   await open(s, '/'); await open(s, '/for/salons', { referer: 'https://www.google.com/' }); await open(s, '/signup', { 'user-agent': 'Mozilla/5.0 (Linux; Android 12; CUBOT X50) Chrome/120.0 Mobile' }); assert.equal(all(s).visit - before, 3);
   // The next pages of the same visit, robots, looking ahead, pictures and wrong addresses don't count.
-  await open(s, '/pricing', { referer: `${s.base}/` }); await open(s, '/', { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' }); await open(s, '/', { 'user-agent': 'curl/8.5' }); await fetch(s.base + '/', { headers: { 'user-agent': '' } }); await open(s, '/', { 'sec-purpose': 'prefetch' }); await open(s, '/', { 'sec-fetch-dest': 'image' }); await open(s, '/nothing-here'); await open(s, '/for/nothing'); await open(s, '/healthz'); await fetch(s.base + '/', { method: 'HEAD', headers: { 'user-agent': UA } }); assert.equal(all(s).visit - before, 3);
+  await open(s, '/pricing', { referer: `${s.base}/` }); await open(s, '/', { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' }); await open(s, '/', { 'user-agent': 'curl/8.5' }); await whole(await fetch(s.base + '/', { headers: { 'user-agent': '' } })); await open(s, '/', { 'sec-purpose': 'prefetch' }); await open(s, '/', { 'sec-fetch-dest': 'image' }); await open(s, '/nothing-here'); await open(s, '/for/nothing'); await open(s, '/healthz'); await whole(await fetch(s.base + '/', { method: 'HEAD', headers: { 'user-agent': UA } })); assert.equal(all(s).visit - before, 3);
   assert.deepEqual([all(s)['visit:front'], all(s)['visit:kinds'], all(s)['visit:other']].map(Number), [1, 1, 1]); const r = await open(s, '/'); assert.equal(r.headers.get('set-cookie'), null);
   // The whole file of the database holds neither the address nor the browser.
   s.db.raw.exec('PRAGMA wal_checkpoint(TRUNCATE)'); const file = fs.readFileSync(path.join(s.config.dataDir, 'app.db')).toString('latin1'); assert.ok(!file.includes('203.0.113.77') && !file.includes('Android 14'));

@@ -18,7 +18,7 @@ const UNITS = Object.entries({
   pair: 'pairs?|ጥን[ድዱ]|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: 'met(?:er|re)s?|ሜት[ርሩ]|meetir\\p{L}*|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|(?<!ሚሊ\\s?)ሊት[ርሩ]|liitir\\p{L}*|litros?|لتر',
   person: 'persons?|people|guest|ሰው|ነፍስ ወከፍ|nam(?:a|ni)|persona|personne|pessoa|شخص', night: 'nights?|አዳር|ሌሊት|halkan|noche|nuit|noite|nacht|ليلة', hour: "hours?|hr|ሰዓት|sa'aatii|sa'a|hora|heure|stunde|ساعة",
   day: "days?|ቀን|guyyaa|día|dia|jour|tag|يوم", week: 'weeks?|ሳምንት|torban|semana|semaine|woche|أسبوع', month: "months?|ወር|ji'a|mes|mois|mês|monat|شهر", dozen: 'dozens?|ደርዘ[ንኑ]|darza(?:na|nni)|docena|douzaine|dúzia|dutzend|دزينة',
-  pack: 'packs?|packets?|ፓኬ[ትቱ]|እሽ[ግጉ]|paakk?ee?tt?ii|paquete|paquet|pacote|packung|عبوة', box: 'box(?:es)?|ካርቶ[ንኑ]|ሳጥ[ንኑ]|kaartoonii|saanduqa|caja|boîte|caixa|schachtel|karton|علبة', square: 'square met(?:er|re)|m2|ካሬ|ካሬ ሜትር|m²',
+  pack: 'packs?|packets?|ፓኬ[ትቱ]|እሽ[ግጉ]|paakk?ee?tt?ii(?:n|dhaan)?|paquete|paquet|pacote|packung|عبوة', box: 'box(?:es)?|ካርቶ[ንኑ]|ሳጥ[ንኑ]|kaartoonii|saanduqa|saanduqni|saanduqaa?n|caja|boîte|caixa|schachtel|karton|علبة', square: 'square met(?:er|re)|m2|ካሬ|ካሬ ሜትር|m²',
 }).map(([k, v]) => [k, v]);
 const PER = "(?:/|per\\s|an?\\s|for (?:an?|one|1)\\s|the\\s|በአንድ\\s|ለአንድ\\s|ለ|በ|የአንድ\\s|por\\s|el\\s|la\\s|al\\s|a la\\s|par\\s|le\\s|pro\\s|je\\s|das\\s|die\\s|das\\s|o\\s|a\\s|ao\\s|لل|بال|في ال|لكل\\s|1\\s?|one\\s)";
 const FLOW = new Set(['person', 'night', 'hour', 'day', 'week', 'month']); // these need "per" or "a" in front, because "in 2 days" is no unit
@@ -89,7 +89,7 @@ const JOINED = re(`^${JOIN}$`), ANDED = re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi
 const KILO_PLACE = /(?<!\p{L})(arat|aratt|sidist|siddist|amist|ammist)[ -]?(?:kilo|kiiloo|ኪሎ)(?!\p{L})/giu, KILO_MAYBE = /(?<![\p{L}\d.,])((?:[በለከየ]|ወደ\s?|እስከ\s?)?)(4|5|6|አራት|አምስት|ስድስት)[ -]?(?:kilo|ኪሎ)(ም|ና|ን)?(?![\p{L}\p{M}])/giu;
 const PLACE_TALK = /(?<!\p{L})(?:deliver\p{L}*|ship\p{L}*|bring|near|next to|behind|opposite|branch|address|located|find us|where|area|campus|university|piassa|piazza|bole|megenagna|merkato|mexico|kazanchis|geess\p{L}*|argam\p{L}*|bira|naannoo)(?!\p{L})|ማድረስ|እናደርሳ|አጠገብ|ፊት ለፊት|ቅርንጫፍ|አድራሻ|አካባቢ|እንገኛለን|ሱቃችን|ፒያሳ|ቦሌ|መገናኛ|መርካቶ|ካዛንቺስ|ዩኒቨርሲቲ/iu;
 const GOODS_TALK = /(?:per|a|each|በ1|በአንድ)\s*(?:kilo|ኪሎ)/iu, NAME_OF = { 4: 'arat', 5: 'amist', 6: 'sidist', አራት: 'arat', አምስት: 'amist', ስድስት: 'sidist' };
-export const placeNames = (s) => s.replace(KILO_PLACE, '$1qiilo').split(/(?<=[.!?።\n])/u).map((x) => (PLACE_TALK.test(x) && !GOODS_TALK.test(x) ? x.replace(KILO_MAYBE, (m, p, n, e) => `${p}${NAME_OF[n]}qiilo${e || ''}`) : x)).join('');
+export const placeNames = (s) => s.replace(/(?<=\b(?:Air|Pro|Note|\d+)\s)Max(?!\p{L})/gu, 'Maks').replace(KILO_PLACE, '$1qiilo').split(/(?<=[.!?።\n])/u).map((x) => (PLACE_TALK.test(x) && !GOODS_TALK.test(x) ? x.replace(KILO_MAYBE, (m, p, n, e) => `${p}${NAME_OF[n]}qiilo${e || ''}`) : x)).join('');
 // Every amount of money and every percentage in a text, with what the words around it say.
 export function amounts(text) {
   const s = even(text), out = [];

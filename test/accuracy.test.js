@@ -1,6 +1,7 @@
 // What the first run with the real AI showed, on 24 December 2026: right answers that plain code stopped, and wrong ones that it let through.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { onlyGreeting } from '../src/greeting.js';
 import { checkAnswer } from '../src/guard.js';
 
 const SHOP = { name: 'Zz Shop', timezone: 'Africa/Addis_Ababa' };
@@ -42,4 +43,26 @@ test('a full plate is not the half plate, and the smallest one has the lowest pr
   right(food, [['en', 'Half a plate of kitfo is 230 birr, and a full plate is 420 birr.'], ['en', 'A half plate is 230 birr. A full plate is 420 birr.'], ['om', 'Walakkaan saanii qarshii 230, guutuun qarshii 420 dha.'], ['am', 'ግማሽ ክትፎ 230 ብር ነው።']]); wrong(food, [['en', 'A full plate is 230 birr.'], ['en', 'Half a plate is 420 birr.']]);
   const baskets = [['Baskets', 'Baskets cost from 600 birr to 1,800 birr, depending on the size.']];
   right(baskets, [['en', 'The smallest one costs 600 birr.'], ['om', 'Inni xiqqaan qarshii 600 dha.'], ['am', 'በጣም ትንሹ 600 ብር ነው።']]); wrong(baskets, [['en', 'A basket costs 600 birr.'], ['en', 'The smallest one costs 1,800 birr.']]);
+});
+const says = (facts, asked, lang, answer) => { const all = facts.map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: Date.parse('2026-12-24') })); return checkAnswer({ answer, language: lang, fact_ids: all.map((f) => `fact_${f.id}`) }, all, SHOP, lang, asked).why || 'ok'; };
+test('names stay in the letters of the facts: an Ethiopic spelling of its own is stopped', () => {
+  const at = [['Address', 'We are at Megenagna, Zefmesh Grand Mall, 3rd floor, shop 312.'], ['Shoes', 'Nike Air Max are 4,500 birr. Puma running shoes are 3,800 birr.'], ['Owner', 'Ask for Tigist Abera.'], ['Pay', 'We take telebirr and CBE Birr.']], odd = /name in other letters|names of the address/;
+  for (const a of ['በዜፍመሽ ዳርቢ 3ኛ ፎቅ እንገኛለን።', 'ማዶ አካባቢ፣ 3ኛ ፎቅ ላይ ነን።', 'Megenagna በሚገኘው ዜፍመሽ ግራንድ ሞል ነን።', 'የፑማ ጫማ 3,800 ብር ነው።', 'ናይኪ ኤር ማክስ 4,500 ብር ነው።', 'ትግስት አበራን ይጠይቁ።', 'ዘፍመሽ ሞል ውስጥ ነን።']) assert.match(says(at, '', 'am', a), odd, a);
+  for (const a of ['መገናኛ፣ Zefmesh Grand Mall 3ኛ ፎቅ ላይ ነን።', 'በMegenagna፣ Zefmesh Grand Mall ውስጥ ነን።', 'Nike Air Max 4,500 ብር ነው።', 'Tigist Aberaን ይጠይቁ።', 'በቴሌብር ወይም በCBE Birr መክፈል ይችላሉ።', 'የPuma ጫማ 3,800 ብር ነው።', '3ኛ ፎቅ ላይ፣ Zefmesh Grand Mall ነን።']) assert.equal(says(at, '', 'am', a), 'ok', a);
+  // Another fact that writes the name this way, or the customer, makes it no spelling of the AI.
+  assert.equal(says([...at, ['አድራሻ', 'ዜፍመሽ ግራንድ ሞል ውስጥ ነን።']], '', 'am', 'ዜፍመሽ ግራንድ ሞል 3ኛ ፎቅ ላይ ነን።'), 'ok'); assert.equal(says(at, 'የፑማ ጫማ ስንት ነው?', 'am', 'የፑማ ጫማ 3,800 ብር ነው።'), 'ok');
+  // Everyday words, dishes and loan words are no names, and facts in Ethiopic letters are left alone.
+  const food = [['Menu', 'Shiro is 120 birr. Burger is 250 birr. Screen repair is 900 birr. Delivery is 80 birr in Bole.']]; for (const a of ['ሽሮ 120 ብር ነው።', 'በርገር 250 ብር ነው።', 'ስክሪን መጠገን 900 ብር ነው።', 'ወደ ቦሌ ማድረስ 80 ብር ነው።']) assert.equal(says(food, '', 'am', a), 'ok', a);
+  assert.equal(says([['አድራሻ', 'ቦሌ፣ ሰንሻይን ሕንፃ 4ኛ ፎቅ።']], '', 'am', 'ቦሌ፣ ሰንሻይን ሕንፃ 4ኛ ፎቅ ላይ ነን።'), 'ok');
+});
+test('a question about one place is never answered with another one', () => {
+  const f = [['Delivery', 'We deliver anywhere in Addis Ababa in 1 to 2 days for 150 birr. Other cities take 3 to 5 days and cost 300 birr.']], odd = /another place/;
+  for (const [q, l, a] of [['Gara Adaamaa erguun guyyaa meeqa fudhata?', 'om', 'Finfinnee keessatti guyyaa 1 hanga 2 fudhata.'], ['How long to Adama?', 'en', 'In Addis Ababa it takes 1 to 2 days.'], ['ወደ አዳማ ስንት ቀን ይወስዳል?', 'am', 'በአዲስ አበባ ከ1 እስከ 2 ቀን ይወስዳል።'], ['Delivery to Mekelle?', 'en', 'We deliver in Addis Ababa only, for 150 birr.'], ['Gara Hawaasaa meeqa?', 'om', 'Finfinneetti qarshii 150 dha.']]) assert.match(says(f, q, l, a), odd, q);
+  for (const [q, l, a] of [['Gara Adaamaa erguun guyyaa meeqa fudhata?', 'om', 'Magaalota biraatti guyyaa 3 hanga 5 fudhata.'], ['ወደ አዳማ ስንት ቀን ይወስዳል?', 'am', 'ወደ ሌሎች ከተሞች ከ3 እስከ 5 ቀን ይወስዳል።'], ['How much to Nazret?', 'en', 'Delivery to Adama costs 300 birr.'], ['Do you deliver to Bole?', 'en', 'Yes, anywhere in Addis Ababa for 150 birr.'], ['ቦሌ ታደርሳላችሁ?', 'am', 'አዎ፣ በአዲስ አበባ ውስጥ በ150 ብር እናደርሳለን።'], ['How much is delivery?', 'en', 'Delivery in Addis Ababa costs 150 birr.'], ['Adama?', 'en', 'Delivery takes 3 to 5 days and costs 300 birr.']]) assert.equal(says(f, q, l, a), 'ok', q);
+  const near = [['Delivery', 'We deliver in Bole and Kazanchis for 80 birr. We do not deliver to other areas.']]; assert.equal(says(near, 'Do you deliver to Sarbet?', 'en', 'No, we only deliver in Bole and Kazanchis.'), 'ok'); assert.match(says(near, 'Do you deliver to Sarbet?', 'en', 'We deliver in Bole for 80 birr.'), odd);
+});
+test('only a message that is nothing but a greeting or thanks is one', () => {
+  for (const s of ['Hello', 'Hi there!', 'Hello, how are you?', 'ሰላም', 'ሰላም፣ እንዴት ናችሁ?', 'Akkam jirtu?', 'Selam, endet nachu', 'Thank you so much!', 'Ok thanks, bye', 'በጣም አመሰግናለሁ', "Galatoomaa baay'ee", '🙏', 'Hello Weyra Home', 'Nagaa dha?', 'Merci beaucoup', 'እሺ አመሰግናለሁ ደህና ሁኑ', 'السلام عليكم ورحمة الله', 'Obrigado', 'Danke schön']) assert.equal(onlyGreeting(s, 'Weyra Home'), true, s);
+  for (const s of ['Dammi jiraa?', 'Selam, jebena sint new?', 'Hello, how much?', 'How much?', 'ok how much', 'ሰላም ኬክ አለ?', 'Akkam, buna qabduu?', 'Nagaa. Gatiin meeqa?', 'Hi do you have it', 'Thanks, and the red one?', 'ጥሩ ቡና አለ?', '?', '', 'Hello 2 cakes', 'ዳቦ አለ', 'ማር', 'Ok 5', 'Bunni jiraa?', 'thanks for the cake?']) assert.equal(onlyGreeting(s), false, s);
+  const from = performance.now(); for (const s of ['bye '.repeat(60) + 'x', 'thank you '.repeat(8) + 'x', 'hi '.repeat(3000)]) onlyGreeting(s); assert.ok(performance.now() - from < 1000);
 });

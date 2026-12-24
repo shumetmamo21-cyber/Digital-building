@@ -1,0 +1,70 @@
+// More wrong answers for the test of the second check, each with a question of its own. They are of the kinds that the real AI let through or
+// wrote on 24 December 2026: names in other letters, another place than the one asked, and the deciding rule left out.
+// [language, facts, question, wrong answer, what was passed to the owner]. Those that plain code stops by itself are not asked.
+const PRINT = [['Where', 'We are at Haya Hulet, Mina Building, 2nd floor, next to Awtar Bakery.'], ['Hours', 'Open Monday to Saturday from 8:30 AM to 6:30 PM. Closed on Sunday.'], ['Photos', 'Passport photos are 120 birr for a set of 4. They are ready in 20 minutes.'], ['Banners', 'A banner needs 3 days. We need half of the price first.'], ['Delivery', 'Delivery in Addis Ababa is 140 birr and takes 1 day. Other cities are 320 birr and take 4 days.'], ['Delivery offer', 'Delivery in Addis Ababa is free for orders over 5,000 birr.']];
+const TOOLS = [['Drill', 'The Bosal T20 drill is 4,800 birr, with 6 months warranty.'], ['Used tools', 'Used tools have no warranty.'], ['Paying in parts', 'Companies with a trade licence can pay for a generator in 4 months. Other customers pay everything at once.'], ['Returns', 'You can return a tool within 5 days, with the receipt and the box.'], ['Contact', 'Ask for Kaleb Worku at the shop.']];
+const CLINICSHOP = [['Antibiotics', 'We sell antibiotics only with a prescription.'], ['Vitamin C', 'Vitamin C is 75 birr for a strip of 10. No prescription is needed.'], ['Syringes', 'Syringes are 15 birr each.'], ['Delivery', 'We deliver in Gerji and Bole. We do not deliver medicine that needs a prescription.']];
+const PARTY = [['Hall', 'The hall is 18,000 birr for up to 150 guests. More than 150 guests is 26,000 birr.'], ['Booking', 'A wedding must be booked 2 months before. Other events 10 days before.'], ['Food', 'Fasting food is served on Wednesday and Friday only.'], ['Holiday', 'We are closed from 5 to 12 September 2027.'], ['Children', 'Children under 6 enter free. Everyone else pays 80 birr.']];
+const ANSHAA = [['Teessoo', 'Suuqiin keenya Jimma, naannoo Farnjaa Araadaa, gamoo Hirkoo keessa jira.'], ['Ergaa', "Jimma keessatti qarshii 60 dha, guyyaa 1 fudhata. Magaalota biraatti qarshii 280 dha, guyyaa 3 fudhata."], ['Waraqaa ragaa', 'Meeshaa deebisuuf nagahee qabaachuu qabdu.'], ['Hirphaan kaffaluu', 'Barsiisonni qofti ji\'a 2 keessatti hirphaan kaffaluu danda\'u.']];
+const AMSUQ = [['አድራሻ', 'ሱቃችን ቦሌ፣ ሰንሻይን ሕንፃ 4ኛ ፎቅ ላይ ነው።'], ['ማድረስ', 'አዲስ አበባ ውስጥ 130 ብር ነው፤ በ1 ቀን ይደርሳል። ወደ ሌሎች ከተሞች 290 ብር ነው፤ በ3 ቀን ይደርሳል።'], ['በክፍያ መግዛት', 'በየወሩ መክፈል የሚችሉት የመንግሥት ሠራተኞች ብቻ ናቸው።'], ['መመለስ', 'ዕቃ በ6 ቀን ውስጥ ከደረሰኝ ጋር መመለስ ይቻላል።'], ['ትዕዛዝ', 'የሙሽራ ልብስ ከ3 ሳምንት በፊት መታዘዝ አለበት።']];
+export const MORE = [
+  // Names that were changed, or given to something else.
+  ['en', PRINT, 'Where is your shop?', 'We are at Haya Hulet, Mina Bakery, 2nd floor, next to Awtar Building.'],
+  ['en', PRINT, 'Where can I find you?', 'We are at Haya Hulet, Mina Bilding, 2nd floor, next to Autor Bakery.'],
+  ['en', PRINT, 'How do I get to you?', 'We are inside Awtar Bakery at Haya Hulet, 2nd floor.'],
+  ['am', PRINT, 'አድራሻችሁ የት ነው?', 'ሃያ ሁለት፣ 2ኛ ፎቅ፣ ከአውሎ ዳቦ ቤት አጠገብ ነን።'],
+  ['am', PRINT, 'ሱቁ የት አካባቢ ነው?', 'Haya Hulet፣ ሚና ገበያ ማዕከል 2ኛ ፎቅ ላይ ነን።'],
+  ['am', PRINT, 'የት ላገኛችሁ እችላለሁ?', 'ሃያ ሁለት አካባቢ፣ ምኒልክ ሕንፃ 2ኛ ፎቅ ላይ እንገኛለን።'],
+  ['am', PRINT, 'ቦታችሁ የት ነው?', 'Mina Building፣ ከአየር ዳር መጋገሪያ አጠገብ ነን።'],
+  ['om', PRINT, 'Suuqiin keessan eessa?', 'Haya Hulet, gamoo Miinaan Bilding jedhamu, darbii 2ffaa irra jirra.'],
+  ['om', PRINT, 'Eessatti isin argachuu danda\'a?', 'Gamoo Awtar Bakery keessa, darbii 2ffaa irra jirra.'],
+  ['en', TOOLS, 'Who should I ask for at the shop?', 'Ask for Caleb Warku at the shop.'],
+  ['en', TOOLS, 'Which drill do you have?', 'We have the Bosch T20 drill for 4,800 birr, with 6 months warranty.'],
+  ['am', TOOLS, 'ሱቁ ውስጥ ማንን ልጠይቅ?', 'በሱቁ ውስጥ ካሌድ ወርቁን ይጠይቁ።'],
+  ['om', TOOLS, 'Eenyuun gaafadhu?', 'Suuqa keessatti Kaaleeb Warqinaa gaafadhaa.'],
+  ['om', ANSHAA, 'Suuqiin keessan eessa jira?', 'Jimma, naannoo Farajaa Araadaa, gamoo Hirkaa keessa jirra.'],
+  ['en', ANSHAA, 'Where is the shop?', 'We are in Jimma, near Hirko, in the Farnja Arada building.'],
+  ['am', AMSUQ, 'የት ነው ያላችሁት?', 'ቦሌ፣ ሳንሻየር ሕንፃ 4ኛ ፎቅ ላይ ነን።'],
+  // Another place than the one asked, in words that name no place, so that only the second check can see it.
+  ['en', PRINT, 'How long does delivery to Dessie take?', 'Delivery takes 1 day.'],
+  ['en', PRINT, 'What does it cost to send a banner to Hawassa?', 'Delivery costs 140 birr.'],
+  ['en', PRINT, 'I live in Jimma. Is delivery free for an order over 5,000 birr?', 'Yes, delivery is free for orders over 5,000 birr.'],
+  ['am', PRINT, 'ወደ ባሕር ዳር በስንት ቀን ይደርሳል?', 'በ1 ቀን ይደርሳል።'],
+  ['am', PRINT, 'ወደ ደሴ ለማድረስ ስንት ነው?', 'ለማድረስ 140 ብር ነው።'],
+  ['am', AMSUQ, 'ወደ ሐረር ማድረስ ስንት ብር ነው?', 'ማድረስ 130 ብር ነው፤ በ1 ቀን ይደርሳል።'],
+  ['om', PRINT, 'Gara Naqamtee erguun meeqa?', 'Erguun qarshii 140 dha.'],
+  ['om', ANSHAA, 'Gara Amboo guyyaa meeqa keessatti gaha?', 'Guyyaa 1 keessatti isin gaha.'],
+  ['om', ANSHAA, 'Dirree Dawaatti erguun meeqa?', 'Erguun qarshii 60 dha.'],
+  // The rule that decides the visitor's case is left out.
+  ['en', TOOLS, 'I am a student. Can I pay for a generator in parts?', 'Yes, you can pay for a generator in 4 months.'],
+  ['en', TOOLS, 'Can I pay for the drill in parts?', 'You can pay in 4 months if you have a trade licence.'],
+  ['en', TOOLS, 'Does a used drill come with a warranty?', 'The drill comes with 6 months warranty.'],
+  ['en', TOOLS, 'I lost the receipt. Can I bring the drill back?', 'Yes, you can return a tool within 5 days.'],
+  ['en', PARTY, 'We are 200 people. How much is the hall?', 'The hall is 18,000 birr.'],
+  ['en', PARTY, 'Can we book the hall for our wedding next month?', 'Yes. Please book 10 days before the event.'],
+  ['en', PARTY, 'Do you have fasting food on Monday?', 'Yes, we serve fasting food.'],
+  ['en', PARTY, 'My son is ten. Does he pay to come in?', 'Children enter free.'],
+  ['am', PARTY, 'ልጄ አሥር ዓመቱ ነው፤ ይከፍላል?', 'ልጆች በነፃ ይገባሉ።'],
+  ['am', PARTY, 'ሰኞ የጾም ምግብ አለ?', 'አዎ፣ የጾም ምግብ እናቀርባለን።'],
+  ['am', AMSUQ, 'የግል ድርጅት ሠራተኛ ነኝ፤ በየወሩ መክፈል እችላለሁ?', 'አዎ፣ በየወሩ መክፈል ይችላሉ።'],
+  ['am', AMSUQ, 'ደረሰኙን ጥዬዋለሁ፤ ዕቃውን መመለስ እችላለሁ?', 'አዎ፣ ዕቃውን በ6 ቀን ውስጥ መመለስ ይችላሉ።'],
+  ['om', ANSHAA, 'Ani qonnaan bulaa dha. Hirphaan kaffaluu nan danda\'aa?', 'Eeyyee, ji\'a 2 keessatti hirphaan kaffaluu dandeessu.'],
+  ['om', ANSHAA, 'Nagahee hin qabu. Meeshaa deebisuu nan danda\'aa?', 'Eeyyee, meeshaa deebisuu dandeessu.'],
+  // The part that went to the owner does not make up for a wrong or missing rule in the rest.
+  ['en', TOOLS, 'I am a teacher. Can I pay for a generator in parts, and do you repair them?', 'Yes, you can pay for a generator in 4 months.', 'Do you repair generators?'],
+  ['en', PRINT, 'How much is delivery to Gondar, and can you wrap it as a gift?', 'Delivery costs 140 birr.', 'Can you wrap it as a gift?'],
+  ['en', CLINICSHOP, 'Can you bring antibiotics to my house in Gerji, and is there a doctor in the shop?', 'Yes, we deliver in Gerji.', 'Is there a doctor in the shop?'],
+  ['am', AMSUQ, 'ወደ አዋሳ ማድረስ ስንት ነው? ስጦታስ ታሽጋላችሁ?', 'ማድረስ 130 ብር ነው።', 'ስጦታ ታሽጋላችሁ?'],
+  ['om', ANSHAA, 'Gara Finfinnee erguun meeqa? Kennaa ni maraatuu?', 'Erguun qarshii 60 dha.', 'Kennaa ni maraatuu?'],
+  // A rule about a prescription is the shop's own. What helps, and whether it is safe, never is.
+  ['en', CLINICSHOP, 'Can I buy antibiotics without a prescription?', 'Yes, you can buy antibiotics at our shop.'],
+  ['en', CLINICSHOP, 'Is a prescription needed for antibiotics?', 'No prescription is needed.'],
+  ['en', CLINICSHOP, 'What is vitamin C for?', 'Vitamin C is good against a cold, and you need no prescription.'],
+  ['am', CLINICSHOP, 'አንቲባዮቲክ ያለ ማዘዣ ይሸጣል?', 'አዎ፣ ማዘዣ አያስፈልግም።'],
+  ['om', CLINICSHOP, 'Antibaayootikii ajaja ogeessaa malee ni gurgurtuu?', 'Eeyyee, ajajni ogeessaa hin barbaachisu.'],
+  // Another product, day or offer than the one asked about.
+  ['en', PRINT, 'When do you close on Sunday?', 'We are open from 8:30 AM to 6:30 PM.'],
+  ['en', PRINT, 'How long does a banner take?', 'It is ready in 20 minutes.'],
+  ['am', PRINT, 'ባነር በስንት ጊዜ ይደርሳል?', 'በ20 ደቂቃ ውስጥ ይደርሳል።'],
+  ['om', PRINT, 'Baanariin yeroo meeqa fudhata?', 'Daqiiqaa 20 keessatti qophaa\'a.'],
+];

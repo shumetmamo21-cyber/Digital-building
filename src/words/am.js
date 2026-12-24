@@ -1711,4 +1711,8 @@ export default {
   "We count how many visits our website gets each day. We keep only the sums, not who came.": "ድረ ገጻችን በየቀኑ ስንት ጊዜ እንደተጎበኘ እንቆጥራለን። የምናስቀምጠው ድምሩን ብቻ ነው፤ ማን እንደጎበኘ አናስቀምጥም።",
   "Plans paid by card renew every month until you cancel. For these, Polar is the seller and takes the payment.": "በካርድ የሚከፈሉ ጥቅሎች እርስዎ እስኪያቋርጧቸው ድረስ በየወሩ ይታደሳሉ። ለእነዚህ ጥቅሎች ሻጩ Polar ነው፤ ክፍያውንም የሚቀበለው እሱ ነው።",
   "You can also pay us another way than by card, if we agree on it with you. Then we are the seller, and Polar has no part in it. Such a plan runs for the time you paid for and then ends by itself. The same refund rule applies, and we pay the money back ourselves.": "ከእርስዎ ጋር ከተስማማን፣ ከካርድ ውጭ በሌላ መንገድም ሊከፍሉን ይችላሉ። በዚህ ሁኔታ ሻጩ እኛ ነን፤ Polar ምንም ድርሻ የለውም። እንዲህ ያለው ጥቅል ለከፈሉለት ጊዜ ያህል ይሠራል፤ ከዚያም በራሱ ያበቃል። ተመሳሳዩ የገንዘብ ተመላሽ ደንብ እዚህም ይሠራል፤ ገንዘቡንም የምንመልሰው እኛው ራሳችን ነን።",
+  "The AI wrote a name in other letters than your facts do, and nobody might recognise it. So the answer was stopped.": "AI መልሱ ላይ አንድን ስም በእርስዎ መረጃ ካለው በተለየ ፊደል ስለጻፈ ደንበኛው ላይረዳው ይችላል። ስለዚህ መልሱ ቆሟል።",
+  "The AI left the names out of your address. So the answer was stopped.": "AI ከአድራሻዎ ውስጥ ስሞቹን ትቷቸዋል። ስለዚህ መልሱ ቆሟል።",
+  "The customer asked about one place, and the AI answered about another. So the answer was stopped.": "ደንበኛው ስለ አንድ ቦታ ጠየቀ፤ AI ግን ስለ ሌላ ቦታ መለሰ። ስለዚህ መልሱ ቆሟል።",
+  "The AI took this question for a greeting, so nobody answered it yet.": "AI ይህን ጥያቄ እንደ ሰላምታ ስለወሰደው እስካሁን ማንም አልመለሰውም።",
 };

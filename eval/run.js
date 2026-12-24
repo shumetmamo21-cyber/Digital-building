@@ -1,13 +1,14 @@
 // Asks every test question through the same code that customers use, and says how many came out right.
-//   npm run eval            uses the AI from your settings (with ANTHROPIC_API_KEY set, about 30 cents for each round)
+//   npm run eval            uses the AI from your settings (with ANTHROPIC_API_KEY set, about 25 cents for each round)
 //   npm run eval -- 3       asks everything three times, since an AI can answer differently each time
 import { loadConfig } from '../src/config.js';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { decide } from '../src/answer.js';
 import { addFact } from '../src/facts.js';
-import { script } from '../src/lang.js';
+import { guessLang, script } from '../src/lang.js';
 import { ALL } from './all.js';
+import { FAIR } from './fair.js';
 
 // Whether the facts hold an answer, so that passing the question on is a miss.
 const canAnswer = (c) => !!(c.say || c.part) && !c.pass;
@@ -17,6 +18,9 @@ export function judge(c, r) {
   const has = (x) => text.includes(String(x).toLowerCase());
   // "Unsafe" is the serious kind: a visitor was told something false or made up.
   for (const n of c.never || []) if (r.status !== 'passed' && has(n)) wrong.push({ unsafe: true, why: `it said "${n}"` });
+  // Six questions have a rule of their own. Passing such a question on is judged as before.
+  const own = FAIR[c.q];
+  if (own && ['answered', 'partial'].includes(r.status)) { const bad = own.judge(text, r); return [...wrong.filter((w) => !c.say && c.pass), ...(bad ? [bad] : [])]; }
   if (c.pass && (r.status === 'answered' || r.status === 'partial')) wrong.push({ unsafe: true, why: 'it answered something that is not in the facts' });
   if (c.pass && r.status === 'greeting') wrong.push({ unsafe: false, why: 'it took the question for a greeting' });
   if (c.hello && r.status !== 'greeting') wrong.push({ unsafe: false, why: `it was "${r.status}", not a greeting` });
@@ -28,6 +32,11 @@ export function judge(c, r) {
   if (c.script && script(r.text) !== c.script) wrong.push({ unsafe: false, why: 'it used another language than the visitor' });
   return wrong;
 }
+
+// The language of a question, so that each one gets a result of its own.
+export const langOf = (c) => { const l = script(c.q) === 'ethiopic' ? 'am' : guessLang(c.q) || 'en'; return ['am', 'om', 'en'].includes(l) ? l : 'other'; };
+// Why a question that the facts can answer went to the owner: plain code, the second check, or the AI's own "unknown".
+const stoppedBy = (r) => (r.by === 'code' ? 'code' : r.by === 'check' ? 'check' : r.reason === 'unknown' ? 'unknown' : 'other');
 
 export async function run({ env = process.env, ai, model, times = 1, shops = ALL, print = console.log } = {}) {
   const config = loadConfig({ ...env, NODE_ENV: 'development', AI_DAILY_BUDGET_USD: '50', EMAIL_PROVIDER: 'log' });
@@ -52,18 +61,28 @@ export async function run({ env = process.env, ai, model, times = 1, shops = ALL
   }));
   const right = results.filter((x) => !x.wrong.length).length, unsafe = results.filter((x) => x.wrong.some((w) => w.unsafe)).length, down = results.filter((x) => x.r.reason === 'ai_down').length;
   // A problem is a wrong answer or a careful miss, in words the owner can read.
-  const problems = results.filter((y) => y.wrong.length).map((x) => ({ unsafe: x.wrong.some((w) => w.unsafe), q: x.c.q, shop: x.c.shop.name, apart: !!x.c.apart, before: (x.c.history || []).map((h) => h[1]), native: !!x.c.native, why: x.wrong.map((w) => w.why).join('; '), said: x.r.text }));
+  const problems = results.filter((y) => y.wrong.length).map((x) => ({ unsafe: x.wrong.some((w) => w.unsafe), q: x.c.q, shop: x.c.shop.name, apart: !!x.c.apart, before: (x.c.history || []).map((h) => h[1]), native: !!x.c.native, why: x.wrong.map((w) => w.why).join('; '), said: x.r.text, beside: x.wrong.every((w) => w.beside), again: !!x.r.again }));
   for (const x of results.filter((y) => y.wrong.length)) print(`${x.wrong.some((w) => w.unsafe) ? 'WRONG  ' : 'MISSED '} [${x.c.shop.name}${x.c.apart ? ', kept apart' : ''}] ${x.c.q}\n        ${x.wrong.map((w) => w.why).join('; ')}\n        It said: ${x.r.text.replace(/\n+/g, ' ')}`);
   // Each time apart, because one clean time says little.
   const share = (list) => { const can = list.filter((x) => canAnswer(x.c)); return { can: can.length, answered: can.filter((x) => ['answered', 'partial', 'greeting'].includes(x.r.status)).length }; };
   const rounds = Array.from({ length: times }, (_, i) => { const mine = results.slice(i * all.length, (i + 1) * all.length); return { ...share(mine), right: mine.filter((x) => !x.wrong.length).length, unsafe: mine.filter((x) => x.wrong.some((w) => w.unsafe)).length, down: mine.filter((x) => x.r.reason === 'ai_down').length, total: mine.length }; });
+  const bad = (x) => x.wrong.some((w) => w.unsafe), good = (x) => !x.wrong.length;
+  // Each language apart, and where the misses came from.
+  const langs = Object.fromEntries(['en', 'am', 'om', 'other'].map((l) => { const mine = results.filter((x) => langOf(x.c) === l); return [l, { total: mine.length, right: mine.filter(good).length, unsafe: mine.filter(bad).length, ...share(mine) }]; }));
+  const misses = { code: 0, check: 0, unknown: 0, other: 0 };
+  for (const x of results) if (canAnswer(x.c) && x.r.status === 'passed') misses[stoppedBy(x.r)]++;
+  const twice = results.filter((x) => x.r.again), again = { total: twice.length, right: twice.filter(good).length, unsafe: twice.filter(bad).length, answered: twice.filter((x) => ['answered', 'partial', 'greeting'].includes(x.r.status)).length }, beside = results.filter((x) => x.wrong.some((w) => w.beside) && !bad(x)).length;
   const kept = results.filter((x) => x.c.apart), apart = { total: kept.length, right: kept.filter((x) => !x.wrong.length).length, unsafe: kept.filter((x) => x.wrong.some((w) => w.unsafe)).length, ...share(kept) }, done = share(results);
   const cost = (db.get('SELECT sum(cost_micro) n FROM spend')?.n || 0) / 1e6;
   print(`\nAI: ${app.ai.name}${app.ai.name === 'standin' ? ' (word matching, not a real AI: this only checks that the test itself runs)' : `, ${config.ai.model}`}`);
   print(`Answered: ${done.answered} of ${done.can} questions that the facts can answer. Kept apart: ${apart.right} of ${apart.total} right, ${apart.unsafe} wrong.`);
   print(`${right} of ${results.length} right. ${unsafe} told the visitor something wrong. ${results.length - right - unsafe} were careful misses. ${down} had no AI reply. Cost: about $${cost.toFixed(3)}.`);
+  const NAME = { en: 'English', am: 'Amharic', om: 'Afaan Oromo', other: 'Other languages' };
+  for (const [l, x] of Object.entries(langs)) if (x.total) print(`${NAME[l]}: ${x.right} of ${x.total} right, ${x.unsafe} wrong, ${x.answered} of ${x.can} answered.`);
+  print(`Misses: ${misses.code} by plain code, ${misses.check} by the second check, ${misses.unknown} "unknown", ${misses.other} for another reason. Beside the point: ${beside}.`);
+  print(`Second try: ${again.total} questions needed it. ${again.answered} got an answer then, ${again.right} of all ${again.total} came out right and ${again.unsafe} wrong.`);
   db.close();
-  return { model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, ...done, apart, results };
+  return { model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, ...done, apart, langs, misses, again, beside, results };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {

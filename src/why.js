@@ -15,6 +15,10 @@ const LINES = [
   [/^(.+) is a price per (.+)$/, (m) => T`${m[1]} is your price per ${m[2]}, and the AI left that out.`], [/^the facts don't say that (.+) is per (.+)$/, (m) => T`The AI wrote that ${m[1]} is per ${m[2]}, but your facts don't say that.`],
   [/^the condition is missing: from (.+)$/, (m) => T`This only holds from ${m[1]} on, and the AI left that out.`],
   [/^no fact was named|^it named a fact|^the answer was|^the AI reply|^it repeated|did not give a normal answer/, () => T('The AI\'s answer was not in order, so it was stopped.')],
+  [/^it writes a name in other letters/, () => T('The AI wrote a name in other letters than your facts do, and nobody might recognise it. So the answer was stopped.')],
+  [/^it leaves out the names of the address/, () => T('The AI left the names out of your address. So the answer was stopped.')],
+  [/^it speaks of another place/, () => T('The customer asked about one place, and the AI answered about another. So the answer was stopped.')],
+  [/^the message holds more than a greeting/, () => T('The AI took this question for a greeting, so nobody answered it yet.')],
   [/^the second check did not run/, () => T('The answer could not be checked a second time, so it was not shown.')],
 ];
 const PLAIN = later({

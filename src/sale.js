@@ -1,6 +1,6 @@
 // Which plans can be bought, and what each one can cost in AI. No plan goes on sale before its AI cost at full use is known,
 // and is at most 40% of its price.
-import { measurePrices, monthOf } from './ai/price.js';
+import { AGAIN, measurePrices, monthOf } from './ai/price.js';
 import { PAID, PLANS, entitlement, itemOf, monthKey, monthlyOf } from './plans.js';
 
 export const MOST = 0.4;
@@ -29,7 +29,9 @@ export function sale(app) {
     // The last cost test, if it was made with the AI and the prices in use now.
     test: () => { const t = get('cost_test'); return t && t.model === model() && t.priceIn === config.ai.priceIn && t.priceOut === config.ai.priceOut ? t : null; },
     lastTest: () => get('cost_test'),
-    month: (k) => { const t = self.test(), size = t?.sizes?.[k]; return size ? monthOf(PLANS[k], size) : null; },
+    // How many of 100 answers need a second try: as many as in the last accuracy test with this AI. Before that, it is counted high.
+    again: () => { const t = app.setup?.accuracy(); return t?.again && t.total > 0 && t.model === model() ? t.again.total / t.total : AGAIN; },
+    month: (k) => { const t = self.test(), size = t?.sizes?.[k]; return size ? monthOf(PLANS[k], size, self.again()) : null; },
     share: (k, every = 'month') => { const m = self.month(k); return m ? m.full / 1e6 / monthlyOf(k, every) : null; },
     // Why a plan can't be on sale, in plain words, or ''.
     problem(k, every = 'month') {

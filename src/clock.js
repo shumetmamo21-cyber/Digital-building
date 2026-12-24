@@ -149,8 +149,8 @@ export function readTimes(text, { et = true, strict = false } = {}) {
     if (join === 'a' && !/(?:^|[\s(,;:])(?:de|desde|das?)\s*(?:las\s*)?$/iu.test(s.slice(Math.max(0, x.at - 12), x.at)) && !x.sep && !y.sep && !y.mark0) return;
     if (x.long || y.long) return;
     // "Open 9 to 5" has no sign of a time but the word before it, in the same sentence or in the subject above it.
-    const dots = german && x.sep === '.' && y.sep === '.', hint = OPEN.test(sentence(s.slice(Math.max(0, x.at - 400), x.at + 400), Math.min(x.at, 400))) || topOpen() || x.meal || (y.h > 12 && /(?:^|\s)(?:de|das?|von|from)\s*$/iu.test(s.slice(Math.max(0, x.at - 8), x.at)));
-    const say = dots || x.h >= 1 && y.h >= 1 && x.bare && y.bare && !x.mark && (!y.mark || y.word) && ENDS.test(s.slice(y.end, y.end + 80)) && !UNIT.test(s.slice(y.end, y.end + 80)) && hint;
+    const dots = german && x.sep === '.' && y.sep === '.', hint = () => OPEN.test(sentence(s.slice(Math.max(0, x.at - 400), x.at + 400), Math.min(x.at, 400))) || topOpen() || x.meal || (y.h > 12 && /(?:^|\s)(?:de|das?|von|from)\s*$/iu.test(s.slice(Math.max(0, x.at - 8), x.at)));
+    const say = dots || x.h >= 1 && y.h >= 1 && x.bare && y.bare && !x.mark && (!y.mark || y.word) && ENDS.test(s.slice(y.end, y.end + 80)) && !UNIT.test(s.slice(y.end, y.end + 80)) && hint();
     if (x.word && !y.mark && !say) return;
     if ((x.mark || (y.mark && (!y.word || say)) || say) && (x.mark || x.bare || x.sep) && (y.mark || y.bare || y.sep)) { x.mark = y.mark = true; x.to = y; y.from = x; if (x.bare !== y.bare) x.maybeLong = y.maybeLong = false; }
     if (y.from !== x) return;

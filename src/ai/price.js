@@ -30,11 +30,16 @@ export async function measurePrices(ai, cfg) {
         cost += c.cost;
         pairs.push({ cost: a.cost + c.cost, answer: a.tokens, check: c.tokens, kind: a.data.kind });
       }
+      // A stopped answer gets one more try, with the facts still in the AI's memory. This is what such a try costs on top.
+      const more = { shop, facts, question: ASK[0], history: [], now: 'Monday 2026-01-05 10:00 (Africa/Addis_Ababa)' }, a2 = await ai.answer({ ...more, again: { answer: FACT.body, why: 'the condition is missing' } }).catch((e) => { cost += e.cost || 0; throw e; });
+      cost += a2.cost;
+      const c2 = await ai.check({ ...more, answer: FACT.body }).catch((e) => { cost += e.cost || 0; throw e; });
+      cost += c2.cost;
       const [one, ...later] = pairs, saved = one.answer ? one.answer.write5 + one.answer.write60 + one.answer.read : 0;
       sizes[name] = {
         chars: facts.reduce((n, f) => n + f.topic.length + f.body.length, 0), facts: facts.length,
         // How many tokens the facts take, what the first question cost, and what each later one cost.
-        tokens: saved || (one.answer ? one.answer.plain : 0), first: one.cost, later: Math.ceil(later.reduce((n, p) => n + p.cost, 0) / later.length),
+        tokens: saved || (one.answer ? one.answer.plain : 0), first: one.cost, later: Math.ceil(later.reduce((n, p) => n + p.cost, 0) / later.length), again: a2.cost + c2.cost,
         // Whether the facts really came from the AI's memory: for the check, and for the next question.
         checkReads: pairs.every((p) => p.check?.read > 0), laterReads: later.every((p) => p.answer?.read > 0),
         // What it costs, on top, when the facts have to be put there again.
@@ -48,10 +53,13 @@ export async function measurePrices(ai, cfg) {
 const DAYS = 30, HOURS = 12;
 // What a plan costs in a month when every answer is used and every shop in it has these facts, in millionths of a dollar.
 //   full:  the questions come evenly in 12 hours of each day, spread over all shops of the plan
+//   A part of the answers needs a second try, which costs `size.again` on top. At the worst, every answer needs one.
 //   worst: as many questions as possible come after more than an hour of quiet, day and night
-export function monthOf(plan, size) {
-  const n = plan.answers, gap = (DAYS * HOURS * 60 * plan.shops) / n, mornings = Math.min(n, DAYS * plan.shops);
-  if (!size.laterReads) return { full: n * Math.max(size.later, size.first), worst: n * Math.max(size.later, size.first), hour: false };
+export const AGAIN = 0.25;
+export function monthOf(plan, size, part = 0) {
+  // An older cost test did not measure a second try. It is then taken to cost as much as the first.
+  const twice = part ? size.again ?? Math.max(size.later, size.laterReads ? 0 : size.first) : 0, n = plan.answers, gap = (DAYS * HOURS * 60 * plan.shops) / n, mornings = Math.min(n, DAYS * plan.shops);
+  if (!size.laterReads) return { full: Math.ceil(n * (Math.max(size.later, size.first) + part * twice)), worst: n * (Math.max(size.later, size.first) + twice), hour: false };
   const five = (gap < 5 ? mornings : n) * size.again5, sixty = (gap < 60 ? mornings : n) * size.again60;
-  return { full: n * size.later + Math.min(five, sixty), worst: n * size.later + Math.min(n, DAYS * 24 * plan.shops) * size.again5, hour: sixty < five };
+  return { full: Math.ceil(n * (size.later + part * twice)) + Math.min(five, sixty), worst: n * (size.later + twice) + Math.min(n, DAYS * 24 * plan.shops) * size.again5, hour: sixty < five };
 }

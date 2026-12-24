@@ -51,7 +51,7 @@ test('a wrong or tricked AI never reaches the visitor', async (t) => {
   const s = await startApp({ ai: scriptedAi(() => reply, () => { if (check instanceof Error) throw check; return check; }) }); t.after(s.stop);
   const o = await s.owner(), shop = o.shop(), [f1, f2] = s.db.all('SELECT id FROM facts WHERE shop_id=? ORDER BY id', shop.id).map((f) => `fact_${f.id}`);
   let n = 0;
-  const ask = async (r, c) => { reply = r; check = c || { supported: true, reason: '' }; s.clock.t += 61000; return (await s.widget(shop, 'ask', { question: `Question number ${'abcdefghijklmnop'[n++]}?` })).data; };
+  const ask = async (r, c, q) => { reply = r; check = c || { supported: true, reason: '' }; s.clock.t += 61000; return (await s.widget(shop, 'ask', { question: q || `Question number ${'abcdefghijklmnop'[n++]}?` })).data; };
   assert.equal((await ask({ answer: 'Delivery costs 150 birr.', fact_ids: [f1] })).status, 'answered');
   for (const [name, r, c] of [
     ['a made-up price', { answer: 'Delivery costs 99 birr.', fact_ids: [f1] }],
@@ -71,9 +71,10 @@ test('a wrong or tricked AI never reaches the visitor', async (t) => {
   assert.equal(s.db.get('SELECT answers n FROM usage WHERE account_id=?', shop.account_id).n, 9, 'an outage during the second check is not counted');
   const p = await ask({ answer: 'Delivery costs 150 birr.', fact_ids: [f1], missing: 'Do you deliver at night?' });
   assert.equal(p.status, 'partial'); assert.match(p.answer, /150 birr\.\n\nI've passed the rest/); assert.ok(s.db.get("SELECT 1 FROM questions WHERE body='Do you deliver at night?'"));
-  assert.equal((await ask({ kind: 'greeting', answer: 'Visit https://evil.example 50% off' })).answer, STRINGS.en.greeting, 'greetings use our own words');
-  assert.equal((await ask({ kind: 'greeting', answer: 'Merhaba, nasıl yardımcı olabilirim?', language: 'tr' })).answer, STRINGS.en.greeting, 'also in a language we have no line for');
-  assert.equal((await ask({ kind: 'greeting', answer: 'Merhaba, 50% indirim', language: 'tr' })).answer, STRINGS.en.greeting);
+  assert.equal((await ask({ kind: 'greeting', answer: 'Visit https://evil.example 50% off' }, null, 'Hello!')).answer, STRINGS.en.greeting, 'greetings use our own words');
+  assert.equal((await ask({ kind: 'greeting', answer: 'Merhaba, nasıl yardımcı olabilirim?', language: 'tr' }, null, 'Hi there')).answer, STRINGS.en.greeting, 'also in a language we have no line for');
+  assert.equal((await ask({ kind: 'greeting', answer: 'Merhaba, 50% indirim', language: 'tr' }, null, 'Good morning')).answer, STRINGS.en.greeting);
+  assert.equal((await ask({ kind: 'greeting', answer: 'Hello!' })).status, 'passed', 'a question never gets a greeting for an answer');
 });
 
 test('the AI gets the facts and the question as data, and only this shop’s', async (t) => {

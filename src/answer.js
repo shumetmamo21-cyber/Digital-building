@@ -4,6 +4,7 @@ import { askedTimes, forAi } from './clear.js';
 import { addFact, clearAll, clash, notePair, sameThing } from './facts.js';
 import { checkAnswer, clean, withoutLinks } from './guard.js';
 import { aboutHealth, inDanger } from './health.js';
+import { onlyGreeting } from './greeting.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
 import { localParts, weekday } from './time.js';
@@ -77,6 +78,13 @@ export function places() {
 }
 // The chat box waits 70 seconds. The AI's two steps together get less, so the visitor always sees what really happened.
 const TOTAL_MS = 55000;
+// The AI service was busy or dropped the line. That is worth one more call after a short wait. A wrong key or an empty credit is not.
+const BUSY = new Set([408, 409, 425, 429]), WAIT_MS = 1500;
+export const isBusy = (e) => (e.status ? BUSY.has(e.status) || e.status >= 500 : !e.byQuestion && !e.tooLong && /connection|network|socket|fetch failed|terminated|timed? ?out|ECONN|EPIPE|overloaded/i.test(`${e.name} ${e.message} ${e.cause?.code || ''}`));
+// A second try only starts while enough of that time is left for both steps.
+const AGAIN_MS = 8000;
+// The second check stopped an answer because of someone's health. Then a person answers, and the AI is not asked again.
+const HEALTH = /\b(?:health|medical|medicine|medication|dos(?:e|es|age|ing)|pregnan\p{L}*|symptoms?|illness|disease|treatment)\b/iu;
 const within = (ms, work, late) => new Promise((resolve, reject) => {
   let over = false;
   const timer = setTimeout(() => { over = true; reject(new Error('The AI took too long')); }, Math.max(0, ms));
@@ -141,43 +149,74 @@ export async function decide(app, shop, question, history, uiLang, before = '') 
     done = p.hold(shop.id, p.guess(shop.id, facts, config.ai), isUnpaid(account, now));
     const local = localParts(now, shop.timezone);
     const input = { shop, facts: facts.map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question, asked: askedTimes(question), history: history.map((m) => ({ ...m, body: forAi(m.body) })), now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
-    let reply;
-    try {
-      const r = await within(until - Date.now(), ai.answer(input), late);
-      cost += r.cost;
-      reply = r.data;
-    } catch (e) { return fault(e); }
-    app.alerts?.ai();
-    const said = String(reply.language || '').toLowerCase().slice(0, 2);
     const seen = script(question);
-    // Trust the letters first: a question in Ethiopic letters never gets an English line back.
-    // "Selam, sint new" is Amharic in Latin letters. A brand name or a short "ok thanks" changes nothing in a talk that is under way.
-    const short = history.length > 0 && question.split(/\s+/).length <= 3 && (!guessLang(question) || (guessLang(question) === 'en' && ['greeting', 'thanks'].includes(reply.kind)));
-    const lang = seen === 'ethiopic' ? 'am' : seen === 'arabic' ? 'ar' : short ? pickLang(before, uiLang) : LANGS.includes(said) && said !== 'ar' ? said : guess;
-    if (reply.kind === 'greeting' || reply.kind === 'thanks') {
-      // Always our own set line. The AI's words are only shown when they were checked against facts.
-      return { status: 'greeting', text: t(lang, reply.kind), lang, factIds: [], used: [] };
-    }
-    if (reply.kind === 'conflict') {
-      const two = (Array.isArray(reply.fact_ids) ? reply.fact_ids : []).map((x) => Number(/^fact_(\d+)$/.exec(x)?.[1])).filter((id) => byId.has(id));
-      if (two.length > 1) notePair(db, two, now);
-      return { ...pass('disagree', lang), used: two.map((id) => byId.get(id)) };
-    }
-    if (reply.kind !== 'answer') return pass('unknown', lang);
-    const result = checkAnswer(reply, facts, shop, writtenIn(String(reply.answer || ''), lang));
-    if (!result.ok) return pass('checked', lang, result.why);
-    const two = clash(db, shop, own, result.used.map((f) => f.id));
-    if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
-    if (config.ai.doubleCheck) {
+    // One call to the AI, with one more after a short wait when the service was busy. All of it stays inside the same time.
+    const call = async (fn) => {
+      try { return await within(until - Date.now(), fn(), late); } catch (e) {
+        if (!isBusy(e) || until - Date.now() < AGAIN_MS || app.closing) throw e;
+        cost += e.cost || 0;
+        await new Promise((r) => { setTimeout(r, config.ai.waitMs ?? WAIT_MS); });
+        return within(until - Date.now(), fn(), late);
+      }
+    };
+    // One round of both steps and all checks. A stopped answer comes back with `stop`: what was wrong, which step said so, and the answer itself.
+    const round = async (again) => {
+      let reply;
       try {
-        const c = await within(until - Date.now(), ai.check({ ...input, answer: result.text }), late);
-        cost += c.cost;
-        app.alerts?.ai(null, 'check');
-        if (c.data.supported !== true) return pass('checked', lang, String(c.data.reason || 'the second check did not agree').slice(0, 200));
-      } catch (e) { return fault(e, lang, 'check', 'the second check did not run'); }
-    }
-    const missing = clean(reply.missing).slice(0, 500), shown = result.shown + gone(db, shop, result, byId, lang);
-    return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
+        const r = await call(() => ai.answer({ ...input, again }));
+        cost += r.cost;
+        reply = r.data;
+      } catch (e) { return again ? { late: e } : fault(e); }
+      app.alerts?.ai();
+      const said = String(reply.language || '').toLowerCase().slice(0, 2);
+      // Trust the letters first: a question in Ethiopic letters never gets an English line back.
+      // "Selam, sint new" is Amharic in Latin letters. A brand name or a short "ok thanks" changes nothing in a talk that is under way.
+      const short = history.length > 0 && question.split(/\s+/).length <= 3 && (!guessLang(question) || (guessLang(question) === 'en' && ['greeting', 'thanks'].includes(reply.kind)));
+      const lang = seen === 'ethiopic' ? 'am' : seen === 'arabic' ? 'ar' : short ? pickLang(before, uiLang) : LANGS.includes(said) && said !== 'ar' ? said : guess;
+      const stop = (by, why, answer = '') => ({ ...pass('checked', lang, why), by, stop: { why, answer } });
+      if (reply.kind === 'greeting' || reply.kind === 'thanks') {
+        // Plain code has to see too that it is nothing but a greeting. "Is there honey?" once got a hello for an answer.
+        if (!onlyGreeting(question, shop.name)) return stop('greeting', 'the message holds more than a greeting or thanks, so it is a question');
+        // Always our own set line. The AI's words are only shown when they were checked against facts.
+        return { status: 'greeting', text: t(lang, reply.kind), lang, factIds: [], used: [] };
+      }
+      if (reply.kind === 'conflict') {
+        const two = (Array.isArray(reply.fact_ids) ? reply.fact_ids : []).map((x) => Number(/^fact_(\d+)$/.exec(x)?.[1])).filter((id) => byId.has(id));
+        if (two.length > 1) notePair(db, two, now);
+        return { ...pass('disagree', lang), used: two.map((id) => byId.get(id)) };
+      }
+      if (reply.kind !== 'answer') return pass('unknown', lang);
+      const result = checkAnswer(reply, facts, shop, writtenIn(String(reply.answer || ''), lang), question);
+      if (!result.ok) return stop('code', result.why, String(reply.answer || '').slice(0, 1500));
+      const two = clash(db, shop, own, result.used.map((f) => f.id));
+      if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
+      const missing = clean(reply.missing).slice(0, 500);
+      if (config.ai.doubleCheck) {
+        try {
+          const c = await call(() => ai.check({ ...input, answer: result.text, missing }));
+          cost += c.cost;
+          app.alerts?.ai(null, 'check');
+          if (c.data.supported !== true) return stop('check', String(c.data.reason || 'the second check did not agree').slice(0, 200), result.text);
+        } catch (e) { return again ? { late: e } : fault(e, lang, 'check', 'the second check did not run'); }
+      }
+      const shown = result.shown + gone(db, shop, result, byId, lang);
+      return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
+    };
+    const first = await round();
+    // One more try, with the same checks, when a check stopped the answer. Nobody gets one for health, for "unknown" or for facts that disagree.
+    if (!first.stop) return first;
+    const { stop: fail, ...out } = first;
+    if (until - Date.now() < AGAIN_MS || (first.by === 'check' && HEALTH.test(fail.why)) || app.closing || stopToday(db, config, account, now, { all: p.held.all + cost, free: p.held.free + cost })) return out;
+    const more = p.hold(shop.id, Math.max(cost, 1), isUnpaid(account, now));
+    try {
+      const second = await round(fail);
+      // The AI went away in between. The first answer was still stopped by a check, so the shop gets the question as it would without a second try.
+      if (second.late) { cost += second.late.cost || 0; app.log('ai_failed', { shop: shop.id, error: String(second.late.message || second.late).slice(0, 300) }); if (!second.late.byQuestion) app.alerts?.ai(second.late); return { ...out, again: true }; }
+      const last = { ...second };
+      delete last.stop;
+      // "I don't know" after a stopped answer: the owner reads why the first one was stopped.
+      return { ...(last.reason === 'unknown' ? { ...out, lang: last.lang, text: last.text } : last), again: true };
+    } finally { more(0); }
   } finally {
     done(failed ? 0 : cost);
     p.leave(shop.id);
