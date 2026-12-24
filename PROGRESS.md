@@ -134,8 +134,9 @@ What only the second AI check can catch, because plain code can't know it: the p
 - **Owners see** which facts an answer came from, and in plain words why a question went to them.
 - **A price or an hour of something else (24 December 2026).** Plain code ties each price to its product, size or place, and each time to its day, across English, Amharic and Afaan Oromo. It stops only what it is sure of, and leaves the rest to the second AI check. Of 307 hand-written wrong answers, 48 still get past it, instead of 89. No right answer is blocked more than before.
 - **After the first run with the real AI (24 December 2026).** It had 369 of 402 right and 4 wrong. The causes were fixed, not the single questions: "Arat Kilo" is no kilo, "qarshii" can mean money, a Sunday with other hours, plural old prices, ages. Names stay in the letters of the facts. A question about one town never gets the price or the days of another. A greeting is only believed when plain code sees one too. Both AI steps read the same rules, and the second one hears which part goes to the owner.
+- **After the second run with the real AI (24 December 2026).** About 95% answered, 1 to 5 wrong in each round. The AI now gets the meaning of the Oromo words in a question from a dictionary. An answer that only says something beside the question goes to the owner whole. Plain code stops the price of another product than the one asked for. The copied result shows what was stopped, and no kept-apart questions.
 - **One second try.** When a check stops an answer, the AI is asked once more with the reason, and the new answer goes through all the same checks. Never for health, danger, "unknown" or facts that disagree. It counts as one answer, and its cost counts everywhere.
-- **The test of the second check** on the Setup page sends the 159 wrong answers that plain code can't stop to the real second AI check, with the price beside the button. The app opens only when all are stopped.
+- **The test of the second check** on the Setup page sends the 164 wrong answers that plain code can't stop to the real second AI check, with the price beside the button. The app opens only when all are stopped.
 - **The accuracy test** grew from 99 to 372 questions over seven made-up shops, in Stage 4 to 402 over eight, and to 486 on 24 December. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
 - **Not done:** the test with the real AI after these fixes. The owner runs it on the Setup page.
 
@@ -154,7 +155,7 @@ What only the second AI check can catch, because plain code can't know it: the p
 
 ## Test results
 
-- Automatic tests: 442 of 442 pass.
+- Automatic tests: 447 of 447 pass.
 - Browser checks: all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
 - The container builds, starts, is set up and restarts on GitHub.
 - Each stage had a strict review, and there were three attacks. The last check went through everything twice. All of it was done by AI, not by people. What was found is fixed, except what stands above as a choice and under "Later" in PLAN.md.

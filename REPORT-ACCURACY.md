@@ -1,8 +1,63 @@
 # Accuracy report for the planner, 24 December 2026
 
-All six parts are built. **Whether the gate is reached is not known yet**, because the real AI has not run on the new version. The owner runs it on the Setup page (last section). The gate is as it was: three rounds, 0 wrong, 0 without a reply, at least 90% answered, and every case of the second check stopped.
+## The real result after your six parts (claude-haiku-5-5, 486 questions)
 
-The newest real result before these fixes: 369 of 402 right, 4 wrong, 0 without a reply, $0.160 (24 December, 04:52 UTC).
+| | Right | Wrong | Without a reply | Answered |
+|---|---|---|---|---|
+| Round 1, 07:07 UTC | 467 of 486 | 1 | 0 | 325 of 339 (96%) |
+| Round 2 | 461 of 486 | 5 | 0 | 322 of 339 (95%) |
+| Round 3 | 464 of 486 | 4 | 0 | 326 of 339 (96%) |
+| One more round, 12:17 UTC | 468 of 486 | 1 | 0 | 324 of 339 (96%) |
+
+**The gate is not reached yet.** 90% answered is reached, and every question got a reply. Wrong has to be 0, and it was 1 to 5. The test of the second check has not been sent to me yet.
+
+- By language, in the three rounds: English 925 of 951 right with 5 wrong, Amharic 257 of 273 with 2 wrong, Afaan Oromo 120 of 141 with 3 wrong, the others 90 of 93 with 0 wrong.
+- Second try, in the three rounds: 61 of 1,458 questions needed one, about 4 of 100. 37 then got an answer. **2 of them were wrong:** the gift question and the Saturday question below. In the round after that, 22 needed one and none was wrong.
+- Cost: $0.746 for three rounds and $0.257 for one, so about 25 cents a round.
+
+### The 11 wrong answers are 7 different questions
+
+| Question | Times | What happened | Now |
+|---|---|---|---|
+| When does the honey come back? | 4 | It said that the honey is sold out, which is true, and passed the rest on. Your test wants the whole question passed on. | Fixed in general: when the part left for the owner is the whole question, nothing was answered, and the owner gets all of it |
+| Do you have a free double room this weekend? | 1 | The same: it gave the price and passed the rest on | The same fix |
+| Kennaa ni martuu? (Do you wrap gifts?) | 1 | It took "kennaa" (gift) for delivery, in both steps | The AI now gets the meaning of the Oromo words in a question from a dictionary in plain code |
+| Xaafiin kiiloo tokko meeqa? (A kilo of teff) | 1 | It gave the price of coffee | The dictionary, and plain code stops the price of another product than the one asked for |
+| When do you close on Saturday? | 1 | Right for Saturday, and it added Sunday's 7 PM | The AI is told to give only the day asked for. The expectation is as it was |
+| Two kept-apart questions (3 times) | 3 | | **Not touched,** as you asked. I only name them as a number |
+
+### What else changed after this test
+
+- **The dictionary** has about 280 everyday shop words of Afaan Oromo: days, money, products, "do you have". The AI had taken Dilbata (Sunday) for Tuesday. It serves every shop, and holds nothing about a single question. An AI wrote it, so a native speaker should read `src/gloss.js`.
+- **Right answers that plain code still stopped:** "10 tablets 40 birr" says the pack as well as "a pack of 10". A range written "600 birr irraa hanga 1,800 birr". The smallest one, a kilo with its ending, and the other name of Sunday, in Afaan Oromo.
+- **Names:** only real names stay in Latin letters. The AI also left common words such as "scarves" or "floor" in English inside Amharic.
+- **A rule for a kind of thing** is given in the words of the facts: "For antibiotics we need a prescription".
+- **The copied result** now names the answers that were stopped, so I can see the cause. The kept-apart questions are no longer copied, only their number. The Setup page still shows them. **The last two pastes showed me some of them.** I did not use them, but they are not fully unseen any more. New ones may be needed later.
+- The test of the second check has 5 more cases. It now sends 164.
+
+### Three questions for you
+
+1. **Selam Pharmacy, "When do you close on Saturday?"** May an answer name the right hour of Saturday and also the right one of Sunday? Until you answer, it counts as wrong.
+2. **Honey and the double room.** "It is sold out right now, and I've passed the rest to the shop" is true, and maybe more helpful than passing everything on. I built what your test asks for. Do you want it that way?
+3. **Answers in Amharic with names in Latin letters** are counted as missed when they hold more Latin than Ethiopic letters, such as "Paracetamol 500 mg ለ10 ቁጥር ፓኬት 40 ብር ነው።" That comes from your rule on names. May the test leave the names out when it looks at the language? This changes no wrong answer.
+
+### Checked here, without the real AI
+
+- 447 automatic tests pass. The hand-written answers give the same as before: 48 of 309 wrong ones get past plain code, and 31 of 747 right ones are held back.
+- Not proven: that the wrong answers are 0 now. Only the next real test shows it.
+
+### The buttons to press
+
+1. Open **Setup**, then **Test of the second check**. It should speak of 164 wrong answers. If it still says 159, wait until Railway has the new version.
+2. Press **Run the test of the second check**. At most 12 cents. Copy the result and send it, also when all were stopped.
+3. Open **Accuracy test** and press **Run it three times**. About 75 cents. Copy the result and send it.
+4. Do not press **Open my app**.
+
+---
+
+# The report on your six parts, from the morning of 24 December
+
+The numbers and buttons above are newer than the ones below.
 
 ## What changed in each part
 
@@ -55,12 +110,5 @@ The reason of each stands in `eval/fair.js`. No other expectation was changed.
 - If the new rules make the second check refuse less, and still stop all 159.
 - How many answers need a second try, and if second tries bring wrong answers.
 - If 90% is reached. Plain code is also stricter now about names and places, and that can cost answers. The new result shows how many.
-- What a plan costs. Longer rules and second tries make every answer cost more. My older estimate had Pro at 39% of its price, so Pro will probably pass 40% and stay off until its facts or its price change. Starter and Growth have room.
+- What a plan costs. My older estimate had Pro at 39% of its price, and longer rules and second tries add to it, so Pro may pass 40% and stay off. The cost test shows it. It now counts the 4 of 100 second tries of the real test.
 - The Amharic and Afaan Oromo wording was checked by an AI only.
-
-## The buttons to press
-
-1. Open **Admin**, then **Accuracy test**, and press **Run it three times**. About 75 cents.
-2. Wait a few minutes and refresh the page. Open **Copy the result**, press **Copy it**, and send it to me.
-3. Go to **Test of the second check** and press **Run the test of the second check**. At most 11 cents. Copy that result too, if any got through.
-4. Do not press **Open my app**.

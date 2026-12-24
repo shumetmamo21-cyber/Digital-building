@@ -15,7 +15,9 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 - [x] Part 5: a fair test
 - [x] Part 6: small things
 - [x] Report for the planner: REPORT-ACCURACY.md
-- [ ] The owner runs the accuracy test three times and the test of the second check. Then the numbers go to the planner
+- [x] The owner ran the accuracy test three times and once more: 95% answered, 1 to 5 wrong a round
+- [x] The causes of the wrong answers fixed, and the report brought up to date with three questions for the planner
+- [ ] The owner runs the test of the second check and the accuracy test three times on the new version
 
 ## The answer of 24 December 2026, step by step
 
