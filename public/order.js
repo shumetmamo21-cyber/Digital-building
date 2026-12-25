@@ -49,7 +49,7 @@
       return `${menu.months[m]} ${(d % 30) + 1}, ${4 * Math.floor(n / 1461) + Math.floor(r / 365) - Math.floor(r / 1460)}`;
     };
 
-    const goods = () => {
+    const goods = (about) => {
       const said = el('p', { role: 'status', 'aria-live': 'polite' }), next = el('button', { class: 'go', type: 'button', onclick: () => details('order') }, W().next);
       const show = () => {
         const t = total(), n = [...picked.values()].reduce((a, b) => a + b, 0), open = kinds().some((k) => picked.get(k.id) && k.price === null);
@@ -64,10 +64,12 @@
         return el('div', { class: 'kind' }, el('span', { dir: 'auto' }, k.name ? el('b', null, k.name) : null, el('span', { class: k.price === null ? 'soft' : '' }, k.shown || W().noPrice)),
           k.stock ? el('span', { class: 'step' }, el('button', { type: 'button', 'aria-label': fill(W().less, name), onclick: move(-1) }, '−'), out, el('button', { type: 'button', 'aria-label': fill(W().more, name), onclick: move(1) }, '+')) : el('span', { class: 'none' }, W().soldOut));
       };
-      page(W().pick, el('p', { class: 'soft' }, W().notice), el('ul', { class: 'goods' }, ...menu.products.map((p) => el('li', null,
+      page(W().pick, el('p', { class: 'soft' }, W().notice), el('ul', { class: 'goods' }, ...menu.products.map((p) => el('li', { 'data-id': p.id },
         el('div', { class: 'top2' }, p.photo ? el('img', { src: `${base}/w/v1/${key}/photo/${p.photo}`, alt: '', loading: 'lazy', width: '72', height: '72', onerror: (e) => e.target.remove() }) : null, el('div', { dir: 'auto' }, el('h3', null, p.name), p.about ? el('p', { class: 'soft' }, p.about) : null)),
         ...p.kinds.map((k) => row(p, k))))));
       foot = el('div', { class: 'sum' }, said, next); box.append(foot); show();
+      // Somebody who pressed the button beside one product lands on that one.
+      const near = about && pan.querySelector(`[data-id="${about}"]`); if (near && near.scrollIntoView) near.scrollIntoView({ block: 'center' });
     };
 
     // An error belongs to one field, and goes when that field is changed.
@@ -128,12 +130,14 @@
       }));
     };
     const load = async () => { menu = await api(`menu?lang=${encodeURIComponent(cfg.lang)}`); };
-    return async (what) => {
+    return async (what, about) => {
       await load();
+      // A product with one price is picked already. The customer still sees the number and the total, and changes them here.
+      const one = what === 'order' && about && !picked.size && menu.products.find((p) => p.id === about && p.kinds.length === 1 && p.kinds[0].stock); if (one) { picked.set(one.kinds[0].id, 1); fresh(); }
       // The shop may have turned this off while the page was open.
       if (what !== 'mine' && !menu.modes.includes(what)) throw Object.assign(new Error('shut'), { say: menu.text.shut });
       if (what === 'mine') return mine((await api('requests', { chat: chat(), lang: cfg.lang })).requests);
-      return what === 'order' ? goods() : details(what);
+      return what === 'order' ? goods(about) : details(what);
     };
   };
 })();

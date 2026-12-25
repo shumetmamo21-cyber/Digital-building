@@ -38,7 +38,7 @@ export const GUIDES = later({
 <h2>Shopify</h2><ol><li>Open Online Store, then Themes.</li><li>In the menu next to your theme, choose <b>Edit code</b>.</li><li>Open <b>theme.liquid</b> and paste your line just above <code>&lt;/body&gt;</code>. Save.</li></ol>
 <h2>Any other website</h2><p>Paste your line just above <code>&lt;/body&gt;</code> on each page, or in the place your site builder calls "custom code", "footer code" or "embed code".</p>
 <h2>Google Tag Manager</h2><p>Use a Custom HTML tag that runs on all pages, with the key inside the address, because Tag Manager can drop the <code>data-shop</code> part:</p><pre>${`<script src="${app.config.baseUrl}/widget.js?shop=YOUR-KEY" async></script>`}</pre>
-<h2>No website</h2><p>Share your chat link in your Telegram, Instagram or Facebook profile. It is a page with only your chat on it. You can also print a poster with a code to scan, for your door or counter.</p>
+<h2>No website</h2><p>Share your chat link in your Telegram, Instagram or Facebook profile. It is a page with only your chat on it. You can also print a poster with a code to scan, for your door or counter.</p><p>You can have more than the chat there. Open <b>Your page</b>, fill in your hours, your place and a picture, and look at it. Once you turn it on, the same link and the same poster open a page with your products, your prices, whether you are open now, and your chat.</p>
 <h2>If the chat doesn't show</h2><ul><li>Check the website list in Settings, and that the chat is turned on.</li><li>Clear your website's cache, then reload the page.</li><li>If your site has a content security policy, allow <code>${app.config.baseUrl}</code> in <code>script-src</code> and <code>connect-src</code>.</li></ul>`,
   },
   bot: {

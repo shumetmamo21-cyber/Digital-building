@@ -38,8 +38,10 @@ test('colors stand in one place, and pages carry no style of their own', () => {
   assert.deepEqual([...new Set(used)].filter((c) => !['#fff', '#211a14', '#dcebe3', '#0b4d3b', '#f3eee4'].includes(c)), []);
   for (const f of fs.readdirSync(new URL('../src/pages/', import.meta.url))) { const s = fs.readFileSync(new URL(`../src/pages/${f}`, import.meta.url), 'utf8'); assert.ok(!/ style="[^\["]/.test(s), f); assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(s), `${f} uses no emoji as an icon`); }
   for (const x of ICON_NAMES) assert.match(String(icon(x)), /<path d="M/);
+  // The page of a shop has a small file of its own.
+  const ofShop = new Set([...fs.readFileSync(new URL('../public/shop.css', import.meta.url), 'utf8').matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1]));
   const known = new Set([...css.matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1]));
-  for (const f of fs.readdirSync(new URL('../src/pages/', import.meta.url))) for (const [, names] of fs.readFileSync(new URL(`../src/pages/${f}`, import.meta.url), 'utf8').matchAll(/ class="([\w -]+)"/g)) for (const c of names.split(' ').filter(Boolean)) assert.ok(known.has(c), `${f} uses .${c}, which app.css does not know`);
+  for (const f of fs.readdirSync(new URL('../src/pages/', import.meta.url))) for (const [, names] of fs.readFileSync(new URL(`../src/pages/${f}`, import.meta.url), 'utf8').matchAll(/ class="([\w -]+)"/g)) for (const c of names.split(' ').filter(Boolean)) assert.ok(known.has(c) || (f === 'shop-page.js' && ofShop.has(c)), `${f} uses .${c}, which app.css does not know`);
 });
 test('numbers and little charts are right with nothing, a little and a lot', () => {
   assert.match(String(meter(0, 0, 'x')), /value="0"/); assert.match(String(meter(1990, 2000, 'x')), /high.*1,990.*of 2,000.*value="100"/s); assert.match(String(meter(99999, 10, 'x')), /value="100"/);

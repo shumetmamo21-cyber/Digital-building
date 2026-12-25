@@ -26,6 +26,7 @@ import { showPrice } from '../products.js';
 import { modesOf } from '../orders.js';
 import { TRADES, coverage, isTrade } from '../ready.js';
 import { cleanDomain, isShared } from '../webpage.js';
+import { shopPageRoutes } from './shop-page.js';
 import { pathRoutes, tryOnce, way } from './path.js';
 import { N, T, UI, later, listed, pageLang } from '../i18n.js';
 
@@ -264,6 +265,7 @@ ${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one pr
   });
 
   extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf, n });
+  shopPageRoutes(app, router, { own, show, back, text });
   shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, n });
 
   // ---- Try it
@@ -361,11 +363,11 @@ ${(o.all > 0 || modesOf(shop).length > 0) && html`<div class="card"><h2>Requests
   // ---- Add to website
   router.get('/app/s/:shop/install', (ctx) => {
     const shop = own(ctx), domains = JSON.parse(shop.domains), line = `<script src="${config.baseUrl}/widget.js" data-shop="${shop.key}" async></script>`;
-    return show(ctx, { title: T('Share the chat'), shop, tab: 'install', body: html`<h1>Share the chat</h1>${planNote(ctx)}${closed(shop)}${shop.seen_at ? note('good', T`It works. The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, app.now())}.`) : ''}
+    return show(ctx, { title: T('Share the chat'), shop, tab: 'install', body: html`<h1>Share the chat</h1>${planNote(ctx)}${!app.pages.isOn(shop.id) && closed(shop)}${shop.seen_at ? note('good', T`It works. The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, app.now())}.`) : ''}
 <div class="card"><h2>${icon('web')} On your website</h2><h3>1. Check your website's address</h3><p>${domains.length ? html`The chat works on <b>${listed(domains)}</b>. <a href="/app/s/${shop.id}/settings">Change this</a>` : html`You haven't added a website yet. <a href="/app/s/${shop.id}/settings">Add it in Settings</a> first, or use the link below.`}</p>
 <h3>2. Paste this line</h3><p>Put it just above <code>&lt;/body&gt;</code>, or in your site builder's box for custom code.</p><pre id="line">${line}</pre><button type="button" class="go" data-copy="#line">Copy the line</button>
 <p class="after">Need help with WordPress or Shopify? <a href="/guides/website">Read the guide</a></p></div>
-<div class="card"><h2>${icon('share')} No website, or a real shop?</h2><p>Share this link in your Telegram, Instagram or Facebook profile. It opens a page with only your chat.</p><pre id="link">${config.baseUrl}/c/${shop.key}</pre><div class="row"><button type="button" data-copy="#link">Copy the link</button><a class="btn" href="/c/${shop.key}" target="_blank">Open it</a><a class="btn" href="/app/s/${shop.id}/poster">Print a poster</a></div><p>The poster has a code that customers scan with their phone. Put it on your counter, your door or your parcels.</p></div>
+<div class="card"><h2>${icon('share')} No website, or a real shop?</h2><p>Share this link in your Telegram, Instagram or Facebook profile.</p><p>${app.pages.isOn(shop.id) ? html`It opens your page, with your chat on it. <a href="/app/s/${shop.id}/page">Change your page</a>` : html`It opens a page with only your chat. You can also have a page with your products, your hours and your place. <a href="/app/s/${shop.id}/page">Make your page</a>`}</p><pre id="link">${config.baseUrl}/c/${shop.key}</pre><div class="row"><button type="button" data-copy="#link">Copy the link</button><a class="btn" href="/c/${shop.key}" target="_blank">Open it</a><a class="btn" href="/app/s/${shop.id}/poster">Print a poster</a></div><p>The poster has a code that customers scan with their phone. Put it on your counter, your door or your parcels.</p></div>
 <div class="card"><h2>${icon('telegram')} On Telegram</h2><p>Your own Telegram bot can answer customers too.</p><a class="btn" href="/app/s/${shop.id}/telegram">Connect a bot</a></div>` });
   });
 
@@ -627,6 +629,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
       chats: all('SELECT id, language, contact, is_test, created_at, last_at FROM chats WHERE shop_id=?', s.id).map((c) => ({ ...c, messages: all('SELECT role, body, status, helpful, created_at FROM messages WHERE chat_id=? ORDER BY id', c.id) })),
       telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null,
       channels: all('SELECT id, kind, title, chat_id, bot_name, created_at FROM channels WHERE shop_id=?', s.id),
+      page: app.pages.get(s.id),
       products: all('SELECT * FROM products WHERE shop_id=?', s.id).map((p) => ({ ...p, kinds: all('SELECT id, name, price, stock FROM kinds WHERE product_id=? ORDER BY place, id', p.id) })),
       requests: all('SELECT * FROM orders WHERE shop_id=? ORDER BY id', s.id).map((o) => ({ ...o, lines: all('SELECT name, unit, price, count FROM order_lines WHERE order_id=?', o.id) })),
       posts: all('SELECT * FROM posts WHERE shop_id=?', s.id).map((p) => ({ ...p, places: all('SELECT channel_id, status, error, remote_id, done_at FROM targets WHERE post_id=?', p.id) })),

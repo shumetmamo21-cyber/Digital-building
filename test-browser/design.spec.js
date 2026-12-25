@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base } from '@playwright/test';
+import { card } from '../src/shop-page.js';
 import { startApp } from '../test/helpers.js';
 
 const test = base.extend({ s: async ({}, use) => { const s = await startApp(); await use(s); await s.stop(); } });
@@ -155,6 +156,22 @@ test('ordering in the chat box: four sizes, dark, Amharic, and from right to lef
   };
   await run('en-360', SIZES[0], 'en', '#0b5f49', 'light'); await run('en-768', SIZES[2], 'en', '#ffd400', 'light'); await run('en-1440', SIZES[3], 'en', '#a83a26', 'light'); await run('dark-390', SIZES[1], 'en', '#e0457b', 'dark'); await run('am-360', SIZES[0], 'am', '#7b3fa0', 'light'); await run('om-390', SIZES[1], 'om', '#0b5f49', 'light'); await run('ar-390', SIZES[1], 'ar', '#1c5fa8', 'light');
   await w.close();
+});
+test('the page of a shop: four sizes, dark, Amharic, with 0, 3 and 200 products, and its form', async ({ page, s }) => {
+  test.setTimeout(150000);
+  const o = await s.owner('page@example.com', { zone: 'Africa/Addis_Ababa' }), shop = o.shop(), url = `${s.base}/c/${shop.key}`, pic = (c) => s.app.posts.savePhoto(shop.id, card(c)), form = { line: 'Handmade pots, baskets and coffee sets from Addis Ababa', place: 'Bole Road, Selam Building, ground floor, next to the bank', phone: '0911 23 45 67', shown: ['products', 'hours', 'place', 'phone'], break_from: '12:30', break_to: '13:30', from6: '09:00', to6: '13:00', do: 'save', ...Object.fromEntries([1, 2, 3, 4, 5].flatMap((d) => [[`from${d}`, '08:30'], [`to${d}`, '18:00']])) };
+  await enter(page, s, o); await page.goto(s.base + o.at('/page')); for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await good(page, `the form at ${width}`); await save(page, `page-form-${width}`); } await axe(page, 'the form');
+  await o.post(o.at('/page'), form); await o.post(o.at('/page/turn'), { on: 'yes' }); await page.setViewportSize({ width: 390, height: 844 }); await page.goto(url); await good(page, 'no products'); await axe(page, 'no products'); await save(page, 'page-bare-390');
+  await sells(s, o); await page.goto(url); await good(page, 'three products without photos'); await axe(page, 'three products'); await save(page, 'page-words-390');
+  const all = s.db.all('SELECT id FROM products WHERE shop_id=?', shop.id); for (const [i, p] of all.entries()) s.db.run('UPDATE products SET photo=? WHERE id=?', pic(['#a83a26', '#e0a021', '#1c5fa8'][i % 3]), p.id);
+  await o.post(o.at('/page'), { ...form, logo: pic('#e0a021'), cover: pic('#0b5f49') });
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await page.goto(url); await expect(page.locator('[data-shop-chat] .fab')).toBeVisible(); await good(page, `the page at ${width}`); await save(page, `page-${width}`); } await axe(page, 'the page');
+  await page.goto(s.base + o.at('/page/preview')); await good(page, 'the preview'); await axe(page, 'the preview'); await save(page, 'page-preview-1440', false);
+  for (const [lang, color, look, name] of [['am', '#ffd400', 'dark', 'ወይራ የቤት ዕቃዎች እና የእጅ ሥራዎች መደብር'], ['om', '#7b3fa0', 'light', LONG], ['en', '#101010', 'dark', 'A']]) {
+    s.db.run('UPDATE shops SET language=?, color=?, look=?, name=? WHERE id=?', lang, color, look, name, shop.id); await page.setViewportSize({ width: 360, height: 740 }); await page.goto(url); await expect(page.locator('html')).toHaveAttribute('lang', lang); await good(page, `the page in ${lang}`); await axe(page, `the page in ${lang}`); await save(page, `page-${lang}-360`);
+  }
+  s.db.run("UPDATE shops SET language='en', color='#0b5f49', look='light', name='Weyra Home' WHERE id=?", shop.id); for (let i = 0; i < 200; i++) { const p = s.db.run('INSERT INTO products(shop_id,name,about,created_at,updated_at) VALUES(?,?,?,1,1)', shop.id, `Basket number ${i}`, 'Woven by hand').lastInsertRowid; s.db.run('INSERT INTO kinds(product_id,price) VALUES(?,?)', p, 45000); }
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto(url); await good(page, '200 products'); await save(page, 'page-many-390'); await page.getByRole('searchbox').fill('number 199'); await page.keyboard.press('Enter'); await expect(page.locator('.goods>li')).toHaveCount(1); await good(page, 'a search');
 });
 test('admin and the page with every part, in light and dark', async ({ page, s }) => {
   const b = await s.owner('boss@example.com', { shop: null }); await enter(page, s, b);

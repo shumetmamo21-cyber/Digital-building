@@ -1,0 +1,75 @@
+/* The page of one shop. It stands alone, so that it opens fast: this file, the shop's color, one small file of letters and the pictures. */
+@font-face{font-family:Figtree;src:url(/fonts/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Figtree Fallback";src:local("Arial"),local("Roboto"),local("Helvetica Neue");ascent-override:95%;descent-override:25%;line-gap-override:0%}
+:root{--c:#0b5f49;--i:#fff;--rl:transparent;--rd:transparent}
+html{--rim:var(--rl);--paper:#f7f4ee;--card:#fff;--sunk:#efeae0;--ink:#211a14;--soft:#62564a;--line:#e3dbce;--edge:#897c6c;--ok:#14603f;--ok-soft:#e2efe8;--no:#8a2a1c;--no-soft:#fbe8e3;color-scheme:light;-webkit-text-size-adjust:100%;background:var(--paper)}
+html[data-look=dark]{--rim:var(--rd);--paper:#16120e;--card:#201a15;--sunk:#2a231c;--ink:#f3ece1;--soft:#b9ac9b;--line:#362d25;--edge:#8a7c6d;--ok:#86d3b3;--ok-soft:#1b332a;--no:#f5a897;--no-soft:#3a1d18;color-scheme:dark}
+@media(prefers-color-scheme:dark){html[data-look=auto]{--rim:var(--rd);--paper:#16120e;--card:#201a15;--sunk:#2a231c;--ink:#f3ece1;--soft:#b9ac9b;--line:#362d25;--edge:#8a7c6d;--ok:#86d3b3;--ok-soft:#1b332a;--no:#f5a897;--no-soft:#3a1d18;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.55 Figtree,"Figtree Fallback","Noto Sans Ethiopic","Kefa","Nyala",system-ui,sans-serif;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+h1,h2,h3,p,ul,dl,dd{margin:0}
+h1{font-size:clamp(1.75rem,1.3rem + 2.2vw,2.6rem);line-height:1.12;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:1.4rem;line-height:1.2;font-weight:750;letter-spacing:-.012em;display:flex;align-items:center;gap:9px}
+h3{font-size:1.06rem;line-height:1.3;font-weight:700}
+a{color:inherit}
+.i{width:22px;height:22px;flex:none}
+.soft{color:var(--soft);font-size:.95rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:8px;background:var(--card);padding:12px 18px;z-index:9;border-radius:10px}.skip:focus{left:8px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:8px;box-shadow:0 0 0 3px var(--paper)}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:10px 20px;border:1px solid var(--edge);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-weight:650;line-height:1.25;text-decoration:none;cursor:pointer}
+button:hover,.btn:hover{background:var(--sunk)}
+.go,.go:hover{background:var(--c);color:var(--i);border-color:var(--rim)}
+.go:hover{filter:brightness(.93)}
+
+/* The bar that only the owner sees, above the preview */
+.mine{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 18px;background:#211a14;color:#fbf7ef}
+.mine>div{display:flex;flex-wrap:wrap;gap:8px}.mine form{margin:0}.mine button,.mine .btn{min-height:44px;background:none;color:inherit;border-color:#b9ac9b}.mine .go{background:#fbf7ef;color:#211a14}
+
+/* The top: a picture or the shop's color with a woven pattern, the logo over its edge, the name */
+.top{background:var(--card);border-bottom:1px solid var(--line);padding-bottom:22px}
+.cover{display:block;width:100%;height:auto;aspect-ratio:21/9;max-height:400px;object-fit:cover;background:var(--sunk)}
+.weave{height:88px;background-color:var(--c);background-image:linear-gradient(45deg,var(--i) 25%,transparent 25.5% 74.5%,var(--i) 75%),linear-gradient(-45deg,var(--i) 25%,transparent 25.5% 74.5%,var(--i) 75%);background-size:24px 24px;position:relative;isolation:isolate}
+.weave:after{content:"";position:absolute;inset:0;background:var(--c);opacity:.84}
+.logo{display:grid;place-items:center;width:92px;height:92px;margin-top:-46px;position:relative;object-fit:cover;border-radius:24px;border:4px solid var(--card);background:var(--c);color:var(--i);font-size:2.4rem;font-weight:800;line-height:1;box-shadow:0 6px 20px -10px rgba(50,36,20,.5)}
+img.logo{background:var(--card);display:block}
+.top h1{margin-top:12px}
+.line{margin-top:8px;font-size:1.12rem;color:var(--soft);max-width:60ch}
+.state{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 9px;margin-top:14px;padding:7px 15px;border-radius:14px;background:var(--no-soft);color:var(--no);font-size:1rem}
+.state i{width:10px;height:10px;transform:rotate(45deg);background:currentColor;border-radius:1px;flex:none}
+.state span{color:var(--ink)}.state.on{background:var(--ok-soft);color:var(--ok)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.acts .go{min-width:min(100%,190px)}
+
+main{padding-top:30px;padding-bottom:40px;display:grid;gap:38px}
+section{min-width:0}
+/* Products. Two beside each other on a phone when there are photos, and plain lines when there are none. */
+.goods{list-style:none;padding:0;margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,45%),1fr));gap:14px}
+.goods>li{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;scroll-margin-top:20px}
+.goods img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;background:var(--sunk)}
+.goods li>div{padding:12px 14px 14px;flex:1;min-width:0}
+.goods li>.btn{margin:0 12px 12px;min-height:46px;padding:8px 12px}
+.goods .soft{font-size:.92rem;line-height:1.4;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.kinds{list-style:none;padding:0;margin-top:6px;display:grid;gap:3px;line-height:1.35}
+.kinds li{display:flex;flex-wrap:wrap;gap:0 7px;align-items:baseline}
+.kinds .soft{margin:0;display:inline}
+.none b{font-weight:500;color:var(--soft);text-decoration:line-through}.none em{font-style:normal;font-size:.88rem;font-weight:650;color:var(--no)}
+.goods.words{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.find{display:flex;gap:8px;margin-top:14px;max-width:460px}.find input{flex:1;min-width:0;min-height:50px;border:1px solid var(--edge);border-radius:14px;background:var(--card);color:inherit;font:inherit;padding:8px 16px}.find input::placeholder{color:var(--soft);opacity:1}.find button{padding:10px 14px}
+.find+.soft{margin-top:12px}
+.more{margin-top:18px;display:flex;align-items:center;gap:14px}
+
+.facts{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start}
+.facts section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.facts h2{font-size:1.25rem;margin-bottom:14px}.facts h2 .i{color:var(--soft)}
+.hours>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;padding:9px 0;border-top:1px solid var(--line)}.hours>div:first-child{border-top:0;padding-top:0}
+.hours dd{font-variant-numeric:tabular-nums}.hours dd span{white-space:nowrap}.hours .now{font-weight:700}
+.shut{margin:0 0 12px;padding:9px 14px;border-radius:12px;background:var(--no-soft);color:var(--no);font-weight:650}
+.place{white-space:pre-line;font-size:1.08rem;margin-bottom:12px}.facts p+p:last-child{margin-top:14px}.tel{font-weight:700;white-space:nowrap}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:.95rem;padding:16px 0 calc(96px + env(safe-area-inset-bottom))}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between}
+.tongues summary{display:inline-flex;align-items:center;gap:8px;min-height:46px;cursor:pointer;list-style:none}.tongues summary::-webkit-details-marker{display:none}
+.tongues form{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}.tongues button{min-height:46px;padding:6px 14px}.tongues [aria-current]{border-width:2px;border-color:var(--ink)}
+@media(min-width:760px){.goods{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}.goods li>div{padding:15px 17px 17px}.logo{width:112px;height:112px;margin-top:-56px;border-radius:28px}.weave{height:130px}main{padding-top:38px;gap:46px}.top .wrap,.wrap{padding:0 28px}}
+@media(prefers-reduced-motion:no-preference){.btn,button{transition:background .16s}}
+@media(forced-colors:active){.go,.logo,.state{border:1px solid}}

@@ -148,10 +148,10 @@ button{cursor:pointer}
     const close = el('button', { class: 'x', type: 'button', 'aria-label': T.close, onclick: () => shut() }, icon('M6 6l12 12M18 6L6 18'));
     // Products, a day and time, and the visitor's own requests. Their part of the box comes only when somebody presses one of these.
     const acts = el('div', { class: 'acts', hidden: true });
-    let order = null, opening = false, paged = false, hello = null, live = 0;
+    let from = null, order = null, opening = false, paged = false, hello = null, live = 0;
     // Old messages stand there to be read. Only what comes while the talk is open is spoken.
     const quiet = () => { clearTimeout(live); log.setAttribute('aria-live', 'off'); }, speakUp = () => { clearTimeout(live); live = setTimeout(() => log.setAttribute('aria-live', 'polite'), 300); };
-    const goTo = async (what) => {
+    const goTo = async (what, about) => {
       // A second press while it loads would open it twice.
       if (opening) return;
       opening = true; err.hidden = true;
@@ -160,7 +160,7 @@ button{cursor:pointer}
           const s = document.createElement('script'); s.src = base + '/order.js'; s.async = true; if (tag.nonce) s.nonce = tag.nonce;
           s.onload = () => ok(window.__shopOrder({ shadow, box, el, put, icon, api, base, key, cfg, letters, chat: () => current().chat, keep: keepChat, sent, hide: (on) => { paged = on; quiet(); for (const e of [log, acts, form, foot]) e.hidden = on; if (!on) { speakUp(); showActs(); down(); input.focus({ preventScroll: true }); } } })); s.onerror = () => { s.remove(); no(new Error('script')); }; document.head.append(s);
         });
-        await order(what);
+        await order(what, about);
       } catch (e) { err.textContent = e.say || (e.status === 429 ? T.slow : T.oops); err.hidden = false; }
       opening = false;
     };
@@ -316,7 +316,7 @@ button{cursor:pointer}
       if (on) for (const e of document.body.children) if (e !== host && !e.inert && e.tagName !== 'SCRIPT') { e.inert = true; hidden.push(e); }
     };
     const open = () => { isOpen = true; quiet(); box.hidden = false; fab.hidden = true; modal(); if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); } if (loaded) speakUp(); start(); (box.querySelector('.pan h2') || input).focus(); if (waiting) watch(); };
-    const shut = () => { isOpen = false; quiet(); box.hidden = true; modal(); fab.hidden = false; clearTimeout(timer); if (view) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); box.style.removeProperty('--tall'); box.style.removeProperty('--top'); } fab.focus(); };
+    const shut = () => { isOpen = false; quiet(); box.hidden = true; modal(); fab.hidden = false; clearTimeout(timer); if (view) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); box.style.removeProperty('--tall'); box.style.removeProperty('--top'); } (from && from.isConnected ? from : fab).focus(); from = null; };
     modal(); if (full.addEventListener) full.addEventListener('change', modal);
     if (!inline) box.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab' || !full.matches) return;
@@ -325,6 +325,13 @@ button{cursor:pointer}
     });
     if (!inline) document.addEventListener('keydown', (e) => { if (isOpen && e.key === 'Escape' && !e.defaultPrevented) shut(); });
     if (inline) start();
+    // On the shop's own page, its buttons open the chat, or the part for ordering. Without this script they are plain links to the chat.
+    else document.addEventListener('click', (e) => {
+      const a = e.target.closest && e.target.closest('[data-open-chat]');
+      if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); const what = a.getAttribute('data-open-chat'); if (!isOpen) open(); from = a;
+      if (what) goTo(what, Number(a.getAttribute('data-product')) || 0);
+    });
     if (tag.hasAttribute('data-open') && !inline) open();
   };
 

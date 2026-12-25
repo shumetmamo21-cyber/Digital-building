@@ -217,6 +217,13 @@ UPDATE accounts SET pays_now=1, paid_since=paid_at WHERE paid_at IS NOT NULL AND
 `,
 // 16: an email with a link that ends is not sent any more once the link has ended.
 `ALTER TABLE outbox ADD COLUMN until INTEGER;
+`,
+// 17: the page of a shop without a website.
+`
+-- The page of a shop without a website. It shows only what the owner entered here, and it is off until they turn it on.
+CREATE TABLE pages(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, is_on INTEGER NOT NULL DEFAULT 0, listed INTEGER NOT NULL DEFAULT 0, line TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '',
+  hours TEXT NOT NULL DEFAULT '[]', break_from TEXT NOT NULL DEFAULT '', break_to TEXT NOT NULL DEFAULT '', closed_from TEXT NOT NULL DEFAULT '', closed_to TEXT NOT NULL DEFAULT '', logo TEXT, cover TEXT, shown TEXT NOT NULL DEFAULT 'products,hours,place,phone', changed_at INTEGER NOT NULL);
+ALTER TABLE products ADD COLUMN on_page INTEGER NOT NULL DEFAULT 1;
 `];
 
 export const VERSION = MIGRATIONS.length;

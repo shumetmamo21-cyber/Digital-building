@@ -25,8 +25,9 @@
   for (const b of $$('[data-print]')) b.addEventListener('click', () => print());
   addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; if (b.dataset.old) b.textContent = b.dataset.old; }));
 
-  const text = $('#post-text'), count = $('#post-count'), photo = $('#photo-name'), file = $('#photo-file');
-  if (file) {
+  // A page can hold more than one picture. The parts that belong together begin with the same word.
+  for (const file of $$('input[type=file][data-to$="/photos"]')) {
+    const id = file.id.replace(/-file$/, ''), photo = $(`#${id}-name`), text = $('#post-text'), count = $('#post-count');
     let near = 0;
     const show = () => {
       if (!count) return;
@@ -36,7 +37,7 @@
       // Said when it gets close and when it is too long, and not at every letter.
       const now = left < 0 ? 2 : left <= 100 ? 1 : 0; if (now !== near && now) say(count.textContent); near = now;
     };
-    const img = $('#photo-view'), drop = $('#photo-drop'), note = $('#photo-note');
+    const img = $(`#${id}-view`), drop = $(`#${id}-drop`), note = $(`#${id}-note`);
     const set = (name, url) => { photo.value = name; img.hidden = drop.hidden = !name; if (url) img.src = url; show(); };
     // Phone photos are often far bigger than any network shows. A smaller copy uploads faster, and saves mobile data.
     // A product's photo is only ever shown small, so it is made small, for customers with little data. That also takes out where it was taken.

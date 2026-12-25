@@ -15,6 +15,7 @@ import { telegram } from './telegram.js';
 import { planner } from './posts.js';
 import { billing } from './billing.js';
 import { jobs } from './jobs.js';
+import { pages } from './shop-page.js';
 import { widgetRoutes } from './widget-api.js';
 import { langCookie, siteRoutes } from './pages/site.js';
 import { ownerRoutes } from './pages/owner.js';
@@ -70,6 +71,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.invites = invites(app);
   app.billing = billing(app);
   app.orders = orders(app);
+  app.pages = pages(db);
   app.bots = bots(app);
   app.rhythm = rhythm();
   app.places = places();
@@ -96,14 +98,16 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   add(PUBLIC, '/');
   // Older phones can't use the chat box's built-in style, so it is also served as a file.
   files.set('/widget.css', { body: Buffer.from(/const CSS = `([\s\S]*?)`;/.exec(files.get('/widget.js').body.toString())[1]), type: TYPES['.css'] });
+  // The page of a shop has a small style of its own, so that it opens fast on a cheap phone.
+  app.shopCss = crypto.createHash('sha256').update(files.get('/shop.css').body).digest('hex').slice(0, 10);
   app.assetVersion = crypto.createHash('sha256').update(files.get('/app.css').body).update(files.get('/app.js').body).digest('hex').slice(0, 10);
 
   const router = (app.router = new Router());
   router.get('/healthz', (ctx) => { db.get('SELECT 1'); return { status: 200, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-app-mark': app.mark, 'x-app-host': /^[a-z0-9.:-]{1,200}$/i.test(ctx.req.headers.host || '') ? ctx.req.headers.host : 'none' }, body: 'ok' }; });
-  router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nDisallow: /c/\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
+  router.get('/robots.txt', () => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: `User-agent: *\nDisallow: /app\nDisallow: /admin\nSitemap: ${config.baseUrl}/sitemap.xml\n` }));
   // Lets people keep the app on their phone's home screen.
   router.get('/app.webmanifest', () => ({ status: 200, headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=3600' }, body: JSON.stringify({ name: config.appName, short_name: config.appName.slice(0, 12), start_url: '/app', scope: '/', display: 'standalone', background_color: '#f7f4ee', theme_color: '#f7f4ee', icons: [...[192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })), { src: '/icon-mask-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }) }));
-  router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/for', ...Object.keys(KINDS).map((k) => `/for/${k}`), '/guides', ...Object.keys(GUIDES).map((k) => `/guides/${k}`)].flatMap((p) => ['', '?lang=am', '?lang=om'].map((l) => `<url><loc>${config.baseUrl}${p}${l}</loc></url>`)).join('')}</urlset>` }));
+  router.get('/sitemap.xml', () => ({ status: 200, headers: { 'content-type': 'application/xml' }, body: `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/pricing', '/for', ...Object.keys(KINDS).map((k) => `/for/${k}`), '/guides', ...Object.keys(GUIDES).map((k) => `/guides/${k}`)].flatMap((p) => ['', '?lang=am', '?lang=om'].map((l) => `<url><loc>${config.baseUrl}${p}${l}</loc></url>`)).join('')}${app.pages.listed().map((s) => `<url><loc>${config.baseUrl}/c/${s.key}</loc></url>`).join('')}</urlset>` }));
   router.post('/webhooks/polar', async (ctx) => {
     app.billing.receive(await readBody(ctx.req, 1e6), ctx.req.headers);
     return { status: 202, headers: {}, body: '' };

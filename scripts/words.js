@@ -8,7 +8,7 @@ import { texts } from '../src/i18n.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 // Admin and setup are for the app's owner alone and stay in English.
-export const FILES = ['pages/site.js', 'pages/owner.js', 'pages/extras.js', 'pages/shopping.js', 'pages/guides.js', 'pages/legal.js', 'pages/layout.js', 'pages/parts.js', 'pages/path.js', 'ready.js', 'tips.js', 'app.js', 'answer.js', 'auth.js', 'billing.js', 'bot.js', 'bot-order.js', 'orders.js', 'jobs.js', 'plans.js', 'posts.js', 'clear.js', 'restore.js', 'notices.js', 'report.js', 'telegram.js', 'time.js', 'why.js', 'http.js', 'remove.js', 'webpage.js', 'hand.js', 'invites.js', 'pages/kinds.js', 'usage.js', 'testers.js'].filter((f) => fs.existsSync(path.join(ROOT, f)));
+export const FILES = ['pages/site.js', 'pages/owner.js', 'pages/extras.js', 'pages/shopping.js', 'pages/shop-page.js', 'pages/guides.js', 'pages/legal.js', 'pages/layout.js', 'pages/parts.js', 'pages/path.js', 'ready.js', 'tips.js', 'app.js', 'answer.js', 'auth.js', 'billing.js', 'bot.js', 'bot-order.js', 'orders.js', 'jobs.js', 'plans.js', 'posts.js', 'clear.js', 'restore.js', 'notices.js', 'report.js', 'telegram.js', 'time.js', 'why.js', 'http.js', 'remove.js', 'webpage.js', 'hand.js', 'invites.js', 'pages/kinds.js', 'usage.js', 'testers.js'].filter((f) => fs.existsSync(path.join(ROOT, f)));
 // Calls whose plain strings are read by a person.
 const CALLS = new Set(['T', 'N', 'later', 'head', 'empty', 'stat', 'task', 'menu', 'meter', 'note', 'HttpError', 'step', 'link', 'dock', 'to', 'sheet', 'box', 'list', 'line', 'title', 'about', 'button', 'label', 'tab', 'press', 'box']);
 

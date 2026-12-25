@@ -100,11 +100,16 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   router.get('/terms', (ctx) => send(ctx, { title: T('Terms'), index: false, body: terms(app) }));
 
   // A page that is only the chat, for shops without a website.
+  // Once the owner has turned their page on, the same link opens that. The page's buttons lead to the chat alone where a phone runs no scripts.
   router.get('/c/:key', (ctx) => {
     const shop = app.db.get('SELECT * FROM shops WHERE key=?', ctx.params.key);
+    return (shop && app.publicPage(ctx, shop)) || onlyChat(ctx, shop);
+  });
+  router.get('/c/:key/chat', (ctx) => onlyChat(ctx, app.db.get('SELECT * FROM shops WHERE key=?', ctx.params.key)));
+  const onlyChat = (ctx, shop) => {
     if (!shop || !shop.chat_on) throw new HttpError(404, 'This chat is not open.');
     return page(soloPage(app, { title: shop.name, look: shop.look, body: html`<main id="solo-chat"><noscript><p>This chat needs JavaScript.</p></noscript></main><script src="/widget.js" data-shop="${shop.key}" data-inline="solo-chat" data-lang="${String(ctx.req.headers['accept-language'] || 'en').split(/[,;]/)[0].slice(0, 12)}" async></script>` }));
-  });
+  };
 
   // ---- The language of the pages
   const local = (ctx, to) => { try { const u = new URL(to, ctx.base); if (u.origin === new URL(ctx.base).origin && !/^\/(?:language|wording)$/.test(u.pathname) && router.match('GET', u.pathname)) return u.pathname + u.search; } catch { /* no page of ours */ } return ctx.account ? '/app' : '/'; };

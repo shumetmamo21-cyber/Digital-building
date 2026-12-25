@@ -66,6 +66,7 @@ const say = (ms, tz, how) => {
 export const showTime = (ms, tz) => say(ms, tz, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const showDay = (ms, tz) => say(ms, tz, { day: 'numeric', month: 'short', year: 'numeric' });
 // The same for a date such as 2026-12-23.
+export const longDay = (date) => say(Date.parse(`${date}T00:00:00Z`), 'UTC', { weekday: 'long' });
 export const shortDay = (date) => say(Date.parse(`${date}T00:00:00Z`), 'UTC', { day: 'numeric', month: 'short' });
 // Seven of them stand side by side on a phone, so the long Oromo names are cut to three letters.
 export const shortWeekday = (date) => { const s = say(Date.parse(`${date}T00:00:00Z`), 'UTC', { weekday: 'short' }); return pageLang() === 'om' ? s.slice(0, 3) : s; };

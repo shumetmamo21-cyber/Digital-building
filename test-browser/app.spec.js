@@ -357,6 +357,16 @@ test('an owner settles a time, a clash and an old date with one press each', asy
   await fits(page, 'chat-with-facts'); await accessible(page, 'chat-with-facts'); await shot(page, 'chat-with-facts');
 });
 
+test('an owner makes a page for the shop, looks at it and turns it on, and a customer orders there', async ({ page, s }) => {
+  const o = await s.owner(); await o.post(o.at('/products/new'), { name: 'Coffee beans', unit: 'kg', kid: '', kprice: '800', kstock: '0', do: 'save' }); await o.post(o.at('/products/settings'), { asks: 'order', currency: 'ETB' }); await signIn(page, s, o);
+  await page.goto(s.base + o.at('/page')); await page.getByLabel('One line about your shop').fill('Coffee from Yirgacheffe, roasted each morning'); await page.getByLabel('Monday: opens at').fill('08:30'); await page.getByLabel('Monday: closes at').fill('18:00'); await page.getByRole('button', { name: /Use Monday/ }).click(); await expect(page.getByLabel('Saturday: closes at')).toHaveValue('18:00'); await expect(page.getByLabel('Sunday: opens at')).toHaveValue('');
+  await page.getByLabel('Where you are').fill('Bole Road, Selam Building'); await page.getByLabel('Phone number for customers').fill('0911 23 45 67'); await fits(page, 'page form'); await accessible(page, 'page form'); await page.getByRole('button', { name: 'Save and see how it looks' }).click();
+  await expect(page.getByText('Only you see this.')).toBeVisible(); await expect(page.getByRole('heading', { name: 'Weyra Home' })).toBeVisible(); await page.getByRole('button', { name: 'Turn the page on' }).click(); await expect(page.getByText('Your page is on. Its link')).toBeVisible();
+  await page.context().clearCookies(); await page.goto(`${s.base}/c/${o.shop().key}`); await expect(page.getByText('Open now')).toBeVisible(); await fits(page, 'shop page'); await accessible(page, 'shop page'); await shot(page, 'shop-page'); await expect(page.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:0911234567');
+  await expect(page.locator('[data-shop-chat] .fab')).toBeVisible(); await page.getByRole('link', { name: 'Order: Coffee beans' }).click(); const box = page.getByRole('dialog', { name: 'Weyra Home' }); await expect(box.locator('.sum b')).toHaveText('800 birr'); await shot(page, 'shop-page-order');
+  await box.locator('.sum .go').click(); await box.locator('#f-name').fill('Sara'); await box.locator('#f-phone').fill('0911234567'); await box.locator('#f-place').fill('Bole'); await box.locator('.pan form .go').click(); await expect(box.locator('.m.order')).toContainText('It is not confirmed yet');
+  await box.getByRole('button', { name: 'Close' }).click(); await expect(box).toBeHidden(); await page.getByRole('link', { name: 'Ask a question' }).click(); await expect(box.locator('#q')).toBeFocused();
+});
 test('a customer orders in the chat box, the owner confirms it, and the customer sees it', async ({ page, s }) => {
   const o = await s.owner(), site = await shopSite(s, o.shop(), { csp: `default-src 'none'; script-src ${s.base}; connect-src ${s.base}; img-src ${s.base}` });
   await signIn(page, s, o);
