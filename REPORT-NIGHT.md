@@ -21,7 +21,7 @@ All new texts are in English, Amharic and Afaan Oromo.
 - **Contact, place and opening hours:** plain code sees such questions. An answer without the number, the place or the hours is stopped.
 - **The second check** first says what was asked, then looks if the answer fits it.
 - **A shop's own rule can answer a question about a price,** such as "the price depends on the size, ask us".
-- **14 expectations** were changed, only the ones your text names. No kept-apart question was looked at or changed.
+- **Four expectations** were changed, only the ones your text names. With the earlier ones, that makes 14. No kept-apart question was looked at or changed.
 
 **What the second check gets now:** 203 wrong answers (192 before) and 47 right ones. The right ones are not part of the gate. It costs about 20 US cents at most.
 
@@ -53,7 +53,7 @@ All of this is fixed and has its own tests, except the list in section 6.
 3. **Send me both results.** They need to show this version.
 4. **Read `/how` and `/safety`** on your app. They are not legal texts, but they speak for you.
 5. **Read PRIVACY-DRAFT.md.** It holds new sentences for the privacy page. The page itself is unchanged, and it should say this before you open the app.
-6. **Try the notifications on your phone:** More, On your phone, Turn on, Send me a test.
+6. **Try the notifications on your phone:** More, On your phone, Turn on for this phone, Send me a test.
 
 After that, the setup goes on where we stopped: "Wait for CI" on Railway, then the two-step sign-in.
 
