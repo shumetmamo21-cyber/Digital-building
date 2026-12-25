@@ -7,8 +7,8 @@ import { startApp } from './helpers.js';
 
 test('the list of wrong answers for the second check is the one that plain code really lets through', () => {
   assert.deepEqual(JSON.parse(readFileSync(new URL('../eval/second.json', import.meta.url))), find(), 'run `node eval/second.js`');
-  // 787 of before, two names in other letters and one car more, and 81 with a question of their own. No more of the older ones may get through than before.
-  const old = passed().filter((x) => !x.question).length; assert.ok(wrongOnes().length === 871 && old <= 125, `${wrongOnes().length} ${old}`); assert.ok(passed().length - old >= 30, 'enough with a question of their own');
+  // 787 of before, two names in other letters and one car more, and 89 with a question of their own. No more of the older ones may get through than before.
+  const old = passed().filter((x) => !x.question).length; assert.ok(wrongOnes().length === 879 && old <= 125, `${wrongOnes().length} ${old}`); assert.ok(passed().length - old >= 30, 'enough with a question of their own');
 });
 test('every one goes to the real check of the chat, and each result is counted', async () => {
   const asked = [], ai = { check: async (i) => { asked.push(i); if (asked.length === 3) throw Object.assign(new Error('down'), { cost: 5 }); return { data: { supported: asked.length === 7, reason: 'r' }, cost: 10 }; } };

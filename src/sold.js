@@ -13,6 +13,11 @@ const IT = /^\s*(?:it|they|this|these|both|both are|inni|isheen|isaan|እሱ|እ
 const names = (s) => words(s).filter((w) => w.k[0] !== '#'), sizes = (s) => words(s).filter((w) => /^#[\d.]+[a-z]+$/.test(w.k));
 const has = (list, w) => list.some((x) => same(x, w));
 
+// "Sold out" is none left. "It has been sold" says that somebody bought it, and a customer may take that for one piece, or for a thing that was
+// never for sale to them. Amharic and Afaan Oromo have a word of their own for each, and the AI took the wrong one.
+const BOUGHT = /ተሽጧል|ተሸጧል|ተሽጠዋል|ተሸጠዋል|ተሽጣለች|ተሸጧል|(?<!\p{L})gurguram(?:eera|teetti|teerti|aniiru|aniiruu|e)(?!\p{L})/iu;
+export const beenSold = (text, sources) => (BOUGHT.test(text) && !SOLD.test(text) && sources.some((s) => SOLD.test(s)) && !sources.some((s) => BOUGHT.test(s)) ? 'it says "has been sold" where the facts say "sold out", which is አልቋል in Amharic and dhumateera in Afaan Oromo' : '');
+
 // Whether this fact says now that its own subject is sold out. A date in it that has passed, or that has no year, makes that uncertain.
 function gone(f, today) {
   const topic = names(f.topic);

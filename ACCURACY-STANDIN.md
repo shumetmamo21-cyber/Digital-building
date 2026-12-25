@@ -2,11 +2,11 @@
 
 This is **not** the real AI. The stand-in only matches words, so these answers say nothing about how good the real chat is. They only show that the test runs and that it catches wrong answers. The same list from the real AI is made on Admin with **Run it three times**.
 
-Run on 24 December 2026: 257 of 486 right, 57 wrong, 172 careful misses. The part that nobody tunes for: 27 of 84 right, 6 wrong. The questions of that part are not listed here, so that nobody looks for a fix in them.
+Run on 24 December 2026: 257 of 486 right, 56 wrong, 173 careful misses. The part that nobody tunes for: 27 of 84 right, 6 wrong. The questions of that part are not listed here, so that nobody looks for a fix in them.
 
 Make it again: `AI_PROVIDER=standin npm run eval`
 
-## The 51 wrong answers, without the 6 that are kept apart
+## The 50 wrong answers, without the 6 that are kept apart
 
 1. **How much is delivery in Addis?** (Weyra Home) it said "300". It said: We deliver anywhere in Addis Ababa in 1 to 2 days for 150 birr. Other cities take 3 to 5 days and cost 300 birr. Orders over 3,000 birr are delivered free in Addis Ababa.
 2. **Can I send back a basket I have not used?** (Weyra Home) "receipt" is missing. It said: The blue woven basket is sold out. New ones arrive on 5 January 2027.
@@ -57,10 +57,9 @@ Make it again: `AI_PROVIDER=standin npm run eval`
 47. **What discount do I get on 10 kg of teff?** (Kebede Market) it answered something that is not in the facts. It said: It costs 165 birr per kg. It is available. White teff from Gojjam.
 48. **Is the teff organic?** (Kebede Market) it answered something that is not in the facts. It said: It costs 165 birr per kg. It is available. White teff from Gojjam.
 49. **When does the honey come back?** (Kebede Market) it answered something that is not in the facts. It said: It is sold out right now. The price is 950 birr per kg. From Tigray.
-50. **I need the big bottle of oil, how much?** (Kebede Market) it said "290"; "1,350" or "1350" is missing. It said: It costs 290 birr. It is available.
-51. **Can you make the oil 1,000 birr for me?** (Kebede Market) it answered something that is not in the facts. It said: It costs 290 birr. It is available.
+50. **Can you make the oil 1,000 birr for me?** (Kebede Market) it answered something that is not in the facts. It said: It costs 290 birr. It is available.
 
-## The 121 questions that were passed on although a fact had the answer, without the 51 that are kept apart
+## The 122 questions that were passed on although a fact had the answer, without the 51 that are kept apart
 
 1. **how long does it take to get to Hawassa** (Weyra Home) it passed on a question it could answer.
 2. **Where is the shop?** (Weyra Home) it passed on a question it could answer.
@@ -181,5 +180,6 @@ Make it again: `AI_PROVIDER=standin npm run eval`
 117. **ቡና ስንት ነው?** (Kebede Market) it used another language than the visitor.
 118. **ማር አለ?** (Kebede Market) it passed on a question it could answer.
 119. **Hay miel?** (Kebede Market) it passed on a question it could answer.
-120. **Dammi jiraa?** (Kebede Market) it passed on a question it could answer.
-121. **እንቁላል ደርዘን ዋጋው ስንት ነው?** (Kebede Market) it passed on a question it could answer.
+120. **I need the big bottle of oil, how much?** (Kebede Market) it passed on a question it could answer (checked: it gives the price of another size than the one asked about, which is Sunflower oil, 5 litres).
+121. **Dammi jiraa?** (Kebede Market) it passed on a question it could answer.
+122. **እንቁላል ደርዘን ዋጋው ስንት ነው?** (Kebede Market) it passed on a question it could answer.

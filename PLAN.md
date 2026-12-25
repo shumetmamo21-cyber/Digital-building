@@ -13,6 +13,7 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 - [x] What the owner's test of 24 December 2026, 17:34 UTC showed
 - [x] More cases in the test of the second check
 - [x] A short report for the planner
+- [x] What the owner's test of 25 December 2026, 10:50 UTC showed: the word for sold out, and one size of two
 - [ ] The owner runs the test of the second check and the accuracy test three times on the new version
 
 ## The accuracy fixes of 24 December 2026, step by step

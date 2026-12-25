@@ -5,6 +5,7 @@ import { answerTask, checkTask } from '../src/ai/prompts.js';
 import { allLeft } from '../src/answer.js';
 import { wordsOf } from '../src/gloss.js';
 import { soldOut } from '../src/sold.js';
+import { plainWhy } from '../src/why.js';
 import { onlyGreeting } from '../src/greeting.js';
 import { checkAnswer } from '../src/guard.js';
 
@@ -116,4 +117,17 @@ test('what the real test of 24 December stopped by mistake', () => {
   right([['Coffee', 'Coffee is 45 birr a cup. Roasted beans are 870 birr per kilo.']], [['om', 'Buna qaluu kiiloo tokkoon qarshii 870 dha.']]); right([['Ghee, 1 litre', 'It costs 820 birr.'], ['Ghee, 3 litres', 'It costs 2,300 birr.']], [['en', 'Ghee is 820 birr for a 1 litre jar and 2,300 birr for a 3 litre jar.'], ['en', 'It comes in 1 litre for 820 birr and 3 litres for 2,300 birr.']]);
   wrong([['Ghee, 3 litres', 'It costs 2,300 birr.']], [['en', 'Ghee is 2,300 birr per litre.'], ['en', 'Ghee is 2,300 birr for 1 litre.']]); wrong([['Ghee', 'A jar costs 820 birr.']], [['en', 'Ghee is 820 birr per litre.']]);
   right([['Delivery', 'We deliver in Addis Ababa for 150 birr.'], ['Mats', 'The mat is sold out. New ones arrive on 5 January 2027.']], [['am', 'ምንጣፉ አልቋል። አዲስ ምንጣፎች January 5, 2027 ይደርሳሉ።']]);
+});
+test('of two sizes in a product list, "the big one" is the larger, and the answer is about that one only', () => {
+  const f = [['Ghee, 500 g', 'It costs 420 birr. It is available.'], ['Ghee, 3 kg', 'It costs 2,300 birr. It is available.'], ['Candles, 1 kg', 'It costs 260 birr.']], odd = /another size/;
+  for (const [q, l, a] of [['The big ghee, how much?', 'en', 'Ghee costs 420 birr for 500 g and 2,300 birr for 3 kg.'], ['The big ghee, how much?', 'en', 'Ghee costs 420 birr for 500 g.'], ['How much is the small ghee?', 'en', 'Ghee, 3 kg, costs 2,300 birr.'], ['3 kg of ghee?', 'en', 'Ghee is 420 birr for 500 g and 2,300 birr for 3 kg.']]) assert.match(says(f, q, l, a), odd, `${q} ${a}`);
+  for (const [q, l, a] of [['The big ghee, how much?', 'en', 'Ghee, 3 kg, costs 2,300 birr.'], ['How much is the small ghee?', 'en', 'The 500 g ghee costs 420 birr.'], ['How much is ghee?', 'en', 'Ghee costs 420 birr for 500 g and 2,300 birr for 3 kg.'], ['Which ghee sizes, small and big?', 'en', 'Ghee costs 420 birr for 500 g and 2,300 birr for 3 kg.'], ['Is the big or the small ghee available?', 'en', 'Ghee costs 420 birr for 500 g and 2,300 birr for 3 kg.'], ['Do you have big candles?', 'en', 'Candles cost 260 birr for 1 kg.']]) assert.equal(says(f, q, l, a), 'ok', `${q} ${a}`);
+  // With three sizes, the one in the middle is not said to be the wrong one.
+  const three = [['Ghee, 500 g', 'It costs 420 birr.'], ['Ghee, 1 kg', 'It costs 810 birr.'], ['Ghee, 3 kg', 'It costs 2,300 birr.']]; assert.equal(says(three, 'a big ghee?', 'en', 'Ghee, 1 kg, costs 810 birr.'), 'ok'); assert.match(says(three, 'the biggest ghee?', 'en', 'Ghee, 500 g, costs 420 birr.'), odd);
+});
+test('"has been sold" is no way to say sold out in Amharic and Afaan Oromo', () => {
+  const f = [['Lamp', 'It is sold out right now. The price is 700 birr.']], odd = /አልቋል in Amharic and dhumateera/;
+  for (const [l, a] of [['am', 'መብራቱ አሁን ተሽጧል።'], ['am', 'መብራቱ ተሸጧል። ዋጋው 700 ብር ነው።'], ['om', 'Ibsaan amma gurgurameera.']]) assert.match(says(f, '', l, a), odd, a);
+  for (const [l, a] of [['am', 'መብራቱ አሁን አልቋል። ዋጋው 700 ብር ነው።'], ['am', 'መብራቱ ተሽጦ አልቋል።'], ['om', 'Ibsaan amma dhumateera.'], ['en', 'The lamp is sold out right now.']]) assert.equal(says(f, '', l, a), 'ok', a);
+  assert.equal(says([['Lamp', 'The lamp costs 700 birr. 20 have been sold.']], '', 'am', 'መብራቱ 700 ብር ነው።'), 'ok'); assert.match(plainWhy('checked', 'it says "has been sold" where'), /sold out/);
 });

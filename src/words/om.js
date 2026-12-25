@@ -1716,4 +1716,5 @@ export default {
   "The customer asked about one place, and the AI answered about another. So the answer was stopped.": "Maamilli waa'ee bakka tokkoo gaafate, AI'n garuu waa'ee bakka biraa deebise. Kanaaf deebiin sun dhaabbateera.",
   "The AI took this question for a greeting, so nobody answered it yet.": "AI'n gaaffii kana akka nagaa gaafachuutti fudhate, kanaaf namni tokko illee ammayyuu hin deebisne.",
   "The customer asked about one product, and the AI gave the price of another. So the answer was stopped.": "Maamilli waa'ee meeshaa tokkoo gaafate, AI'n garuu gatii meeshaa biraa kenne. Kanaaf deebiin sun dhaabbateera.",
+  "The AI wrote that the product has been sold, but your facts say that it is sold out. So the answer was stopped.": "AI'n meeshichi akka gurgurame barreesse, odeeffannoon keessan garuu meeshichi dhumateera jedha. Kanaaf deebiin sun dhaabbateera.",
 };
