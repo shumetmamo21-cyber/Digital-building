@@ -10,7 +10,9 @@ import { startApp } from '../test/helpers.js';
 const test = base.extend({ s: async ({}, use) => { const s = await startApp(); await use(s); await s.stop(); } });
 test.beforeEach(({}, info) => { test.skip(info.project.name !== 'desktop-chrome', 'once is enough'); });
 const PW = 'correct horse battery', SIZES = [[360, 740], [390, 844], [768, 1024], [1440, 900]];
-const save = async (page, name, full = true) => { fs.mkdirSync('screenshots', { recursive: true }); await page.screenshot({ path: `screenshots/d-${name}.png`, fullPage: full }); };
+// Pictures further down load when somebody gets there. For a picture of the whole page, they have to be there first.
+const pictures = (page) => page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; if (i.checkVisibility && !i.checkVisibility()) continue; await i.decode().catch(() => {}); } });
+const save = async (page, name, full = true) => { if (full) await pictures(page); fs.mkdirSync('screenshots', { recursive: true }); await page.screenshot({ path: `screenshots/d-${name}.png`, fullPage: full }); };
 const good = async (page, name) => {
   const bad = await page.evaluate(() => {
     const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth, out = [];
@@ -52,6 +54,8 @@ test('public pages at four sizes', async ({ page, s }) => {
       await page.goto(s.base + p); if (p === '/') await expect(page.locator('#demo-chat')).toContainText('Weyra Home');
       await good(page, `${p} at ${width}`); await save(page, `public${p.replace(/\W+/g, '-').replace(/-$/, '')}-${width}`);
     }
+    // On a phone, the front page was over 9,000 pixels long. Nobody reads that far.
+    if (width < 500) { await page.goto(s.base + '/'); await pictures(page); const tall = await page.evaluate(() => document.documentElement.scrollHeight); console.log(`the front page at ${width} is ${tall} pixels long`); expect.soft(tall, 'the front page on a phone').toBeLessThan(5400); }
     // The menu stays on one line.
     await page.goto(s.base + '/'); expect(await page.locator('.top nav').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(60);
   }

@@ -18,18 +18,19 @@ Each part has its own branch, one push and one merge. After Part A nothing chang
 - [x] A: review, tests, merge. **The answers are frozen from commit `72a6805` on** (six green checks, on main)
 - [x] B1: a page for shops without a website: `/c/KEY` once the owner has turned it on, form under "Your page", table `pages`, `products.on_page`. A strict review found 16 weak spots, all fixed and tested. On main as `b286d65`
 - [x] B2: the owner's phone: `/app/phone`, src/push.js (standard web push without a package, checked against the example of RFC 8291), public/sw.js, table `phones`. A strict review found 20 weak spots, all fixed and tested. On main as `eadeece`. Not tried on a real phone
-- [x] B3: search and filters (src/find.js), "Undo" for one minute (src/undo.js, only in memory), table files (src/table-file.js), the report for 7, 30 and 90 days, one reply form at a time. A strict review found 16 weak spots, all fixed and tested (test/daily.test.js). Not opened in the real Excel, only in LibreOffice and openpyxl
-- [ ] B4: front page, prices, trust pages, three rounds over every screen
+- [x] B3: search and filters (src/find.js), "Undo" for one minute (src/undo.js, only in memory), table files (src/table-file.js), the report for 7, 30 and 90 days, one reply form at a time. A strict review found 16 weak spots, all fixed and tested (test/daily.test.js). On main as `8df135b`. Not opened in the real Excel, only in LibreOffice and openpyxl
+- [ ] B4: built on `stage-night-b4`: the front page with four real pictures, plans side by side, `/how` and `/safety` (src/pages/trust.js, test/trust.test.js). A strict review compared every sentence with the code, and what said too much is corrected. Still to do: the new pictures (scripts/shots.py), and three rounds over every screen
 - [ ] B5: attack it, use it, old data, going back, backup, privacy draft
 - [ ] The report for the morning, with the proof of the freeze
 
-**Next step:** merge `stage-night-b3` when it is green and its pictures look right, then B4 on the branch `stage-night-b4`: the front page about half as long on a phone with real pictures, prices clear at one look, "How answers are checked", a page on safety and contact, then three rounds over every screen.
+**Next step:** on `stage-night-b4`: take the pictures d-shot-*.png from the branch `pictures`, run `python3 scripts/shots.py FOLDER`, look at every screen at 360, 390, 768 and 1440 in three rounds, then merge when it is green.
 
 **Frozen files** (compare with `git diff 72a6805..HEAD -- <files>`, it has to be empty): src/ai, eval, and in src: answer.js guard.js beside.js latin.js lang.js gloss.js whose.js claims.js clear.js clock.js calendar.js digits.js facts.js products.js hours.js meaning.js money.js names.js places.js sale.js sold.js terms.js health.js prompts and every other file that answer.js or guard.js loads. `node scripts/frozen.js` checks it.
 
 ### For the owner in the morning
 
 - Both real tests on the last version: they cost money, so the owner presses them.
+- Read `/how` and `/safety` once. They say only what the app does, and they are not legal texts.
 - PRIVACY-DRAFT.md: new sentences for the privacy page, only a draft. The owner decides before the app opens.
 - Notifications: try them once on a real Android phone, and on an iPhone if there is one (Menu, On your phone, Turn on, Send me a test).
 - The page of a shop: nobody who speaks Amharic or Afaan Oromo has read its new texts yet.
