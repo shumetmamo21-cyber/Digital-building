@@ -142,17 +142,19 @@ export function auth(app) {
         db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, a.id);
         db.run('DELETE FROM tokens WHERE account_id=?', a.id);
         db.run('DELETE FROM sessions WHERE account_id=?', a.id);
+        app.push.onlyThis(a.id);
         // An email alone is not enough for an account with two-step sign-in. The code comes next.
         return a.totp_enc ? { second: makeToken(a.id, 'second', DAY / 144) } : { token: self.start(a.id) };
       });
     },
-    async changePassword(account, oldOne, newOne) {
+    async changePassword(account, oldOne, newOne, phone = 0) {
       if (!(await checkPassword(String(oldOne || ''), account.pass_hash))) return false;
       const hash = await hashPassword(newOne);
       db.tx(() => {
         db.run('UPDATE accounts SET pass_hash=? WHERE id=?', hash, account.id);
         db.run('DELETE FROM tokens WHERE account_id=?', account.id);
         db.run('DELETE FROM sessions WHERE account_id=?', account.id);
+        app.push.onlyThis(account.id, phone);
       });
       return self.start(account.id);
     },

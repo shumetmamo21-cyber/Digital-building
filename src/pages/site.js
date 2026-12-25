@@ -219,6 +219,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     ctx.need();
     await ctx.form();
     auth.end(ctx.sessionToken);
+    app.push.signedOut(ctx);
     return redirect('/login', { 'set-cookie': auth.cookie('', 0) });
   });
 }

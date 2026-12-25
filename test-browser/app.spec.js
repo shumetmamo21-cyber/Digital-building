@@ -357,6 +357,22 @@ test('an owner settles a time, a clash and an old date with one press each', asy
   await fits(page, 'chat-with-facts'); await accessible(page, 'chat-with-facts'); await shot(page, 'chat-with-facts');
 });
 
+test('an owner turns notifications on for the phone, and off again', async ({ page, s }) => {
+  const o = await s.owner(), sent = []; s.app.fetchPush = async (url) => { sent.push(url); return { status: 201 }; }; await signIn(page, s, o);
+  // A browser under test gets no address from its maker, so this part of the browser is a stand-in. Everything else is real.
+  await page.addInitScript(() => {
+    if (!('PushManager' in window) || !('Notification' in window)) return;
+    const key = Uint8Array.from(atob('BCVxsr7N/eNgVRqvHtD0zTZsEc6+VV+JvLexhqUzORcxaOzi6+AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4='), (c) => c.charCodeAt(0)); let now = null;
+    Notification.requestPermission = async () => 'granted'; PushManager.prototype.getSubscription = async () => now;
+    PushManager.prototype.subscribe = async () => (now = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', getKey: (k) => (k === 'auth' ? new Uint8Array(16) : key), unsubscribe: async () => { now = null; return true; } });
+  });
+  await page.goto(s.base + '/app/phone'); await fits(page, 'phone'); await accessible(page, 'phone'); await shot(page, 'phone');
+  if (!(await page.locator('#push').isVisible())) { await expect(page.getByText("This browser can't show notifications.")).toBeVisible(); return; }
+  await page.getByRole('checkbox', { name: /A stopped payment/ }).uncheck(); await page.getByLabel('Quiet from').fill(''); await page.getByLabel('Quiet until').fill(''); await page.getByRole('button', { name: 'Turn on for this phone' }).click(); await expect(page.getByText('Notifications are on for this phone.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /A stopped payment/ })).not.toBeChecked(); await expect(page.getByRole('checkbox', { name: /A new question/ })).toBeChecked(); await accessible(page, 'phone on'); await shot(page, 'phone-on');
+  await page.getByRole('button', { name: 'Send me a test' }).click(); await expect(page.getByText('A test is on its way')).toBeVisible(); expect(sent.length).toBe(1);
+  await page.getByRole('button', { name: 'Turn off notifications' }).click(); await expect(page.getByText('Notifications are off for that phone.')).toBeVisible(); expect(s.db.get('SELECT count(*) n FROM phones').n).toBe(0);
+});
 test('an owner makes a page for the shop, looks at it and turns it on, and a customer orders there', async ({ page, s }) => {
   const o = await s.owner(); await o.post(o.at('/products/new'), { name: 'Coffee beans', unit: 'kg', kid: '', kprice: '800', kstock: '0', do: 'save' }); await o.post(o.at('/products/settings'), { asks: 'order', currency: 'ETB' }); await signIn(page, s, o);
   await page.goto(s.base + o.at('/page')); await page.getByLabel('One line about your shop').fill('Coffee from Yirgacheffe, roasted each morning'); await page.getByLabel('Monday: opens at').fill('08:30'); await page.getByLabel('Monday: closes at').fill('18:00'); await page.getByRole('button', { name: /Use Monday/ }).click(); await expect(page.getByLabel('Saturday: closes at')).toHaveValue('18:00'); await expect(page.getByLabel('Sunday: opens at')).toHaveValue('');

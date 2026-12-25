@@ -224,6 +224,13 @@ UPDATE accounts SET pays_now=1, paid_since=paid_at WHERE paid_at IS NOT NULL AND
 CREATE TABLE pages(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, is_on INTEGER NOT NULL DEFAULT 0, listed INTEGER NOT NULL DEFAULT 0, line TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '',
   hours TEXT NOT NULL DEFAULT '[]', break_from TEXT NOT NULL DEFAULT '', break_to TEXT NOT NULL DEFAULT '', closed_from TEXT NOT NULL DEFAULT '', closed_to TEXT NOT NULL DEFAULT '', logo TEXT, cover TEXT, shown TEXT NOT NULL DEFAULT 'products,hours,place,phone', changed_at INTEGER NOT NULL);
 ALTER TABLE products ADD COLUMN on_page INTEGER NOT NULL DEFAULT 1;
+`,
+// 18: phones that get notifications. No name or word of a customer is ever kept here.
+`CREATE TABLE phones(id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, cookie_hash TEXT NOT NULL UNIQUE, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '', lang TEXT, zone TEXT NOT NULL DEFAULT 'UTC', kinds TEXT NOT NULL DEFAULT '', quiet_from TEXT NOT NULL DEFAULT '', quiet_to TEXT NOT NULL DEFAULT '',
+  told_question INTEGER NOT NULL DEFAULT 0, told_request INTEGER NOT NULL DEFAULT 0, told_payment INTEGER NOT NULL DEFAULT 0, question_at INTEGER NOT NULL DEFAULT 0, request_at INTEGER NOT NULL DEFAULT 0, payment_at INTEGER NOT NULL DEFAULT 0,
+  fails INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, sent_at INTEGER, created_at INTEGER NOT NULL);
+CREATE INDEX phones_account ON phones(account_id);
 `];
 
 export const VERSION = MIGRATIONS.length;

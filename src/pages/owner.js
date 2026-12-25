@@ -26,6 +26,7 @@ import { showPrice } from '../products.js';
 import { modesOf } from '../orders.js';
 import { TRADES, coverage, isTrade } from '../ready.js';
 import { cleanDomain, isShared } from '../webpage.js';
+import { phoneRoutes } from './phone.js';
 import { shopPageRoutes } from './shop-page.js';
 import { pathRoutes, tryOnce, way } from './path.js';
 import { N, T, UI, later, listed, pageLang } from '../i18n.js';
@@ -265,6 +266,7 @@ ${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one pr
   });
 
   extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf, n });
+  phoneRoutes(app, router, { show, text });
   shopPageRoutes(app, router, { own, show, back, text });
   shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, n });
 
@@ -618,7 +620,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
     const error = passwordProblem(f.get('new') || '', a.email);
     if (error) return accountPage(ctx, error, 422);
-    const s = await auth.changePassword(a, f.get('old'), f.get('new'));
+    const s = await auth.changePassword(a, f.get('old'), f.get('new'), app.push.mine(ctx, a.id)?.id);
     return s ? redirect('/app/account?ok=password', { 'set-cookie': auth.cookie(s) }) : accountPage(ctx, T('Your current password is not right.'), 422);
   });
   router.post('/app/account/tips', async (ctx) => { const a = ctx.need(), on = (await ctx.form()).get('on') === 'yes'; db.run('UPDATE accounts SET tips_off=? WHERE id=?', on ? 0 : 1, a.id); if (!on) app.tips.stop(a); return redirect('/app/account?ok=saved'); });
@@ -634,7 +636,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
       requests: all('SELECT * FROM orders WHERE shop_id=? ORDER BY id', s.id).map((o) => ({ ...o, lines: all('SELECT name, unit, price, count FROM order_lines WHERE order_id=?', o.id) })),
       posts: all('SELECT * FROM posts WHERE shop_id=?', s.id).map((p) => ({ ...p, places: all('SELECT channel_id, status, error, remote_id, done_at FROM targets WHERE post_id=?', p.id) })),
     }));
-    return json({ made_at: new Date(app.now()).toISOString(), account: { email: a.email, language: a.lang, plan: a.plan, plan_status: a.plan_status, paid_another_way: app.hands.all(a.id).filter((r) => !r.removed_at).map((r) => ({ plan: r.plan, months: r.months, amount: r.amount / 100, currency: r.currency, from: r.starts_at, to: r.ended_at || r.ends_at, free_month: r.reason === 'invite' })), invitations: app.invites.data(a.id), created_at: a.created_at, trial_ends_at: a.trial_ends_at, helpful_emails: !a.tips_off }, usage: all('SELECT month, answers, posts FROM usage WHERE account_id=?', a.id), shops }, 200, { 'content-disposition': 'attachment; filename="my-data.json"' });
+    return json({ made_at: new Date(app.now()).toISOString(), account: { email: a.email, language: a.lang, plan: a.plan, plan_status: a.plan_status, paid_another_way: app.hands.all(a.id).filter((r) => !r.removed_at).map((r) => ({ plan: r.plan, months: r.months, amount: r.amount / 100, currency: r.currency, from: r.starts_at, to: r.ended_at || r.ends_at, free_month: r.reason === 'invite' })), invitations: app.invites.data(a.id), phones: app.push.all(a.id).map((d) => ({ name: d.name, tells: d.kinds.split(',').filter(Boolean), quiet_from: d.quiet_from, quiet_to: d.quiet_to, since: d.created_at })), created_at: a.created_at, trial_ends_at: a.trial_ends_at, helpful_emails: !a.tips_off }, usage: all('SELECT month, answers, posts FROM usage WHERE account_id=?', a.id), shops }, 200, { 'content-disposition': 'attachment; filename="my-data.json"' });
   });
   router.post('/app/account/delete', async (ctx) => {
     const a = ctx.need(), f = await ctx.form();

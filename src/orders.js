@@ -139,6 +139,7 @@ export function orders(app) {
         self.tell(o, `${self.sums(o, lang)}\n\n${fill(W.sent, number)}`);
         return o;
       });
+      app.push?.soon(shop.id);
       app.bots?.orderNote(order.id);
       return { order };
     },

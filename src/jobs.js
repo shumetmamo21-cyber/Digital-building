@@ -225,6 +225,7 @@ export function jobs(app) {
         await self.safely('bots', () => app.bots.check());
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail', 'cardMail']) await self.safely(n, self[n]);
         await self.safely('orders', () => app.orders.mail());
+        await self.safely('push', () => app.push.run());
         await self.safely('letters', () => app.letters.work());
         await self.safely('tips', () => app.tips.work());
         await self.safely('hands', () => app.hands.work());

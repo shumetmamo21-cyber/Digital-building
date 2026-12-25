@@ -98,6 +98,29 @@
       note.textContent = 'The backup is in place. The app starts again now. Open this page again in a minute, then sign in.';
     } catch (x) { note.textContent = x.message || 'The upload did not work. Please try again.'; b.disabled = false; }
   });
+  // The app on the home screen. The helper file in the background shows notifications and the page without internet, and keeps nothing of a shop.
+  const helper = 'serviceWorker' in navigator && location.pathname.startsWith('/app') ? navigator.serviceWorker.register('/sw.js', { scope: '/app' }).catch(() => null) : null;
+  const install = $('[data-install]');
+  addEventListener('beforeinstallprompt', (e) => { if (!install) return; e.preventDefault(); install.hidden = false; $('button', install).onclick = () => { install.hidden = true; e.prompt(); }; });
+  const pushForm = $('#push'), bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), text64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  if (pushForm && helper && 'PushManager' in window && 'Notification' in window) {
+    pushForm.hidden = false; $('[data-push-no]').hidden = true;
+    pushForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); const b = $('button', pushForm), bad = $('[data-oops]', pushForm), v = new FormData(pushForm), old = b.textContent; bad.textContent = ''; b.textContent = w('Turning it on…');
+      try {
+        // The question of the browser has to come right after the press.
+        if (await Notification.requestPermission() !== 'granted') throw new Error(w('This browser said no to notifications. Allow them in its settings for this page, and try again.'));
+        const reg = await helper; if (!reg) throw new Error(w('That did not work. Please try again.'));
+        const ready = reg.active ? reg : await navigator.serviceWorker.ready, had = await ready.pushManager.getSubscription(); if (had) await had.unsubscribe();
+        const s = await ready.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(pushForm.dataset.key) }).catch(() => { throw new Error(w('This browser did not give an address for notifications. Try Chrome, and check your connection.')); });
+        const r = await fetch('/app/phone/on', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-csrf': pushForm.dataset.csrf }, body: JSON.stringify({ endpoint: s.endpoint, p256dh: text64(s.getKey('p256dh')), auth: text64(s.getKey('auth')), kinds: v.getAll('kinds'), quiet_from: v.get('quiet_from'), quiet_to: v.get('quiet_to'), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }), d = await r.json().catch(() => ({}));
+        if (!r.ok) { await s.unsubscribe().catch(() => {}); throw new Error(d.error || w('That did not work. Please try again.')); }
+        location.href = '/app/phone?ok=phoneon';
+      } catch (x) { bad.textContent = x.message; b.textContent = old; b.disabled = false; }
+    });
+  }
+  // Turning it off and signing out also take the address back in the browser itself.
+  for (const f of $$('form[data-push-off],form[action="/logout"]')) f.addEventListener('submit', () => { if (helper) helper.then((r) => r && r.pushManager && r.pushManager.getSubscription()).then((s) => s && s.unsubscribe()).catch(() => {}); });
   const zone = $('select[data-guess-zone]');
   if (zone) {
     // Browsers and servers can use different names for one place, such as Kolkata and Calcutta. This compares what each name stands for.

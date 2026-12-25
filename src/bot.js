@@ -220,6 +220,7 @@ export function bots(app) {
 
     // A new question goes to the owner's Telegram as well.
     notify(shopId, questionId) {
+      app.push.soon(shopId);
       const b = get(shopId);
       if (!b?.owner_chat || app.closing || !app.limiter.ok(`tg-note:${shopId}`, 40, HOUR)) return;
       inOrder(`${shopId}:${b.owner_chat}`, () => withLang(langOf(shopId), async () => {
