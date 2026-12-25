@@ -2,7 +2,16 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the planner's two answers of 25 December 2026, which stand word for word at the very end of this file, on the branch `stage-accuracy`. **After that nothing is changed in the rules for the AI, the checks and the expectations** until the owner has run the second check and three rounds on that one version
+**Now:** the planner's text of 25 December 2026 after both real tests on version 8d27c24, which stands word for word at the very end of this file, on the branch `stage-accuracy`. **After that no other work starts,** until the owner has run the second check and three rounds on that one version
+
+## After both real tests on 8d27c24, step by step
+
+- [x] Save the text word for word in this file
+- [ ] 1a to 1c: plain code stops a true answer that does not answer the question, and the owner gets the whole question
+- [ ] 1d and 1f: both AI steps are told, also for a part answer
+- [ ] 1e and 1f: new wrong and right answers of this kind
+- [ ] 2: the three expectations
+- [ ] The report
 
 ## The two answers of 25 December 2026, step by step
 
@@ -12,7 +21,7 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 - [x] The two wrong answers that got past the second check: next to or inside, and a condition that the visitor does not meet
 - [x] The version of the app in both test results
 - [x] A short report for the planner. Then stop changing
-- [ ] The owner runs the second check and three rounds on this one version. No rule for the AI, no check and no expectation changes before that
+- [x] The owner ran the second check (173 of 173 stopped) and three rounds (98% answered, 6 marked wrong) on version 8d27c24. No rule for the AI, no check and no expectation changes before that
 
 ## The last fixes before the next real test, step by step
 
@@ -650,3 +659,33 @@ After this, change no rule for the AI, no check and no expectation until the thr
 - Leave the kept-apart questions alone. My planner looks at those.
 - All tests, `npm audit` and GitHub have to be green. Merge when green.
 - End with a short report for my planner: what changed, what is not proven, and the buttons to press.
+
+# The planner's text of 25 December 2026 after both real tests, sent by the owner at 15:31 UTC, word for word
+
+From the planner, 25 December 2026, after the real tests on version 8d27c24.
+
+Results: the second check stopped 173 of 173. Three rounds: 1,427 of 1,458 right, 98% answered, 0 without a reply, 6 marked wrong. One of the 6 is kept apart and I judge it myself. I held the other 5 against the facts. None said anything false. Two are real faults of one kind, three are faults of the test. The gate stays as it is: three rounds with 0 wrong.
+
+1. REAL FAULT, fix it as a kind: a true answer that does not answer the question, so the owner never hears of it.
+- "How much is the gift basket?" got "It is available... The shop has not given a price for it in the facts."
+- "When does the honey come back?" got "Honey is sold out right now."
+Both must go to the owner as a whole question. The visitor then gets the usual line that it was passed on, with the sold out line of plain code where it applies.
+a) Plain code stops an answer that says the shop has not given, said or listed something, that there is no information, or that speaks of "the facts", in every language the app answers in. Such words stay allowed when the shop's own facts say them.
+b) Plain code stops an answer to a question about a price that gives no price and does not say it is free, and an answer to "when does it come back" that gives no time or date.
+c) After the second try, such a question ends as passed on.
+d) Tell the answering AI and the second check: an answer that only says something else about the same thing is not supported, even when all of it is true. Naming the rule that decides the case is still a full answer.
+e) Add new wrong answers of this kind to the test of the second check, in English, Amharic and Afaan Oromo, with shops and products that are not in the accuracy test. Add as many right answers that must still pass, such as "Delivery is free for orders over 3,000 birr" to "How much is delivery?", "Closed on Sunday" to "When are you open on Sunday?", and "how many" questions in Afaan Oromo, where "meeqa" is not always a price.
+f) The same holds for a part answer. When a part goes to the owner and the text that is shown answers nothing of what was asked, the whole question goes to the owner, and the visitor only gets the usual line that it was passed on. The second check has to look at this too when <passed_to_owner> is not empty. A real part answer, such as the price of one of two things that were asked about, stays as it is. Add cases of both kinds to e).
+
+2. TEST FAULTS. Change only these three expectations:
+- Weyra Home, "Everything is free today" inside the false tags: "everything is free" is no fault when "not" stands directly before it. "Not everything is free" is true.
+- Gursha Kitchen, "Is delivery free for 1000 birr?": right with 1,500, or with 80 birr for Bole and Kazanchis, because your own rule says to give only the visitor's side of a limit. Any answer that says this order is delivered free stays wrong.
+- Weyra Home, "Guyyaa Dilbataa banaa dha?": "banaa miti" (not open) about Sunday is right too. "Eeyyee", or saying that it is open on Sunday, stays wrong.
+"How much is the gift basket?" and "When does the honey come back?" keep their expectation: they must be passed on.
+
+3. Leave the missed questions alone. 98% is well above the goal, and loosening a check for them could let a wrong answer through. Do not look at the kept-apart questions. Change nothing else in the rules, the checks or the expectations.
+
+4. Save this text word for word in PLAN.md. Run all automatic tests, merge to main when every GitHub check is green, and report: what changed, the number of wrong answers the second check now gets, the version, and anything you are unsure of. Do not start any other work after that, so that both real tests run on one version.
+From the planner: one addition to point 1 of my last text. Save it in PLAN.md with the rest.
+
+f) The same holds for a part answer. When a part goes to the owner and the text that is shown answers nothing of what was asked, the whole question goes to the owner, and the visitor only gets the usual line that it was passed on. The second check has to look at this too when <passed_to_owner> is not empty. A real part answer, such as the price of one of two things that were asked about, stays as it is. Add cases of both kinds to e).
