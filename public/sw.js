@@ -18,7 +18,7 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   // Only a page of this app, whatever stands in the notification.
-  const u = new URL(e.notification.data?.url || '/app', location.origin), to = u.origin === location.origin && u.pathname.startsWith('/app') ? u.href : `${location.origin}/app`;
+  const u = new URL((e.notification.data && e.notification.data.url) || '/app', location.origin), to = u.origin === location.origin && u.pathname.startsWith('/app') ? u.href : `${location.origin}/app`;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => {
     // A page that is open may hold a half-written reply, so it is only brought to the front, never changed.
     const open = all.find((c) => c.url.split(/[?#]/)[0] === to);

@@ -62,10 +62,10 @@ test('owner pages at four sizes, with long names and in dark', async ({ page, s 
   const chat = s.db.get('SELECT id FROM chats').id, paths = ['', '/questions', '/facts', '/try', '/chats', `/chats/${chat}`, '/report', '/posts', '/posts/new', '/channels', '/install', '/settings', '/telegram', '/more', '/facts/start', '/facts/find', '/poster'];
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
-    for (const p of [...paths.map(o.at), '/app/billing', '/app/account', '/app']) { await page.goto(s.base + p); await good(page, `${p} at ${width}`); await save(page, `owner${p.replace(/^\/app(\/s\/\d+)?/, '').replace(/\d+/g, '').replace(/\W+/g, '-').replace(/-$/, '') || '-home'}${p === '/app' ? '-shops' : ''}-${width}`); }
+    for (const p of [...paths.map(o.at), '/app/billing', '/app/account', '/app/phone', '/app']) { await page.goto(s.base + p); await good(page, `${p} at ${width}`); await save(page, `owner${p.replace(/^\/app(\/s\/\d+)?/, '').replace(/\d+/g, '').replace(/\W+/g, '-').replace(/-$/, '') || '-home'}${p === '/app' ? '-shops' : ''}-${width}`); }
   }
   await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ colorScheme: 'dark' });
-  for (const p of [...paths.map(o.at), '/app/billing', '/app/account']) { await page.goto(s.base + p); await good(page, `${p} in dark`); await axe(page, `${p} in dark`); await save(page, `dark${p.replace(/^\/app(\/s\/\d+)?/, '').replace(/\d+/g, '').replace(/\W+/g, '-').replace(/-$/, '') || '-home'}`); }
+  for (const p of [...paths.map(o.at), '/app/billing', '/app/account', '/app/phone']) { await page.goto(s.base + p); await good(page, `${p} in dark`); await axe(page, `${p} in dark`); await save(page, `dark${p.replace(/^\/app(\/s\/\d+)?/, '').replace(/\d+/g, '').replace(/\W+/g, '-').replace(/-$/, '') || '-home'}`); }
 });
 test('an empty shop, and one in Amharic', async ({ page, s }) => {
   const e = await s.owner('empty@example.com', { shop: 'New', facts: [] }); await enter(page, s, e);

@@ -13,9 +13,9 @@ const PUBLIC = new URL('../public/', import.meta.url);
 test('phones from before 2020 can read every script and the height of the page', () => {
   for (const f of fs.readdirSync(PUBLIC).filter((x) => x.endsWith('.js'))) {
     const s = fs.readFileSync(new URL(f, PUBLIC), 'utf8');
-    for (const [what, re] of Object.entries({ '?.': /\?\.(?!\d)/, '??': /\?\?/, 'x ||= y': /(?:\|\||&&)=/, '#private': /\bthis\.#/, replaceChildren: /replaceChildren/, '.at()': /\.at\(-?\d/, replaceAll: /\.replaceAll\(/, 'AbortSignal.timeout': /AbortSignal\.timeout/, structuredClone: /structuredClone/, randomUUID: /randomUUID/, 'Object.hasOwn': /hasOwn\(/, findLast: /\.findLast/, matchAll: /\.matchAll\(/, 'numbers like 1_000': /\d_\d{3}/, 'inset:': /[{;]inset:/, inset2: /inset-inline/ })) assert.doesNotMatch(s, re, `${f} uses ${what}`);
+    for (const [what, re] of Object.entries({ '?.': /\?\.(?!\d)/, '??': /\?\?/, 'x ||= y': /(?:\|\||&&)=/, '#private': /\bthis\.#/, replaceChildren: /replaceChildren/, '.at()': /\.at\(-?\d/, replaceAll: /\.replaceAll\(/, 'AbortSignal.timeout': /AbortSignal\.timeout/, structuredClone: /structuredClone/, randomUUID: /randomUUID/, 'Object.hasOwn': /hasOwn\(/, findLast: /\.findLast/, /* the one of a text; a helper file asks for open pages with a much older one */ matchAll: /(?<!\bclients)\.matchAll\(/, 'numbers like 1_000': /\d_\d{3}/, 'inset:': /[{;]inset:/, inset2: /inset-inline/ })) assert.doesNotMatch(s, re, `${f} uses ${what}`);
   }
-  const css = fs.readFileSync(new URL('app.css', PUBLIC), 'utf8'); for (const m of css.matchAll(/([\w-]+):100dvh/g)) assert.equal(css.slice(m.index - m[1].length - 7, m.index), `${m[1]}:100vh;`, 'an older phone gets a height too'); assert.doesNotMatch(css, /[{;]inset(?:-inline[\w-]*)?:/);
+  const css = fs.readFileSync(new URL('app.css', PUBLIC), 'utf8'); for (const m of css.matchAll(/([\w-]+):100dvh/g)) assert.equal(css.slice(m.index - m[1].length - 7, m.index), `${m[1]}:100vh;`, 'an older phone gets a height too'); assert.doesNotMatch(css, /[{;]inset(?:-inline[\w-]*)?:/); assert.doesNotMatch(fs.readFileSync(new URL('shop.css', PUBLIC), 'utf8'), /[{;]inset(?:-inline[\w-]*)?:/);
 });
 
 test('a second press of the same button gives the same answer, and nothing happens twice', async (t) => {

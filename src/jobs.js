@@ -251,7 +251,7 @@ export function jobs(app) {
         await self.safely('numbers', () => app.numbers.work());
         await self.safely('plans', () => app.billing.refreshAll());
       }, 30000);
-      return () => [fast, mail, slow, daily, replies].forEach(clearInterval);
+      return () => [fast, mail, slow, daily, replies, phones].forEach(clearInterval);
     },
   };
   return self;
