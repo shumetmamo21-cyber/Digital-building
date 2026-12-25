@@ -107,13 +107,16 @@ const HINTS = {
 const sets = Object.fromEntries(Object.entries(HINTS).map(([k, v]) => [k, new Set(v.split(' '))]));
 // Whether a text in Latin letters is Amharic. Words and endings that no other language of the app has count one, and words that could be English
 // or a name count less. A name such as Selam in an English sentence makes no Amharic.
-const SURE = /^(?:sint|snt|sintnew|sentnew|sintinew|besint|kesint|eskesint|lesint|meche|mechie|mechenew|kemeche|eskemeche|endet|indet|endiet|lemin|lemn|mindin|mindn|mindnew|mindinew|yelem|yelewum|waga|wagaw|wagawu|yetnew|yetinew|yetignaw|yetegnaw|ebakih|ebakh|ebakachihu|ebakachu|ibakih|ibakachihu|ebakish|eski|esti|zare|nege|wey|woy|alqual|alkual|alqwal|kinash|qinash|bezu|bizu|menged|foq|ehud|kidame|segno|maksegno|hamus|kutir|qutir|qutr|kutr|adrasha|adrashachihu|suk|suq|suku|suqu|kifit|kift|zig|aydelem|wist|wust|betam|yihe|dehna|genzeb|deresegn|medhanit|sitota|tilik|tiliq|tilku|tinish|tinishu|qelem|kelem|qetero|ketero)$|ach[iea]{0,2}h?u$|al[ae]h?[uw]$|^y[ie]?[a-z]{3,}(?:al|allu|alu)$|^t[ie]?[a-z]{2,}alach|^(?:ye|be|le|ke)m[a-z]{3,}(?:u|ew|ut|bet)$|(?:lign|ugn|egn)$|^yem[it][a-z]{3,}|achihum$|^ameseg/;
-const MAYBE = /^(?:selam|new|nw|naw|yet|min|ale|alle|alew|bir|birr|bet|seat|saat|sat|ken|qen|silk|and|ena|wede|sew|neber|mata|tewat|gize|bota|sefer|addis|lela|gar|sent|hulu|bicha|suk|yih|abro|kelem|waga|lij|chama|libs|man|mn)$/;
+const SURE = /^(?:sint|snt|sntnw|sntnew|sintnw|sintnaw|sintnew|sentnew|sintinew|besint|kesint|eskesint|lesint|mechie|mechenew|kemeche|eskemeche|endet|indet|endiet|lemin|lemn|mindin|mindn|mindnew|mindinew|yelem|yelewum|waga|wagaw|wagawu|yetnew|yetinew|yetignaw|yetegnaw|ebakih|ebakh|ebakachihu|ebakachu|ibakih|ibakachihu|ebakish|eski|esti|eshi|zare|nege|wey|woy|alqual|alkual|alqwal|alkoal|kinash|qinash|bezu|bizu|menged|foq|ehud|kidame|segno|maksegno|hamus|kutir|qutir|qutr|kutr|adrasha|adrashachihu|suku|suqu|kifit|kift|aydelem|aysera|ayseram|wust|betam|yihe|yihes|dehna|genzeb|deresegn|medhanit|sitota|tilik|tiliq|tilku|tikur|tinish|tinishu|qelem|kelem|qetero|ketero|felige|becha|kemis|enjera|injera|yistilign|yistlgn|yehabesha)$|ach[iea]{0,2}h?u$|al[ae]h?[uw]$|^y[ie]?[a-z]{3,}(?:al|allu|alu)$|^t[ie]?[a-z]{2,}alach|^(?:ye|be|le|ke)m[a-z]{3,}(?:u|ew|ut|bet)$|(?:lign|ugn|lgn|egn)$|^yem[it][a-z]{3,}|achihum$|^ameseg/;
+// Words that are English, German or a name too. Two of them make a text Amharic only when one is of the second list, and nothing else speaks against it.
+const MAYBE = /^(?:selam|new|nw|naw|yet|min|meche|ale|alle|alew|bir|birr|bet|seat|saat|sat|ken|qen|silk|suk|suq|zig|wist|and|ena|wede|sew|neber|mata|tewat|gize|bota|sefer|addis|lela|gar|sent|hulu|bicha|yih|abro|lij|lijoch|chama|libs|man|mn|dabo|wuha|sira|kurs|tigena|jebena|buna|migib|migb|ke|ye|be|le)$/, OURS = /^(?:nw|naw|yet|meche|alew|bir|bet|suk|suq|ena|wede|sew|neber|mata|tewat|gize|bota|sefer|lela|hulu|bicha|yih|abro|lij|lijoch|chama|libs|mn|dabo|wuha|sira|kurs|tigena|jebena|buna|migib|migb)$/;
+const OTHERS = /^(?:the|is|it|are|do|does|you|your|my|how|what|when|where|can|have|i|of|for|please|not|any|bag|to|in|at|on|with|la|le|el|del|de|des|du|un|une|una|los|las|o|um|uma|ihr|der|die|das|prix|precio|preço|combien|leute|akkam|meeqa|qabdu|jira|yoom|eessa)$/;
 export function latinAmharic(text) {
   const all = oneMark(String(text).toLowerCase()).match(/[\p{L}\p{M}']+/gu) || []; if (!all.length || all.length > 80) return false;
-  const words = all.map((w) => w.replace(/'/g, '')).filter(Boolean), sure = words.filter((w) => SURE.test(w)).length, maybe = words.filter((w) => !SURE.test(w) && MAYBE.test(w)).length;
-  const other = words.filter((w) => /^(?:the|is|are|do|does|you|your|my|how|what|when|where|can|have|i|of|for|please|akkam|meeqa|qabdu|jira|yoom|eessa)$/.test(w)).length;
-  return sure > 0 ? sure + maybe / 2 > other && (sure + maybe) / words.length >= 0.25 : maybe >= 2 && other === 0 && maybe / words.length >= 0.6;
+  const words = all.map((w) => w.replace(/'/g, '')).filter(Boolean), sure = words.filter((w) => SURE.test(w)).length, maybe = words.filter((w) => !SURE.test(w) && MAYBE.test(w)).length, ours = words.filter((w) => OURS.test(w)).length, other = words.filter((w) => OTHERS.test(w) && !MAYBE.test(w)).length;
+  // "Dabo ale" (is there bread) and "size 42 ale": a short question that ends in "ale".
+  if (words.length > 1 && words.length <= 4 && !other && /^(?:ale|alle|alewu)$/.test(words.at(-1)) && !/^(?:new|ginger|pale|cold|draft|craft)$/.test(words.at(-2))) return true;
+  return sure > 0 ? sure + maybe / 2 > other && (sure + maybe) / words.length >= 0.25 : maybe >= 2 && ours > 0 && other === 0 && maybe / words.length >= 0.6;
 }
 // Returns a language code, or '' when it can't tell.
 export function guessLang(text) {
@@ -121,13 +124,14 @@ export function guessLang(text) {
   if (count(/\p{Script=Ethiopic}/gu) >= 2) return 'am';
   if (count(/\p{Script=Arabic}/gu) >= 2) return 'ar';
   const words = oneMark(text.toLowerCase()).match(/[\p{L}\p{M}'-]+/gu) || [];
-  let best = '', top = 0, tie = false;
+  const amharic = latinAmharic(text); let best = '', top = 0, tie = false;
   for (const [lang, set] of Object.entries(sets)) {
+    if (lang === 'am' && words.length > 1 && !amharic) continue;
     const n = words.filter((w) => set.has(w) || set.has(w.replace(/'/g, ''))).length;
     if (n > top) { best = lang; top = n; tie = false; } else if (n === top) tie = best !== 'am'; // "delivery alachihu": the English word is borrowed, the other one is not
   }
   const lang = top >= 1 && !tie ? best : '';
-  return ['', 'en', 'om'].includes(lang) && latinAmharic(text) ? 'am' : lang;
+  return ['', 'en', 'om'].includes(lang) && amharic ? 'am' : lang;
 }
 export const script = (text) => {
   const n = (re) => (text.match(re) || []).length;

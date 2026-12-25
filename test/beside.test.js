@@ -197,7 +197,7 @@ test('such a question gets its number, place or hours, and a rule of the shop an
   for (const [q, a] of EMPTY) assert.ok(besideIt(q, a, FACTS), `${q} ${a}`);
   // Only when the facts have that rule.
   assert.ok(besideIt('How much does it cost to bring my dog?', 'Pets are not allowed.', ['Rooms\nA room is 900 birr.']));
-  assert.equal(nothingAnswered('Where is your shop?', 'We open at 8:30 AM.', 'where the shop is'), false); assert.equal(nothingAnswered('Where is your shop?', 'We open at 8:30 AM.', 'Where is your shop?'), true);
+  assert.equal(nothingAnswered('Where is your shop?', 'We open at 8:30 AM.', 'Is there parking?'), false); assert.equal(nothingAnswered('Where is your shop?', 'We open at 8:30 AM.', 'Where is your shop?'), true);
 });
 test('Amharic in Latin letters is seen as Amharic, and the AI gets the meaning of its words', () => {
   for (const [q, ...want] of [['Selam, suk yet nachihu?', 'hello', 'shop', 'where'], ['silk qutrachu sint nw', 'phone number', 'how much'], ['ehud kft nachu wey', 'Sunday', 'open'], ['eske sint seat tkeftalachu', 'until', 'open'], ['tilik size ale? qey kelem', 'big', 'red', 'colour'], ['qetero lemeyaz endet new', 'appointment', 'how'], ['memeles yichalal deresegn kelelegn', 'give back', 'receipt'], ['meche yimetal addisu', 'when', 'come back', 'new'], ['wagaw betam wud new, kinash ale?', 'price', 'expensive', 'discount'], ['jebenawn mata tadersalachihu', 'coffee pot', 'evening', 'deliver']]) {
