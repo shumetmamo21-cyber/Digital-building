@@ -34,7 +34,7 @@ const fits = async (page, name) => {
 };
 const accessible = async (page, name) => {
   // A button that is still changing its color is looked at when it has settled.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  await page.evaluate(() => Promise.race([new Promise((r) => { setTimeout(r, 1000); }), Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))]));
   const r = await withTool(page, () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze());
   expect(r.violations.map((v) => `${name}: ${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${JSON.stringify(n.any[0]?.data || '').slice(0, 200)}`).join(' | ')}`)).toEqual([]);
 };
