@@ -37,7 +37,7 @@ All new texts are in English, Amharic and Afaan Oromo.
 
 ## 4. What the last check found
 
-- **An attack** found 6 weak spots. No shop could see another shop's data. The worst one: a photo stayed public after its product was hidden.
+- **An attack** found 6 weak spots. No shop could see another shop's data. The worst two: an owner's sign-in could travel along with pictures that other computers on the way may keep, and a photo stayed public after its product was hidden.
 - **Five made-up people** (a new owner, two customers, somebody with a screen reader, and the Admin) found 20 places where they got stuck.
 - **A strict review of my fixes** found 8 more.
 - **Old data, going back and backups:** no line was lost. Three smaller faults: a downloaded backup has no photos, and Admin now says so. Deleted words stayed readable inside the database file, and now they don't. Going back to a version from before last night deletes the logos and large pictures of shop pages, and LAUNCH.md now warns of it.
