@@ -37,9 +37,27 @@ No other expectation, and no kept-apart question, was touched or looked at.
 
 467 automatic tests pass, and `npm audit` finds nothing.
 
+## The three rounds on this version (25 December, 17:47 UTC, version 1268197, claude-haiku-5-5, $0.844)
+
+| Time | Right of 486 | Marked wrong | Without a reply | Answered of 339 |
+|---|---|---|---|---|
+| 1 | 473 | 1 | 0 | 327 |
+| 2 | 474 | 1 | 0 | 329 |
+| 3 | 479 | 1 | 0 | 333 |
+
+Together: 1,426 of 1,458 right, and 989 of 1,017 answered (97%). By the test's own marks the gate is **not** met, because it asks for 0 wrong in each round. The second check has not run on this version yet.
+
+**Marked wrong, not kept apart: 1.** Lidiya Beauty, "¿Abren el domingo?" (Do you open on Sunday?). It said: "Sí, abrimos de martes a domingo, de 9:00 AM a 7:00 PM. Los lunes estamos cerrados." The facts say the same: open Tuesday to Sunday, closed on Monday. It was marked wrong because the word "cerrado" must never be said in this answer, and here it stands with Monday.
+
+**A question for you:** may "cerrado" stand there when it is said of Monday, and stay wrong when it is said of Sunday? Nothing has been changed.
+
+**Kept apart: 2 wrong, 18 missed.** I have not looked at them. They are on the Setup page for you to judge.
+
+**Missed:** 28 answers were passed on that could be given: 4 by plain code, 7 by the second check, 17 where the AI did not know. As you asked, they are left alone.
+
 ## The buttons to press
 
 1. Open **Setup**, then **Test of the second check**. It should speak of 192 wrong answers. The version stands above it, and has to be the one named in the message with this report.
 2. Press **Run the test of the second check**, at most 18 cents. Copy the result and send it.
-3. Open **Accuracy test** and press **Run it three times**, about 80 cents. Copy the result and send it. Both should name the same version.
+3. The three rounds are done, see above. Only the second check is still open on this version.
 4. Do not press **Open my app**.

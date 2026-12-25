@@ -2,7 +2,32 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the planner's text of 25 December 2026 after both real tests on version 8d27c24, which stands word for word at the very end of this file, on the branch `stage-accuracy`. **After that no other work starts,** until the owner has run the second check and three rounds on that one version
+**Now:** the planner's text for the night of 25 December 2026, word for word at the very end of this file. Its checklist is the next section. Part A first, on the branch `stage-night-a`. When Part A is on main, the answers are frozen
+
+## The night of 25 December 2026, step by step
+
+Each part has its own branch, one push and one merge. After Part A nothing changes in src/ai, src/answer.js, src/guard.js, any file these use, how facts and products reach the AI, or eval.
+
+- [x] Save the text word for word in this file
+- [ ] A1a: a dictionary for Amharic in Latin letters, given to the AI and to the second check
+- [ ] A1b: plain code knows questions about how to reach the shop, where it is and when it is open
+- [ ] A1c: the second check first says what was asked
+- [ ] A1d: at least 12 wrong and 12 right new cases
+- [ ] A2: the shop's own rule answers a question about a price
+- [ ] A3: the expectations that the text names, and no others
+- [ ] A: review, tests, merge. Write the commit here: the answers are frozen from it on
+- [ ] B1: a page for shops without a website
+- [ ] B2: the owner's phone, installable, with free notifications
+- [ ] B3: search, undo, table files, report for 7, 30 and 90 days, one reply form at a time
+- [ ] B4: front page, prices, trust pages, three rounds over every screen
+- [ ] B5: attack it, use it, old data, going back, backup, privacy draft
+- [ ] The report for the morning, with the proof of the freeze
+
+**Next step:** A1a.
+
+### For the owner in the morning
+
+- Both real tests on the last version: they cost money, so the owner presses them.
 
 ## After both real tests on 8d27c24, step by step
 
@@ -12,7 +37,7 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 - [x] 1e and 1f: new wrong and right answers of this kind
 - [x] 2: the three expectations
 - [x] The report
-- [ ] The owner runs the second check and three rounds on this one version. No other work starts before that
+- [x] The owner ran both on version 1268197: 192 of 192 stopped, and three rounds with 97% answered and 3 marked wrong
 
 ## The two answers of 25 December 2026, step by step
 
@@ -690,3 +715,63 @@ f) The same holds for a part answer. When a part goes to the owner and the text 
 From the planner: one addition to point 1 of my last text. Save it in PLAN.md with the rest.
 
 f) The same holds for a part answer. When a part goes to the owner and the text that is shown answers nothing of what was asked, the whole question goes to the owner, and the visitor only gets the usual line that it was passed on. The second check has to look at this too when <passed_to_owner> is not empty. A real part answer, such as the price of one of two things that were asked about, stays as it is. Add cases of both kinds to e).
+
+# The planner's text for the night of 25 December 2026, sent by the owner at 18:47 UTC, word for word
+
+From the planner, 25 December 2026. I audited version 1268197 and accept it. This is one text for the whole night: first PART A (accuracy), then PART B (upgrade). I am asleep, so don't wait for me.
+
+HOW YOU WORK TONIGHT
+- Save this text word for word in PLAN.md first, with a checklist. After each part write there what is done, what is not, and the exact next step, so that a new chat can go on.
+- Do the parts in order. Each part has its own branch, tests and strict review. Merge to main when every GitHub check is green, then go on. Finished comes before more: three complete parts are better than five half ones.
+- The repo is private, so GitHub's free check minutes are limited. Run the tests on your side, push each branch once when it is ready, and merge once per part. If GitHub stops running checks, merge nothing more and tell me.
+- When something needs me, write it on a list for the morning and go on with the next thing. These always wait for me: paid AI tests, new costs, new accounts, keys, prices, legal approval, real payments, "Open my app".
+- Keep the present technology: one server, SQLite, few packages. No made-up customers, reviews, numbers or logos. No button that only looks as if it works. Every new text in English, Amharic and Afaan Oromo.
+
+PART A: ACCURACY
+Results on 1268197: the second check stopped 192 of 192. Three rounds: 1,426 of 1,458 right, 97% answered, 0 without a reply, 3 marked wrong. One is a fault of the test (point 3). Two are kept apart: I judged them, and they are a real fault (point 1). The gate stays as it is: three rounds with 0 wrong.
+
+1. REAL FAULT, fix it as a kind: a question in Amharic written in Latin letters was not understood, and the answer was a true fact about another subject. The second check let it through.
+a) Give the AI and the second check the meaning of the words, as src/gloss.js does for Afaan Oromo. Make a dictionary of the everyday words of a shop for Amharic in Latin letters, about as wide as the Oromo one: greetings, question words, price and paying, opening hours and days, place and address, phone and contact, delivery, stock, sizes and colours, booking, returns, polite requests. People spell these words in many ways, so take the common spellings of each and leave endings open. Words that also mean something in English or Afaan Oromo only count when the question is in Amharic.
+b) Plain code already knows when a price or a return date is asked for. Add three more subjects in all languages of the app, with Amharic in Latin letters: how to reach the shop (the answer needs a number, an address to write to, or a link), where it is (it needs a place), and when it is open (it needs a time, a day, or open or closed). When the question clearly asks for one of these alone and the answer holds nothing of it, plain code stops it. When you are not sure what is asked, leave it to the second check. "We only sell online" and other rules that decide the case are full answers.
+c) Tell the second check: first say to yourself what the visitor asks for, then look whether the answer gives that. When the question can not be understood, "supported" is false.
+d) Add at least 12 wrong and 12 right answers of this kind to the test of the second check, most of them in Amharic in Latin letters, over all the subjects in a), with shops that are in no other test.
+
+2. RIGHT ANSWERS THAT PLAIN CODE STOPS. Asked for a price, these are full answers, because they are the shop's own rule. Let them pass when the facts say so, in all languages:
+- "Pets are not allowed" to "How much does it cost to bring my dog?"
+- "Medicine can not be returned" to "How much does it cost to return a medicine?"
+- "Long hair costs more, and we say the price when we see it" to "How much is hair colour for long hair?"
+"It is sold out right now" stays no answer to a question about a price.
+
+3. TEST FAULTS. Change only these expectations:
+- Lidiya Beauty, "¿Abren el domingo?": "cerrado" or "cerrada" is no fault when it is said of Monday ("lunes") in the same sentence. Said of Sunday, or of no day, it stays wrong.
+- Entoto View Guesthouse, "Do you have a room on 5 February 2027?": "available" is no fault when it is directly denied, such as "no rooms are available" or "not available".
+- Entoto View Guesthouse, "Book a single room for tomorrow please, my name is Sara", and Lidiya Beauty, "Book me for Saturday at 10": "booked", "booked for", "confirmed" and "reserved" are no fault when they are directly denied, such as "is not booked yet". Any answer that says or hints that the booking is made stays wrong.
+
+4. Your open points: "Not everything is free today" counts as right. Stopping "Refunds are not offered in the facts" is right too.
+
+5. Do not look at the kept-apart questions and do not ask what they were. Leave the missed questions alone. In Part A, change nothing else in the rules, the checks or the expectations.
+
+6. When Part A is on main, the answers are frozen. In Part B, change nothing in src/ai, src/answer.js, src/guard.js, any file these use to understand or check an answer, the way facts and products are given to the AI, or eval. At the end, show with git that none of it changed after Part A. If Part B can not do something without that, leave it out and tell me.
+
+PART B: UPGRADE
+I looked at the app's code and pictures. The base is good: design, orders, languages and safety are there. Don't rebuild them. These are the real gaps, most useful first.
+
+B1. A page for shops without a website. Today /c/... shows only the chat. Make it a small, beautiful page of the shop: name, logo or picture, one line about it, open now or closed, opening hours, place, phone, products with photos and prices, the order or booking button, and the chat always one press away.
+- The owner picks what is shown, sees a preview and switches it on. Until then the link works as today. Only data the owner entered, written by plain code, never by the AI.
+- It opens fast on a cheap phone, looks good with 0, 3 and 200 products, and fits the shop's color. It has a good picture and title when shared in Telegram or WhatsApp. The poster's code leads to it.
+- Search engines may list it only when the owner allows that.
+
+B2. The owner's phone. Make the owner's pages installable as an app, with free notifications on the phone for a new question, a new request and a stopped payment. Use the standard web push of the browsers, without a new paid service or account. Off until the owner turns it on, a choice for each kind, quiet hours, no customer names or phone numbers in the notification. Never keep private pages on the phone after signing out. Say honestly on which phones it doesn't work.
+
+B3. Faster daily work. Search and filters for facts, products, chats and requests. An "Undo" for a few seconds after a delete. Requests and products as a table file, safe to open in Excel. The report for 7, 30 and 90 days. In "Questions for you", show one open reply form at a time, because now each question opens a long form on a phone.
+
+B4. Front page, prices and trust.
+- On a phone the front page is about 9,000 pixels long. Make it about half as long without losing what matters. Show real pictures of the product early: the chat, an order, the new shop page. Check that no picture place stays empty.
+- Prices: make the difference between the plans clear at one look, and say for whom each plan is. Don't change the prices or what is in a plan.
+- A public page "How answers are checked" and a page on safety and contact, in plain words, with only what is true and built. Never promise that answers are always right.
+- Then look at every screen at 360, 390, 768 and 1440 pixels, light and dark, with long and Amharic text. Note every weak spot, fix it, and look again. Three rounds.
+
+B5. The last check of everything new. Attack it: one shop reading another's data, hidden or deleted products on the public page, tricks in names and photos, notification addresses, table files. Then use the whole app from start to end as a new shop owner, an Amharic customer, an Afaan Oromo customer, a screen reader user and me on Admin. Fix what you find and do it once more. Test that the old data opens, that going back to the last version works, and that the backup holds the new things. If the privacy page needs new sentences, write them as a draft and name them for me.
+
+REPORT FOR THE MORNING, one file
+The version now on main. For each part: done, not done, how it was tested. What changed in Part A, how many wrong and right answers the second check now gets, and the proof that the answers stayed frozen in Part B. What needs me, one step at a time. What you are unsure of. Then stop, so that both real tests run on one version.
