@@ -54,7 +54,7 @@ Both results and their copies begin with it, such as "version 9f300b3", or "vers
 - The new words for the second check were not tried with the real AI. Only the next real test shows whether it stops all of them.
 - 173 of 892 made-up wrong answers get past plain code and go to the second check. 13 of the 892 are new, of the two kinds above and with two prices mixed up.
 - No person who speaks Amharic or Afaan Oromo has read the new texts.
-- 463 automatic tests pass, and `npm audit` finds nothing. One older page test failed once here. The likely cause is random letters in a form that spelled "NaN", so the test leaves those letters out now.
+- 462 automatic tests pass, and `npm audit` finds nothing. One older page test failed once here. The likely cause is random letters in a form that spelled "NaN", so the test leaves those letters out now.
 
 ## The buttons to press
 
