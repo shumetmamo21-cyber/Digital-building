@@ -1823,4 +1823,6 @@ export default {
   "Thursday": "ሐሙስ",
   "Friday": "ዓርብ",
   "Saturday": "ቅዳሜ",
+  "Opens": "የሚከፈትበት",
+  "Closes": "የሚዘጋበት",
 };

@@ -1823,4 +1823,6 @@ export default {
   "Thursday": "Kamisa",
   "Friday": "Jimaata",
   "Saturday": "Sanbata",
+  "Opens": "Yeroo banamu",
+  "Closes": "Yeroo cufamu",
 };

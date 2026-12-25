@@ -28,20 +28,21 @@ button:hover,.btn:hover{background:var(--sunk)}
 .mine>div{display:flex;flex-wrap:wrap;gap:8px}.mine form{margin:0}.mine button,.mine .btn{min-height:44px;background:none;color:inherit;border-color:#b9ac9b}.mine .go{background:#fbf7ef;color:#211a14}
 
 /* The top: a picture or the shop's color with a woven pattern, the logo over its edge, the name */
-.top{background:var(--card);border-bottom:1px solid var(--line);padding-bottom:22px}
+.hero{background:var(--card);border-bottom:1px solid var(--line);padding-bottom:22px}
 .cover{display:block;width:100%;height:auto;aspect-ratio:21/9;max-height:400px;object-fit:cover;background:var(--sunk)}
 .weave{height:88px;background-color:var(--c);background-image:linear-gradient(45deg,var(--i) 25%,transparent 25.5% 74.5%,var(--i) 75%),linear-gradient(-45deg,var(--i) 25%,transparent 25.5% 74.5%,var(--i) 75%);background-size:24px 24px;position:relative;isolation:isolate}
 .weave:after{content:"";position:absolute;inset:0;background:var(--c);opacity:.84}
 .logo{display:grid;place-items:center;width:92px;height:92px;margin-top:-46px;position:relative;object-fit:cover;border-radius:24px;border:4px solid var(--card);background:var(--c);color:var(--i);font-size:2.4rem;font-weight:800;line-height:1;box-shadow:0 6px 20px -10px rgba(50,36,20,.5)}
 img.logo{background:var(--card);display:block}
-.top h1{margin-top:12px}
+.hero h1{margin-top:12px}
 .line{margin-top:8px;font-size:1.12rem;color:var(--soft);max-width:60ch}
 .state{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 9px;margin-top:14px;padding:7px 15px;border-radius:14px;background:var(--no-soft);color:var(--no);font-size:1rem}
 .state i{width:10px;height:10px;transform:rotate(45deg);background:currentColor;border-radius:1px;flex:none}
 .state span{color:var(--ink)}.state.on{background:var(--ok-soft);color:var(--ok)}
-.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.acts .go{min-width:min(100%,190px)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.acts .btn{flex:1 1 auto}.acts .go{flex:1 1 100%}
+@media(min-width:560px){.acts .btn,.acts .go{flex:none}.acts .go{min-width:190px}}
 
-main{padding-top:30px;padding-bottom:40px;display:grid;gap:38px}
+main.wrap{padding-top:28px;padding-bottom:36px}main{display:grid;gap:38px}
 section{min-width:0}
 /* Products. Two beside each other on a phone when there are photos, and plain lines when there are none. */
 .goods{list-style:none;padding:0;margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,45%),1fr));gap:14px}
@@ -71,6 +72,6 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:.95rem;paddi
 footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between}
 .tongues summary{display:inline-flex;align-items:center;gap:8px;min-height:46px;cursor:pointer;list-style:none}.tongues summary::-webkit-details-marker{display:none}
 .tongues form{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}.tongues button{min-height:46px;padding:6px 14px}.tongues [aria-current]{border-width:2px;border-color:var(--ink)}
-@media(min-width:760px){.goods{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}.goods li>div{padding:15px 17px 17px}.logo{width:112px;height:112px;margin-top:-56px;border-radius:28px}.weave{height:130px}main{padding-top:38px;gap:46px}.top .wrap,.wrap{padding:0 28px}}
+@media(min-width:760px){.goods{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}.goods li>div{padding:15px 17px 17px}.logo{width:112px;height:112px;margin-top:-56px;border-radius:28px}.weave{height:130px}main{gap:46px}.wrap{padding:0 28px}main.wrap{padding-top:38px;padding-bottom:46px}}
 @media(prefers-reduced-motion:no-preference){.btn,button{transition:background .16s}}
 @media(forced-colors:active){.go,.logo,.state{border:1px solid}}
