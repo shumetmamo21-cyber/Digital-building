@@ -53,7 +53,7 @@ const NOTES = later({
 const paused = (app, ctx) => ctx.account?.paused_at && html`<div class="note bad" role="alert"><p><b>Your account is paused.</b> The reason: ${ctx.account.paused_reason}</p><p>Your chat tells customers that it is closed, and your planned posts wait. You can still <a href="/app/account">download your data or delete your account</a>, and <a href="/app/billing">cancel your plan</a>.${app.config.supportEmail && html` Questions? Write to <a href="mailto:${app.config.supportEmail}">${app.config.supportEmail}</a>.`}</p></div>`;
 const flash = (ctx) => note('good', { ...ADMIN_NOTES, ...NOTES }[ctx.query.get('ok')], true);
 // On the pages for sharing: a link to a chat that is off leads nowhere.
-export const closed = (shop) => !shop.chat_on && html`<div class="note bad" role="alert"><p><b>Your chat is switched off.</b> Its link and its poster open nothing until you turn it on. <a href="/app/s/${shop.id}/settings">Open settings</a></p></div>`;
+export const closed = (shop, paged = false) => !shop.chat_on && html`<div class="note bad" role="alert"><p>${paged ? html`<b>Your chat is switched off.</b> Your page still opens, but nobody can ask anything on it until you turn the chat on. <a href="/app/s/${shop.id}/settings">Open settings</a>` : html`<b>Your chat is switched off.</b> Its link and its poster open nothing until you turn it on. <a href="/app/s/${shop.id}/settings">Open settings</a>`}</p></div>`;
 export const csrf = (ctx) => html`<input type="hidden" name="_csrf" value="${ctx.csrf}">`;
 
 export const signOut = (ctx, pic = false) => html`<form class="inline" method="post" action="/logout">${csrf(ctx)}<button>${pic && icon('out')}Sign out</button></form>`;

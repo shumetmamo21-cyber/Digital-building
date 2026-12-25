@@ -8,6 +8,13 @@ export const PARTS = ['products', 'hours', 'place', 'phone'];
 export const EMPTY = { is_on: 0, listed: 0, line: '', phone: '', place: '', hours: Array(7).fill(null), break_from: '', break_to: '', closed_from: '', closed_to: '', logo: null, cover: null, shown: [...PARTS] };
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 export const isTime = (t) => TIME.test(t || '');
+// A phone without a field for times lets people type: "8:30", "8.30 AM", "6 PM" or "18:00:00". What is not clear comes back as it was typed.
+export function readTime(s) {
+  const m = /^(\d{1,2})(?:[:.፡](\d\d))?(?::\d\d)?\s*(?:([ap])\.?\s?m\.?)?$/iu.exec(s.trim());
+  if (!m || (!m[2] && !m[3]) || +(m[2] || 0) > 59 || (m[3] ? +m[1] < 1 || +m[1] > 12 : +m[1] > 23)) return s;
+  const h = m[3] ? (+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0) : +m[1];
+  return `${String(h).padStart(2, '0')}:${m[2] || '00'}`;
+}
 export const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const next = (date, n = 1) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 export const isDate = (d) => /^\d{4}-\d\d-\d\d$/.test(d || '') && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && next(d, 0) === d;
@@ -37,17 +44,23 @@ export function pages(db) {
 function open(p, date) {
   const h = p.hours[new Date(`${date}T00:00:00Z`).getUTCDay()];
   if (!h || isShutOn(p, date)) return [];
-  const from = minutes(h[0]), end = minutes(h[1]), to = end <= from ? end + WHOLE : end, a = p.break_from && minutes(p.break_from), b = p.break_to && minutes(p.break_to);
-  return p.break_from && a > from && b < to && b > a ? [[from, a], [b, to]] : [[from, to]];
+  const from = minutes(h[0]), end = minutes(h[1]), to = end <= from ? end + WHOLE : end;
+  if (!p.break_from) return [[from, to]];
+  // A break after midnight belongs to the evening before.
+  let a = minutes(p.break_from), b = minutes(p.break_to); if (a <= from) { a += WHOLE; b += WHOLE; } if (b <= a) b += WHOLE;
+  return a > from && b < to ? [[from, a], [b, to]] : [[from, to]];
 }
 export const isShutOn = (p, date) => !!p.closed_from && date >= p.closed_from && date <= (p.closed_to || p.closed_from);
+// True when the break falls into the hours of at least one day.
+export const hasBreak = (p) => [0, 1, 2, 3, 4, 5, 6].some((d) => open({ ...p, closed_from: '' }, `2026-02-0${d + 1}`).length > 1);
 export const hasHours = (p) => p.hours.some(Boolean);
 const clock = (m) => { const x = m % WHOLE; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 
 // Open or closed at this moment on the shop's own clock, and until when. until is null for a shop that never closes, or never opens again as far as anybody has said.
 export function openNow(p, now, zone) {
-  if (!hasHours(p)) return null;
-  const { date, time } = localParts(now, zone), at = minutes(time), spans = [];
+  const { date, time } = localParts(now, zone);
+  if (!hasHours(p)) return isShutOn(p, date) ? { open: false, until: null } : null;
+  const at = minutes(time), spans = [];
   for (let i = -1; i <= 8; i++) for (const [a, b] of open(p, next(date, i))) {
     const last = spans.at(-1), from = a + i * WHOLE, to = b + i * WHOLE;
     // Midnight is no closing time for a shop that opens again in the same minute.

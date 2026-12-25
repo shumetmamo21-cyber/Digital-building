@@ -135,7 +135,7 @@ export function outside(app) {
       if (self.settings()?.since !== o.since) return false;
       put('outside_at', app.now()); put('outside_day', day);
       // What was deleted here goes there too, and the seven newest days stay.
-      const keep = new Set([...photosHere(), ...db.all('SELECT shop_id, photo FROM posts WHERE photo IS NOT NULL UNION SELECT shop_id, photo FROM products WHERE photo IS NOT NULL').map((p) => `${p.shop_id}/${p.photo}`)].map((p) => `${o.folder}/photos/${p}`));
+      const keep = new Set([...photosHere(), ...db.all('SELECT shop_id, photo FROM posts WHERE photo IS NOT NULL UNION SELECT shop_id, photo FROM products WHERE photo IS NOT NULL UNION SELECT shop_id, logo FROM pages WHERE logo IS NOT NULL UNION SELECT shop_id, cover FROM pages WHERE cover IS NOT NULL').map((p) => `${p.shop_id}/${p.photo}`)].map((p) => `${o.folder}/photos/${p}`));
       for (const key of there) if (!keep.has(key)) await s.del(key);
       const days = (await s.list(`${o.folder}/data/`)).filter((k) => /\/data\/\d{4}-\d\d-\d\d$/.test(k)).sort();
       for (const key of days.slice(0, -KEEP)) await s.del(key);

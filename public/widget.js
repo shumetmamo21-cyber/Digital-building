@@ -326,11 +326,11 @@ button{cursor:pointer}
     if (!inline) document.addEventListener('keydown', (e) => { if (isOpen && e.key === 'Escape' && !e.defaultPrevented) shut(); });
     if (inline) start();
     // On the shop's own page, its buttons open the chat, or the part for ordering. Without this script they are plain links to the chat.
-    else document.addEventListener('click', (e) => {
+    else if (location.origin === base) document.addEventListener('click', (e) => {
       const a = e.target.closest && e.target.closest('[data-open-chat]');
       if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault(); const what = a.getAttribute('data-open-chat'); if (!isOpen) open(); from = a;
-      if (what) goTo(what, Number(a.getAttribute('data-product')) || 0);
+      if (what) goTo(what, Number(a.getAttribute('data-product')) || 0); else if (paged && order) order.leave();
     });
     if (tag.hasAttribute('data-open') && !inline) open();
   };

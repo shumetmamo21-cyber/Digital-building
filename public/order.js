@@ -26,7 +26,7 @@
   window.__shopOrder = ({ shadow, box, hide, el, icon, put = (e, ...kids) => { while (e.firstChild) e.removeChild(e.firstChild); e.append(...kids); }, api, base, key, cfg, chat, keep, sent, letters, fill = (s, v) => s.replace('{1}', v) }) => {
     try { const s = new CSSStyleSheet(); s.replaceSync(CSS); shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, s]; } catch { shadow.append(el('style', null, CSS)); }
     let menu = null, idem = '', pan = null, foot = null;
-    const picked = new Map(), typed = {};
+    const picked = new Map(), typed = {}; let own = 0;
     const fresh = () => { idem = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); };
     fresh();
     const kinds = () => menu.products.flatMap((p) => p.kinds.map((k) => ({ ...k, full: k.name ? `${p.name}, ${k.name}` : p.name, per: p.per ? ` (${p.per})` : '' })));
@@ -59,6 +59,7 @@
       const row = (p, k) => {
         const name = k.name ? `${p.name}, ${k.name}` : p.name, out = el('output', null, String(picked.get(k.id) || 0));
         const move = (by) => () => {
+          own = 0;
           if (by > 0 && !picked.has(k.id) && picked.size >= menu.most) { put(said, W().tooMany); return; }
           const n = Math.max(0, Math.min(99, (picked.get(k.id) || 0) + by)); if (n) picked.set(k.id, n); else picked.delete(k.id); out.textContent = n; fresh(); show(); };
         return el('div', { class: 'kind' }, el('span', { dir: 'auto' }, k.name ? el('b', null, k.name) : null, el('span', { class: k.price === null ? 'soft' : '' }, k.shown || W().noPrice)),
@@ -130,14 +131,18 @@
       }));
     };
     const load = async () => { menu = await api(`menu?lang=${encodeURIComponent(cfg.lang)}`); };
-    return async (what, about) => {
+    const go = async (what, about) => {
       await load();
       // A product with one price is picked already. The customer still sees the number and the total, and changes them here.
-      const one = what === 'order' && about && !picked.size && menu.products.find((p) => p.id === about && p.kinds.length === 1 && p.kinds[0].stock); if (one) { picked.set(one.kinds[0].id, 1); fresh(); }
+      // The one that was picked this way before, and never touched, makes room for it.
+      if (what === 'order' && about && own && picked.get(own) === 1) { picked.delete(own); own = 0; }
+      const one = what === 'order' && about && menu.products.find((p) => p.id === about && p.kinds.length === 1 && p.kinds[0].stock); if (one && !picked.has(one.kinds[0].id) && picked.size < menu.most) { own = one.kinds[0].id; picked.set(own, 1); fresh(); }
       // The shop may have turned this off while the page was open.
       if (what !== 'mine' && !menu.modes.includes(what)) throw Object.assign(new Error('shut'), { say: menu.text.shut });
       if (what === 'mine') return mine((await api('requests', { chat: chat(), lang: cfg.lang })).requests);
       return what === 'order' ? goods(about) : details(what);
     };
+    go.leave = leave;
+    return go;
   };
 })();

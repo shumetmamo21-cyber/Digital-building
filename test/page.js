@@ -2,12 +2,12 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
-export async function openPage(s, shop, { attrs = '', html = '', lang = 'en', store, query = false } = {}) {
+export async function openPage(s, shop, { attrs = '', html = '', lang = 'en', store, query = false, at = 'https://weyra.example/' } = {}) {
   const code = await (await fetch(`${s.base}/widget.js`)).text();
   const where = query ? `src="${s.base}/widget.js?shop=${shop.key}"` : `src="${s.base}/widget.js" data-shop="${shop.key}"`;
-  const dom = new JSDOM(`<!doctype html><html lang="${lang}"><body>${html}<script id="w" ${where} ${attrs}></script></body></html>`, { url: 'https://weyra.example/', runScripts: 'outside-only', pretendToBeVisual: true });
+  const dom = new JSDOM(`<!doctype html><html lang="${lang}"><body>${html}<script id="w" ${where} ${attrs}></script></body></html>`, { url: at, runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
-  window.fetch = (u, o = {}) => fetch(u, { ...o, signal: undefined, headers: { ...o.headers, origin: 'https://weyra.example' } });
+  window.fetch = (u, o = {}) => fetch(u, { ...o, signal: undefined, headers: { ...o.headers, origin: new URL(at).origin } });
   if (store) window.localStorage.setItem(`shop-chat-${shop.key}`, store);
   window.eval(code);
   const until = async (f, what) => {

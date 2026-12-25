@@ -26,6 +26,7 @@
   addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; if (b.dataset.old) b.textContent = b.dataset.old; }));
 
   // A page can hold more than one picture. The parts that belong together begin with the same word.
+  let going = 0;
   for (const file of $$('input[type=file][data-to$="/photos"]')) {
     const id = file.id.replace(/-file$/, ''), photo = $(`#${id}-name`), text = $('#post-text'), count = $('#post-count');
     let near = 0;
@@ -57,7 +58,7 @@
       if (!f) return;
       note.textContent = w('Uploading the photo…');
       // Posting has to wait for the photo, or the post would go out without it.
-      const buttons = $$('button', file.form); buttons.forEach((b) => { b.disabled = true; });
+      const buttons = $$('button', file.form); buttons.forEach((b) => { b.disabled = true; }); going++;
       try {
         const send = await smaller(f);
         if (send.size > 8e6) throw new Error(w('That photo is over 8 MB. Please pick a smaller one.'));
@@ -66,7 +67,8 @@
         if (!r.ok) throw new Error(d.error);
         set(d.name, URL.createObjectURL(f)); note.textContent = w('Photo added.');
       } catch (e) { note.textContent = e.message || w('The photo did not upload. Please try again.'); }
-      buttons.forEach((b) => { b.disabled = false; });
+      // Two pictures can be on their way at once. The form waits for both.
+      if (!--going) buttons.forEach((b) => { b.disabled = false; });
       file.value = '';
     });
     drop.addEventListener('click', () => { set(''); img.removeAttribute('src'); note.textContent = w('Photo removed.'); file.focus(); });

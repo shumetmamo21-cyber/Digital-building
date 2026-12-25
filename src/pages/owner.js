@@ -363,7 +363,7 @@ ${(o.all > 0 || modesOf(shop).length > 0) && html`<div class="card"><h2>Requests
   // ---- Add to website
   router.get('/app/s/:shop/install', (ctx) => {
     const shop = own(ctx), domains = JSON.parse(shop.domains), line = `<script src="${config.baseUrl}/widget.js" data-shop="${shop.key}" async></script>`;
-    return show(ctx, { title: T('Share the chat'), shop, tab: 'install', body: html`<h1>Share the chat</h1>${planNote(ctx)}${!app.pages.isOn(shop.id) && closed(shop)}${shop.seen_at ? note('good', T`It works. The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, app.now())}.`) : ''}
+    return show(ctx, { title: T('Share the chat'), shop, tab: 'install', body: html`<h1>Share the chat</h1>${planNote(ctx)}${closed(shop, app.pages.isOn(shop.id))}${shop.seen_at ? note('good', T`It works. The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, app.now())}.`) : ''}
 <div class="card"><h2>${icon('web')} On your website</h2><h3>1. Check your website's address</h3><p>${domains.length ? html`The chat works on <b>${listed(domains)}</b>. <a href="/app/s/${shop.id}/settings">Change this</a>` : html`You haven't added a website yet. <a href="/app/s/${shop.id}/settings">Add it in Settings</a> first, or use the link below.`}</p>
 <h3>2. Paste this line</h3><p>Put it just above <code>&lt;/body&gt;</code>, or in your site builder's box for custom code.</p><pre id="line">${line}</pre><button type="button" class="go" data-copy="#line">Copy the line</button>
 <p class="after">Need help with WordPress or Shopify? <a href="/guides/website">Read the guide</a></p></div>
