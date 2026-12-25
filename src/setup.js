@@ -109,7 +109,7 @@ export function setup(app) {
       return db.tx(() => {
         if (!self.needed()) throw new HttpError(409, 'This app is already set up. Sign in instead.');
         const now = app.now(), old = db.get('SELECT id FROM accounts WHERE email=?', email);
-        if (old) { db.run('UPDATE accounts SET pass_hash=?, verified_at=coalesce(verified_at,?), free=1 WHERE id=?', hash, now, old.id); db.run('DELETE FROM sessions WHERE account_id=?', old.id); }
+        if (old) { db.run('UPDATE accounts SET pass_hash=?, verified_at=coalesce(verified_at,?), free=1 WHERE id=?', hash, now, old.id); db.run('DELETE FROM sessions WHERE account_id=?', old.id); app.push.onlyThis(old.id); }
         else db.run('INSERT INTO accounts(email,pass_hash,verified_at,trial_ends_at,external_id,free,created_at) VALUES(?,?,?,?,?,1,?)', email, hash, now, now, 'acct_' + randomToken(12), now);
         self.save({ admin: email, ...(locked('baseUrl') ? {} : { baseUrl: config.baseUrl || base }) });
         return app.auth.start(db.get('SELECT id FROM accounts WHERE email=?', email).id);

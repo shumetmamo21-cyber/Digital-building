@@ -116,7 +116,7 @@
         const r = await fetch('/app/phone/on', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-csrf': pushForm.dataset.csrf }, body: JSON.stringify({ endpoint: s.endpoint, p256dh: text64(s.getKey('p256dh')), auth: text64(s.getKey('auth')), kinds: v.getAll('kinds'), quiet_from: v.get('quiet_from'), quiet_to: v.get('quiet_to'), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }), d = await r.json().catch(() => ({}));
         if (!r.ok) { await s.unsubscribe().catch(() => {}); throw new Error(d.error || w('That did not work. Please try again.')); }
         location.href = '/app/phone?ok=phoneon';
-      } catch (x) { bad.textContent = x.message; b.textContent = old; b.disabled = false; }
+      } catch (x) { bad.textContent = x.message; b.textContent = old; setTimeout(() => { b.disabled = false; }, 20); }
     });
   }
   // Turning it off and signing out also take the address back in the browser itself.

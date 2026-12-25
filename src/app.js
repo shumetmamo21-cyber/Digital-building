@@ -147,6 +147,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (config.production && method === 'GET' && config.baseUrl && req.headers.host !== new URL(config.baseUrl).host) return redirect(config.baseUrl + p + ctx.url.search);
     ctx.sessionToken = cookies(req)[app.auth.cookieName] || '';
     ctx.account = app.auth.read(ctx.sessionToken);
+    if (ctx.account && method === 'GET' && p.startsWith('/app')) app.push.otherAccount(ctx);
     // Somebody who comes back often stays signed in. Admins sign in again after 30 days, whatever they do.
     if (ctx.account && !config.adminEmails.includes(ctx.account.email) && app.auth.longer(ctx.sessionToken)) ctx.extraHeaders = { 'set-cookie': app.auth.cookie(ctx.sessionToken) };
     // Pages travel packed. The token looks different on each page, so its length after packing tells nobody what it is.
@@ -218,7 +219,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     clearTimeout(force);
     // A post that is being sent right now gets a few seconds, so its result is saved.
     let wait;
-    await Promise.race([Promise.all([Promise.resolve(app.posts.running).catch(() => {}), app.bots.idle(), app.alerts.idle()]), new Promise((r) => { wait = setTimeout(r, 8000); })]);
+    await Promise.race([Promise.all([Promise.resolve(app.posts.running).catch(() => {}), app.bots.idle(), app.alerts.idle(), app.push.idle()]), new Promise((r) => { wait = setTimeout(r, 8000); })]);
     clearTimeout(wait);
     app.closed = true;
     await app.mailer.flush().catch(() => {});

@@ -188,7 +188,7 @@ ${l.confirmed_at ? html`<h2>Sending</h2><p>Confirmed on ${at(l.confirmed_at)}, f
     const a = admin(ctx), f = await ctx.form(); pw(ctx);
     let id, made, secret; try { [id, made, secret] = decrypt(config.secret, f.get('sealed')).split(':'); } catch { return stepPage(ctx, 'Please start again.', 422); }
     if (Number(id) !== a.id || app.now() - Number(made) > 1800000 || app.twoStep.on(a)) return stepPage(ctx, 'That took too long. Please start again.', 422);
-    const codes = app.twoStep.start(a, secret, f.get('code'), sha256(ctx.sessionToken));
+    const codes = app.twoStep.start(a, secret, f.get('code'), sha256(ctx.sessionToken), app.push.mine(ctx, a.id)?.id);
     return codes ? show(ctx, 'Two-step sign-in is on', codesBox(codes)) : scanPage(ctx, secret, 'That is not the code the app shows now. Codes change every 30 seconds. If it stays wrong, check that the clock of your phone is set by itself.', 422);
   });
   router.post('/admin/two-step/codes', async (ctx) => { const a = admin(ctx), f = await ctx.form(); pw(ctx); return app.twoStep.check(a.id, f.get('code')) ? show(ctx, 'New recovery codes', codesBox(app.twoStep.newCodes(a))) : stepPage(ctx, 'That code is not right, or it was used already. Wait for the next one.', 422); });

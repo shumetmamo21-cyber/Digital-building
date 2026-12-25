@@ -154,6 +154,7 @@ export function jobs(app) {
         db.run('UPDATE orders SET mailed_at=? WHERE mailed_at>?', now, now);
         db.run("UPDATE outbox SET next_at=? WHERE status='waiting' AND next_at>?", now, far);
         db.run("UPDATE targets SET next_at=? WHERE status='waiting' AND next_at>? AND post_id IN (SELECT id FROM posts WHERE due_at<=?)", now, now, now);
+        db.run('UPDATE phones SET next_at=0 WHERE next_at>?', now + 6 * HOUR);
         db.run('UPDATE alerts SET mailed_at=NULL WHERE mailed_at>?', now);
         db.run('UPDATE alerts SET told_at=NULL WHERE told_at>?', now);
         db.run('UPDATE credits SET next_at=? WHERE next_at>?', now, now + 2 * HOUR);
@@ -217,6 +218,9 @@ export function jobs(app) {
         await self.safely('mail', () => app.mailer.flush());
         mailing = false;
       }, 5000);
+      // On its own as well: the service of one phone can be slow.
+      let telling = false;
+      const phones = setInterval(async () => { if (telling) return; telling = true; await self.safely('push', () => app.push.run()); telling = false; }, 60000);
       self.safely('clock', self.clock);
       const slow = setInterval(async () => {
         await self.safely('clock', self.clock);
@@ -225,7 +229,6 @@ export function jobs(app) {
         await self.safely('bots', () => app.bots.check());
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail', 'cardMail']) await self.safely(n, self[n]);
         await self.safely('orders', () => app.orders.mail());
-        await self.safely('push', () => app.push.run());
         await self.safely('letters', () => app.letters.work());
         await self.safely('tips', () => app.tips.work());
         await self.safely('hands', () => app.hands.work());

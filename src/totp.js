@@ -44,12 +44,13 @@ export function twoStep(app) {
       return codes.map((c) => c.match(/.{4}/g).join('-'));
     },
     // Turned on only after the first right code, so a mistake with the phone can't lock anyone out. Every other device is signed out.
-    start(a, secret, code, keep) {
+    start(a, secret, code, keep, phone = 0) {
       const step = /^[A-Z2-7]{32}$/.test(secret) && fits(secret, plain(code), 0);
       if (!step) return null;
       return db.tx(() => {
         db.run('UPDATE accounts SET totp_enc=?, totp_last=? WHERE id=?', encrypt(config.secret, secret), step, a.id);
         db.run('DELETE FROM sessions WHERE account_id=? AND hash!=?', a.id, keep);
+        app.push.onlyThis(a.id, phone);
         return self.newCodes(a);
       });
     },
