@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bot, shop, two } from './shop.js';
 import { startApp, START } from './helpers.js';
-import { digitsOf, fold, has, wordsOf } from '../src/find.js';
+import { fold, has, isPhone, wordsOf } from '../src/find.js';
 import { tableFile } from '../src/table-file.js';
 import { readSheet } from '../src/sheet.js';
 
@@ -70,13 +70,14 @@ test('a photo is off the disk at once, and comes back with its post or product',
 test('a person on Telegram who wrote again after the delete keeps their new chat', async (t) => {
   const x = await bot(t), { o, db } = x; await x.write(77, 'Do you sell elephants?'); const old = db.get('SELECT * FROM chats WHERE tg_chat=?', '77');
   const r = await o.post(o.at(`/chats/${old.id}/delete`)); await x.write(77, 'Hello?'); const now = db.get('SELECT * FROM chats WHERE tg_chat=?', '77'); assert.notEqual(now.id, old.id);
-  assert.match(await undo(o, r), new RegExp(`/chats/${old.id}\\?ok=undone`)); assert.equal(db.get('SELECT count(*) n FROM chats WHERE tg_chat=?', '77').n, 1); assert.equal(db.get('SELECT tg_chat t FROM chats WHERE id=?', old.id).t, null); assert.match((await o.get(o.at(`/chats/${old.id}`))).html, /elephants/);
+  assert.match(await undo(o, r), new RegExp(`/chats/${old.id}\\?ok=undone`)); assert.equal(db.get('SELECT count(*) n FROM chats WHERE tg_chat=?', '77').n, 1); assert.equal(db.get('SELECT tg_chat t FROM chats WHERE id=?', old.id).t, null); assert.equal(db.get('SELECT chat_id c FROM askers').c, now.id, 'the reply goes to the chat that is open'); const k = x.g.sent.length; await o.post(o.at(`/questions/${db.get('SELECT id FROM questions').id}`), { reply: 'No elephants, sorry.' }); await x.s.app.bots.send(); assert.ok(x.g.sent.slice(k).some((m) => /No elephants/.test(m.text)), 'and it arrives'); assert.match((await o.get(o.at(`/chats/${old.id}`))).html, /elephants/);
 });
 
 test('searching reads letters the way people write them', () => {
   assert.equal(fold('  ÉCOLE  Crème '), 'ecole creme'); assert.equal(fold('ሐኪም ኀይል ሃሳብ ሠላም ዐይን ፀሐይ'), fold('ሀኪም ሀይል ሀሳብ ሰላም አይን ጸሀይ')); assert.equal(fold("ba’ee ba'ee baʼee"), 'baee baee baee'); assert.equal(fold(null), '');
-  assert.ok(has(wordsOf('POT large'), 'Clay pot', 'Large')); assert.ok(!has(wordsOf('pot red'), 'Clay pot')); assert.equal(wordsOf('a b c d e f g h').length, 6);
-  for (const p of ['0911 23 45 67', '+251 911 234567', '251911234567', '00251911234567', '911-234-567']) assert.equal(digitsOf(p), '911234567', p);
+  assert.ok(has(wordsOf('POT large'), 'Clay pot', 'Large')); assert.ok(!has(wordsOf('pot red'), 'Clay pot')); assert.equal(wordsOf('a b c d e f g h').length, 8); assert.ok(!has(wordsOf("'"), 'anything'), 'a sign alone finds nothing'); assert.ok(has(wordsOf(''), 'x'));
+  for (const kept of ['0911 23 00 67', '+251 911 230067', '251911230067', '00251911230067']) for (const p of ['0911230067', '+251 911 23 00 67', '00251911230067', '911-230-067', '0067', '00 67', '0911', '+251911', '+251 911 23']) assert.ok(isPhone(p, kept), `${p} in ${kept}`);
+  assert.ok(!isPhone('067', '0911230067')); assert.ok(!isPhone('1234', '0911230067')); assert.ok(!isPhone('Sara', '0911230067'));
 });
 
 test('facts, products, chats and requests can be searched and filtered, each shop only its own', async (t) => {
@@ -128,7 +129,7 @@ test('the report covers 7, 30 or 90 days, and compares only with days that the a
   assert.deepEqual(first(await get('')), ['2', '3 the week before']); assert.deepEqual(first(await get('?days=30')), ['10', '7 in the 30 days before']); assert.deepEqual(first(await get('?days=90')), ['28', undefined]); assert.deepEqual(first(await get('?days=9999')), ['2', '3 the week before']);
   assert.match(await get('?days=30'), /days=30" aria-current="page">30 days/); await x.order({ total: 80050, lines: [{ kind: x.kind('Coffee').id, count: 1 }] }); s.clock.t += 20 * DAY; assert.match(await get('?days=30'), /Requests in these 30 days<\/h2><div class="stats">/); assert.match(await get(''), /No requests in these days/);
   // A new shop has nothing to compare with, and an app that keeps chats for a month offers no more than that.
-  db.run('UPDATE shops SET created_at=?', s.clock.t - DAY); assert.equal(first(await get(''))[1], undefined);
+  db.run('UPDATE shops SET created_at=?', s.clock.t - DAY); assert.equal(first(await get(''))[1], undefined); db.run('UPDATE shops SET created_at=?', s.clock.t - 31 * DAY); assert.equal(first(await get('?days=30'))[1], undefined, 'one day is not compared with thirty');
   const short = await startApp({ env: { CHAT_RETENTION_DAYS: '40' } }); t.after(short.stop); const p = await short.owner('a@example.com'), h = (await p.get(p.at('/report?days=90'))).html; assert.match(h, />30 days<\/a>/); assert.doesNotMatch(h, />90 days<\/a>/);
 });
 
@@ -136,4 +137,41 @@ test('one reply is open at a time, and what was typed in another stays', async (
   const x = await shop(t), { o } = x; for (const q of ['Do you sell elephants?', 'Can you repair violins?', 'Is there a swimming pool?']) await ask(x, q);
   const html = (await o.get(o.at('/questions'))).html, tags = [...html.matchAll(/<details class="answer" name="answer"( open)?>/g)].map((m) => !!m[1]); assert.deepEqual(tags, [true, false, false]);
   const id = [...html.matchAll(/id="q(\d+)"/g)].at(-1)[1], r = await o.post(o.at(`/questions/${id}`), { reply: '', topic: 'Pool', learn: 'yes' }), again = r.html; assert.equal(r.status, 422); assert.deepEqual([...again.matchAll(/<details class="answer" name="answer"( open)?>/g)].map((m) => !!m[1]), [false, false, true], 'the one with the mistake');
+});
+
+test('what a strict review found: odd orders of deleting, coming back and asking again', async (t) => {
+  const x = await shop(t), { s, o, db } = x, facts = () => db.all('SELECT a, b, ok_at FROM pairs').map((r) => ({ ...r })); db.run('DELETE FROM facts');
+  // Two facts that belong together, both deleted and both back: the choice between them is still there.
+  for (const n of ['one', 'two']) await o.post(o.at('/facts'), { topic: `Fact ${n}`, body: 'Text.' }); const [a, b] = db.all('SELECT id FROM facts ORDER BY id').map((f) => f.id); db.run('INSERT INTO pairs(a,b,ok_at,at) VALUES(?,?,5,5)', a, b); const was = facts();
+  const ra = await o.post(o.at(`/facts/${a}/delete`)), rb = await o.post(o.at(`/facts/${b}/delete`)); assert.match(await undo(o, ra), /undone/); assert.deepEqual(facts(), []); assert.match(await undo(o, rb), /undone/); assert.deepEqual(facts(), was);
+  // Two customers who asked the same: whichever chat comes back first, both get the reply.
+  const c1 = await ask(x, 'Do you repair broken violins?'), c2 = await ask(x, 'Do you repair broken violins?'); assert.ok(c1.chat && c2.chat); const askers = () => db.all('SELECT * FROM askers ORDER BY 2').map((r) => ({ ...r })), both = askers(); assert.equal(both.length, 2);
+  const ids = db.all('SELECT id FROM chats ORDER BY id').map((c) => c.id), r1 = await o.post(o.at(`/chats/${ids[0]}/delete`)), r2 = await o.post(o.at(`/chats/${ids[1]}/delete`)); await undo(o, r1); await undo(o, r2); assert.deepEqual(askers(), both); assert.equal(db.get('SELECT count(*) n FROM questions').n, 1);
+  // A removed question that somebody asked again stands there once, with everybody who asked.
+  const q = db.get('SELECT * FROM questions'), r3 = await o.post(o.at(`/questions/${q.id}/dismiss`)); await ask(x, 'Do you repair broken violins?'); assert.match(await undo(o, r3), /undone/); const open = db.all("SELECT * FROM questions WHERE status='open'"); assert.equal(open.length, 1); assert.equal(open[0].times, 3); assert.equal(askers().length, 3); assert.equal(askers().every((k) => k.question_id === open[0].id), true);
+  // Asking what was used most looks past facts that are gone.
+  const chat = db.get('SELECT max(id) id FROM chats').id; for (let i = 0; i < 7; i++) { db.run('INSERT INTO facts(id,shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,?,0,0)', 900 + i, o.shopId, `Top ${i}`, 'x'); for (let j = 0; j < 9 - i; j++) db.run("INSERT INTO messages(chat_id,role,body,status,fact_ids,created_at) VALUES(?,'bot','x','answered',?,?)", chat, `[${900 + i}]`, s.clock.t); }
+  db.run('DELETE FROM facts WHERE id BETWEEN 900 AND 905'); assert.match((await o.get(o.at('/report'))).html, /Top 6: 3 times/);
+});
+
+test('a post without a place to go comes back as a draft, and one that is on its way by email has no undo', async (t) => {
+  const x = await shop(t), { o, db } = x; await o.post(o.at('/channels/reminder'), { network: 'instagram' }); const ch = db.get('SELECT * FROM channels'); assert.ok(ch);
+  const plan = async () => { await o.post(o.at('/posts/new'), { body: 'New pots', channel: String(ch.id), date: '2026-12-28', time: '10:00', do: 'plan' }); return db.get('SELECT max(id) id FROM posts').id; };
+  let id = await plan(); assert.equal(db.get('SELECT status s FROM posts WHERE id=?', id).s, 'planned'); let r = await o.post(o.at(`/posts/${id}/delete`)); db.run('UPDATE channels SET removed_at=1'); assert.match(await undo(o, r), /undone/); assert.deepEqual({ ...db.get('SELECT status, due_at FROM posts WHERE id=?', id) }, { status: 'draft', due_at: null }); db.run('UPDATE channels SET removed_at=NULL');
+  id = await plan(); db.run("UPDATE targets SET status='mailing' WHERE post_id=?", id); r = await o.post(o.at(`/posts/${id}/delete`)); assert.equal(keyOf(r), ''); const page = (await o.get(r.headers.get('location'))).html; assert.match(page, /Deleted\./); assert.doesNotMatch(page, /action="\/app\/undo"/);
+});
+
+test('undo keeps to the space for photos, and one shop never takes the undo of another', async (t) => {
+  const x = await shop(t), { s, o, db } = x, other = await s.owner('other@example.com', { shop: 'Other', website: 'other.example' }), png = Buffer.concat([fs.readFileSync(new URL('./fixtures/dot.png', import.meta.url)), Buffer.alloc(6e6)]);
+  await other.post(other.at('/facts'), { topic: 'Mine', body: 'Text.' }); const theirs = await other.post(other.at(`/facts/${db.get("SELECT id FROM facts WHERE topic='Mine'").id}/delete`)); assert.match((await o.raw(o.at('/photos'), png, { 'content-type': 'application/octet-stream', 'x-csrf': await o.csrf() })).html, /name/);
+  const names = [], up = async () => { const { name } = JSON.parse((await o.raw(o.at('/photos'), png, { 'content-type': 'application/octet-stream', 'x-csrf': await o.csrf() })).html); names.push(name); await o.post(o.at('/posts/new'), { body: `P${names.length}`, photo: name, do: 'draft' }); return db.get('SELECT max(id) id FROM posts').id; };
+  const gone = []; for (let i = 0; i < 6; i++) gone.push(await o.post(o.at(`/posts/${await up()}/delete`))); assert.match(await undo(o, gone[0]), /undolate/, 'an own older one makes room'); assert.match(await undo(other, theirs), /undone/);
+  // While it was away, new photos took its place. The key stays, so that the owner can make room and try again.
+  s.app.posts.photoBytes = () => 49e6; const no = await undo(o, gone[5]); assert.match(no, /undofull&undo=/); assert.match((await o.get(no)).html, /note bad undo[\s\S]*Delete something else first/); s.app.posts.photoBytes = () => 0; assert.match(await undo(o, gone[5]), /undone/); assert.ok(fs.statSync(path.join(s.dir, 'photos', String(o.shopId), names[5])).size > 6e6); assert.equal(fs.statSync(path.join(s.dir, 'photos', String(o.shopId), names[5])).mode & 0o777, 0o600);
+});
+
+test('searching a very large pile of chats lets everybody else in between', async (t) => {
+  const x = await shop(t), { o, db } = x; db.tx(() => { for (let i = 0; i < 6000; i++) { const id = Number(db.run('INSERT INTO chats(shop_id,token_hash,created_at,last_at) VALUES(?,?,?,?)', o.shopId, `b${i}`, i, i).lastInsertRowid); for (let j = 0; j < 4; j++) db.run('INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,?,?,0)', id, j % 2 ? 'bot' : 'visitor', 'የምናደርሰው በከተማ ውስጥ ከ1 እስከ 2 ቀን ባለው ጊዜ ነው። ዋጋው 150 ብር ነው።'); } });
+  let longest = 0, last = performance.now(), on = true; const beat = () => { const n = performance.now(); longest = Math.max(longest, n - last); last = n; if (on) setImmediate(beat); }; await o.get(o.at('/chats')); last = performance.now(); beat();
+  const r = await o.get(o.at(`/chats?q=${encodeURIComponent('ዝሆን')}`)); on = false; assert.match(r.html, /0 found/); assert.ok(longest < 400, `${Math.round(longest)} ms without a break`); assert.match((await o.get(o.at(`/chats?q=${encodeURIComponent('ዋጋው')}`))).html, /6,?000 found/);
 });

@@ -20,6 +20,8 @@ export const NETWORKS = later({
   x: { name: 'X', why: 'X charges for each post an app makes.' },
   whatsapp: { name: 'WhatsApp', why: 'WhatsApp has no official way to post to a status or channel for you.' },
 });
+// Space for photos in each shop, in bytes.
+export const photoRoom = (plan) => (plan === 'trial' ? 50e6 : 200e6);
 export const STATUS = later({
   draft: 'Draft', planned: 'Planned', sending: 'Sending', mailing: 'Emailing the reminder', sent: 'Posted', reminded: 'Reminder emailed', mixed: 'Posted, and reminder emailed', partly: 'Partly posted', failed: 'Not posted', unsure: 'Check this one', missed: 'Missed',
 });
@@ -92,7 +94,7 @@ export function planner(app) {
       return { data: fs.readFileSync(p), type: typeOf(name), name };
     },
     // A deleted photo comes back under the same name, when its delete is undone.
-    putBack(shopId, name, data) { const p = photoPath(shopId, name); if (p && !fs.existsSync(p)) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data); } },
+    putBack(shopId, name, data) { const p = photoPath(shopId, name); if (p && !fs.existsSync(p)) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data, { mode: 0o600 }); } },
     dropPhoto(shopId, name) {
       const p = photoPath(shopId, name);
       if (p && !db.get('SELECT 1 FROM posts WHERE shop_id=? AND photo=?', shopId, name) && !db.get('SELECT 1 FROM products WHERE shop_id=? AND photo=?', shopId, name) && !db.get('SELECT 1 FROM pages WHERE shop_id=? AND ? IN (logo, cover)', shopId, name)) fs.rmSync(p, { force: true });

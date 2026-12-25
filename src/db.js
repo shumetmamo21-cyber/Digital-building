@@ -2,7 +2,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fold } from './find.js';
 
 const MIGRATIONS = [`
 CREATE TABLE accounts(
@@ -240,8 +239,6 @@ export function openDb(file, upTo = VERSION) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);
   raw.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL;');
-  // For searching: fold('Ḥ') is 'h', and the Amharic letters that sound alike are one.
-  raw.function('fold', { deterministic: true }, fold);
   const cache = new Map();
   const prep = (sql) => {
     let s = cache.get(sql);

@@ -8,7 +8,7 @@ import { usageOf } from '../usage.js';
 import { REASONS, replyToQuestion } from '../answer.js';
 import { LANGS, STRINGS } from '../lang.js';
 import { ago, localParts, localToUtc, shortWeekday, showClock, showDay, showTime, validZone, zoneName, zones } from '../time.js';
-import { NETWORKS, STATUS } from '../posts.js';
+import { NETWORKS, STATUS, photoRoom } from '../posts.js';
 import { TelegramError, whatWentWrong } from '../telegram.js';
 import { choices, clearFact, factSays } from '../clear.js';
 import { addFact, asked, changeFact, chooseReading, lookAt } from '../facts.js';
@@ -35,7 +35,6 @@ import { N, T, UI, later, listed, pageLang } from '../i18n.js';
 // Space for photos in each shop, in bytes.
 // A short list needs no search above it.
 const FEW = 5;
-const PHOTO_ROOM = { trial: 50e6, paid: 200e6 };
 const n = (x) => Number(x).toLocaleString('en-US');
 const text = (f, name, max) => String(f.get(name) ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
 
@@ -334,13 +333,27 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
 
   // ---- Chats
   const ONLY = { passed: " AND EXISTS(SELECT 1 FROM messages WHERE chat_id=c.id AND status='passed')", wrong: ' AND EXISTS(SELECT 1 FROM messages WHERE chat_id=c.id AND helpful=0)', request: ' AND EXISTS(SELECT 1 FROM orders WHERE chat_id=c.id)', reply: ' AND contact IS NOT NULL' };
-  router.get('/app/s/:shop/chats', (ctx) => {
+  // Goes through the chats in small steps, the newest first, so that everybody else is served in between.
+  const looking = new Set();
+  const findChats = async (shop, words, only) => {
+    if (!words.length) return db.all(`SELECT id FROM chats c WHERE shop_id=? AND is_test=0${ONLY[only] || ''} ORDER BY last_at DESC, id DESC`, shop.id).map((c) => c.id);
+    if (looking.has(shop.id)) throw new HttpError(429, 'Please wait a minute, then try again.');
+    looking.add(shop.id);
+    try {
+      const all = db.all(`SELECT id FROM chats c WHERE shop_id=? AND is_test=0${ONLY[only] || ''} ORDER BY last_at DESC, id DESC`, shop.id), hits = [];
+      for (let i = 0; i < all.length && !app.closing; i += 100) {
+        const said = new Map(); for (const m of db.all(`SELECT chat_id id, body FROM messages WHERE role!='order' AND chat_id IN (${all.slice(i, i + 100).map((c) => c.id).join(',')})`)) said.set(m.id, `${said.get(m.id) || ''} ${m.body}`);
+        for (const { id } of all.slice(i, i + 100)) if (said.has(id) && has(words, said.get(id))) hits.push(id);
+        await new Promise((r) => { setImmediate(r); });
+      }
+      return hits;
+    } finally { looking.delete(shop.id); }
+  };
+  router.get('/app/s/:shop/chats', async (ctx) => {
     const shop = own(ctx), at = Math.max(0, Math.min(1000, parseInt(ctx.query.get('page'), 10) || 0)), base = `/app/s/${shop.id}/chats`;
     const picks = [['passed', T('With a question that came to you')], ['wrong', T('Marked as wrong')], ['request', T('With a request')], ['reply', T('Wants a reply by email')]], s = sought(ctx, picks), words = wordsOf(s.q);
-    if (s.q && !app.limiter.ok(`find:${shop.id}`, 20, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.');
-    // Only the words of the search go in as values. The rest is written here.
-    const where = `shop_id=? AND is_test=0${words.map(() => " AND EXISTS(SELECT 1 FROM messages WHERE chat_id=c.id AND role!='order' AND instr(fold(body), ?)>0)").join('')}${ONLY[s.only] || ''}`;
-    const hits = s.on ? db.all(`SELECT id FROM chats c WHERE ${where} ORDER BY last_at DESC, id DESC`, shop.id, ...words).map((c) => c.id) : [], ids = hits.slice(at * 30, at * 30 + 31).join(',');
+    if (s.on && !app.limiter.ok(`find:${shop.id}`, 20, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.');
+    const hits = s.on ? await findChats(shop, words, s.only) : [], ids = hits.slice(at * 30, at * 30 + 31).join(',');
     const all = db.all(`SELECT c.*, (SELECT body FROM messages WHERE chat_id=c.id AND role='visitor' ORDER BY id LIMIT 1) first, (SELECT count(*) FROM messages WHERE chat_id=c.id AND role='visitor') asked FROM chats c WHERE ${s.on ? `shop_id=? AND id IN (${ids})` : 'shop_id=? AND is_test=0'} ORDER BY last_at DESC, id DESC LIMIT 31 OFFSET ?`, shop.id, s.on ? 0 : at * 30);
     return show(ctx, { title: T('Chats'), shop, tab: 'chats', body: html`${head('Chats', T`Read what customers asked and what the chat said. Chats are deleted ${config.chatRetentionDays} days after their last message.`)}${(all.length > FEW || at > 0 || s.on) && finder(base, s, picks, T('Search the chats'), hits.length)}${all.length ? html`<ul class="items">${all.slice(0, 30).map((c) => html`<li><a class="whole" href="/app/s/${shop.id}/chats/${c.id}"><span><b dir="auto"${c.first ? tongue(c.first) : ''}>${c.first || T('Empty chat')}</b><br><span class="soft small">${showTime(c.last_at, shop.timezone)}, ${N(c.asked, '{1} question', '{1} questions')}</span></span>${icon('arrow')}</a></li>`)}</ul><div class="row">${at > 0 && html`<a class="btn" href="${base}${queryOf({ q: s.q, only: s.only, page: at - 1 })}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="${base}${queryOf({ q: s.q, only: s.only, page: at + 1 })}">Older</a>`}</div>` : s.on ? '' : empty('chats', 'No chats yet.', 'As soon as a customer asks something, you can read it here.', html`<a class="btn" href="/app/s/${shop.id}/install">Share the chat</a>`)}` });
   });
@@ -350,7 +363,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     return show(ctx, { title: T('Chat'), shop, tab: 'chats', body: html`<h1>Chat</h1><p class="soft">${showTime(c.created_at, shop.timezone)} (${zoneName(shop.timezone)})${c.contact ? `. ${T`Wants replies at ${c.contact}`}` : ''}</p><div class="talk">${db.all('SELECT * FROM messages WHERE chat_id=? ORDER BY id', c.id).map((m) => {
       const ids = JSON.parse(m.fact_ids || '[]'), used = ids.map((i) => facts.get(i)).filter(Boolean), [reason, ...why] = (m.why || '').split('|'), told = reason ? plainWhy(reason, why.join('|')) || `${T(REASONS[reason] || reason)}.` : '';
       return html`<div class="${m.role} ${m.status || ''}" dir="auto"${tongue(m.body)}><span class="sr" lang="${pageLang()}">${m.role === 'visitor' ? T('Customer:') : m.role === 'owner' ? T('Your reply:') : T('Chat:')} </span>${m.body}${used.length > 0 && html`<details class="from"><summary>${T('From')} ${used.map((f) => f.topic).join(' · ')}</summary>${used.map((f) => html`<p class="body" dir="auto">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a>`)}</details>`}${ids.length > used.length && html`<small>It used a fact that was deleted since.</small>`}${told && html`<small>${told}</small>`}${m.helpful === 0 && html`<small><b>The visitor said this was wrong</b></small>`}${m.helpful === 1 && html`<small>The visitor said this was right</small>`}</div>`;
-    })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete" data-confirm="Delete this chat for good? The name, phone number and place in its requests are deleted too.">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form>` });
+    })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete" data-confirm="Delete this chat? The name, phone number and place in its requests are deleted too.">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form>` });
   });
   router.post('/app/s/:shop/chats/:id/delete', async (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
@@ -368,7 +381,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   // ---- Report
   router.get('/app/s/:shop/report', (ctx) => {
     // Chats are kept for a while only. A time that they no longer cover is not offered, and nothing is compared with days that are gone.
-    const shop = own(ctx), spans = SPANS.filter((d) => d === 7 || d <= config.chatRetentionDays), days = spans.find((d) => String(d) === ctx.query.get('days')) || 7, r = report(db, shop, app.now(), days), w = r.now, b = days * 2 <= config.chatRetentionDays && shop.created_at < app.now() - days * 86400000 ? r.before : null;
+    const shop = own(ctx), spans = SPANS.filter((d) => d === 7 || d <= config.chatRetentionDays), days = spans.find((d) => String(d) === ctx.query.get('days')) || 7, r = report(db, shop, app.now(), days), w = r.now, b = days * 2 <= config.chatRetentionDays && shop.created_at <= app.now() - 2 * days * 86400000 ? r.before : null;
     const o = app.orders.numbers(shop.id, app.now() - days * 86400000, app.now()), money = (list) => list.map((x) => showPrice(x.total, x.currency, pageLang())).join(' + ');
     const was = (k) => b && html`<br><span class="soft small">${days === 7 ? T`${n(b[k])} the week before` : T`${n(b[k])} in the ${days} days before`}</span>`;
     return show(ctx, { title: T('Report'), shop, tab: 'report', body: html`${head('Report', T`Your last ${days} days`)}<nav class="seg" aria-label="How many days">${spans.map((d) => html`<a href="/app/s/${shop.id}/report?days=${d}"${d === days ? raw(' aria-current="page"') : ''}>${T`${d} days`}</a>`)}</nav><div class="nums"><div><b>${n(w.asked)}</b>${N(w.asked, 'question', 'questions')}${was('asked')}</div><div><b>${n(w.answered)}</b>answered${was('answered')}</div><div><b>${n(w.passed)}</b>passed to you${was('passed')}</div><div><b>${n(w.wrong)}</b>marked wrong${was('wrong')}</div></div>
@@ -489,8 +502,8 @@ ${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It
   router.post('/app/s/:shop/posts/:id/delete', async (ctx) => {
     const shop = own(ctx), p = row('posts', ctx.params.id, shop.id); await ctx.form();
     const room = () => ['draft', 'planned'].includes(p.status) && db.get("SELECT count(*) n FROM posts WHERE shop_id=? AND status IN ('draft','planned')", shop.id).n >= 500;
-    const key = app.undo.remove(ctx, shop, 'post', p, () => posts.remove(shop, p.id), { room, to: `/app/s/${shop.id}/posts`, photo: p.photo });
-    return back(shop, 'posts', key ? `deleted&undo=${key}` : 'nopost');
+    const key = app.undo.remove(ctx, shop, 'post', p, () => posts.remove(shop, p.id), { room, to: `/app/s/${shop.id}/posts`, photo: p.photo, most: photoRoom(plan(ctx).key) });
+    return back(shop, 'posts', key === false ? 'nopost' : `deleted&undo=${key}`);
   });
   router.post('/app/s/:shop/posts/:id/retry', async (ctx) => {
     const shop = own(ctx), p = row('posts', ctx.params.id, shop.id);
@@ -507,7 +520,7 @@ ${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It
     const shop = own(ctx);
     ctx.checkCsrf(ctx.req.headers['x-csrf']);
     if (!app.limiter.ok(`photo:${shop.id}`, 60, 3600000)) throw new HttpError(429, 'Too many photos in one hour. Please wait a while.');
-    const name = posts.savePhoto(shop.id, await readBody(ctx.req, 8e6 + 1000), PHOTO_ROOM[plan(ctx).key === 'trial' ? 'trial' : 'paid']);
+    const name = posts.savePhoto(shop.id, await readBody(ctx.req, 8e6 + 1000), photoRoom(plan(ctx).key));
     if (name === '') throw new HttpError(413, 'Your space for photos is full. Delete a few drafts or planned posts with photos.');
     if (!name) throw new HttpError(422, 'Please pick a JPG, PNG or WebP photo.');
     return json({ name });

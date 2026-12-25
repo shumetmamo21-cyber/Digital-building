@@ -3,12 +3,13 @@ import { html, raw } from '../html.js';
 import { HttpError, json, readBody, redirect } from '../http.js';
 import { csrf, note } from './layout.js';
 import { empty, finder, head, icon, named, queryOf, sought } from './parts.js';
-import { digitsOf, has, wordsOf } from '../find.js';
+import { has, isPhone, wordsOf } from '../find.js';
 import { XLSX, tableFile } from '../table-file.js';
 import { plainDigits } from '../digits.js';
 import { readCsv, readSheet, SheetError } from '../sheet.js';
 import { MOST_KINDS, amount, currencies, currencyOf, factsOf, grouped, kindsOf, nameOf, otherMoney, productsOf, readList, readPrice, saveProduct, setStock, showPrice, syncAll, withUnit } from '../products.js';
 import { MODES, STATUS, modesOf } from '../orders.js';
+import { photoRoom } from '../posts.js';
 import { localParts, localToUtc, showTime } from '../time.js';
 import { N, T, later, pageLang } from '../i18n.js';
 
@@ -56,7 +57,7 @@ export function shoppingRoutes(app, router, { own, row, show, back, text, plan, 
 <div class="field"><label for="currency">Currency of your prices</label><select id="currency" name="currency">${currencies.map((c) => html`<option value="${c}"${c === currencyOf(shop) ? raw(' selected') : ''}>${c} (${showPrice(125000, c, pageLang())})</option>`)}</select></div><button>Save</button>${on.length > 0 && html`<p class="soft small"><a href="/app/s/${shop.id}/requests">See the requests</a></p>`}</form></div></div>` }, status);
   };
   // Back to the same search after a change.
-  const listOf = (f) => { const was = new URLSearchParams(String(f.get('from') || '').slice(0, 400)), s = queryOf({ q: (was.get('q') || '').slice(0, 80), only: /^[a-z]{1,10}$/.test(was.get('only') || '') ? was.get('only') : '' }); return s ? `${s.slice(1)}&` : ''; };
+  const listOf = (f) => { const was = new URLSearchParams(String(f.get('from') || '').slice(0, 1000)), s = queryOf({ q: (was.get('q') || '').slice(0, 80), only: /^[a-z]{1,10}$/.test(was.get('only') || '') ? was.get('only') : '' }); return s ? `${s.slice(1)}&` : ''; };
   router.get('/app/s/:shop/products', (ctx) => productsPage(ctx, own(ctx)));
   router.post('/app/s/:shop/products/settings', async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), asks = MODES.filter((m) => f.getAll('asks').includes(m)), currency = currencies.includes(f.get('currency')) ? f.get('currency') : currencyOf(shop);
@@ -170,7 +171,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
   router.post('/app/s/:shop/products/:id/delete', async (ctx) => {
     const shop = own(ctx), p = row('products', ctx.params.id, shop.id), f = await ctx.form();
     const was = { ...p, kinds: kindsOf(db, p.id) };
-    const key = app.undo.remove(ctx, shop, 'product', p, () => { db.run('DELETE FROM products WHERE id=?', p.id); if (p.photo) app.posts.dropPhoto(shop.id, p.photo); }, { to: `/app/s/${shop.id}/products#p${p.id}`, room: () => noRoom(ctx, shop, factsOf(shop, was, was.kinds)), photo: p.photo });
+    const key = app.undo.remove(ctx, shop, 'product', p, () => { db.run('DELETE FROM products WHERE id=?', p.id); if (p.photo) app.posts.dropPhoto(shop.id, p.photo); }, { to: `/app/s/${shop.id}/products#p${p.id}`, room: () => noRoom(ctx, shop, factsOf(shop, was, was.kinds)), photo: p.photo, most: photoRoom(plan(ctx).key) });
     return redirect(`/app/s/${shop.id}/products?${listOf(f)}ok=deleted&undo=${key}`);
   });
 
@@ -183,8 +184,8 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     const now = app.now(), since = only === 'today' ? localToUtc(localParts(now, shop.timezone).date, '00:00', shop.timezone) ?? now - 86400000 : only ? now - (only === 'week' ? 7 : 30) * 86400000 : 0;
     const all = db.all('SELECT o.*, c.id chat FROM orders o LEFT JOIN chats c ON c.id=o.chat_id WHERE o.shop_id=? AND o.created_at>=? ORDER BY o.id DESC', shop.id, since);
     if (!q) return all;
-    const lines = linesOf(shop), words = wordsOf(q), phone = /^[+\d\s()./-]+$/.test(q) ? digitsOf(q) : '', number = /^#?\d{1,7}$/.test(q) ? Number(q.replace('#', '')) : 0;
-    return all.filter((o) => o.number === number || (phone.length > 3 && digitsOf(o.phone).includes(phone)) || has(words, o.name, o.place, o.note, lines.get(o.id)?.names));
+    const lines = linesOf(shop), words = wordsOf(q), number = /^#?\d{1,7}$/.test(q) ? Number(q.replace('#', '')) : 0;
+    return all.filter((o) => o.number === number || isPhone(q, o.phone) || has(words, o.name, o.place, o.note, lines.get(o.id)?.names));
   };
   router.get('/app/s/:shop/requests/table', (ctx) => {
     const shop = own(ctx), lines = linesOf(shop), when = (ms) => { const p = localParts(ms, shop.timezone); return `${p.date} ${p.time}`; };
@@ -198,7 +199,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     const list = s.on ? { q: s.q, only: s.only } : { show: want }, any = db.get('SELECT count(*) n FROM orders WHERE shop_id=?', shop.id).n;
     const press = (o, to, label, cls = '') => html`<form class="inline" method="post" action="${base}/${o.id}"${raw(to === 'cancelled' ? ` data-confirm="${T`${T`Request ${o.number}`}: ${T('Cancel this request? The customer is told at once.')}`.replace(/"/g, '&quot;')}"` : '')}>${csrf(ctx)}<input type="hidden" name="from" value="${o.status}"><input type="hidden" name="to" value="${to}"><button class="${cls}"${named(label, T`Request ${o.number}`)}>${T(label)}</button></form>`;
     const item = (o) => html`<li id="r${o.id}"><div class="between"><h3>${T`Request ${o.number}`}</h3><span class="tag ${{ new: 'planned', confirmed: 'sent', done: 'sent', cancelled: 'draft' }[o.status]}">${T(STATUS[o.status])}</span></div><p class="soft small">${showTime(o.created_at, shop.timezone)}${o.by_customer ? `. ${T('The customer took it back.')}` : ''}</p><p class="body">${app.orders.sums(o, pageLang())}</p>${o.wiped_at ? html`<p class="soft small">The name, phone number and place were deleted, as the privacy page says.</p>` : html`<dl class="who"><div><dt>Name</dt><dd dir="auto">${o.name}</dd></div><div><dt>Phone</dt><dd><a href="tel:${o.phone.replace(/[^\d+]/g, '')}" dir="ltr">${o.phone}</a></dd></div>${o.place && html`<div><dt>Place</dt><dd dir="auto">${o.place}</dd></div>`}${o.note && html`<div><dt>Note</dt><dd dir="auto">${o.note}</dd></div>`}</dl>`}
-<div class="row">${o.status === 'new' ? html`${!o.wiped_at && press(o, 'confirmed', 'Confirm', 'go')}${press(o, 'cancelled', "I can't")}` : o.status === 'confirmed' ? html`${press(o, 'done', 'It is done', 'go')}${press(o, 'cancelled', 'Cancel it')}` : !o.by_customer && !o.wiped_at ? press(o, 'confirmed', 'Open it again') : ''}${o.chat && html`<a class="btn plain" href="/app/s/${shop.id}/chats/${o.chat}"${named('See the chat', T`Request ${o.number}`)}>See the chat</a>`}${!o.wiped_at && html`<form class="inline" method="post" action="${base}/${o.id}/forget" data-confirm="Delete the name, phone number, place and note of this customer for good?">${csrf(ctx)}<button class="plain danger"${named('Delete their details', T`Request ${o.number}`)}>Delete their details</button></form>`}</div></li>`;
+<div class="row">${o.status === 'new' ? html`${!o.wiped_at && press(o, 'confirmed', 'Confirm', 'go')}${press(o, 'cancelled', "I can't")}` : o.status === 'confirmed' ? html`${press(o, 'done', 'It is done', 'go')}${press(o, 'cancelled', 'Cancel it')}` : !o.by_customer && !o.wiped_at ? press(o, 'confirmed', 'Open it again') : ''}${o.chat && html`<a class="btn plain" href="/app/s/${shop.id}/chats/${o.chat}"${named('See the chat', T`Request ${o.number}`)}>See the chat</a>`}${!o.wiped_at && html`<form class="inline" method="post" action="${base}/${o.id}/forget" data-confirm="Delete the name, phone number, place and note of this customer?">${csrf(ctx)}<button class="plain danger"${named('Delete their details', T`Request ${o.number}`)}>Delete their details</button></form>`}</div></li>`;
     const tab = (k, label) => html`<a href="${base}?show=${k}"${k === want && !s.on ? raw(' aria-current="page"') : ''}>${T(label)} <span class="n ${k === 'new' && count(k) ? '' : 'rest'}">${n(count(k))}</span></a>`;
     const none = !modesOf(shop).length ? empty('bag', 'Requests are off', 'Customers can order products, or ask for a day and time, when you turn it on.', html`<a class="btn go" href="/app/s/${shop.id}/products">Turn it on</a>`) : empty('check', want === 'new' ? 'Nothing is waiting' : 'Nothing here yet', want === 'new' ? 'A new request comes here, to your email, and to your Telegram if it is connected.' : 'Requests come here when you confirm or finish them.');
     return show(ctx, { title: T('Requests'), shop, tab: 'requests', body: html`${head('Requests', 'What customers asked for in the chat or in Telegram. It counts only when you confirm it. The customer reads your answer in the chat.')}${planNote(ctx)}<nav class="seg" aria-label="Which requests">${tab('new', 'Waiting')}${tab('confirmed', 'Confirmed')}${tab('finished', 'Finished')}</nav>${(s.on || any > FEW) && finder(base, s, picks, T('Search by name, phone, number or product'), hits.length)}${all.length ? html`<ul class="items">${all.slice(0, 30).map(item)}</ul><div class="row">${at > 0 && html`<a class="btn" href="${base}${queryOf({ ...list, page: at - 1 })}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="${base}${queryOf({ ...list, page: at + 1 })}">Older</a>`}</div>` : s.on ? '' : none}${any > 0 && html`<p><a class="btn" href="${base}/table" download>${icon('box')}Download as a table file</a></p><p class="soft small">It opens in Excel and Google Sheets. It holds names and phone numbers of your customers, so don't pass it on, and delete it when you no longer need it.${any > MOST_TABLE && html` ${T`Only the newest ${n(MOST_TABLE)} requests are in it.`}`}</p>`}<p class="soft small">Names, phone numbers and places are deleted 30 days after a request is finished, and 90 days after it was made at the latest.</p>` });
