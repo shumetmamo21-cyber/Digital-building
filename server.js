@@ -1,6 +1,7 @@
 import { loadConfig } from './src/config.js';
 import { createApp } from './src/app.js';
 import { applyRestore } from './src/restore.js';
+import { warm } from './src/beside.js';
 
 let config;
 try { config = loadConfig(); } catch (e) { console.error(e.message); process.exit(1); }
@@ -15,6 +16,8 @@ try { app = createApp(config); } catch (e) {
 app.restart = () => app.close().finally(() => process.exit(1));
 app.stopJobs = app.jobs.start();
 app.server.listen(config.port, () => app.log('started', { address: config.baseUrl, port: config.port, ai: app.ai.name, email: config.email.provider }));
+// Large word patterns are made ready in small steps now, so that no first visitor has to wait for them.
+setImmediate(() => warm());
 app.server.on('error', (e) => { console.error(e.message); process.exit(1); });
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { app.log('stopping', {}); setTimeout(() => process.exit(0), 20000).unref(); app.close().then(() => process.exit(0)); });
 process.on('unhandledRejection', (e) => app.log('error', { where: 'unhandled', error: e?.stack || String(e) }));

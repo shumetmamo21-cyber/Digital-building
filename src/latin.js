@@ -34,13 +34,35 @@ how|እንዴት*|endet*|indet*|endiet*|bemin
 is it possible, or can one|yichalal*|ychalal*|yechalal*|yichal*|ychal*|yechalal|ይቻላል*
 can I|echilalehu*|ichilalehu*|echlalew*|echlalehu*|ichlalehu*|echilalew*|መቻል*
 can you|tichilal*|techilal*|tchilal*|tichlalachihu*|tichlal*|techlal*|tichalachihu*
+I did not understand|algebagn*|algebany*|algebam*
+to sew|masefat*|maseffat*|lasefa*|tisefalach*|sefi*
+rainy season (summer)|kiremt*|keremt*|krmt*
+foreigner|ferenj*
+branch|kirnchaf*|kirinchaf*|krnchaf*|qrnchaf*
+in instalments|kuteba*
+on credit|dube|bedube
+fabric|cherk*|chereq*
+thin|qechin*|kechin*
+thick|wefram*|weframu
+next week|ketay samint*|yemiqetlew samint*|yemiketilew samint*
+third|sostegna*
+lunch|misa|mesa|lemisa*|lemesa*
+without|yelelew*|yelelebet*|yeleleu*
+change (money back), or answer|mels|melsu|melsun
+student, or students|temari*
+changed|tekeyr*|teqeyr*|altekeyer*
+less, or lower|yanese*|yikens*|yiqens*|yikenes*|tikens*|tiqens*|tkenis*|tikenis*|mekenes*|meqenes*|yetekenes*|tekenese*
+correct|tikikil*|tkkl*
+wife|mishtu|mist|misttu|miste
 I want|efelgalehu|ifeligalehu|efeligalehu|efelgalew|efelegalehu|felige*|felege*|efelg*|ifelg*|efeleg*|falagi*|እፈልጋ*
 to look for, or to want|mefeleg*|mefelg*|yemifelig*|yemifeleg*
+call me|dewlulgn*|dewlilgn*|dewlilign*|dewilulign*
+talk to me|anagrugn*|anagrign*
 tell me|negrugn*|nigerugn*|ngerugn*|nigeregn*|negeregn*|nigerign*|ngeregn*|asawkugn*|asawikugn*
 give me|situgn*|sitelign*|sitelegn*|setelign*|stugn*|sitegn*|stegn*|setegn*
-send me, or send|laku*|lakulign*|lakilign*|laklgn*|melak*|tilkal*|telkal*|yilakal*|yelakal*
+send me, or send|lilak*|lilk*|laku*|lakulign*|lakilign*|laklgn*|melak*|tilkal*|telkal*|yilakal*|yelakal*
 show me|asayugn*|asayegn*|asayigni*
-price|+ዋጋ*|wagaw*|wagacho*
+price|waga|wagaw*|wagacho*|wagachew*|wagachihu*|yewaga*|bewaga*|kewaga*|wega|wegaw*|wagga*
 expensive|ውድ|wud|wedd
 cheap, or cheapest|ርካሽ*|rikash*|rekash*|erkash*|irkash*
 discount|ቅናሽ*|qinash*|kinash*|kenash*
@@ -61,7 +83,7 @@ closed, or close|zig|zg|zgi|zig new|tizega*|tzega*|tezega*|yizega*|yzega*|yezega
 hour, o'clock, or time|se'?at*|seat|seaat|saat|saat|sat|sehat*|seatu|seatun|beseat|kesent seat|keseat|eskeseat|ሰዓት*
 opening hours|+የሥራ ሰዓት*|yesra seat*|yesira seat*|yesra saat*|yesira saat*|yesera seat*
 time, or long|gize*|gizie*|ጊዜ*
-day|qen|ken|qenu|kenu|kenat*|qenat*|beken|beqen|ken sint
+day|qen|ken|qenu|kenu|kenat|kenatu|qenat|qenatu|beken|beqen
 today|zare*|ዛሬ*
 tomorrow|nege|nega|lenege|negee
 yesterday|tilant*|tlant*|telant*|tinant*|tenant na
@@ -77,35 +99,38 @@ Monday|segno*|sagno*|senyo*|segnno*|ሰኞ*
 Tuesday|maksegno*|maksenyo*|makesegno*|maxegno*|maksagno*|ማክሰኞ*
 Wednesday|rob|robe|irob*|erob*|reb'?u*|rebue*|ረቡዕ*
 Thursday|hamus*|hamuse*|ሐሙስ*
-Friday|arb|arib|arbe|arbi|ዓርብ*
+Friday|arb|arib|arbe|arbi|arbun|yearb*|bearb*|kearb|eskearb
 Saturday|kidame*|kdame*|qidame*|kidamie*|kedame*|qdame*|ቅዳሜ*
 Sunday|ehud*|ehude*|ihud*|iud|eud|ehed|ihed|እሁድ*
 every day|beyeqenu*|beyekenu*|behulum ken|hulu ken|hulum ken|በየቀኑ*
 holiday|bea'?l*|beal*|be'al*|በዓል*
 from, or beginning at|jemiro*|jemro*|yijemir*|yjemr*|yejemer*|ጀምሮ*
 until, or up to|eske|iske|esk|isk|eskemech*
-before|befit*|bifit*|fit
+before|befit*|bifit*|kefit*
+front, or before|fit|fitu
+opposite|fit lefit|fitlefit*|fit le fit
 after|behuala*|behwala*|bekuala*|buhala*|ከኋላ|በኋላ*
 quickly|tolo*|befitnet*|bfitnet*
 how long it takes|yifej*|yfej*|yefej*|ይፈጃ*|yiwesd*|ywesd*|yewesd*|ይወስዳ*
 address|+አድራሻ*|adrash*|adirash*|aderash*
 place, or area|+ቦታ*|bota*|akababi*|akebabi*|sefer*|sefere*|ሰፈር*|አካባቢ*
 shop|+ሱቅ*|suk|suq|souk|sook|suku|suqu|suqachihu*|sukachihu*|sukachu*|suqachu*|suqachew|ሱቃችሁ*
-you are found, or located|tigegnalachihu*|tigenyalachihu*|tgegnalachihu*|tegegnalachihu*|tigegnalachu*|tgegnalachu*|yigegnal*|ygegnal*|yegegnal*|yemitgegn*|yemtgegn*|yemtigegn*|yemigegn*|magegnet*|magnyet*|magnet*|agegn*|ትገኛ*|ይገኛ*|ማግኘት*|የምትገኙ*
+you are found, or located|tigegnalachihu*|tigenyalachihu*|tgegnalachihu*|tegegnalachihu*|tigegnalachu*|tgegnalachu*|yigegnal*|ygegnal*|yegegnal*|yemitgegn*|yemtgegn*|yemtigegn*|yemigegn*|ትገኛ*|ይገኛ*|የምትገኙ*
+to get, or to find|magegnet*|magnyet*|magnet*|agegnalehu*|agegnew*|magnyat*|lagegn*|lagign*
 near, or beside|atgeb*|ategeb*|gon|kirb*|qirb*|kerb*|ቅርብ*|አጠገብ*
-in, or inside|wist*|wust*|ውስጥ*
+in, or inside|wist|wust|wistu|wustu|bewist*|bewust*|wusit*|wisit*|wuset
 floor|foq*|fok|foku|foqu|ፎቅ*
 building|hints*|hintsa*|hnts*|ሕንፃ*
 road|menged*|mengedu*|መንገድ*
 come|memtat*|limta*|lmta*|imetalehu*|emetalehu*|metahu*|ልምጣ*|እመጣ*|limetu*
 come back, come, or arrive|yimelesal*|ymelesal*|yemelesal*|temelis*|ይመለሳ*|yimetal*|ymetal*|yemetal*|ይመጣ*|yemimet*|yemimeles*
-give back, or return a thing|memeles*|mames*|limelis*|limels*|lmels*|meless*|melse*|melsh*|melash*|መመለስ*|ልመልስ*|መልሼ*|memelles*
+give back, or return a thing|melsulgn*|timelsalachihu*|memeles*|mames*|limelis*|limels*|lmels*|meless*|melse*|melsh*|melash*|መመለስ*|ልመልስ*|መልሼ*|memelles*
 exchange, or change|meqeyer*|mekeyer*|meqyer*|likeyer*|lqeyr*|keyiru*|መቀየር*|ልቀይር*
 phone|+silk*|slk*|selk*|silik*|sillk*|ስልክ*
 number|+qutir*|qutr*|kutir*|kutr*|kuter*|quter*|qutur*|kutur*|ቁጥር*
 phone number|sil kutir*|sil qutir*|silkutir*|silkutr*|silk kutir*|silk qutir*|silk qutr*|silk kutr*|slk qutr*|slk kutr*|silk quter*|silk kuter*|silik kutir*|sılk kutir*|yesilk kutir*|yesilk qutir*|silkachihu*|silkachu*
 to call|medewel*|lidewil*|ldewl*|dewel*|dewil*|edewil*|idewil*|edewl*|ldewil*|ትደውላ*|መደወል*|ልደውል*|yemidewel*|yemdewl*
-to write, or message|mets'?af*|litsaf*|lixaf*|tsafu*|mexaf*|melikt*|meliekt*|melekt*|መልእክት*|መጻፍ*
+to write, or message|mets'?af*|litsaf*|lixaf*|tsafu*|mexaf*|melikt*|meliekt*|melekt*|መልእክት*|metsaf*
 to talk, or contact|manager*|mananager*|lanagir*|lanagr*|lanageg*|magnegnet*|megenagnet*|ማነጋገር*|ማናገር*|መገናኘት*
 stock, or in the shop|kemchit*|kimchit*|ክምችት*
 sold out, or finished|alqual*|alkual*|alkwal*|alqwal*|alqo*|alko|aleqe*|aleke*|alkoal*|አልቋል*
@@ -122,12 +147,12 @@ white|nech*|nechu*|netch*|ነጭ*
 blue|semayawi*|semayawe*|ሰማያዊ*
 green|arenguade*|arenguwade*|arengwade*|አረንጓዴ*
 yellow, or only|bicha|bitcha|becha|bcha
-yellow|bichaw|bicha kelem*|ቢጫ*
+yellow|bichaw*|bicha kelem*
 type, or kind|ayinet*|aynet*|ainet*|አይነት*|ዓይነት*
 new|addis|adis|adisu|addisu
 old, or used|yeqoye*|yekoye*|arogi*|aroge*|አሮጌ*|yetetekem*|siko
-good|tiru*|tru|turu|teru|ጥሩ*|arif
-other|lela*|liela*|ሌላ*
+good|tiru|tirunew|tirru|tru|turu|teru|ጥሩ*|arif
+other|lela|lelaw|lelawn|leloch*|liela*|lelam
 all|hulum*|hulu|hulun
 only|bechaw|becha new
 together|abro*|abrew*|andlay|and lay|አብሮ*
@@ -137,9 +162,20 @@ three|sost*|sosit*|soset*|ሦስት*
 four|arat|arati
 five|amist*|amst*|amest*|አምስት*
 six|sidist*|sdst*|sedest*|sidst*|ስድስት*
-seven|sebat*|sebatt*|ሰባት*
+seven|sebat|sebatt|sebatu|besebat*
 eight|simint|semint|smint|ስምንት
-nine|zetegn*|zeteny*|ዘጠኝ*
+nine|zetegn*|zeteny*
+twenty|haya|hiya
+thirty|selasa|selassa
+forty|arba
+fifty|hamsa|amsa|hamsaa|amisa
+sixty|silsa|sidsa|slsa
+seventy|seba
+eighty|semanya|semaniya|semania
+ninety|zetena
+hundred|meto|metto
+thousand|shi|shih|shee
+Nifas Silk (a district)|nifas silk*|nefas silk*
 ten|asir|asser|asser
 appointment, or booking|+qetero*|ketero*|qetaro*|ቀጠሮ*
 to register|memezgeb*|mezgb*|limezgeb*|መመዝገብ*
@@ -147,7 +183,7 @@ to reserve|masyaz*|mastyaz*|liyaz*|lyaz*|yazulign*|yazilign*|yazlgn*|askemt*|asq
 work, or make|sra|sira*|tiseralach*|tseralach*|teseralach*|yisera*|ysera*|yesera*|meserat*|tiseru*|ትሠራ*|ይሠራ*
 broken|tesebr*|tesebir*|ተሰብ*
 repair|tigena|tegena|metegen*|tetegin*|titegn*|teteginal*|ጥገና*|መጠገን*|tigena*|tegena*
-warranty|wastina*|wastna*|ዋስትና*
+warranty|wistina*|wstna*|wastina*|wastna*|ዋስትና*
 child, or children|lij*|lej|leju|lejoch*|ldjoch*|ልጆች*|hitsan*|hisan*|hetsan*
 woman, or women|yeset|yesiet|setoch*|yesetoch*|yeseat*|sietoch*
 man, or men|yewend*|wendoch*|wend
@@ -220,7 +256,7 @@ const firsts = (w) => { const join = w[0] === '+', s = join ? w.slice(1) : w, c 
 const one = new Map(), many = [];
 for (const e of LIST) { if (e.w.includes(' ')) many.push(e); else for (const f of firsts(e.w)) { if (!one.has(f)) one.set(f, []); one.get(f).push(e); } }
 many.sort((a, b) => len(b.w) - len(a.w));
-const ready = (e, whole) => (e.re ||= new RegExp(whole ? `^(?:${pattern(e.w)})$` : `(?<![\\p{L}\\p{M}\\d'])(?:${pattern(e.w)})(?![\\p{L}\\p{M}'])`, 'iu'));
+const ready = (e, whole) => (e.re ||= new RegExp(whole ? `^(?:${pattern(e.w)})$` : `(?<![a-z\\d'])(?:${pattern(e.w)})(?![a-z'])`));
 const meaning = new Map();
 function meaningOf(w) {
   if (meaning.has(w)) return meaning.get(w);
@@ -228,7 +264,7 @@ function meaningOf(w) {
   if (meaning.size > 5000) meaning.clear(); meaning.set(w, hit); return hit;
 }
 // Everyday English words that a pattern above would take. In a mixed question they keep their own meaning.
-const ENGLISH = new Set('the a an i you we it is are was be do does did have has can will would and or but not no yes of in on at to for from with by how much many what where when who which why please thanks thank hello hi price cost open close closed delivery deliver order phone number address shop store free size color colour red black white blue big small large birr mini maxi set sets key keys code case cases table tables kids kid men women man woman ladies baby shirt shoes shoe dress dresses bag bags cream cake pizza burger coffee tea juice laptop charger cable card cash bank bus car room rooms single double time day week month monday tuesday wednesday thursday friday saturday sunday today tomorrow now nice good best sale model color colors pair kilo kg liter litre bed gold silver phone phones sim tv hd pro max plus box boxes same next last first machine lideta kebede metal ginger also just only one two three all any more some'.split(' '));
+const ENGLISH = new Set('course breakfast magnetic the a an i you we it is are was be do does did have has can will would and or but not no yes of in on at to for from with by how much many what where when who which why please thanks thank hello hi price cost open close closed delivery deliver order phone number address shop store free size color colour red black white blue big small large birr mini maxi set sets key keys code case cases table tables kids kid men women man woman ladies baby shirt shoes shoe dress dresses bag bags cream cake pizza burger coffee tea juice laptop charger cable card cash bank bus car room rooms single double time day week month monday tuesday wednesday thursday friday saturday sunday today tomorrow now nice good best sale model color colors pair kilo kg liter litre bed gold silver phone phones sim tv hd pro max plus box boxes same next last first machine lideta kebede metal ginger also just only one two three all any more some'.split(' '));
 
 export function amharicWords(text) {
   let s = oneMark(String(text).normalize('NFKC')).toLowerCase().slice(0, 600); const out = [], keep = s;
@@ -242,3 +278,5 @@ export function amharicWords(text) {
 }
 // The meaning of the words of such a question: "suk" is shop.
 export const meanings = (question) => amharicWords(question).map((x) => `"${x.w}" is ${x.en}.`).join(' ');
+// Makes every pattern ready, a few at a time, so that no first visitor after a restart has to wait for it.
+export function warmLatin(step) { const all = [...many.map((e) => [e, false]), ...[...one.values()].flat().map((e) => [e, true])]; const go = () => { for (const [e, whole] of all.splice(0, 40)) ready(e, whole).test('selam'); if (all.length) step(go); }; step(go); }

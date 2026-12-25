@@ -2,6 +2,7 @@
 // else, and answers beside the question. No fact stands behind them, because only the question and the answer are held against each other here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { asks, besideIt, nothingAnswered } from '../src/beside.js';
 import { wordsOf } from '../src/gloss.js';
 import { guessLang } from '../src/lang.js';
@@ -103,6 +104,11 @@ const WRONG = {
 test('full answers in nine ways of writing get through', () => {
   for (const [q, list] of Object.entries(RIGHT)) for (const a of list) assert.equal(besideIt(q, a, [a]), '', `${q} ${a}`);
 });
+// Six made-up shops of a second review: a driving school, a car wash, a printer, a poultry farm, a language school and a tailor.
+test('hundreds of full answers for six more shops get through', () => {
+  const shops = JSON.parse(readFileSync(new URL('./fixtures/right-shops.json', import.meta.url))); assert.ok(shops.reduce((n, x) => n + x.pairs.length, 0) > 350);
+  for (const x of shops) for (const [q, a] of x.pairs) assert.equal(besideIt(q, a, x.facts), '', `${q} ${a}`);
+});
 test('a question about something else is left alone, and a clear one is known', () => {
   for (const q of NONE) assert.deepEqual([asks.topicOf(q), asks.wantsPrice(q), asks.wantsBack(q)], ['', '', false], q);
   for (const [want, list] of Object.entries(ASKED)) for (const q of list) assert.equal(want === 'price' ? asks.wantsPrice(q) : asks.topicOf(q), want, q);
@@ -114,6 +120,8 @@ test('answers beside a clear question are stopped, also when it is the only part
 test('words in Latin letters that look like others get their own meaning, and other languages stay what they are', () => {
   for (const [q, want] of Object.entries({ 'wagaw sent new': 'how much', '600 birr bicha': 'yellow, or only', kefelku: 'I paid', 'shuruba sint new': 'braids', 'netela ale': 'netela', 'tigena ale': 'repair', 'hisab sint new': 'bill', 'lijoch yigebalu': 'go in', 'sil kutir': 'phone number', 'irguz nat': 'pregnant', 'tikus buna ale': 'hot', 'nech shinkurt ale': 'garlic', 'alga meche yimetal': 'come back' })) assert.ok(meanings(q).includes(` is ${want}`), `${q}: ${meanings(q)}`);
   for (const [q, not] of [['metalachihu wey', 'evening'], ['kebede ale', 'deposit'], ['machine alachihu', 'when'], ['lideta nachihu', 'birthday'], ['sanduk ale', 'child'], ['metal ale', 'evening']]) assert.ok(!meanings(q).includes(` is ${not}`), `${q}: ${meanings(q)}`);
+  for (const [q, want] of [['arba birr yihonal wey', 'forty'], ['ferenj alachihu', 'foreigner'], ['kiremt timhrt meche yjemral', 'rainy season'], ['hospital fit lefit nachu', 'opposite'], ['yunifrom masefat enfelgalen', 'to sew'], ['algebagnm', 'I did not understand']]) assert.ok(meanings(q).includes(` is ${want}`), `${q}: ${meanings(q)}`);
+  for (const q of ['wheel align price', 'Machu Picchu tour', 'Lela and Sara', 'Sint Maarten', 'sew and mend']) assert.notEqual(guessLang(q), 'am', q);
   for (const q of ['dabo ale', 'size 42 ale', 'wifi ale', 'delivery ale', 'sntnw', 'megzat felige neber', 'yehabesha kemis', 'eshi', 'yet nachu']) assert.equal(guessLang(q), 'am', q);
   for (const q of ['cuesta meche', 'Combien la meche', 'la meche del pelo', 'wist ihr', 'zig Leute', 'new silk bag', 'silk seat', 'Seat Ibiza new', 'zig zag scarf', 'ginger ale', 'Ken and Sara', 'Selam, is it new?', 'is it betam hot', 'Weyra Suk', 'Preço betam']) assert.notEqual(guessLang(q), 'am', q);
 });

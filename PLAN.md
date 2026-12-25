@@ -9,12 +9,12 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 Each part has its own branch, one push and one merge. After Part A nothing changes in src/ai, src/answer.js, src/guard.js, any file these use, how facts and products reach the AI, or eval.
 
 - [x] Save the text word for word in this file
-- [ ] A1a: a dictionary for Amharic in Latin letters, given to the AI and to the second check
-- [ ] A1b: plain code knows questions about how to reach the shop, where it is and when it is open
-- [ ] A1c: the second check first says what was asked
-- [ ] A1d: at least 12 wrong and 12 right new cases
-- [ ] A2: the shop's own rule answers a question about a price
-- [ ] A3: the expectations that the text names, and no others
+- [x] A1a: a dictionary for Amharic in Latin letters, given to the AI and to the second check
+- [x] A1b: plain code knows questions about how to reach the shop, where it is and when it is open
+- [x] A1c: the second check first says what was asked
+- [x] A1d: at least 12 wrong and 12 right new cases
+- [x] A2: the shop's own rule answers a question about a price
+- [x] A3: the expectations that the text names, and no others
 - [ ] A: review, tests, merge. Write the commit here: the answers are frozen from it on
 - [ ] B1: a page for shops without a website
 - [ ] B2: the owner's phone, installable, with free notifications
@@ -23,7 +23,7 @@ Each part has its own branch, one push and one merge. After Part A nothing chang
 - [ ] B5: attack it, use it, old data, going back, backup, privacy draft
 - [ ] The report for the morning, with the proof of the freeze
 
-**Next step:** A1a.
+**Next step:** push `stage-night-a`, wait for the six checks, merge, write the commit of the freeze here, then B1 on the branch `stage-night-b1`.
 
 ### For the owner in the morning
 
