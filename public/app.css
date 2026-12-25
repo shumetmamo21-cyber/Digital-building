@@ -50,6 +50,8 @@ ul,ol{margin:0 0 var(--s3);padding-inline-start:22px;max-width:64ch}li{margin-bo
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .soft{color:var(--soft)}.small{font-size:.93rem}.lead{font-size:1.1rem;color:var(--soft)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:6px}
+/* Said to a screen reader after a search. It is no button, so it gets no ring. */
+.found:focus-visible{outline:none}
 .skip{position:absolute;left:-999px;top:8px;background:var(--card);padding:12px 18px;z-index:9;border-radius:var(--r1);box-shadow:var(--float)}.skip:focus{left:8px}
 .wrap{max-width:1140px;margin:0 auto;padding-left:20px;padding-right:20px}
 .i{width:1.3em;height:1.3em;flex:none}.mark{width:34px;height:34px;flex:none;display:block}
@@ -218,7 +220,7 @@ mark{background:var(--gold-soft);color:var(--gold-ink);border-radius:4px;padding
 .plan .price small{font-size:1rem;font-weight:500;letter-spacing:0;color:var(--soft)}
 .plan ul{list-style:none;padding:0;flex:1}.plan li{padding:9px 0 9px 32px;margin:0;position:relative}.plan li .i{position:absolute;left:0;top:11px;color:var(--link)}
 .foot{border-top:1px solid var(--line);font-size:.96rem;background:var(--card)}
-.foot .wrap{display:flex;flex-wrap:wrap;gap:6px 26px;padding-top:26px;padding-bottom:34px;align-items:center}.foot .brand{font-size:1rem}.foot .mark{width:26px;height:26px}.foot a:not(.brand){padding:10px 0;color:var(--ink)}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:6px 22px;padding-top:26px;padding-bottom:34px;align-items:center}.foot .brand{font-size:1rem}.foot .mark{width:26px;height:26px}.foot a:not(.brand){padding:10px 0;color:var(--ink)}
 .prose{max-width:740px;padding-top:38px;padding-bottom:80px}.prose h2{margin-top:38px}.prose h3{margin-top:26px}
 .sheet{max-width:500px;margin:0 auto;padding:clamp(28px,6vw,64px) 20px 80px}.sheet .card{padding:clamp(22px,5vw,34px)}.sheet .go{width:100%}
 .sheet form+p,.sheet form+.small{margin-top:18px}
@@ -311,7 +313,7 @@ h2.after,.after{margin-top:34px}
  .steps:not(.one){grid-template-columns:repeat(3,minmax(0,1fr))}.steps:not(.one) li{padding:58px 0 0}
  .checks3{grid-template-columns:repeat(2,minmax(0,1fr))}.looks{max-width:1140px;gap:28px}.looks li{flex:1 1 0;min-width:170px}
  .split{grid-template-columns:repeat(2,minmax(0,1fr))}
- .plans{grid-template-columns:repeat(3,minmax(0,1fr))}.plans.few{grid-template-columns:repeat(auto-fit,minmax(260px,360px))}
+ .plans{grid-template-columns:repeat(3,minmax(0,1fr))}.plan .who{min-height:3em}.plans.few{grid-template-columns:repeat(auto-fit,minmax(260px,360px))}
 }
 @media(min-width:900px){
  .hero{padding-top:52px}.hero .wrap{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}.hero .copy{padding-bottom:52px}

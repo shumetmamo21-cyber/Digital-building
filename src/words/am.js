@@ -1749,8 +1749,6 @@ export default {
   "You have no products yet.": "እስካሁን ምንም ዕቃ የለዎትም።",
   "Customers can also order here, or ask for a day. Turn that on under <1>Products</1>.": "ደንበኞች እዚህ ማዘዝ ወይም የሚፈልጉትን ቀን መጠየቅም ይችላሉ። ይህን በ<1>ዕቃዎች</1> ስር ያብሩ።",
   "Show my opening hours, and whether I am open now": "የሥራ ሰዓቴና ሱቄ አሁን ክፍት መሆኑ ይታይ",
-  "Show it": "ይታይ",
-  "Show it, with a button to call": "ከመደወያ ቁልፍ ጋር ይታይ",
   "Search engines such as Google may list my page": "እንደ Google ያሉ የፍለጋ አገልግሎቶች ገጼን በፍለጋ ውጤት እንዲያሳዩ እፈቅዳለሁ",
   "Without this tick, only people with your link or your poster find it. With it, being found can take weeks, and nobody can promise it.": "ይህ ምልክት ከሌለ ገጹን የሚያገኙት ሊንክዎ ወይም ፖስተርዎ ያላቸው ሰዎች ብቻ ናቸው። ምልክቱ ካለ በፍለጋ ለመገኘት ሳምንታት ሊወስድ ይችላል፤ ማንም ቃል ሊገባልዎት አይችልም።",
   "Save and see how it looks": "አስቀምጠው ምን እንደሚመስል ይመልከቱ",
@@ -1999,4 +1997,6 @@ export default {
   "It was not saved. Copy what you need.": "አልተቀመጠም። የሚፈልጉትን ይቅዱ።",
   "{1} <1>Pick a plan</1>": "{1} <1>ጥቅል ይምረጡ</1>",
   "You can't pay by card here yet.": "እዚህ በካርድ መክፈል ገና አይቻልም።",
+  "Show my place on the page": "ቦታዬ በገጹ ላይ ይታይ",
+  "Show my phone number, with a button to call": "ስልክ ቁጥሬ ከመደወያ ቁልፍ ጋር ይታይ",
 };

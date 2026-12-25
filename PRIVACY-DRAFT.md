@@ -17,3 +17,7 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 **Under "Cookies", in place of the first sentence**
 
 > We use one cookie to keep you signed in, one that remembers which phone has notifications, if you turned them on, and two more for your language and your light or dark choice.
+
+**Under "If you have an account", for "Undo"**
+
+> What you delete can be taken back for one minute. Until then it stands only in the working memory of the server. Copies of the database that were made before you deleted it are gone after 7 days.

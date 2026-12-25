@@ -82,7 +82,7 @@ for (const [lang, name] of [['am', 'Amharic'], ['om', 'Afaan Oromo']]) test(`eve
   test.setTimeout(150000);
   const o = await s.owner('hana@example.com', { shop: lang === 'am' ? 'ወይራ የቤት ዕቃዎች' : 'Meeshaalee Manaa Ejersaa' }); await busy(s, o, { questions: ['Do you wrap gifts?', 'Can I pay when the parcel arrives?'] }); await o.post('/language', { lang, back: '/app' });
   await page.context().addCookies([{ name: 'lang', value: lang, url: s.base }]);
-  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/', '/pricing', '/for', '/for/pharmacies', '/guides', '/guides/facts', '/signup', '/login', '/terms', '/wording?at=/']) {
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const p of ['/', '/pricing', '/how', '/safety', '/for', '/for/pharmacies', '/guides', '/guides/facts', '/signup', '/login', '/terms', '/wording?at=/']) {
     await page.goto(s.base + p); await expect(page.locator('html')).toHaveAttribute('lang', lang); await good(page, `${lang} ${p} at ${width}`); await save(page, `${lang}-public${p.replace(/\?.*/, '').replace(/\W+/g, '-').replace(/-$/, '')}-${width}`);
     if (p === '/') expect(await page.locator('.top nav').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(60);
   } }

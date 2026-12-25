@@ -305,9 +305,9 @@ test('the owner’s safety pages fit the screen and are accessible', async ({ pa
   const site = await shopSite(s, o.shop());
   await page.goto(site.url);
   await page.getByRole('button', { name: 'Ask a question' }).click();
-  await page.getByRole('dialog').getByRole('textbox').fill('How much is delivery?');
-  await page.keyboard.press('Enter');
+  // It says so at once, and offers no place to type a question that nobody would answer.
   await expect(page.getByRole('dialog')).toContainText(/closed/i);
+  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveCount(0);
   await site.close(); await store.close();
 });
 

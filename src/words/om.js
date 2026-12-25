@@ -1749,8 +1749,6 @@ export default {
   "You have no products yet.": "Hanga ammaatti meeshaa tokkollee hin qabdan.",
   "Customers can also order here, or ask for a day. Turn that on under <1>Products</1>.": "Maamiltoonni asitti ajajuu yookaan guyyaa barbaadan gaafachuus ni danda'u. Kana <1>Meeshaalee</1> jalatti hojiirra oolchaa.",
   "Show my opening hours, and whether I am open now": "Sa'aatiin hojii koo fi suuqni koo amma banaa ta'uun isaa haa mul'atu",
-  "Show it": "Haa mul'atu",
-  "Show it, with a button to call": "Furtuu bilbiluu waliin haa mul'atu",
   "Search engines such as Google may list my page": "Tajaajiloonni barbaachaa kan akka Google fuula koo akka agarsiisan nan hayyama",
   "Without this tick, only people with your link or your poster find it. With it, being found can take weeks, and nobody can promise it.": "Yoo mallattoon kun hin jirre, fuula kana kan argatan namoota liinkii yookaan poostarii keessan qaban qofa. Yoo jiraate, barbaachaan argamuuf torbanoota fudhachuu danda'a; eenyuyyuu waadaa isiniif galuu hin danda'u.",
   "Save and see how it looks": "Olkaa'aatii akkam akka fakkaatu ilaalaa",
@@ -1999,4 +1997,6 @@ export default {
   "It was not saved. Copy what you need.": "Hin olkaa'amne. Waan isin barbaachisu garagalchaa.",
   "{1} <1>Pick a plan</1>": "{1} <1>Paakeejii filadhaa</1>",
   "You can't pay by card here yet.": "Asitti kaardiin kaffaluun ammaaf hin danda'amu.",
+  "Show my place on the page": "Bakki koo fuula irratti haa mul'atu",
+  "Show my phone number, with a button to call": "Lakkoofsi bilbilaa koo furtuu bilbiluu waliin haa mul'atu",
 };
