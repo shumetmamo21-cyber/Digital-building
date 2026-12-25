@@ -21,7 +21,7 @@ export const tongues = (ctx) => html`<details class="tongues"><summary aria-labe
 const better = (ctx) => lang() !== 'en' && html`<p class="better"><a href="/wording?at=${encodeURIComponent(ctx.path)}">Is this wording wrong?</a></p>`;
 
 export const foot = (app) => html`<footer class="foot"><div class="hem"></div><div class="wrap">${brand(app, '/')}
-<a href="/pricing">Prices</a><a href="/for">Kinds of shops</a><a href="/guides">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>${app.config.supportEmail && html`<a href="mailto:${app.config.supportEmail}">Email us</a>`}</div></footer>`;
+<a href="/pricing">Prices</a><a href="/for">Kinds of shops</a><a href="/guides">Help</a><a href="/how">How answers are checked</a><a href="/safety">Safety and contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>${app.config.supportEmail && html`<a href="mailto:${app.config.supportEmail}">Email us</a>`}</div></footer>`;
 
 export function sitePage(app, ctx, { title, body, description, index = true, script = false, bare = false }) {
   const inside = !!ctx.account, at = app.config.baseUrl + ctx.path, name = title ? `${T(title)} | ${app.config.appName}` : T`${app.config.appName}: answers and posts for small shops`;

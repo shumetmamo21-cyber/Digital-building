@@ -48,7 +48,7 @@ const LONG = 'Weyra Home and Garden, handmade pottery, baskets and coffee sets f
 test('public pages at four sizes', async ({ page, s }) => {
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
-    for (const p of ['/', '/pricing', '/for', '/for/salons', '/guides', '/guides/facts', '/login', '/signup', '/nope']) {
+    for (const p of ['/', '/pricing', '/how', '/safety', '/for', '/for/salons', '/guides', '/guides/facts', '/login', '/signup', '/nope']) {
       await page.goto(s.base + p); if (p === '/') await expect(page.locator('#demo-chat')).toContainText('Weyra Home');
       await good(page, `${p} at ${width}`); await save(page, `public${p.replace(/\W+/g, '-').replace(/-$/, '')}-${width}`);
     }
@@ -254,4 +254,9 @@ test('pictures of the product for the front page', async ({ browser, s }) => {
   const o = await s.owner(); await o.post(o.at('/channels/reminder'), { network: 'facebook' }); const ch = String(s.db.get('SELECT id FROM channels').id);
   for (const [body, date, time] of [['Small coffee pots are back. Each one is made by hand.', '2026-12-22', '10:00'], ['We are open on Saturday until 7 PM. Come and see the new baskets.', '2026-12-25', '17:30'], ['Need a gift this week? We deliver in Addis Ababa in 1 to 2 days.', '2026-12-26', '09:00']]) await o.post(o.at('/posts/new'), { body, channel: ch, do: 'plan', date, time }); await busy(s, o, { questions: ['Do you wrap gifts?', 'Can I pay when the parcel arrives?'] });
   for (const [name, p, width, height, scale] of [['questions', '/questions', 390, 760, 2], ['posts', '/posts', 820, 900, 2]]) { const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale }), page = await ctx.newPage(); await enter(page, s, o); await page.goto(s.base + o.at(p)); await page.evaluate(() => document.fonts.ready); await save(page, `shot-${name}`, false); await ctx.close(); }
+  // The three that a customer sees: an answer in the chat, a list to order from, and the page of the shop.
+  const c = await s.owner('looks@example.com', { zone: 'Africa/Addis_Ababa' }), shop = c.shop(), url = `${s.base}/c/${shop.key}`; await sells(s, c); await c.post(c.at('/page'), { line: 'Handmade pots, baskets and coffee sets from Addis Ababa', place: 'Bole Road, Selam Building', phone: '0911 23 45 67', shown: ['products', 'hours', 'place', 'phone'], do: 'save', ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap((d) => [[`from${d}`, '08:30'], [`to${d}`, '18:00']])) }); await c.post(c.at('/page/turn'), { on: 'yes' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2 }), page = await ctx.newPage(); await page.goto(url); await page.evaluate(() => document.fonts.ready); const fab = page.locator('[data-shop-chat] .fab'), box = page.locator('[data-shop-chat] .box'); await expect(fab).toBeVisible(); await save(page, 'shot-page', false);
+  await fab.click(); await box.locator('#q').fill('How much is delivery?'); await page.keyboard.press('Enter'); await expect(box.locator('.m.bot').last()).toContainText('150 birr'); await box.locator('#q').fill('Can you wrap it in red paper?'); await page.keyboard.press('Enter'); await expect(box.locator('.m')).toHaveCount(5); await page.waitForTimeout(400); await save(page, 'shot-chat', false);
+  await box.locator('.acts button').first().click(); const plus = box.locator('.step button:last-child'); await plus.first().click(); await plus.first().click(); await plus.nth(1).click(); await page.waitForTimeout(300); await save(page, 'shot-order', false); await ctx.close();
 });

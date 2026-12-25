@@ -1,4 +1,4 @@
-import { html } from '../html.js';
+import { html, raw } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
 import { PLANS, TRIAL_DAYS, priceOf } from '../plans.js';
 import { csrf, note, sitePage, soloPage } from './layout.js';
@@ -9,19 +9,24 @@ import { KINDS, kindPage } from './kinds.js';
 import { TRADES } from '../ready.js';
 import { WAIT_DAYS } from '../invites.js';
 import { privacy, terms } from './legal.js';
+import { checks, howPage, safetyPage } from './trust.js';
 import { N, T, isUi, lang } from '../i18n.js';
 
 const n = (x) => x.toLocaleString('en-US');
+// For whom each plan is. The words come from what the plan allows, so they can't say something else.
+const forWhom = (k) => (PLANS[k].shops === 1 ? T('For one shop') : k === 'growth' ? T`For one busy shop, or up to ${PLANS[k].shops}` : T`For up to ${PLANS[k].shops} shops`);
+const ROWS = [[() => T('AI answers a month'), (p) => n(p.answers)], [() => T('That is about, each day'), (p) => n(Math.round(p.answers / 30))], [() => T('Shops'), (p) => n(p.shops)], [() => T('Facts for each shop'), (p) => n(p.facts)], [() => T('Posts a month'), (p) => n(p.posts)], [() => T('Post channels for each shop'), (p) => n(p.channels)], [() => T('Hide our name in the chat box'), (p) => (p.hideBadge ? T('Yes') : T('No'))]];
+const planTable = (which) => html`<h2 class="after">The plans side by side</h2><div class="scroll" tabindex="0" role="region" aria-label="The plans side by side"><table class="compare"><thead><tr><td></td>${which.map((k) => html`<th scope="col">${T(PLANS[k].name)}<br><span>$${PLANS[k].price}</span></th>`)}</tr></thead><tbody>${ROWS.map(([label, of]) => html`<tr><th scope="row">${label()}</th>${which.map((k) => html`<td>${of(PLANS[k])}</td>`)}</tr>`)}</tbody></table></div><p class="soft">The same in every plan: checked answers, orders in the chat, a page for your shop, a Telegram bot, and notifications on your phone.</p>`;
 const planCards = (which, button, { now = '', years = [] } = {}) => (!which.length ? html`<p>No plan can be bought right now. Please come back soon.</p>` : html`<div class="plans${which.length < 3 ? ' few' : ''}">${which.map((k) => {
   const p = PLANS[k], line = (text) => html`<li>${icon('check')}${text}</li>`;
-  return html`<section class="plan${now === k ? ' on' : ''}"><h3>${T(p.name)}</h3><p class="price">$${p.price} <small>a month</small></p>${years.includes(k) && html`<p class="soft small">${T`Or $${priceOf(k, 'year')} for a year, so 2 months are free`}</p>`}<ul>
-${line(T`${n(p.answers)} AI answers a month`)}${line(N(p.shops, '{1} shop, with a website chat and a Telegram bot', '{1} shops, each with a website chat and a Telegram bot'))}${line(T`Up to ${n(p.facts)} facts for each shop`)}${line(T`${n(p.posts)} posts a month`)}${line(T`${p.channels} post channels for each shop`)}${p.hideBadge && line(T('Hide our name in the chat box'))}</ul>${button(k)}</section>`;
-})}</div>`);
+  return html`<section class="plan${now === k ? ' on' : ''}"><h3>${T(p.name)}</h3><p class="who">${forWhom(k)}</p><p class="price">$${p.price} <small>a month</small></p>${years.includes(k) && html`<p class="soft small">${T`Or $${priceOf(k, 'year')} for a year, so 2 months are free`}</p>`}<ul>
+${line(T`${n(p.answers)} AI answers a month`)}${line(N(p.shops, '{1} shop, with a website chat and a Telegram bot', '{1} shops, each with a website chat and a Telegram bot'))}${which.length < 2 && html`${line(T`Up to ${n(p.facts)} facts for each shop`)}${line(T`${n(p.posts)} posts a month`)}${line(T`${p.channels} post channels for each shop`)}`}${p.hideBadge && line(T('Hide our name in the chat box'))}</ul>${button(k)}</section>`;
+})}</div>${which.length > 1 && planTable(which)}`);
 export { planCards };
 
 // Real pictures of the app, made by the browser tests with a made-up shop, then cut by scripts/shots.py.
 const SIZES = { phone: [390, 760], pic: [820, 900] };
-const shot = (kind, name, alt) => html`<figure class="${kind}"><img src="/shot-${name}.webp" alt="${alt}" width="${SIZES[kind][0]}" height="${SIZES[kind][1]}" loading="lazy" decoding="async"></figure>`;
+const shot = (kind, name, alt, now = false) => html`<figure class="${kind}"><img src="/shot-${name}.webp" alt="${alt}" width="${SIZES[kind][0]}" height="${SIZES[kind][1]}"${now ? '' : raw(' loading="lazy"')} decoding="async"></figure>`;
 
 export const langCookie = (config, l) => `lang=${l}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${config.baseUrl.startsWith('https') ? '; Secure' : ''}`;
 export function siteRoutes(app, router) {
@@ -36,28 +41,26 @@ export function siteRoutes(app, router) {
 <p class="lead">Write down what customers keep asking. The chat answers from your facts, in their language. What it doesn't know comes to you.</p>
 <div class="row"><a class="btn go big" href="/signup">Start free</a></div><p class="fine">${TRIAL_DAYS} days free. No card needed.</p></div>
 <div class="stage"><div class="shop"><span class="tile">${icon('bag')}</span><div><b>Try it: ask this shop something</b><span>Weyra Home is a made-up shop. The chat is the real one.</span></div></div><div class="chat" id="demo-chat"><noscript><p>The live demo needs JavaScript.</p></noscript></div></div></div></div>
-<section class="band tint"><div class="wrap"><h2>Ready in one sitting</h2><ol class="steps">
-<li><b>Tell it what you know</b>It reads your website or your price list and makes a list for you to check. Or answer ready questions for your kind of shop.</li>
-<li><b>Share your chat</b>Put one line in your website. No website? Use your own Telegram bot, a link, or a poster with a code to scan.</li>
-<li><b>Reply once</b>When it doesn't know, you answer. Your reply becomes a fact, so you don't answer that question again.</li></ol></div></section>
-<section class="band"><div class="wrap"><h2>For your kind of shop</h2><p class="lead">See what people may ask in a shop like yours, with examples of clear answers.</p><ul class="trades">${Object.entries(KINDS).map(([k, v]) => html`<li><a href="/for/${k}">${T(TRADES[v.trade])}</a></li>`)}</ul></div></section>
-<section class="band tint"><div class="wrap"><p class="kicker">Careful answers</p><h2>It would rather ask you than guess</h2><p class="lead">A wrong price costs you more than a slow reply. So each answer is checked before a customer sees it.</p><ul class="mosaic">
-<li><span class="tile">${icon('facts')}</span><b>Only your facts</b><p>The AI may use what you wrote down, and nothing it knows from elsewhere.</p></li>
-<li><span class="tile">${icon('search')}</span><b>Numbers are checked by plain code</b><p>Every price, time, phone number and link has to stand in the facts it used. If one doesn't, the question goes to you.</p></li>
-<li><span class="tile">${icon('check')}</span><b>A second look</b><p>The AI then checks the answer against your facts again.</p></li>
-<li><span class="tile">${icon('clock')}</span><b>It reads Ethiopian time</b><p>And the Ethiopian calendar, beside the usual ones. When a time could mean two things, it asks you first.</p></li>
-<li><span class="tile">${icon('questions')}</span><b>Customers can say it's wrong</b><p>You see the answer and fix the fact.</p></li>
-<li><span class="tile">${icon('warn')}</span><b>It can still make mistakes</b><p>No AI is always right. The chat tells customers so.</p></li></ul></div></section>
-<section class="band"><div class="wrap split"><div><p class="kicker">Questions for you</p><h2>What it doesn't know comes to you</h2><ul class="lines"><li><b>Answer with one reply</b>In the app, or in your own Telegram. The customer gets your words.</li><li><b>One press saves it</b>Your reply becomes a fact, and the chat knows it next time.</li><li><b>Your customers are on Telegram?</b>Connect a bot of your own in a few minutes. It gives the same checked answers.</li></ul></div><div>${shot('phone', 'questions', T('The page with questions for the owner on a phone: a customer asked something, with a box to reply'))}<p class="soft small example">An example shop, with example questions.</p></div></div></section>
-<section class="band tint"><div class="wrap"><p class="kicker">Orders</p><h2>Customers can order right in the chat</h2><p class="lead">Add your products once. The chat then knows every price, and customers can ask for what they want.</p><ul class="mosaic">
-<li><span class="tile">${icon('bag')}</span><b>Exact prices</b><p>Paste your price list or pick a table file. A new price or "sold out" counts with the next question.</p></li>
-<li><span class="tile">${icon('inbox')}</span><b>You confirm each request</b><p>It comes to your phone with a name, a number and a place. Plain code adds up the total, not the AI. No payment is taken here.</p></li>
-<li><span class="tile">${icon('clock')}</span><b>Salons and guesthouses too</b><p>Customers ask for a day and time, or for nights to stay. You say yes or no.</p></li></ul></div></section>
-<section class="band"><div class="wrap split"><div><p class="kicker">Posts</p><h2>Turn a common question into a post</h2><ul class="lines"><li><b>Telegram channels and groups</b>Posts go out by themselves at the time you pick, with or without a photo.</li><li><b>Facebook, Instagram, LinkedIn, TikTok, X and WhatsApp</b>Automatic posting is not available there yet. We email you the text at the right time, and you post it by hand.</li><li><b>Less to write</b>Get three ideas from your facts, or repeat a post every week.</li><li><b>Honest status</b>A post only says "Posted" after Telegram confirms it.</li></ul></div><div>${shot('pic', 'posts', T('The page with planned posts: a week with its days, and posts with their time and where they go'))}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
-<section class="band tint"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop. You can cancel at any time.</p>${planCards(app.sale.list(), () => html`<a class="btn" href="/signup">Start free</a>`, { years: app.sale.years() })}</div></section>
+<section class="band tint"><div class="wrap"><h2>What you and your customers see</h2></div><ul class="looks wrap" tabindex="0" aria-label="Pictures of the app">
+<li>${shot('phone', 'chat', T('A chat on a phone: a customer asks what delivery costs, and the chat answers with the price'), true)}<b>It answers from your facts</b><p>The price and the time come from what you wrote.</p></li>
+<li>${shot('phone', 'order', T('The same chat with a list of products: two pots and coffee are picked, with the total below'), true)}<b>Customers order in the chat</b><p>You confirm each request. No payment is taken here.</p></li>
+<li>${shot('phone', 'page', T('The page of a shop on a phone, with its name, its opening hours and its products'))}<b>A page of your own</b><p>For a shop without a website: your products, your hours and your chat on one link.</p></li>
+<li>${shot('phone', 'questions', T('The page with questions for the owner on a phone: a customer asked something, with a box to reply'))}<b>What it doesn't know comes to you</b><p>You reply once, and your reply can become a fact.</p></li></ul><p class="soft small example wrap">These are real screens, with a made-up shop.</p></section>
+<section class="band"><div class="wrap"><h2>Ready in one sitting</h2><ol class="steps">
+<li><b>Tell it what you know</b>It reads your website or your price list, and you check what it found.</li>
+<li><b>Share your chat</b>On your website, in your own Telegram bot, with a link, or on a poster.</li>
+<li><b>Reply once</b>When it doesn't know, you answer. The chat can learn it from you.</li></ol></div></section>
+<section class="band tint"><div class="wrap"><p class="kicker">Careful answers</p><h2>It would rather ask you than guess</h2>${checks()}<p><a class="btn" href="/how">${icon('check')}How answers are checked</a></p></div></section>
+<section class="band"><div class="wrap split"><div><h2>Also in every plan</h2><ul class="lines"><li><b>Your own Telegram bot</b>It gives the same checked answers, and brings questions and orders to you.</li><li><b>Posts, planned ahead</b>They go to Telegram by themselves. For Facebook, Instagram and others, we email you the text at the right time, and you post it by hand.</li><li><b>Salons and guesthouses too</b>Customers ask for a day and time, or for nights to stay. You say yes or no.</li><li><b>It reads Ethiopian time</b>And the Ethiopian calendar, beside the usual ones.</li></ul></div><div class="big-only">${shot('pic', 'posts', T('The page with planned posts: a week with its days, and posts with their time and where they go'))}<p class="soft small example">An example shop, with example posts.</p></div></div></section>
+<section class="band tint"><div class="wrap"><h2>For your kind of shop</h2><ul class="trades">${Object.entries(KINDS).map(([k, v]) => html`<li><a href="/for/${k}">${T(TRADES[v.trade])}</a></li>`)}</ul></div></section>
+<section class="band"><div class="wrap"><h2>Prices</h2><p class="lead">Try everything free for ${TRIAL_DAYS} days, with ${PLANS.trial.answers} AI answers. Then pick a plan, or stop.</p>${app.sale.list().length ? html`<ul class="tiers">${app.sale.list().map((k) => html`<li><div><h3>${T(PLANS[k].name)}</h3><span>${forWhom(k)}</span><span>${T`${n(PLANS[k].answers)} AI answers a month`}</span></div><p class="price">$${PLANS[k].price} <small>a month</small></p></li>`)}</ul><p><a class="btn" href="/pricing">${app.sale.list().length > 1 ? T('Compare the plans') : T('See the plan')}</a></p>` : html`<p>No plan can be bought right now. Please come back soon.</p>`}</div></section>
 <section class="band last"><div class="wrap"><h2>Your next customer may ask tonight</h2><p>Give it your website or a price list, or answer a few questions.</p><a class="btn big" href="/signup">Start free</a></div></section>
 <script src="/widget.js" data-shop="${app.demoKey}" data-inline="demo-chat" async></script>`,
   }));
+
+  // ---- How answers are checked, and safety
+  router.get('/how', (ctx) => open(ctx, { title: T('How answers are checked'), description: T('What happens between a question and its answer, and what can still go wrong.'), body: howPage({ start: ctx.account ? '/app' : '/signup' }) }));
+  router.get('/safety', (ctx) => open(ctx, { title: T('Safety and contact'), description: T('How the app keeps shops and their customers safe, and where to write.'), body: safetyPage({ config, card: config.supportEmail && html`<div class="card" id="write"><h2>${icon('mail')} Write to us</h2><p>Say what you wanted to do, and what you saw instead.</p><p><a class="btn go" href="mailto:${config.supportEmail}">Write an email</a></p><p class="soft small">${config.supportEmail}</p></div>` }) }));
 
   // ---- For each kind of shop
   const kinds = () => Object.entries(KINDS).map(([k, v]) => [`/for/${k}`, TRADES[v.trade], v.about, 'bag']);
