@@ -1,8 +1,11 @@
 // A true answer that does not answer the question: plain code stops it, and the owner gets the whole question.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { besideIt, nothingAnswered } from '../src/beside.js';
+import { asks, besideIt, nothingAnswered } from '../src/beside.js';
+import { wordsOf } from '../src/gloss.js';
+import { guessLang } from '../src/lang.js';
 import { plainWhy } from '../src/why.js';
+import { ALL } from '../eval/all.js';
 import { startApp } from './helpers.js';
 
 const F = ['Basket\nThe fruit basket is available. It holds 12 mangoes.', 'Hours\nMonday to Saturday 8:30 AM to 6 PM. Closed on Sunday.', 'Delivery\nDelivery is free for orders over 3,000 birr.'];
@@ -123,4 +126,85 @@ test('in the chat such a question ends with the owner after the second try, whol
   r = await ask('Price of the fruit basket?', 'Fruit basket', 'The fruit basket is available.', 'the price'); assert.equal(r.status, 'passed'); assert.equal(r.left, 'Price of the fruit basket?'); assert.equal(asked, 1);
   // A real part answer stays one.
   r = await ask('When do you open, and how much is the fruit basket?', 'Hours', 'We open at 8:30 AM.', 'How much is the basket with fruit?'); assert.equal(r.status, 'partial'); assert.match(r.answer, /8:30 AM/); assert.equal(r.left, 'How much is the basket with fruit?');
+});
+
+// How to reach the shop, where it is and when it is open. Amharic in Latin letters has many spellings.
+const TOPICS = {
+  contact: ['What is your phone number?', 'How can I contact you?', 'Can I have your WhatsApp number please', 'ስልክ ቁጥራችሁ ስንት ነው?', 'እንዴት ላግኛችሁ?', 'Lakkoofsi bilbila keessanii meeqa?', '¿Cuál es su número de teléfono?', 'Comment vous contacter ?', 'Qual é o seu telefone?', 'Wie ist Ihre Telefonnummer?', 'ما رقم الهاتف؟', 'silk kutrachihu sint new?', 'silk qutr lakulign', 'endet ledewel echilalehu', 'slk qutrachu', 'telegram username sitelign'],
+  place: ['Where are you?', 'Where is your shop?', 'where are you located', 'What is your address?', 'Your location please', 'የት ናችሁ?', 'ሱቃችሁ የት ነው?', 'አድራሻችሁ የት ነው?', 'Eessa jirtu?', 'Suuqiin keessan eessa jira?', '¿Dónde están?', 'Où êtes-vous ?', 'Onde fica a loja?', 'Wo ist der Laden?', 'أين المحل؟', 'suk yet nachihu', 'adrashachu yet new', 'yet nachu?', 'sukachihu yet new', 'selam yet tigegnalachihu'],
+  hours: ['When are you open?', 'What time do you close on Friday?', 'Are you open on Saturday and Sunday?', 'Opening hours?', 'ቅዳሜ ስንት ሰዓት ትከፍታላችሁ?', 'እሁድ ክፍት ናችሁ?', 'Dilbata sa\'aatii meeqatti bantu?', '¿Abren el domingo?', 'Vos horaires ?', 'Ist am Sonntag geöffnet?', 'متى تفتحون؟', 'selam seat sint tikeftalachihu', 'ehud kift nachu?', 'kidame eske sint seat kift nachu', 'zare kift nachihu wey', 'eske sint seat kifit nachihu'],
+  '': ['Where do you deliver?', 'Where can I park?', 'Do you have a phone for kids?', 'Where are the pots made?', 'Is the kitchen open for lunch?', 'Do you open boxes before delivery?', 'How long is the warranty on a phone?', 'What time is breakfast?', 'silk alachihu?', 'delivery yet yet alachihu', 'Where is my order?', 'I opened the box, can I return it?', 'Where are you, and do you have parking?', 'የት የት ታደርሳላችሁ?', 'Is the pharmacy next to you open?', 'Can I order by phone number?', 'meskot kift new', 'suk wist min alachihu'],
+  price: ['waga sint new', 'yihe chama sint new', 'jebena sint new'],
+};
+const FACTS = ['Where\nWe are in Bole, next to Hana Cafe.', 'Hours\nMonday to Saturday 8:30 AM to 6 PM. Closed on Sunday.', 'Phone\nCall +251 911 000 000 or write to us on Telegram.', 'Pets\nPets are not allowed.', 'Returns\nMedicine can not be returned.', 'Hair colour\nHair colour starts at 900 birr for short hair. Long hair costs more, and we say the price when we see it.'];
+const FULL = [
+  ['What is your phone number?', 'Our number is +251 911 000 000.'],
+  ['How can I contact you?', 'You can write to us on Telegram.'],
+  ['How can I reach you?', 'We are in Bole, next to Hana Cafe.'],
+  ['ስልክ ቁጥራችሁ ስንት ነው?', 'ስልካችን +251 911 000 000 ነው።'],
+  ['silk kutrachihu sint new?', 'ስልካችን 0911 000 000 ነው።'],
+  ['silk kutrachihu sint new?', '8910 call argulign'],
+  ['Where are you?', 'We are in Bole.'],
+  ['Where are you?', 'We only sell online.'],
+  ['የት ናችሁ?', 'ቦሌ ነን።'],
+  ['የት ናችሁ?', 'ከሐና ካፌ አጠገብ ነን።'],
+  ['suk yet nachihu', 'ቦሌ ከ Hana Cafe አጠገብ ነን።'],
+  ['suk yet nachihu', 'Bole nen, Hana Cafe atgeb.'],
+  ['Eessa jirtu?', 'Bole, Hana Cafe cina jirra.'],
+  ['Eessa jirtu?', 'Boolee jirra.'],
+  ['When are you open?', 'We are closed on Sunday.'],
+  ['Are you open on Sunday?', 'No.'],
+  ['ehud kift nachu?', 'እሁድ ዝግ ነን።'],
+  ['seat sint tikeftalachihu', 'ከጠዋቱ 8:30 AM እንከፍታለን።'],
+  ['Dilbata banaa dhaa?', 'Dilbata cufaa dha.'],
+  ['When are you open?', 'Every day from 8:30 AM.'],
+  ['How much does it cost to bring my dog?', 'Pets are not allowed.'],
+  ['How much does it cost to return a medicine?', 'Medicine can not be returned.'],
+  ['How much is hair colour for long hair?', 'Long hair costs more, and we say the price when we see it.'],
+  ['How much to bring my dog?', 'Sorry, pets are not allowed in the rooms.'],
+  ['ለረጅም ፀጉር ቀለም ስንት ነው?', 'ረጅም ፀጉር የበለጠ ያስከፍላል፤ ዋጋውን ስናይ እንነግርዎታለን።'],
+  ['መድኃኒት ለመመለስ ስንት ነው?', 'መድኃኒት አይመለስም።'],
+  ['Saree fiduun meeqa?', 'Bineensonni hin hayyamaman.'],
+  ['Qoricha deebisuun meeqa?', 'Qorichi hin deebi\'u.'],
+  ['¿Cuánto cuesta llevar mi perro?', 'No se permiten mascotas.'],
+  ['Combien coûte pour amener mon chien ?', 'Les animaux ne sont pas autorisés.'],
+  ['Quanto custa levar meu cão?', 'Animais não são permitidos.'],
+  ['Was kostet es, meinen Hund mitzubringen?', 'Haustiere sind nicht erlaubt.'],
+  ['كم سعر إحضار كلبي؟', 'الحيوانات غير مسموح بها.'],
+];
+const EMPTY = [
+  ['What is your phone number?', 'We are open from 8:30 AM to 6 PM.'],
+  ['What is your phone number?', 'A pot is 450 birr.'],
+  ['silk kutrachihu sint new?', 'ሱቃችን ቦሌ ነው።'],
+  ['silk kutrachihu sint new?', 'ከ8:30 AM እንከፍታለን።'],
+  ['Where are you?', 'We are open from Monday to Saturday.'],
+  ['suk yet nachihu', 'ከሰኞ እስከ ቅዳሜ ክፍት ነን።'],
+  ['suk yet nachihu', 'ዋጋው 450 ብር ነው።'],
+  ['ehud kift nachu?', 'ሱቃችን ቦሌ ነው።'],
+  ['seat sint tikeftalachihu', 'ጀበና 450 ብር ነው።'],
+  ['When are you open?', 'We are in Bole, next to Hana Cafe.'],
+  ['Eessa jirtu?', 'Wiixata hanga Sanbataatti banaa dha.'],
+  ['jebena sint new', 'ጀበና አለን።'],
+  ['How much is the honey?', 'Honey is sold out right now.'],
+  ['How much is the honey?', 'Honey can not be bought now, it is sold out.'],
+  ['How much is the room?', 'Pets are allowed.'],
+];
+test('plain code knows a question about contact, place or hours, and leaves every other one alone', () => {
+  for (const [want, list] of Object.entries(TOPICS)) for (const q of list) assert.equal(asks.topicOf(q) || (asks.wantsPrice(q) ? 'price' : ''), want, q);
+});
+test('such a question gets its number, place or hours, and a rule of the shop answers a question about a price', () => {
+  for (const [q, a] of FULL) assert.equal(besideIt(q, a, FACTS), '', `${q} ${a}`);
+  for (const [q, a] of EMPTY) assert.ok(besideIt(q, a, FACTS), `${q} ${a}`);
+  // Only when the facts have that rule.
+  assert.ok(besideIt('How much does it cost to bring my dog?', 'Pets are not allowed.', ['Rooms\nA room is 900 birr.']));
+  assert.equal(nothingAnswered('Where is your shop?', 'We open at 8:30 AM.', 'where the shop is'), false); assert.equal(nothingAnswered('Where is your shop?', 'We open at 8:30 AM.', 'Where is your shop?'), true);
+});
+test('Amharic in Latin letters is seen as Amharic, and the AI gets the meaning of its words', () => {
+  for (const [q, ...want] of [['Selam, suk yet nachihu?', 'hello', 'shop', 'where'], ['silk qutrachu sint nw', 'phone number', 'how much'], ['ehud kft nachu wey', 'Sunday', 'open'], ['eske sint seat tkeftalachu', 'until', 'open'], ['tilik size ale? qey kelem', 'big', 'red', 'colour'], ['qetero lemeyaz endet new', 'appointment', 'how'], ['memeles yichalal deresegn kelelegn', 'give back', 'receipt'], ['meche yimetal addisu', 'when', 'come back', 'new'], ['wagaw betam wud new, kinash ale?', 'price', 'expensive', 'discount'], ['jebenawn mata tadersalachihu', 'coffee pot', 'evening', 'deliver']]) {
+    assert.equal(guessLang(q), 'am', q); const w = wordsOf(q); for (const x of want) assert.ok(w.includes(` is ${x}`), `${q}: ${x} in ${w}`);
+  }
+  // Words that are English or Oromo too, a name such as Selam, and every other language stay what they are.
+  for (const q of ['Selam, how much is delivery?', 'Is Selam Pharmacy open?', 'any new dress yet', 'silk dress sale', 'man bag price', 'cheapest phone u have', 'Akkam, gatiin meeqa?', 'Suuqiin keessan eessa jira?', 'Hola, cuánto cuesta', 'onde fica a loja', 'Two kitfo and one shiro']) assert.notEqual(guessLang(q), 'am', q);
+  for (const s of ALL) for (const c of s.questions) if (!c.apart && /^[\x20-\x7e]+$/.test(c.q) && !/\bsint new\b/.test(c.q)) assert.notEqual(guessLang(c.q), 'am', c.q);
+  const at = performance.now(); for (const x of ['sint ', 'a', 'yi', 'se\'at ', 'ach', 'new yet ']) { const q = x.repeat(700).slice(0, 2000); wordsOf(q); asks.topicOf(q); } assert.ok(performance.now() - at < 3000, `${performance.now() - at}`);
 });

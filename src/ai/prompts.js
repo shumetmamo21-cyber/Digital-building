@@ -84,7 +84,9 @@ ${visitor(question, history, now, asked, words)}
 
 <passed_to_owner> is the part of the question that the facts do not cover. The shop's owner gets it and replies in person, and the visitor is told so. If it is not empty, the proposed answer only has to answer the rest, and must not be called incomplete for that part. But when it answers nothing of the rest, "supported" is false, because then the owner has to get the whole question. Hold the answer against "How an answer has to be".
 
-Look at four things one by one:
+First say to yourself in a few words what the visitor asks for. The visitor may write Amharic or Afaan Oromo in Latin letters, in many spellings. Then look whether the answer gives that. When the question can not be understood, "supported" is false.
+
+Then look at four things one by one:
 - Whether it answers what was asked. An answer that only says something else about the same thing is not supported, even when all of it is true. That something is there, or is sold out, says nothing about its price or about when it comes back. That the shop has not said it answers nothing either. But the rule of the facts that decides the case is a full answer, without a yes or no: from which amount on something is free, on which days it is closed, or that the shop does not do it.
 - How things stand to each other, and not only whether the same names and numbers are there. "Next to", "behind", "opposite" and "inside" are different places. Before and after, from and until, and with and without are different too.
 - Every condition in the facts that decides this case, such as a card, a paper, an age or a date. The answer has to name it, or say no. When the visitor speaks of it, that does not name it and does not meet it. When they say that they don't have it, a plain "yes" is false.

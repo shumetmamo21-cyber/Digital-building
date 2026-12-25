@@ -4,6 +4,7 @@
 import { oneMark } from './digits.js';
 import { guessLang, script } from './lang.js';
 import { SAME } from './whose.js';
+import { meanings } from './latin.js';
 
 const OWN = `Sunday|dilbat*|sanbata guddaa|sanbataa guddaa
 Monday|wiixat*|dafinoo*
@@ -201,9 +202,10 @@ const found = (text) => {
   }
   return out.sort((a, b) => a.at - b.at);
 };
-// The meaning of the words of an Oromo question, such as: "Dilbata" is Sunday. '' for every other language.
+// The meaning of the words of an Oromo question, such as: "Dilbata" is Sunday, and of one in Amharic with Latin letters. '' for every other language.
 export function wordsOf(question) {
   const lang = guessLang(question);
+  if (lang === 'am' && script(question) === 'latin') return meanings(question);
   if (script(question) !== 'latin' || (lang && lang !== 'om')) return '';
   const list = found(question);
   // Without another sign of the language, one long vowel has to stand in a word that was found. "Cable" and "together" are English.
