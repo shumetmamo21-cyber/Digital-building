@@ -110,5 +110,5 @@ test('what the strict review found stays fixed', async (t) => {
   await x.on('order'); assert.match((await x.view()).html, /data-open-chat="order">/); db.run('UPDATE kinds SET stock=0'); assert.doesNotMatch((await x.view()).html, /data-open-chat="order"/);
   // Somebody who picked English on a phone in Amharic gets the chat in English too.
   assert.match((await s.browser().get(`${x.url}?lang=en`, { 'accept-language': 'am' })).html, /data-lang="en"/);
-  db.run('UPDATE shops SET chat_on=0 WHERE id=?', o.shopId); assert.match((await o.get(o.at('/install'))).html, /Your page still opens/); db.run('UPDATE accounts SET paused_at=1, paused_reason=?', 'x'); assert.match((await o.get(o.at('/page'))).html, /Your page is not on yet/);
+  db.run('UPDATE shops SET chat_on=0 WHERE id=?', o.shopId); assert.match((await o.get(o.at('/install'))).html, /Your page still opens/); db.run('UPDATE accounts SET paused_at=1, paused_reason=?', 'x'); assert.match((await o.get(o.at('/page'))).html, /Your page is closed while your account is paused/);
 });

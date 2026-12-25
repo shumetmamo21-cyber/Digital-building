@@ -55,6 +55,13 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   const app = { config, db, now, fetch: fetchFn, closed: false, closing: false };
   app.log = log || ((what, data) => console.log(JSON.stringify({ time: new Date().toISOString(), what, ...data })));
   app.limiter = new Limiter(now);
+  // One after the other for one shop, for steps that first look whether something fits and then save it.
+  const turns = new Map();
+  app.inTurn = (id, run) => {
+    const mine = (turns.get(id) || Promise.resolve()).then(run), done = mine.then(() => {}, () => {});
+    turns.set(id, done); done.then(() => { if (turns.get(id) === done) turns.delete(id); });
+    return mine;
+  };
   app.makeAi = () => createAi(config.ai, { fetch: (...a) => app.fetch(...a) });
   app.setup = setup(app);
   app.setup.apply();
@@ -128,7 +135,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   const appMark = crypto.createHash('sha256').update('mark' + config.secret).digest('hex').slice(0, 24);
   app.mark = appMark;
   const open = (p) => p.startsWith('/w/') || p.startsWith('/webhooks/') || p.startsWith('/tg/') || p === '/healthz';
-  const before = (ctx) => {
+  const before = async (ctx) => {
     const { req, method, path: p } = ctx;
     if (method === 'GET' && files.has(p)) {
       const f = files.get(p), etag = `"${(f.tag ||= crypto.createHash('sha256').update(f.body).digest('hex').slice(0, 20))}"`;
@@ -150,8 +157,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     ctx.sessionToken = cookies(req)[app.auth.cookieName] || '';
     ctx.account = app.auth.read(ctx.sessionToken);
     if (ctx.account && method === 'GET' && p.startsWith('/app')) app.push.otherAccount(ctx);
-    // Somebody who comes back often stays signed in. Admins sign in again after 30 days, whatever they do.
-    if (ctx.account && !config.adminEmails.includes(ctx.account.email) && app.auth.longer(ctx.sessionToken)) ctx.extraHeaders = { 'set-cookie': app.auth.cookie(ctx.sessionToken) };
+    // Somebody who comes back often stays signed in. Only the owner's own pages do this, never a picture that anybody may keep a copy of. Admins sign in again after 30 days, whatever they do.
+    if (ctx.account && /^\/app(?:\/|$)/.test(p) && !config.adminEmails.includes(ctx.account.email) && app.auth.longer(ctx.sessionToken)) ctx.extraHeaders = { 'set-cookie': app.auth.cookie(ctx.sessionToken) };
     // Pages travel packed. The token looks different on each page, so its length after packing tells nobody what it is.
     const mark = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
     ctx.csrf = mark && masked(mark);
@@ -183,7 +190,11 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       return f;
     };
     // A paused account can still look, download, cancel and delete. It can change nothing else.
-    if (method === 'POST' && ctx.account?.paused_at && p.startsWith('/app/') && !/^\/app\/(?:account\/(?:password|delete)|phone\/off\/\d+|billing\/portal|s\/\d+\/(?:delete|telegram\/stop))$/.test(p)) throw new HttpError(403, T`Your account is paused, so this is not possible right now. The reason: ${ctx.account.paused_reason}`);
+    const paused = method === 'POST' && ctx.account?.paused_at && p.startsWith('/app/') && !/^\/app\/(?:account\/(?:password|delete)|phone\/off\/\d+|billing\/portal|undo|s\/\d+\/(?:delete|telegram\/stop))$/.test(p);
+    if (paused) {
+      if (/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) req.sent = await readBody(req, 400000);
+      throw new HttpError(403, T`Your account is paused, so this is not possible right now. The reason: ${ctx.account.paused_reason}`);
+    }
     // Until the owner has set the app up, every page leads to the setup page.
     if (method === 'GET' && p !== '/setup' && !p.startsWith('/c/') && app.setup.first()) return redirect('/setup');
     return null;
@@ -207,7 +218,12 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   const copyOf = (out) => out && { ...out, headers: { ...out.headers } };
   class SignIn extends HttpError { constructor() { super(303, 'Sign in'); } }
   // After signing in, people land on the page they wanted, such as the post in an email.
-  const errorPage = (status, message, ctx, to = null) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? T('Not found') : T('Error: something is wrong'), index: false, body: html`<div class="lost"><div class="hem"></div><h1>${status === 404 ? T('Not found') : status === 429 ? T('Please wait') : status >= 500 ? T('Something went wrong') : T("That didn't work")}</h1><p class="lead">${T(message)}</p><p>${status === 401 && !to ? html`<a class="btn go" href="/login">Sign in</a>` : to ? html`<a class="btn go" href="${to}">${to === '/forgot' ? T('Ask for a new link') : T('Sign in')}</a>` : html`<a class="btn go" href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? T('Back to my shop') : T('Go to the front page')}</a>`}</p></div>` }), status));
+  // What somebody typed in a form that could not be saved stands on the page that says so, to be copied. Passwords and keys never do.
+  const typedIn = (ctx) => {
+    if (!ctx?.account || !ctx.req?.sent || !/^\/app\/s\//.test(ctx.path)) return [];
+    return [...new URLSearchParams(ctx.req.sent.toString('utf8'))].filter(([k, v]) => !/^_|token|password|key|code|photo|logo|cover|^(?:do|on|at|id|from|to|only|q|n|sure)$/i.test(k) && v.trim().length > 3 && !/^\d+$/.test(v)).map(([, v]) => v.slice(0, 4000)).slice(0, 40);
+  };
+  const errorPage = (status, message, ctx, to = null, typed = status === 303 ? [] : typedIn(ctx)) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? T('Not found') : T('Error: something is wrong'), index: false, body: html`<div class="lost"><div class="hem"></div><h1>${status === 404 ? T('Not found') : status === 429 ? T('Please wait') : status >= 500 ? T('Something went wrong') : T("That didn't work")}</h1><p class="lead">${T(message)}</p><p>${status === 401 && !to ? html`<a class="btn go" href="/login">Sign in</a>` : to ? html`<a class="btn go" href="${to}">${to === '/forgot' ? T('Ask for a new link') : T('Sign in')}</a>` : html`<a class="btn go" href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? T('Back to my shop') : T('Go to the front page')}</a>`}</p>${typed.length > 0 && html`<h2>What you typed</h2><p class="soft">It was not saved. Copy what you need.</p>${typed.map((v) => html`<pre class="typed" dir="auto">${v}</pre>`)}`}</div>` }), status));
 
   app.server = serve({ config, router, before, once, errorPage, log: app.log });
   app.close = async () => {

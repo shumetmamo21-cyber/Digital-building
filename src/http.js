@@ -123,6 +123,8 @@ export function serve({ config, router, before, once = (ctx, run) => run(), erro
       out = url?.pathname.startsWith('/w/') || /json/.test(req.headers.accept || '') ? json({ error: T(message) }, status) : errorPage(status, message, ctx, e.to);
       Object.assign(out.headers, ctx?.extraHeaders);
     }
+    // What anybody may keep a copy of never carries a sign-in or a choice of one visitor.
+    if (/^public\b/.test(out.headers['cache-control'] || '')) delete out.headers['set-cookie'];
     const headers = {
       'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': CSP,
       'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', ...out.headers,

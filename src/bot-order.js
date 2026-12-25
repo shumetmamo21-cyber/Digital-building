@@ -59,7 +59,9 @@ export function botOrders(app, { say, call }) {
     if (c.step === 'check') {
       const r = app.orders.priced(shop, input(c).lines); const cur = currencyOf(shop); c.total = r.total; c.currency = cur; keep(row, c);
       const text = [W.check, [...r.lines.map((l) => (c.mode === 'order' ? lineOf(l, cur, W, lang) : l.name)), c.day && `${c.mode === 'stay' ? W.arrive : W.day}: ${localDay(c.day, lang)}`, c.time && `${W.time}: ${localTime(c.time, lang)}`, c.nights && `${W.nights}: ${c.nights}`, c.people && `${W.people} ${c.people}`, c.mode === 'order' && r.total !== null && `${W.total}: ${showPrice(r.total, cur, lang)}${r.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n'), [`${W.name}: ${c.name}`, `${W.phone}: ${c.phone}`, c.place && `${W.place} ${c.place}`].filter(Boolean).join('\n'), W.notice, W.keep].join('\n\n');
-      return send(text, [[btn(W.send, 'c:send')], stop(W)]);
+      // Each part can be changed on its own. What was picked, and the rest, stays.
+      const parts = STEPS[c.mode].filter((k) => k !== 'check' && !(k === 'nights' || k === 'people' ? false : k === 'what' && !kindsNow(shop).length)).map((k) => btn(`✎ ${k === 'pick' ? W.change : k === 'what' ? W.what : W[k]}`, `c:edit:${k}`));
+      return send(text, [[btn(W.send, 'c:send')], ...rows(parts, 2), stop(W)]);
     }
     keep(row, c);
     if (c.step === 'what') return send(W.what, [...rows(kindsNow(shop).slice(0, 40).map((k) => btn(k.name, `c:what:${k.id}`)), 2), [btn(W.nothing, 'c:what:0')], stop(W)]);
@@ -116,6 +118,11 @@ export function botOrders(app, { say, call }) {
       // A second tap, or a button from before. The request may be with the shop already, so nothing is said about it here.
       if (!c) return quiet();
       if (what === 'stop') { forget(row); return change(W.stopped); }
+      if (what === 'edit') {
+        if (c.step !== 'check' || !STEPS[c.mode].includes(value) || value === 'check') return;
+        await quiet();
+        return show(b, shop, row, { ...c, step: value, ...(['name', 'phone', 'place'].includes(value) ? { [value]: '' } : {}) }, lang);
+      }
       if (what === 'send') {
         if (c.step !== 'check') return;
         // The owner tries it like a customer, but no request comes of it.

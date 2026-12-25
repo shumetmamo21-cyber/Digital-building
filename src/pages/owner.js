@@ -18,7 +18,7 @@ import { addCost, giveBack, stopToday, take, todayOf } from '../usage.js';
 import { SPANS, daily, numbersFor, report } from '../report.js';
 import { closed, csrf, lookOf, note, ownerPage } from './layout.js';
 import { bars, empty, finder, head, icon, meter, named, queryOf, sought, stat, task, tongue, wrong } from './parts.js';
-import { has, wordsOf } from '../find.js';
+import { has, sift, wordsOf } from '../find.js';
 import { planCards } from './site.js';
 import { passwordProblem } from '../auth.js';
 import { extraRoutes } from './extras.js';
@@ -65,7 +65,11 @@ export function ownerRoutes(app, router) {
     const zone = db.get('SELECT timezone FROM shops WHERE account_id=? ORDER BY id', ctx.account.id)?.timezone || 'UTC';
     if (p.pastDue) return html`<div class="note bad" role="alert"><p>Your last payment did not go through. Your plan works until ${showDay(p.graceEnds, 'UTC')}. <a href="/app/billing">Update your card</a></p></div>`;
     if (p.ended && ctx.account.plan_status === 'past_due') return html`<div class="note bad" role="alert"><p>Your plan is paused, because your payment did not go through. The chat passes every question to you, customers can't send orders or ask for a day, and planned posts don't go out. <a href="/app/billing">Update your card</a></p></div>`;
-    if (p.ended) return html`<div class="note warn"><p>${PAID.includes(ctx.account.plan) || ctx.account.hand_plan ? T('Your plan has ended, so the chat passes every question to you, customers can\'t send orders or ask for a day, and planned posts don\'t go out.') : T('Your free trial has ended, so the chat passes every question to you, customers can\'t send orders or ask for a day, and planned posts don\'t go out.')} <a href="/app/billing">Pick a plan</a></p></div>`;
+    if (p.ended) {
+      const say = PAID.includes(ctx.account.plan) || ctx.account.hand_plan ? T('Your plan has ended, so the chat passes every question to you, customers can\'t send orders or ask for a day, and planned posts don\'t go out.') : T('Your free trial has ended, so the chat passes every question to you, customers can\'t send orders or ask for a day, and planned posts don\'t go out.');
+      // The page for plans itself says what can be picked there.
+      return ctx.path === '/app/billing' ? html`<div class="note warn"><p>${say}</p></div>` : html`<div class="note warn"><p>${say} <a href="/app/billing">Pick a plan</a></p></div>`;
+    }
     if (todayOf(db, ctx.account.id, app.now()).answers >= p.day && u.answers < p.answers) return html`<div class="note warn"><p>Today's ${n(p.day)} AI answers are used, so the chat passes every question to you. It answers again at ${showClock(Math.ceil((app.now() + 1) / 86400000) * 86400000, zone)} (${zoneName(zone)}), and your month still has ${n(p.answers - u.answers)}.</p></div>`;
     if (u.answers >= p.answers) return html`<div class="note warn"><p>This month's AI answers are used up, so the chat passes every question to you. They start again on ${showDay(nextMonth(app.now()), 'UTC')}. <a href="/app/billing">See your plan</a></p></div>`;
     return '';
@@ -109,7 +113,7 @@ export function ownerRoutes(app, router) {
     const shop = own(ctx), now = app.now(), week = numbersFor(db, shop.id, now - 7 * 86400000, now);
     const facts = db.get('SELECT count(*) n FROM facts WHERE shop_id=?', shop.id).n, open = db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", shop.id).n;
     const asked = app.orders.waiting(shop.id), tried = shop.tried_at, u = usageOf(db, ctx.account.id, now), p = plan(ctx);
-    const live = shop.live_at, eye = lookAt(db, shop, now).n;
+    const phones = app.push.all(ctx.account.id).length > 0, live = shop.live_at, eye = lookAt(db, shop, now).n;
     const step = (ok, label, body) => html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><b>${T(label)}</b>${ok ? html`<span class="soft"> Done</span>` : html`<br>${body}`}</div></li>`;
     const shared = shop.seen_at || live || app.bots.get(shop.id), setup = facts >= 3 && tried && shared, at = `/app/s/${shop.id}`;
     const stuck = db.get("SELECT count(DISTINCT p.id) n FROM posts p JOIN targets t ON t.post_id=p.id WHERE p.shop_id=? AND t.status IN ('failed','unsure','missed') AND t.done_at>?", shop.id, now - 14 * 86400000).n;
@@ -123,19 +127,23 @@ export function ownerRoutes(app, router) {
     ].filter(Boolean);
     // One good next step for a shop that is already running.
     const days = daily(db, shop, now), busy = days.some((d) => d.answered + d.passed);
-    const next = !setup ? null : !app.bots.get(shop.id) ? { pic: 'telegram', title: T('Answer customers on Telegram too'), about: T('Connect a bot of your own. It takes a few minutes.'), href: `${at}/telegram`, button: T('Connect a bot') }
+    const next = !setup ? null : !phones && !app.bots.get(shop.id)?.owner_chat ? { pic: 'bell', title: T('Hear of new questions on your phone'), about: T('Free notifications, when a customer asks something the chat can\'t answer or sends a request.'), href: '/app/phone', button: T('Turn them on') }
+      : !app.bots.get(shop.id) ? { pic: 'telegram', title: T('Answer customers on Telegram too'), about: T('Connect a bot of your own. It takes a few minutes.'), href: `${at}/telegram`, button: T('Connect a bot') }
       : facts < 10 ? { pic: 'facts', title: T('Teach it a few more facts'), about: T`It knows ${n(facts)} now. Customers may ask about prices, delivery, opening hours and how to pay.`, href: `${at}/facts`, button: T('Add facts') }
       : !modesOf(shop).length ? { pic: 'bag', title: T('Let customers order in the chat'), about: T('Add your products once. Customers pick them, and you confirm.'), href: `${at}/products`, button: T('Add products') }
       : !shop.seen_at ? { pic: 'print', title: T('Put a poster on your counter'), about: T('Customers scan the code with their phone and ask right away.'), href: `${at}/poster`, button: T('Open the poster') }
       : busy && !week.posts ? { pic: 'posts', title: T('Turn a common question into a post'), about: T('See what customers asked about most, and tell everybody.'), href: `${at}/report`, button: T('See the report') } : null;
     return show(ctx, { title: T('Home'), shop, tab: '', body: html`<h1>${setup ? T('Home') : T('Welcome')}</h1>${plain}
-${!setup && html`<h2>Good next steps</h2><ul class="steplist">${step(facts >= 3, 'Write at least three facts', html`<a href="${at}/start?at=facts">From your website, a text, or ready questions</a>`)}${step(tried, 'Ask it a few questions yourself', html`<a href="${at}/try">Try it</a>`)}${step(shared, 'Put the chat on your website, on Telegram, or share its link', html`<a href="${at}/install">Share the chat</a>`)}</ul>${shop.step && html`<p><a class="btn go" href="${at}/start">Go on where you stopped</a></p>`}`}
+${!setup && html`<h2>Good next steps</h2><ul class="steplist">${step(facts >= 3, 'Write at least three facts', html`<a href="${at}/start?at=facts">From your website, a text, or ready questions</a>`)}${step(tried, 'Ask it a few questions yourself', html`<a href="${at}/try">Try it</a>`)}${step(shared, 'Put the chat on your website, on Telegram, or share its link', html`<a href="${at}/install">Share the chat</a>`)}${step(phones, 'Hear of new questions on your phone', html`<a href="/app/phone">On your phone</a>`)}</ul>${shop.step && html`<p><a class="btn go" href="${at}/start">Go on where you stopped</a></p>`}`}
 ${todo.length > 0 ? html`<h2>Needs you now</h2><ul class="tasks">${todo.map(task)}</ul>` : setup && !plain && !ctx.account.paused_at && html`<div class="calm"><span class="tile">${icon('check')}</span><p><b>Nothing needs you right now.</b> The chat is looking after your customers.</p></div>`}
 <h2>What the chat did in the last 7 days</h2><div class="stats">${stat(week.asked, N(week.asked, 'question asked', 'questions asked'))}${stat(week.answered, 'answered by the chat')}${stat(week.passed, 'passed to you')}${stat(week.posts, N(week.posts, 'post sent', 'posts sent'))}</div>
 ${busy ? html`<div class="card"><h3>Questions in the last two weeks</h3>${bars(days)}</div>` : html`<div class="card"><h3>Questions in the last two weeks</h3><p class="soft">Nobody asked anything in these two weeks. Each day gets a bar here as soon as customers write.</p></div>`}
 ${next && html`<h2>A good next step</h2><ul class="tasks">${task(next)}</ul>`}
 <div class="card">${meter(u.answers, p.answers, 'AI answers used this month')}<p class="soft small">Across all your shops. ${shop.seen_at ? T`The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, now)}.` : ''}</p></div>` });
   });
+
+  // Somebody who came from a search goes back to it.
+  const stay = (ctx) => queryOf({ q: String(ctx.query.get('q') || '').slice(0, 80), only: /^[a-z]{1,10}$/.exec(ctx.query.get('only') || '')?.[0] });
 
   // ---- Facts
   const factForm = (ctx, shop, f, action, button, error = '') => html`<form method="post" action="${action}">${csrf(ctx)}<div class="field"><label for="topic">Subject</label><input id="topic" name="topic" required maxlength="120" placeholder="Delivery" value="${f.topic || ''}"${wrong(error && !f.topic)}></div><div class="field"><label for="body">Fact <span class="hint">Write it the way you would tell a customer, with the numbers</span></label><textarea id="body" name="body" required maxlength="1500"${wrong(error && f.topic)}>${f.body || ''}</textarea></div><button class="go">${button}</button></form>`;
@@ -170,20 +178,22 @@ ${look.old.map(({ fact: f, why }) => html`<li><h3>${why === 'date' ? T('The date
     const all = s.on ? mine.filter((f) => has(words, f.topic, f.body) && (!s.only || usedNow.has(f.id) === (s.only === 'used'))) : mine;
     const look = lookAt(db, shop, app.now()), { missing } = coverage(db, shop), ideas = missing.slice(0, 7).map((q) => q.topic.toLowerCase());
     return show(ctx, { title: T('Facts'), shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Ready questions${missing.length > 0 && html` <span class="n">${missing.length}</span>`}</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${!s.on && lookBox(ctx, shop, look)}<div class="two"><div>
-${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), all.length)}${goods > 0 && !s.on && html`<p class="card small">${N(goods, 'The chat also knows one price from your products.', 'The chat also knows {1} prices from your products.')} <a href="/app/s/${shop.id}/products">Open products</a></p>`}${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f) => html`<li id="f${f.id}"><h3>${f.topic}</h3><p class="body">${f.body}</p>${reads(shop, f)}<div class="row"><a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}"${named('Change', f.topic)}>Change</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/post">${csrf(ctx)}<button class="plain"${named('Make a post', f.topic)}>Make a post</button></form><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete" data-confirm="${T`${f.topic}: ${T('Delete this fact? The chat stops using it at once.')}`}">${csrf(ctx)}<button class="plain danger"${named('Delete', f.topic)}>Delete</button></form></div></li>`)}</ul>` : !goods && !s.on && html`${empty('facts', 'No facts yet', "So the chat can't answer anything. The ready questions are the easiest way to begin.", html`<a class="btn go" href="/app/s/${shop.id}/facts/start">Answer them now</a>`)}`}
-<p class="soft small">${N(every.length, '{1} fact.', '{1} facts.')} ${T`${n(used)} of ${n(plan(ctx).factChars)} characters used.`}</p></div>
+${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), all.length)}${goods > 0 && !s.on && html`<p class="card small">${N(goods, 'The chat also knows one price from your products.', 'The chat also knows {1} prices from your products.')} <a href="/app/s/${shop.id}/products">Open products</a></p>`}${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f) => html`<li id="f${f.id}"><h3>${f.topic}</h3><p class="body">${f.body}</p>${reads(shop, f)}<div class="row"><a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}"${named('Change', f.topic)}>Change</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/post">${csrf(ctx)}<button class="plain"${named('Make a post', f.topic)}>Make a post</button></form><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete${queryOf({ q: s.q, only: s.only })}" data-confirm="${T`${f.topic}: ${T('Delete this fact? The chat stops using it at once.')}`}">${csrf(ctx)}<button class="plain danger"${named('Delete', f.topic)}>Delete</button></form></div></li>`)}</ul>` : !goods && !s.on && html`${empty('facts', 'No facts yet', "So the chat can't answer anything. The ready questions are the easiest way to begin.", html`<a class="btn go" href="/app/s/${shop.id}/facts/start">Answer them now</a>`)}`}
+<p class="soft small">${N(mine.length, '{1} fact.', '{1} facts.')}${goods > 0 && html` ${N(goods, 'And one price from your products.', 'And {1} prices from your products.')}`} ${T`${n(used)} of ${n(plan(ctx).factChars)} characters used.`}</p></div>
 <div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers may ask about: ${listed(ideas)}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, T('Add fact'), bulk ? '' : error)}</div>
-<details${bulk ? raw(' open') : ''}><summary>Add many at once</summary><form method="post" action="/app/s/${shop.id}/facts/bulk">${csrf(ctx)}<div class="field"><label for="bulk">One fact on each line <span class="hint">Write the subject, a colon, then the fact</span></label><textarea id="bulk" name="bulk" rows="8"${wrong(error && bulk)} required maxlength="60000" placeholder="Delivery: We deliver in the city in 1 to 2 days for $5.&#10;Returns: You can return unused items within 7 days.">${bulk}</textarea></div><button>Add all</button></form></details></div></div>` }, status);
+<details${bulk ? raw(' open') : ''}><summary>Add many at once</summary><form method="post" action="/app/s/${shop.id}/facts/bulk">${csrf(ctx)}<div class="field"><label for="bulk">One fact on each line <span class="hint">Write the subject, a colon, then the fact</span></label><textarea id="bulk" name="bulk" rows="8"${wrong(error && bulk)} required maxlength="60000" placeholder="${shop.currency === 'ETB' || shop.timezone === 'Africa/Addis_Ababa' ? T('Delivery: We deliver in the city in 1 to 2 days for 150 birr.') : T('Delivery: We deliver in the city in 1 to 2 days for $5.')}&#10;${T('Returns: You can return unused items within 7 days.')}">${bulk}</textarea></div><button>Add all</button></form></details></div></div>` }, status);
   };
   router.get('/app/s/:shop/facts', (ctx) => factsPage(ctx, own(ctx)));
-  router.post('/app/s/:shop/facts', async (ctx) => {
+  // Whether there is room is looked at and used up in one go, however many tries come at once.
+  const inTurn = (run) => (ctx) => app.inTurn(Number(ctx.params.shop), () => run(ctx));
+  router.post('/app/s/:shop/facts', inTurn(async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), draft = { topic: text(f, 'topic', 120), body: text(f, 'body', 1500) };
     const error = !draft.topic || !draft.body ? T('Please write a subject and a fact.') : roomFor(ctx, shop, draft.topic, draft.body) || await tooLong(shop, [[draft.topic, draft.body]]);
     if (error) return factsPage(ctx, shop, { error, draft }, 422);
     addFact(db, shop, draft.topic, draft.body, app.now());
     return back(shop, 'facts', 'saved');
-  });
-  router.post('/app/s/:shop/facts/bulk', async (ctx) => {
+  }));
+  router.post('/app/s/:shop/facts/bulk', inTurn(async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), bulk = text(f, 'bulk', 60000);
     const rows = bulk.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
       // ፡ only separates words in older Amharic writing, so it counts as a colon only when the line has no other.
@@ -208,17 +218,17 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
       });
     } catch (e) { if (!error) throw e; }
     return error ? factsPage(ctx, shop, { error: T`${error} Nothing was added.`, bulk }, 422) : back(shop, 'facts', 'saved');
-  });
+  }));
   const editFact = (ctx, shop, f, error, status) => show(ctx, { title: T('Change a fact'), shop, tab: 'facts', body: html`<h1>Change a fact</h1>${note('bad', error)}<div class="mid card">${factForm(ctx, shop, f, `/app/s/${shop.id}/facts/${f.id}`, T('Save'), error)}<p><a href="/app/s/${shop.id}/facts">Back to facts</a></p></div>` }, status);
   router.get('/app/s/:shop/facts/:id', (ctx) => { const shop = own(ctx), f = row('facts', ctx.params.id, shop.id); return f.kind_id ? toProduct(shop, f) : editFact(ctx, shop, f); });
-  router.post('/app/s/:shop/facts/:id', async (ctx) => {
+  router.post('/app/s/:shop/facts/:id', inTurn(async (ctx) => {
     const shop = own(ctx), old = row('facts', ctx.params.id, shop.id), f = await ctx.form(), v = { id: old.id, topic: text(f, 'topic', 120), body: text(f, 'body', 1500) };
     if (old.kind_id) return toProduct(shop, old);
     const error = !v.topic || !v.body ? T('Please write a subject and a fact.') : roomFor(ctx, shop, v.topic, v.body, old) || (Buffer.byteLength(v.topic + v.body) > Buffer.byteLength(old.topic + old.body) ? await tooLong(shop, [[v.topic, v.body]], old.id) : '');
     if (error) return editFact(ctx, shop, v, error, 422);
     changeFact(db, shop, old, v.topic, v.body, app.now());
     return back(shop, 'facts', 'saved');
-  });
+  }));
   router.get('/app/s/:shop/facts/:id/clear', (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), list = choices(f, shop, true);
     return show(ctx, { title: T('Which time is it?'), shop, tab: 'facts', body: html`<h1>Which time is it?</h1><div class="mid card"><p class="body"><b>${f.topic}</b><br>${f.body}</p><p>Pick what a customer should be told.</p>${list.length ? pickForm(ctx, shop, f, list, true) : html`<p>There is only one way to read it. <a href="/app/s/${shop.id}/facts/${f.id}">Change the fact</a> if it is wrong.</p>`}<p><a href="/app/s/${shop.id}/facts">Back to facts</a></p></div>` });
@@ -227,7 +237,7 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), v = await ctx.form();
     return back(shop, 'facts', chooseReading(db, shop, f, v.get('pick'), v.get('again') === 'yes') ? 'clear' : 'notclear');
   });
-  const noFact = (ctx, shop, f) => app.undo.remove(ctx, shop, 'fact', f, () => db.run('DELETE FROM facts WHERE id=?', f.id), { to: `/app/s/${shop.id}/facts#f${f.id}`, room: async () => roomFor(ctx, shop, f.topic, f.body) || tooLong(shop, [[f.topic, f.body]]) });
+  const noFact = (ctx, shop, f) => app.undo.remove(ctx, shop, 'fact', f, () => db.run('DELETE FROM facts WHERE id=?', f.id), { name: f.topic, to: `/app/s/${shop.id}/facts${stay(ctx)}#f${f.id}`, room: async () => roomFor(ctx, shop, f.topic, f.body) || tooLong(shop, [[f.topic, f.body]]) });
   router.post('/app/s/:shop/facts/:id/keep', async (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), other = row('facts', (await ctx.form()).get('other'), shop.id);
     if (other.kind_id && other.id !== f.id) return toProduct(shop, other);
@@ -248,7 +258,7 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id);
     await ctx.form();
     if (f.kind_id) return toProduct(shop, f);
-    return back(shop, 'facts', `deleted&undo=${noFact(ctx, shop, f)}`);
+    return back(shop, `facts${stay(ctx)}`, `deleted&undo=${noFact(ctx, shop, f)}`);
   });
   // Turns a fact into a draft post. The AI's words are checked against the fact, and the fact itself is used if they fail.
   router.post('/app/s/:shop/facts/:id/post', async (ctx) => {
@@ -268,14 +278,14 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
     return back(shop, `posts/${id}`, 'draft');
   });
 
-  extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf, n });
+  extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, inTurn, channelsOf, n });
   router.post('/app/undo', async (ctx) => {
     const account = ctx.need(), f = await ctx.form(), r = await app.undo.back(String(f.get('key') || ''), account.id), at = /^\/app\/s\/\d{1,15}\/[a-z]{1,20}$/.exec(f.get('at') || '')?.[0], [to, part] = (r.to || at || '/app').split('#');
     return redirect(`${to}${to.includes('?') ? '&' : '?'}ok=${r.ok}${part && r.ok === 'undone' ? `#${part}` : ''}`);
   });
   phoneRoutes(app, router, { show, text });
   shopPageRoutes(app, router, { own, show, back, text });
-  shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, n });
+  shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, inTurn, n });
 
   // ---- Try it
   const tryPage = (ctx, shop, r, q = '') => show(ctx, { title: T('Try it'), shop, tab: 'try', body: html`${head('Try it', "Ask what a customer would ask. Each try uses one of this month's answers. Customers don't see it.")}${planNote(ctx)}${app.ai.name === 'standin' && html`<div class="note warn"><p>No AI is connected. Simple word matching stands in for it, so these answers don't show what the real chat can do.</p></div>`}
@@ -313,7 +323,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   };
   // Somebody answered it on another device, or in Telegram. What was typed isn't lost.
   const tooLate = (ctx, shop, reply) => questionsPage(ctx, shop, {}, T`That question was already answered or removed, so your reply was not sent. You wrote: ${reply}`, 409);
-  router.post('/app/s/:shop/questions/:id', async (ctx) => {
+  router.post('/app/s/:shop/questions/:id', inTurn(async (ctx) => {
     const shop = own(ctx), q = row('questions', ctx.params.id, shop.id), f = await ctx.form();
     if (q.status !== 'open') return tooLate(ctx, shop, text(f, 'reply', 1500));
     const reply = text(f, 'reply', 1500), named = text(f, 'topic', 120), theirs = q.body.slice(0, 120), topic = !named || named === theirs.trim() ? asked(theirs) : named, learn = f.get('learn') === 'yes';
@@ -323,11 +333,11 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     const { held, late } = replyToQuestion(app, shop, ctx.account, q, reply, { topic, learn });
     if (late) return tooLate(ctx, shop, reply);
     return back(shop, 'questions', held ? 'held' : learn ? (shop.chat_on && plan(ctx).active ? 'learned' : 'learnedoff') : 'replied');
-  });
+  }));
   router.post('/app/s/:shop/questions/:id/dismiss', async (ctx) => {
     const shop = own(ctx), q = row('questions', ctx.params.id, shop.id);
     await ctx.form();
-    const key = app.undo.remove(ctx, shop, 'question', q, () => db.run("UPDATE questions SET status='dismissed', closed_at=? WHERE id=? AND status='open'", app.now(), q.id).changes > 0, { to: `/app/s/${shop.id}/questions#q${q.id}` });
+    const key = app.undo.remove(ctx, shop, 'question', q, () => db.run("UPDATE questions SET status='dismissed', closed_at=? WHERE id=? AND status='open'", app.now(), q.id).changes > 0, { name: q.body, to: `/app/s/${shop.id}/questions#q${q.id}` });
     return back(shop, 'questions', key ? `dismissed&undo=${key}` : 'dismissed');
   });
 
@@ -343,7 +353,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
       const all = db.all(`SELECT id FROM chats c WHERE shop_id=? AND is_test=0${ONLY[only] || ''} ORDER BY last_at DESC, id DESC`, shop.id), hits = [];
       for (let i = 0; i < all.length && !app.closing; i += 100) {
         const said = new Map(); for (const m of db.all(`SELECT chat_id id, body FROM messages WHERE role!='order' AND chat_id IN (${all.slice(i, i + 100).map((c) => c.id).join(',')})`)) said.set(m.id, `${said.get(m.id) || ''} ${m.body}`);
-        for (const { id } of all.slice(i, i + 100)) if (said.has(id) && has(words, said.get(id))) hits.push(id);
+        hits.push(...(await sift(all.slice(i, i + 100), ({ id }) => said.get(id)?.length || 0, ({ id }) => said.has(id) && has(words, said.get(id)), () => app.closing)).map((c) => c.id));
         await new Promise((r) => { setImmediate(r); });
       }
       return hits;
@@ -354,8 +364,8 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     const picks = [['passed', T('With a question that came to you')], ['wrong', T('Marked as wrong')], ['request', T('With a request')], ['reply', T('Wants a reply by email')]], s = sought(ctx, picks), words = wordsOf(s.q);
     if (s.on && !app.limiter.ok(`find:${shop.id}`, 20, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.');
     const hits = s.on ? await findChats(shop, words, s.only) : [], ids = hits.slice(at * 30, at * 30 + 31).join(',');
-    const all = db.all(`SELECT c.*, (SELECT body FROM messages WHERE chat_id=c.id AND role='visitor' ORDER BY id LIMIT 1) first, (SELECT count(*) FROM messages WHERE chat_id=c.id AND role='visitor') asked FROM chats c WHERE ${s.on ? `shop_id=? AND id IN (${ids})` : 'shop_id=? AND is_test=0'} ORDER BY last_at DESC, id DESC LIMIT 31 OFFSET ?`, shop.id, s.on ? 0 : at * 30);
-    return show(ctx, { title: T('Chats'), shop, tab: 'chats', body: html`${head('Chats', T`Read what customers asked and what the chat said. Chats are deleted ${config.chatRetentionDays} days after their last message.`)}${(all.length > FEW || at > 0 || s.on) && finder(base, s, picks, T('Search the chats'), hits.length)}${all.length ? html`<ul class="items">${all.slice(0, 30).map((c) => html`<li><a class="whole" href="/app/s/${shop.id}/chats/${c.id}"><span><b dir="auto"${c.first ? tongue(c.first) : ''}>${c.first || T('Empty chat')}</b><br><span class="soft small">${showTime(c.last_at, shop.timezone)}, ${N(c.asked, '{1} question', '{1} questions')}</span></span>${icon('arrow')}</a></li>`)}</ul><div class="row">${at > 0 && html`<a class="btn" href="${base}${queryOf({ q: s.q, only: s.only, page: at - 1 })}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="${base}${queryOf({ q: s.q, only: s.only, page: at + 1 })}">Older</a>`}</div>` : s.on ? '' : empty('chats', 'No chats yet.', 'As soon as a customer asks something, you can read it here.', html`<a class="btn" href="/app/s/${shop.id}/install">Share the chat</a>`)}` });
+    const all = db.all(`SELECT c.*, (SELECT body FROM messages WHERE chat_id=c.id AND role='visitor' ORDER BY id LIMIT 1) first, (SELECT count(*) FROM messages WHERE chat_id=c.id AND role='visitor') asked, (SELECT count(*) FROM orders WHERE chat_id=c.id) orders FROM chats c WHERE ${s.on ? `shop_id=? AND id IN (${ids})` : 'shop_id=? AND is_test=0'} ORDER BY last_at DESC, id DESC LIMIT 31 OFFSET ?`, shop.id, s.on ? 0 : at * 30);
+    return show(ctx, { title: T('Chats'), shop, tab: 'chats', body: html`${head('Chats', T`Read what customers asked and what the chat said. Chats are deleted ${config.chatRetentionDays} days after their last message.`)}${(all.length > FEW || at > 0 || s.on) && finder(base, s, picks, T('Search the chats'), hits.length)}${all.length ? html`<ul class="items">${all.slice(0, 30).map((c) => html`<li><a class="whole" href="/app/s/${shop.id}/chats/${c.id}${queryOf({ q: s.q, only: s.only })}"><span><b dir="auto"${c.first ? tongue(c.first) : ''}>${c.first || (c.orders ? T('A request, without a question') : T('Empty chat'))}</b><br><span class="soft small">${showTime(c.last_at, shop.timezone)}${(c.asked > 0 || !c.orders) && html`, ${N(c.asked, '{1} question', '{1} questions')}`}${c.orders > 0 && html`, ${N(c.orders, '{1} request', '{1} requests')}`}</span></span>${icon('arrow')}</a></li>`)}</ul><div class="row">${at > 0 && html`<a class="btn" href="${base}${queryOf({ q: s.q, only: s.only, page: at - 1 })}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="${base}${queryOf({ q: s.q, only: s.only, page: at + 1 })}">Older</a>`}</div>` : s.on ? '' : empty('chats', 'No chats yet.', 'As soon as a customer asks something, you can read it here.', html`<a class="btn" href="/app/s/${shop.id}/install">Share the chat</a>`)}` });
   });
   router.get('/app/s/:shop/chats/:id', (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
@@ -363,7 +373,7 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
     return show(ctx, { title: T('Chat'), shop, tab: 'chats', body: html`<h1>Chat</h1><p class="soft">${showTime(c.created_at, shop.timezone)} (${zoneName(shop.timezone)})${c.contact ? `. ${T`Wants replies at ${c.contact}`}` : ''}</p><div class="talk">${db.all('SELECT * FROM messages WHERE chat_id=? ORDER BY id', c.id).map((m) => {
       const ids = JSON.parse(m.fact_ids || '[]'), used = ids.map((i) => facts.get(i)).filter(Boolean), [reason, ...why] = (m.why || '').split('|'), told = reason ? plainWhy(reason, why.join('|')) || `${T(REASONS[reason] || reason)}.` : '';
       return html`<div class="${m.role} ${m.status || ''}" dir="auto"${tongue(m.body)}><span class="sr" lang="${pageLang()}">${m.role === 'visitor' ? T('Customer:') : m.role === 'owner' ? T('Your reply:') : T('Chat:')} </span>${m.body}${used.length > 0 && html`<details class="from"><summary>${T('From')} ${used.map((f) => f.topic).join(' · ')}</summary>${used.map((f) => html`<p class="body" dir="auto">${f.body}</p><a href="/app/s/${shop.id}/facts/${f.id}">Change this fact</a>`)}</details>`}${ids.length > used.length && html`<small>It used a fact that was deleted since.</small>`}${told && html`<small>${told}</small>`}${m.helpful === 0 && html`<small><b>The visitor said this was wrong</b></small>`}${m.helpful === 1 && html`<small>The visitor said this was right</small>`}</div>`;
-    })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete" data-confirm="Delete this chat? The name, phone number and place in its requests are deleted too.">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form>` });
+    })}</div><form method="post" action="/app/s/${shop.id}/chats/${c.id}/delete${stay(ctx)}" data-confirm="Delete this chat? The name, phone number and place in its requests are deleted too.">${csrf(ctx)}<button class="plain danger">Delete this chat</button></form><p><a href="/app/s/${shop.id}/chats${stay(ctx)}">Back to the chats</a></p>` });
   });
   router.post('/app/s/:shop/chats/:id/delete', async (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
@@ -374,12 +384,13 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
       // So do the name, number and place in its requests. What was ordered stays for the report.
       app.orders.forget('chat_id=?', c.id);
       db.run('DELETE FROM chats WHERE id=?', c.id);
-    }), { to: `/app/s/${shop.id}/chats/${c.id}`, list: `/app/s/${shop.id}/chats` });
-    return back(shop, 'chats', `deleted&undo=${key}`);
+    }), { to: `/app/s/${shop.id}/chats/${c.id}${stay(ctx)}`, list: `/app/s/${shop.id}/chats${stay(ctx)}` });
+    return back(shop, `chats${stay(ctx)}`, `deleted&undo=${key}`);
   });
 
   // ---- Report
   router.get('/app/s/:shop/report', (ctx) => {
+    if (!app.limiter.ok(`report:${own(ctx).id}`, 30, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.');
     // Chats are kept for a while only. A time that they no longer cover is not offered, and nothing is compared with days that are gone.
     const shop = own(ctx), spans = SPANS.filter((d) => d === 7 || d <= config.chatRetentionDays), days = spans.find((d) => String(d) === ctx.query.get('days')) || 7, r = report(db, shop, app.now(), days), w = r.now, b = days * 2 <= config.chatRetentionDays && shop.created_at <= app.now() - 2 * days * 86400000 ? r.before : null;
     const o = app.orders.numbers(shop.id, app.now() - days * 86400000, app.now()), money = (list) => list.map((x) => showPrice(x.total, x.currency, pageLang())).join(' + ');
@@ -589,12 +600,12 @@ ${c.joined > 0 && html`<p>${N(c.joined, '{1} shop signed up with your link.', '{
   router.get('/app/billing', async (ctx) => {
     ctx.need();
     if (ctx.query.get('paid') === '1' && ctx.account.plan_status === 'none') ctx.account = await billing.catchUp(ctx.account);
-    const a = ctx.account, p = plan(ctx), u = usageOf(db, a.id, app.now()), paying = PAID.includes(a.plan) && a.plan_status !== 'none', ready = billing.ready(), paused = paying && !p.active && !p.handEnds, h = handOf(a, app.now()), paidTo = app.hands.paidUntil(a.id), locked = paidTo - app.now() > 7 * 86400000, free = h && app.hands.running(a.id)?.reason === 'invite', then = app.hands.then(a.id);
+    const a = ctx.account, p = plan(ctx), u = usageOf(db, a.id, app.now()), paying = PAID.includes(a.plan) && a.plan_status !== 'none', ready = billing.ready(), paused = paying && !p.active && !p.handEnds, h = handOf(a, app.now()), paidTo = app.hands.paidUntil(a.id), locked = paidTo - app.now() > 7 * 86400000, free = h && app.hands.running(a.id)?.reason === 'invite', then = app.hands.then(a.id), sold = PAID.filter((k) => app.sale.offered(a).includes(k) || (paying && a.plan === k)), open = ready && sold.length > 0;
     return show(ctx, { title: T('Plan'), body: html`<h1>Your plan</h1>${ctx.query.get('paid') === '1' ? note('good', paying ? 'Thank you. Your plan is active.' : 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.') : ''}${planNote(ctx)}<div class="card">${paused && html`<p><b>${PLANS[a.plan].name}</b>, ${priceText(a.plan, a.plan_every)}. It is paused, because your payment did not go through. The chat passes every question to you until it does.</p><form method="post" action="/app/billing/portal">${csrf(ctx)}<button class="go">Update your card</button></form>`}<p>${!paused && html`<b>${p.ended && (PAID.includes(a.plan) || a.hand_plan) ? T('You have no plan right now') : T(p.name)}</b>${paying && !p.handEnds ? html`, ${priceText(a.plan, a.plan_every)}` : ''}. `}${paused ? '' : p.handEnds ? (free ? T`This is your free month, until ${showDay(p.handEnds, 'UTC')}. It ends by itself.` : then ? T`It is paid until ${showDay(p.handEnds, 'UTC')}.` : T`It is paid until ${showDay(p.handEnds, 'UTC')}, and then ends by itself.`) : p.trialEnds && (a.hand_plan || PAID.includes(a.plan)) ? '' : p.trialEnds ? (p.active ? T`It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : T`It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? T`You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end && !p.pastDue ? T`It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>${h && then && html`<p>${T`After that you have ${PLANS[then.plan].name}, until ${showDay(then.ends_at, 'UTC')}.`}</p>`}${h && paying && html`<p class="soft">${p.handEnds ? T`You also pay by card for ${PLANS[a.plan].name}, ${priceText(a.plan, a.plan_every)}.` : T`You also have ${PLANS[h.key].name} until ${showDay(h.until, 'UTC')}, without your card.`}</p>`}
 ${meter(u.answers, p.answers, 'AI answers used this month')}${meter(u.posts, p.posts, 'Posts used this month')}<p class="soft small">${T('The count starts again on the first day of the month.')} ${p.active && T`In one day, you can use up to ${n(p.day)} answers.`}</p>
 ${paying && !paused && html`<form method="post" action="/app/billing/portal">${csrf(ctx)}<button>${a.plan_cancels ? T('Keep my plan, invoices and card') : T('Cancel, invoices and card')}</button></form>`}</div>
-${!ready && html`<div class="note"><p>Paid plans are not open yet.</p></div>`}
-${ready && billing.status().scope === 'sandbox' && html`<div class="note"><p>Payments are in practice mode. No real money moves.</p></div>`}${ready && !paying && locked && html`<div class="note"><p>You paid for this time already. In the last 7 days of it, you can pick a plan here and pay by card.${config.supportEmail && html` To change your plan before that, write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a>.`}</p></div>`}${ready && !paying && !locked && paidTo > app.now() && html`<div class="note"><p>You can pay by card now. The days you have left are added to it, so you lose nothing.</p></div>`}${ready && !paying && !locked && free && html`<div class="note"><p>You can pick a plan now. It starts today, and the rest of your free month ends then.</p></div>`}${!paying && config.supportEmail && html`<div class="note"><p>No card that works abroad? You can pay another way. Write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a> and say which plan you want.</p></div>`}${ready && !paying && !locked && p.trialEnds && p.active && html`<div class="note"><p>If you pick a plan now, you pay today, and the rest of your free trial ends.</p></div>`}${ready && html`<h2>Plans</h2>`}${ready && planCards(PAID.filter((k) => app.sale.offered(a).includes(k) || (paying && a.plan === k)), (k) => {
+${!open && !p.handEnds && html`<div class="note"><p>${p.active ? T('Paid plans are not open yet.') : T('Paid plans are not open yet, so there is nothing to pick here for now. Your facts, chats and requests stay as they are.')}</p></div>`}
+${ready && billing.status().scope === 'sandbox' && html`<div class="note"><p>Payments are in practice mode. No real money moves.</p></div>`}${open && !paying && locked && html`<div class="note"><p>You paid for this time already. In the last 7 days of it, you can pick a plan here and pay by card.${config.supportEmail && html` To change your plan before that, write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a>.`}</p></div>`}${open && !paying && !locked && paidTo > app.now() && html`<div class="note"><p>You can pay by card now. The days you have left are added to it, so you lose nothing.</p></div>`}${open && !paying && !locked && free && html`<div class="note"><p>You can pick a plan now. It starts today, and the rest of your free month ends then.</p></div>`}${!paying && config.supportEmail && html`<div class="note"><p>No card that works abroad? You can pay another way. Write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a> and say which plan you want.</p></div>`}${open && !paying && !locked && p.trialEnds && p.active && html`<div class="note"><p>If you pick a plan now, you pay today, and the rest of your free trial ends.</p></div>`}${open && html`<h2>Plans</h2>`}${open && planCards(sold, (k) => {
       const year = app.sale.years().includes(k), mine = paying && a.plan === k;
       if (paying && a.plan_cancels) return mine ? html`<p><b class="tag yes">This is your plan</b></p>` : '';
       if (paying) return html`${mine && html`<p><b class="tag yes">This is your plan</b></p>`}${(!mine || a.plan_every === 'year') && app.sale.offered(a).includes(k) && html`<a class="btn" href="/app/billing/change/${k}">${mine ? T('Pay by the month') : T`Change to ${PLANS[k].name}`}</a>`}${year && !(mine && a.plan_every === 'year') && html`<a class="btn plain" href="/app/billing/change/${k}?every=year">${mine ? T('Pay for a year') : T`Change to ${PLANS[k].name} for a year`}</a>`}`;

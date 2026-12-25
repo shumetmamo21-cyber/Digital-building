@@ -20,7 +20,7 @@ import { qrOf } from './admin-tools.js';
 
 // The AI is asked for no more than this in one go.
 const MOST_FOUND = 40;
-export function extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf }) {
+export function extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, inTurn, channelsOf }) {
   const { db, config, posts } = app;
   const insert = (shop, topic, body) => addFact(db, shop, topic, body, app.now());
   // Saves all of them, or none. One that is already there, word for word, is not added twice.
@@ -73,14 +73,14 @@ ${rest.length > 0 && html`<h2>${N(rest.length, 'You have this one', 'You have th
 ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Settings</a> what kind of shop it is, and more questions that fit come here.</p>`}` }, status);
   };
   router.get('/app/s/:shop/facts/start', (ctx) => quickPage(ctx, own(ctx)));
-  router.post('/app/s/:shop/facts/start', async (ctx) => {
+  router.post('/app/s/:shop/facts/start', inTurn(async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), ready = everyQuestion(), typed = Object.fromEntries(ready.map((q) => [q.key, text(f, q.key, 1500)])), rows = ready.map((q) => [q.topic, typed[q.key]]).filter(([, b]) => b);
     if (!rows.length) return quickPage(ctx, shop, typed, shop.step ? T('Please answer at least one question, or press Back.') : T('Please answer at least one question, or press Skip.'), 422);
     const error = await addAll(ctx, shop, rows);
     if (error) return quickPage(ctx, shop, typed, T`${error} Nothing was saved yet.`, 422);
     if (shop.step) { goTo(db, shop, 'try'); return back(shop, 'start?at=try', 'saved'); }
     return back(shop, 'facts', 'quick');
-  });
+  }));
 
   // ---- Facts from a text or a page of the shop's website
   const findPage = (ctx, shop, { error = '', typed = '', url = '' } = {}, status) => {
@@ -137,7 +137,7 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
     return show(ctx, { title: T('Check the facts'), shop, tab: shop.step ? '' : 'facts', body: html`${shop.step && way('facts', shop)}<h1>${N(rows.length, 'Check this fact', 'Check these {1} facts')}</h1><p>Untick or change what isn't right. Nothing is saved until you press the button.</p>${note('bad', error)}${pages.length > 1 && html`<p class="soft small">${T`These pages of your website were read: ${listed(pages)}`}</p>`}${dropped > 0 && note('warn', N(dropped, '{1} fact was left out, because a number or link in it did not match your text.', '{1} facts were left out, because a number or link in them did not match your text.'))}${own && list.full && note('warn', T`One list holds at most ${MOST_FOUND} facts. When you have saved these, paste the rest of your text to get more.`)}<form class="mid" method="post" action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<input type="hidden" name="list" value="${at}"><ul class="items">${rows.map(([x, i]) => html`<li><label class="check"><input type="checkbox" name="use" value="${i}"${on.has(String(i)) ? raw(' checked') : ''}><span>${T('Use this')}<span class="sr"> <span>${x.topic}</span></span></span></label><div class="field"><label for="t${i}">${T('Subject')}<span class="sr"> ${i + 1}</span>${topics.has(x.topic.toLowerCase()) && html` <span class="hint">You already have a fact with this subject</span>`}</label><input id="t${i}" name="t${i}" maxlength="120" value="${val(i, 't', x.topic)}"></div><div class="field"><label for="b${i}">${T('Fact')}<span class="sr"> ${i + 1}</span>${x.from && html` <span class="hint">${T`From the page ${x.from}`}</span>`}</label><textarea id="b${i}" name="b${i}" rows="3" maxlength="1500">${val(i, 'b', x.body)}</textarea></div></li>`)}</ul><div class="row"><button class="go">Save the ticked facts</button></div></form><form method="post" data-confirm="Throw this list away? Nothing in it is saved." action="/app/s/${shop.id}/facts/found">${csrf(ctx)}<input type="hidden" name="list" value="${at}"><button class="plain" name="drop" value="yes">Throw this list away</button></form>` }, status);
   };
   router.get('/app/s/:shop/facts/check', (ctx) => checkFacts(ctx, own(ctx)));
-  router.post('/app/s/:shop/facts/found', async (ctx) => {
+  router.post('/app/s/:shop/facts/found', inTurn(async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), after = (ok) => {
       // Only the list that was shown is done with. A newer one still waits.
       db.run('DELETE FROM finds WHERE shop_id=? AND at=?', shop.id, Number(f.get('list')) || 0);
@@ -150,7 +150,7 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
     if (error) return checkFacts(ctx, shop, f, T`${error} Nothing was saved. Untick a few, and try again.`, 422);
     goTo(db, shop, 'try');
     return after('saved');
-  });
+  }));
 
   // ---- Posts written by the AI
   const language = (shop) => (shop.language === 'auto' ? 'the language of the idea' : STRINGS[shop.language].name);
@@ -219,7 +219,7 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
   router.get('/app/s/:shop/more', (ctx) => {
     const shop = own(ctx), s = `/app/s/${shop.id}`, many = db.get('SELECT count(*) n FROM shops WHERE account_id=?', shop.account_id).n > 1;
     return show(ctx, { title: T('More'), shop, tab: 'more', body: html`<h1>More</h1>${menu([[`${s}/products`, 'Products', 'What you sell, with exact prices', 'bag'], [`${s}/requests`, 'Requests', 'Orders and visits that customers ask for', 'inbox'], ...(shop.asks ? [[`${s}/posts`, 'Posts', 'Plan what your shop says', 'posts']] : []), [`${s}/try`, 'Try it', 'Ask what a customer would ask', 'try'], [`${s}/install`, 'Share the chat', 'Website, link and poster', 'share'], [`${s}/page`, 'Your page', 'For shops without a website', 'page'], [`${s}/telegram`, 'Telegram', 'Let your bot answer customers', 'telegram'], [`${s}/chats`, 'Chats', 'Read what customers asked', 'chats'], [`${s}/report`, 'Report', 'Your last seven days', 'report'], [`${s}/settings`, 'Settings', 'Name, colors, languages and emails', 'settings']])}
-<h2>Your account</h2>${menu([...(many ? [['/app', 'All my shops', '', 'bag']] : []), ['/app/new', 'Add a shop', '', 'plus'], ['/app/billing', 'Plan and payments', plan(ctx).name, 'plan'], ['/app/account', 'Account', ctx.account.email, 'account'], ...(ctx.isAdmin ? [['/admin', 'Admin', 'Your whole app', 'admin']] : []), ['/guides', 'Help', 'Guides, a search, and how to reach us', 'help']])}${signOut(ctx)}` });
+<h2>Your account</h2>${menu([...(many ? [['/app', 'All my shops', '', 'bag']] : []), ['/app/new', 'Add a shop', '', 'plus'], ['/app/billing', 'Plan and payments', plan(ctx).name, 'plan'], ['/app/phone', 'On your phone', 'The app on your home screen, and free notifications', 'mobile'], ['/app/account', 'Account', ctx.account.email, 'account'], ...(ctx.isAdmin ? [['/admin', 'Admin', 'Your whole app', 'admin']] : []), ['/guides', 'Help', 'Guides, a search, and how to reach us', 'help']])}${signOut(ctx)}` });
   });
 
   // ---- A poster to print

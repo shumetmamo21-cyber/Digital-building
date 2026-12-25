@@ -92,7 +92,9 @@ export function widgetRoutes(app, router) {
     return json({
       ...asks(shop, lang),
       // Many phones in Ethiopia are in English, whatever their owner speaks.
-      ...(shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' && !['am', 'om'].includes(lang) ? { tongues: [['am', STRINGS.am.name], ['om', STRINGS.om.name]] } : {}),
+      ...(shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' ? { tongues: ['am', 'om', ...(['am', 'om'].includes(lang) ? ['en'] : [])].filter((l) => l !== lang).map((l) => [l, STRINGS[l].name]) } : {}),
+      // Nobody writes a long question first and learns only then that the shop is closed here.
+      ...(isPaused(db, shop) ? { closed: s.off } : {}),
       welcomeLang: guessLang(shop.welcome || s.welcome) || undefined,
       name: shop.name, on: !!shop.chat_on, color: shop.color, ink: inkFor(shop.color), rim: rimFor(shop.color), look: shop.look, side: shop.side, lang, rtl: lang === 'ar',
       welcome: shop.welcome || s.welcome, suggestions: JSON.parse(shop.suggestions), text: s,
@@ -131,10 +133,10 @@ export function widgetRoutes(app, router) {
     return json(app.orders.menu(shop, pickLang(ctx.query.get('lang'))));
   });
   router.get('/w/v1/:key/photo/:name', (ctx) => {
-    const shop = open(ctx), p = db.get('SELECT 1 FROM products WHERE shop_id=? AND photo=?', shop.id, ctx.params.name) && app.posts.readPhoto(shop.id, ctx.params.name);
+    const shop = open(ctx), one = db.get('SELECT max(on_page) shown FROM products WHERE shop_id=? AND photo=? HAVING count(*)>0', shop.id, ctx.params.name), p = one && (app.orders.open(shop).length || app.pages.shows(shop, one.shown)) && app.posts.readPhoto(shop.id, ctx.params.name);
     if (!p) throw new HttpError(404, 'That photo is not here.');
-    // A changed photo gets a new name, so this one never changes. Other websites may show it.
-    return { status: 200, headers: { 'content-type': p.type, 'cache-control': 'public, max-age=2592000, immutable', 'cross-origin-resource-policy': 'cross-origin' }, body: p.data };
+    // Only what a customer can see right now has a photo here, and nobody keeps a copy for long. Other websites may show it.
+    return { status: 200, headers: { 'content-type': p.type, 'cache-control': 'public, max-age=3600', 'cross-origin-resource-policy': 'cross-origin' }, body: p.data };
   });
   router.post('/w/v1/:key/order', async (ctx) => {
     const shop = open(ctx);

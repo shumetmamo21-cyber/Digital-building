@@ -81,7 +81,7 @@ export function undo(app) {
   const self = {
     // what: a name from the list above. go(): deletes. room(): says in plain words why it can't come back, such as a full plan.
     // Gives the key for "Undo", '' for a delete that can't be undone, and false when nothing was deleted.
-    remove(ctx, shop, what, thing, go, { room, photo, most = Infinity, to, list = to } = {}) {
+    remove(ctx, shop, what, thing, go, { name = '', room, photo, most = Infinity, to, list = to } = {}) {
       clean();
       const back = HOW[what](shop, ...(Array.isArray(thing) ? thing : [thing])), pic = photo && app.posts.readPhoto(shop.id, photo)?.data, at = app.now();
       if (go() === false) return false;
@@ -89,18 +89,25 @@ export function undo(app) {
       const size = pic?.length || 0, mine = () => [...kept].filter(([, k]) => k.account === ctx.account.id);
       while (mine().length >= MOST_EACH) kept.delete(mine()[0][0]);
       while (size && mine().some(([, k]) => k.pic) && bytes(mine()) + size > PHOTOS_EACH) kept.delete(mine().find(([, k]) => k.pic)[0]);
-      if (kept.size >= MOST || bytes([...kept]) + size > PHOTOS) return '';
+      // When the room for all is used up, whoever holds the most gives up the oldest. So a few can't take it from everybody.
+      const biggest = () => { const sums = new Map(); for (const [, k] of kept) if (k.pic) sums.set(k.account, (sums.get(k.account) || 0) + k.pic.length); const [who] = [...sums].sort((a, b) => b[1] - a[1])[0] || []; return [...kept].find(([, k]) => k.pic && k.account === who)?.[0]; };
+      while (size && bytes([...kept]) + size > PHOTOS && biggest()) kept.delete(biggest());
+      if (kept.size >= MOST) { const sums = new Map(); for (const [, k] of kept) sums.set(k.account, (sums.get(k.account) || 0) + 1); const [who] = [...sums].sort((a, b) => b[1] - a[1])[0]; kept.delete([...kept].find(([, k]) => k.account === who)[0]); }
       const key = randomToken();
-      kept.set(key, { account: ctx.account.id, until: app.now() + UNDO_MS, at, back, room, pic, photo, most, shop: shop.id, to, list });
+      kept.set(key, { name: String(name).slice(0, 60), account: ctx.account.id, until: app.now() + UNDO_MS, at, back, room, pic, photo, most, shop: shop.id, to, list });
       setTimeout(clean, UNDO_MS + 500).unref();
       return key;
     },
     left(key, account) { const k = kept.get(key); return k && k.account === account ? Math.max(0, k.until - app.now()) : 0; },
+    name: (key) => kept.get(key)?.name || '',
     // Gives { to, ok } for the page to open next.
     async back(key, account) {
       clean();
       const k = kept.get(key);
       if (!k || k.account !== account) return { ok: 'undolate' };
+      return app.inTurn(k.shop, () => self.put(key, k));
+    },
+    async put(key, k) {
       const heavy = k.pic && !app.posts.readPhoto(k.shop, k.photo) && app.posts.photoBytes(k.shop) + k.pic.length > k.most;
       // It is still there after that. The owner can make room, and try again within the minute.
       if (heavy || await k.room?.()) return { to: k.list, ok: `undofull&undo=${key}` };

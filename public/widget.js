@@ -292,6 +292,7 @@ button{cursor:pointer}
     };
     const begin = async () => {
       letters(cfg.name + T.placeholder + T.ai + cfg.suggestions.join(' '));
+      if (cfg.closed) { hello = bubble('', cfg.closed, 'auto', '', cfg.lang); hello.id = 'hello'; form.hidden = true; return; }
       hello = bubble('', cfg.welcome, 'auto', '', cfg.welcomeLang); hello.id = 'hello'; showActs();
       const tongues = () => { if (cfg.tongues && !state.lang) { log.append(el('div', { class: 'sug tongue' }, ...cfg.tongues.map(([l, name]) => el('button', { type: 'button', lang: l, onclick: () => api(`config?lang=${l}`).then((c) => { speak(c); input.focus({ preventScroll: true }); }).catch(() => { err.textContent = T.oops; err.hidden = false; }) }, name)))); down(); } };
       if (!state.chat) { tongues(); return suggest(); }
@@ -315,7 +316,7 @@ button{cursor:pointer}
       while (hidden.length) hidden.pop().inert = false;
       if (on) for (const e of document.body.children) if (e !== host && !e.inert && e.tagName !== 'SCRIPT') { e.inert = true; hidden.push(e); }
     };
-    const open = () => { isOpen = true; quiet(); box.hidden = false; fab.hidden = true; modal(); if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); } if (loaded) speakUp(); start(); (box.querySelector('.pan h2') || input).focus(); if (waiting) watch(); };
+    const open = () => { isOpen = true; quiet(); box.hidden = false; fab.hidden = true; modal(); if (view) { view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit(); } if (loaded) speakUp(); start(); (box.querySelector('.pan h2') || (cfg.closed ? close : input)).focus(); if (waiting) watch(); };
     const shut = () => { isOpen = false; quiet(); box.hidden = true; modal(); fab.hidden = false; clearTimeout(timer); if (view) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); box.style.removeProperty('--tall'); box.style.removeProperty('--top'); } (from && from.isConnected ? from : fab).focus(); from = null; };
     modal(); if (full.addEventListener) full.addEventListener('change', modal);
     if (!inline) box.addEventListener('keydown', (e) => {

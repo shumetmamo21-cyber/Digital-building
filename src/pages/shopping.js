@@ -2,8 +2,8 @@
 import { html, raw } from '../html.js';
 import { HttpError, json, readBody, redirect } from '../http.js';
 import { csrf, note } from './layout.js';
-import { empty, finder, head, icon, named, queryOf, sought } from './parts.js';
-import { has, isPhone, wordsOf } from '../find.js';
+import { empty, finder, head, icon, named, queryOf, sought, wrong } from './parts.js';
+import { has, isPhone, sift, wordsOf } from '../find.js';
 import { XLSX, tableFile } from '../table-file.js';
 import { plainDigits } from '../digits.js';
 import { readCsv, readSheet, SheetError } from '../sheet.js';
@@ -23,7 +23,7 @@ const ASKS = later({
 });
 const WRONG = later({ big: 'That file is over 2 MB. Keep only the columns you need, and try again.', old: 'That is a very old Excel file. Open it, save it as .xlsx or .csv, and try again.', empty: 'There is nothing in that file.', damaged: 'That file could not be read. Pick a .csv or .xlsx file, or copy the cells and paste them here.' });
 
-export function shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, n }) {
+export function shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, inTurn, n }) {
   const { db } = app;
   const notClear = (typed, shop) => (otherMoney(typed, currencyOf(shop)) ? T`"${typed}" is in another currency. Your prices are in ${currencyOf(shop)}. Write the price in ${currencyOf(shop)}, or change the currency on the Products page first.` : free(typed) ? T('A price has to be more than 0. For something free, leave the price empty and write "free" in the details.') : T`"${typed}" is not one clear price. Write only the number, such as 450 or 12.50.`);
   const free = (typed) => /^\D*0+(?:[.,]0+)?\D*$/.test(plainDigits(String(typed || '')));
@@ -82,7 +82,7 @@ export function shoppingRoutes(app, router, { own, row, show, back, text, plan, 
     return show(ctx, { title: v.id ? T('Change a product') : T('Add a product'), shop, tab: 'products', body: html`<h1>${v.id ? T('Change a product') : T('Add a product')}</h1>${errors.map((e) => note('bad', e))}<form class="mid card" method="post" action="${at}/${v.id || 'new'}">${csrf(ctx)}<button class="sr" name="do" value="save" tabindex="-1" aria-hidden="true">Save</button>
 <div class="field"><label for="name">Name</label><input id="name" name="name" required maxlength="80" value="${v.name}"></div>
 <div class="field"><label for="about">A few words about it <span class="hint">Optional. The chat can tell customers this</span></label><textarea id="about" name="about" maxlength="300" rows="2">${v.about}</textarea></div>
-${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '' : 'sr'}">${T`Size or kind ${i + 1}`}</legend><input type="hidden" name="kid" value="${k.id || ''}">${many && html`<div class="field"><label for="kname${i}">Size or kind</label><input id="kname${i}" name="kname" maxlength="40" value="${k.name}"${v.more && i === v.kinds.length - 1 ? raw(' autofocus') : ''}></div>`}<div class="field"><label for="kprice${i}">${T`Price in ${currencyOf(shop)}`}</label><input id="kprice${i}" name="kprice" inputmode="decimal" maxlength="20" value="${k.price}"></div><label class="check"><input type="checkbox" name="kstock" value="${i}"${k.stock ? raw(' checked') : ''}><span>In stock</span></label></fieldset>`)}
+${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '' : 'sr'}">${T`Size or kind ${i + 1}`}</legend><input type="hidden" name="kid" value="${k.id || ''}">${many && html`<div class="field"><label for="kname${i}">Size or kind</label><input id="kname${i}" name="kname" maxlength="40" value="${k.name}"${v.more && i === v.kinds.length - 1 ? raw(' autofocus') : ''}></div>`}<div class="field"><label for="kprice${i}">${T`Price in ${currencyOf(shop)}`}</label><input id="kprice${i}" name="kprice" inputmode="decimal" maxlength="20" value="${k.price}"${wrong(errors.length > 0 && Number.isNaN(readPrice(k.price, currencyOf(shop))))}></div><label class="check"><input type="checkbox" name="kstock" value="${i}"${k.stock ? raw(' checked') : ''}><span>In stock</span></label></fieldset>`)}
 <p class="soft small">${many ? T('Leave a line empty to remove it. Without a price, the chat passes questions about it to you.') : T('Without a price, the chat passes questions about it to you.')}</p>${v.kinds.length < MOST_KINDS && html`<p><button name="do" value="more" formnovalidate>${icon('plus')}Add a size or kind</button></p>`}
 <div class="field"><label for="unit">The price is for one … <span class="hint">Such as kg, pair or hour. Leave it empty for a single piece</span></label><input id="unit" name="unit" list="units" maxlength="20" value="${v.unit}"><datalist id="units">${units().map((u) => html`<option value="${u}"></option>`)}</datalist></div>
 <div class="field"><label for="photo-file">Photo <span class="hint">Optional. A JPG, PNG or WebP picture</span></label><input type="hidden" id="photo-name" name="photo" value="${v.photo || ''}"><img class="photo" id="photo-view" alt="The photo of this product"${v.photo ? raw(` src="/app/s/${shop.id}/photos/${v.photo}"`) : raw(' hidden')}><input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" data-most="800" data-to="/app/s/${shop.id}/photos" data-csrf="${ctx.csrf}"><div class="row"><span class="hint" id="photo-note" role="status"></span><button type="button" class="plain danger" id="photo-drop"${v.photo ? '' : raw(' hidden')}>Remove photo</button></div></div>${app.pages.get(shop.id) && html`<input type="hidden" name="onpage" value="asked">${box('onpage', 'yes', v.on_page !== 0, T('Show it on my page'), T('Without the tick, only your page leaves it out. The chat still knows it.'))}`}
@@ -118,7 +118,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     if (old?.photo && old.photo !== product.photo) app.posts.dropPhoto(shop.id, old.photo);
     return back(shop, 'products', 'saved');
   };
-  router.post('/app/s/:shop/products/new', (ctx) => save(ctx, own(ctx), null));
+  router.post('/app/s/:shop/products/new', inTurn((ctx) => save(ctx, own(ctx), null)));
 
   // ---- Many at once
   const manyPage = (ctx, shop, { list = '', error = '' } = {}, status) => show(ctx, { title: T('Add a whole list'), shop, tab: 'products', body: html`<h1>Add a whole list</h1>${note('bad', error)}<form class="mid card" method="post" action="/app/s/${shop.id}/products/many">${csrf(ctx)}<p>Paste your price list, one product on each line. Or pick a table file, such as one from Excel or Google Sheets. You check everything before it is saved.</p>
@@ -149,7 +149,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     return checkPage(ctx, shop, all.slice(0, MOST_ROWS), { more: all.length - MOST_ROWS });
   });
   const text0 = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 60000);
-  router.post('/app/s/:shop/products/save', async (ctx) => {
+  router.post('/app/s/:shop/products/save', inTurn(async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), get = (k) => f.getAll(k), on = new Set(get('on')), stock = new Set(get('s')), [ks, ps, us, as] = ['k', 'p', 'u', 'a'].map(get), one = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
     const items = get('n').slice(0, MOST_ROWS).map((name, i) => { const typed = one(ps[i], 20), price = readPrice(typed, currencyOf(shop)); return { name: one(name, 80), kind: one(ks[i], 40), typed, price: Number.isNaN(price) ? null : price, bad: Number.isNaN(price), unit: one(us[i], 20), about: one(as[i], 300), stock: stock.has(String(i)) ? 1 : 0, off: !on.has(String(i)) }; });
     const use = items.filter((x) => !x.off), again = (error) => checkPage(ctx, shop, items.map((x) => ({ ...x, check: !x.off && x.bad })), { error }, 422);
@@ -160,18 +160,18 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     if (full) return again(full);
     db.tx(() => { if (!shop.currency) db.run('UPDATE shops SET currency=? WHERE id=?', currencyOf(shop), shop.id); for (const p of all) saveProduct(db, shop, null, p, app.now()); });
     return back(shop, 'products', 'saved');
-  });
+  }));
   router.get('/app/s/:shop/products/table', (ctx) => {
     const shop = own(ctx), rows = productsOf(db, shop.id).flatMap((p) => p.kinds.map((k) => [p.name, k.name, k.price === null ? null : k.price / 100, currencyOf(shop), p.unit, k.stock ? T('Yes') : T('No'), p.about]));
     return table(shop, T('Products'), 'products', { head: [T('Name'), T('Size or kind'), T('Price'), T('Currency'), T('Unit'), T('In stock'), T('About')], rows, wide: [32, 18, 12, 9, 12, 10, 50] });
   });
   // After the pages with a name of their own, so that "new" and "many" are never taken for a number.
   router.get('/app/s/:shop/products/:id', (ctx) => { const shop = own(ctx); return productForm(ctx, shop, formOf(shop, row('products', ctx.params.id, shop.id))); });
-  router.post('/app/s/:shop/products/:id', (ctx) => { const shop = own(ctx); return save(ctx, shop, row('products', ctx.params.id, shop.id)); });
+  router.post('/app/s/:shop/products/:id', inTurn((ctx) => { const shop = own(ctx); return save(ctx, shop, row('products', ctx.params.id, shop.id)); }));
   router.post('/app/s/:shop/products/:id/delete', async (ctx) => {
     const shop = own(ctx), p = row('products', ctx.params.id, shop.id), f = await ctx.form();
     const was = { ...p, kinds: kindsOf(db, p.id) };
-    const key = app.undo.remove(ctx, shop, 'product', p, () => { db.run('DELETE FROM products WHERE id=?', p.id); if (p.photo) app.posts.dropPhoto(shop.id, p.photo); }, { to: `/app/s/${shop.id}/products#p${p.id}`, room: () => noRoom(ctx, shop, factsOf(shop, was, was.kinds)), photo: p.photo, most: photoRoom(plan(ctx).key) });
+    const key = app.undo.remove(ctx, shop, 'product', p, () => { db.run('DELETE FROM products WHERE id=?', p.id); if (p.photo) app.posts.dropPhoto(shop.id, p.photo); }, { name: p.name, to: `/app/s/${shop.id}/products#p${p.id}`, room: () => noRoom(ctx, shop, factsOf(shop, was, was.kinds)), photo: p.photo, most: photoRoom(plan(ctx).key) });
     return redirect(`/app/s/${shop.id}/products?${listOf(f)}ok=deleted&undo=${key}`);
   });
 
@@ -179,30 +179,30 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
   const SHOWN = { new: ['new'], confirmed: ['confirmed'], finished: ['done', 'cancelled'] };
   const linesOf = (shop) => new Map(db.all("SELECT l.order_id id, group_concat(l.count || ' × ' || l.name || CASE WHEN l.unit!='' THEN ' (' || l.unit || ')' ELSE '' END, char(10)) say, group_concat(l.name, ' ') names FROM order_lines l JOIN orders o ON o.id=l.order_id WHERE o.shop_id=? GROUP BY l.order_id", shop.id).map((l) => [l.id, l]));
   // Looks through all requests, whatever became of them, the newest first.
-  const lookFor = (shop, { q, only }) => {
+  const lookFor = async (shop, { q, only }) => {
     if (!app.limiter.ok(`find:${shop.id}`, 20, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.');
     const now = app.now(), since = only === 'today' ? localToUtc(localParts(now, shop.timezone).date, '00:00', shop.timezone) ?? now - 86400000 : only ? now - (only === 'week' ? 7 : 30) * 86400000 : 0;
     const all = db.all('SELECT o.*, c.id chat FROM orders o LEFT JOIN chats c ON c.id=o.chat_id WHERE o.shop_id=? AND o.created_at>=? ORDER BY o.id DESC', shop.id, since);
     if (!q) return all;
     const lines = linesOf(shop), words = wordsOf(q), number = /^#?\d{1,7}$/.test(q) ? Number(q.replace('#', '')) : 0;
-    return all.filter((o) => o.number === number || isPhone(q, o.phone) || has(words, o.name, o.place, o.note, lines.get(o.id)?.names));
+    return sift(all, (o) => (o.name + o.place + o.note).length + (lines.get(o.id)?.names.length || 0), (o) => o.number === number || isPhone(q, o.phone) || has(words, o.name, o.place, o.note, lines.get(o.id)?.names), () => app.closing);
   };
   router.get('/app/s/:shop/requests/table', (ctx) => {
     const shop = own(ctx), lines = linesOf(shop), when = (ms) => { const p = localParts(ms, shop.timezone); return `${p.date} ${p.time}`; };
     const rows = db.all('SELECT * FROM orders WHERE shop_id=? ORDER BY id DESC LIMIT ?', shop.id, MOST_TABLE).map((o) => [o.number, when(o.created_at), T(STATUS[o.status]), o.kind === 'order' ? lines.get(o.id)?.say : lines.get(o.id)?.names, o.total === null ? null : o.total / 100, o.total === null ? '' : o.currency, o.day, o.time, o.nights, o.people, o.name, o.phone, o.place, o.note]);
     return table(shop, T('Requests'), 'requests', { head: [T('Request'), T('Made on'), T('State'), T('What they asked for'), T('Total'), T('Currency'), T('Day'), T('Time'), T('Nights'), T('People'), T('Name'), T('Phone'), T('Place'), T('Note')], rows, wide: [9, 17, 12, 40, 12, 9, 12, 8, 8, 8, 22, 18, 28, 32] });
   });
-  router.get('/app/s/:shop/requests', (ctx) => {
+  router.get('/app/s/:shop/requests', async (ctx) => {
     const shop = own(ctx), want = Object.hasOwn(SHOWN, ctx.query.get('show')) ? ctx.query.get('show') : 'new', at = Math.max(0, Math.min(1000, parseInt(ctx.query.get('page'), 10) || 0)), base = `/app/s/${shop.id}/requests`;
-    const picks = [['today', T('Today')], ['week', T('The last 7 days')], ['month', T('The last 30 days')]], s = sought(ctx, picks), hits = s.on ? lookFor(shop, s) : [];
+    const picks = [['today', T('Today')], ['week', T('The last 7 days')], ['month', T('The last 30 days')]], s = sought(ctx, picks), hits = s.on ? await lookFor(shop, s) : [];
     const all = s.on ? hits.slice(at * 30, at * 30 + 31) : db.all(`SELECT o.*, c.id chat FROM orders o LEFT JOIN chats c ON c.id=o.chat_id WHERE o.shop_id=? AND o.status IN (${SHOWN[want].map(() => '?').join(',')}) ORDER BY o.id ${want === 'new' ? '' : 'DESC'} LIMIT 31 OFFSET ?`, shop.id, ...SHOWN[want], at * 30), count = (k) => db.get(`SELECT count(*) n FROM orders WHERE shop_id=? AND status IN (${SHOWN[k].map(() => '?').join(',')})`, shop.id, ...SHOWN[k]).n;
-    const list = s.on ? { q: s.q, only: s.only } : { show: want }, any = db.get('SELECT count(*) n FROM orders WHERE shop_id=?', shop.id).n;
+    const list = s.on ? { q: s.q, only: s.only } : { show: want }, any = db.get('SELECT count(*) n FROM orders WHERE shop_id=?', shop.id).n, did = /^\d{1,15}$/.exec(ctx.query.get('did') || '')?.[0], just = did && !s.on && !all.some((o) => o.id === Number(did)) ? db.get('SELECT * FROM orders WHERE shop_id=? AND id=?', shop.id, did) : null;
     const press = (o, to, label, cls = '') => html`<form class="inline" method="post" action="${base}/${o.id}"${raw(to === 'cancelled' ? ` data-confirm="${T`${T`Request ${o.number}`}: ${T('Cancel this request? The customer is told at once.')}`.replace(/"/g, '&quot;')}"` : '')}>${csrf(ctx)}<input type="hidden" name="from" value="${o.status}"><input type="hidden" name="to" value="${to}"><button class="${cls}"${named(label, T`Request ${o.number}`)}>${T(label)}</button></form>`;
     const item = (o) => html`<li id="r${o.id}"><div class="between"><h3>${T`Request ${o.number}`}</h3><span class="tag ${{ new: 'planned', confirmed: 'sent', done: 'sent', cancelled: 'draft' }[o.status]}">${T(STATUS[o.status])}</span></div><p class="soft small">${showTime(o.created_at, shop.timezone)}${o.by_customer ? `. ${T('The customer took it back.')}` : ''}</p><p class="body">${app.orders.sums(o, pageLang())}</p>${o.wiped_at ? html`<p class="soft small">The name, phone number and place were deleted, as the privacy page says.</p>` : html`<dl class="who"><div><dt>Name</dt><dd dir="auto">${o.name}</dd></div><div><dt>Phone</dt><dd><a href="tel:${o.phone.replace(/[^\d+]/g, '')}" dir="ltr">${o.phone}</a></dd></div>${o.place && html`<div><dt>Place</dt><dd dir="auto">${o.place}</dd></div>`}${o.note && html`<div><dt>Note</dt><dd dir="auto">${o.note}</dd></div>`}</dl>`}
 <div class="row">${o.status === 'new' ? html`${!o.wiped_at && press(o, 'confirmed', 'Confirm', 'go')}${press(o, 'cancelled', "I can't")}` : o.status === 'confirmed' ? html`${press(o, 'done', 'It is done', 'go')}${press(o, 'cancelled', 'Cancel it')}` : !o.by_customer && !o.wiped_at ? press(o, 'confirmed', 'Open it again') : ''}${o.chat && html`<a class="btn plain" href="/app/s/${shop.id}/chats/${o.chat}"${named('See the chat', T`Request ${o.number}`)}>See the chat</a>`}${!o.wiped_at && html`<form class="inline" method="post" action="${base}/${o.id}/forget" data-confirm="Delete the name, phone number, place and note of this customer?">${csrf(ctx)}<button class="plain danger"${named('Delete their details', T`Request ${o.number}`)}>Delete their details</button></form>`}</div></li>`;
     const tab = (k, label) => html`<a href="${base}?show=${k}"${k === want && !s.on ? raw(' aria-current="page"') : ''}>${T(label)} <span class="n ${k === 'new' && count(k) ? '' : 'rest'}">${n(count(k))}</span></a>`;
     const none = !modesOf(shop).length ? empty('bag', 'Requests are off', 'Customers can order products, or ask for a day and time, when you turn it on.', html`<a class="btn go" href="/app/s/${shop.id}/products">Turn it on</a>`) : empty('check', want === 'new' ? 'Nothing is waiting' : 'Nothing here yet', want === 'new' ? 'A new request comes here, to your email, and to your Telegram if it is connected.' : 'Requests come here when you confirm or finish them.');
-    return show(ctx, { title: T('Requests'), shop, tab: 'requests', body: html`${head('Requests', 'What customers asked for in the chat or in Telegram. It counts only when you confirm it. The customer reads your answer in the chat.')}${planNote(ctx)}<nav class="seg" aria-label="Which requests">${tab('new', 'Waiting')}${tab('confirmed', 'Confirmed')}${tab('finished', 'Finished')}</nav>${(s.on || any > FEW) && finder(base, s, picks, T('Search by name, phone, number or product'), hits.length)}${all.length ? html`<ul class="items">${all.slice(0, 30).map(item)}</ul><div class="row">${at > 0 && html`<a class="btn" href="${base}${queryOf({ ...list, page: at - 1 })}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="${base}${queryOf({ ...list, page: at + 1 })}">Older</a>`}</div>` : s.on ? '' : none}${any > 0 && html`<p><a class="btn" href="${base}/table" download>${icon('box')}Download as a table file</a></p><p class="soft small">It opens in Excel and Google Sheets. It holds names and phone numbers of your customers, so don't pass it on, and delete it when you no longer need it.${any > MOST_TABLE && html` ${T`Only the newest ${n(MOST_TABLE)} requests are in it.`}`}</p>`}<p class="soft small">Names, phone numbers and places are deleted 30 days after a request is finished, and 90 days after it was made at the latest.</p>` });
+    return show(ctx, { title: T('Requests'), shop, tab: 'requests', body: html`${head('Requests', 'What customers asked for in the chat or in Telegram. It counts only when you confirm it. The customer reads your answer in the chat.')}${planNote(ctx)}<nav class="seg" aria-label="Which requests">${tab('new', 'Waiting')}${tab('confirmed', 'Confirmed')}${tab('finished', 'Finished')}</nav>${(s.on || any > FEW) && finder(base, s, picks, T('Search by name, phone, number or product'), hits.length)}${just && html`<p class="card small" id="just"><b>${T`Request ${just.number}`}</b> <span class="tag">${T(STATUS[just.status])}</span><br>${!just.wiped_at && html`<span dir="auto">${just.name}</span>, <a href="tel:${just.phone.replace(/[^\d+]/g, '')}" dir="ltr">${just.phone}</a><br>`}<a href="${base}?show=${Object.keys(SHOWN).find((k) => SHOWN[k].includes(just.status))}#r${just.id}">${T('Open it')}</a></p>`}${all.length > 0 && html`<h2 class="sr">${T('Requests')}</h2>`}${all.length ? html`<ul class="items">${all.slice(0, 30).map(item)}</ul><div class="row">${at > 0 && html`<a class="btn" href="${base}${queryOf({ ...list, page: at - 1 })}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="${base}${queryOf({ ...list, page: at + 1 })}">Older</a>`}</div>` : s.on ? '' : none}${any > 0 && html`<p><a class="btn" href="${base}/table" download>${icon('box')}Download as a table file</a></p><p class="soft small">It opens in Excel and Google Sheets. It holds names and phone numbers of your customers, so don't pass it on, and delete it when you no longer need it.${any > MOST_TABLE && html` ${T`Only the newest ${n(MOST_TABLE)} requests are in it.`}`}</p>`}<p class="soft small">Names, phone numbers and places are deleted 30 days after a request is finished, and 90 days after it was made at the latest.</p>` });
   });
   router.post('/app/s/:shop/requests/:id', async (ctx) => {
     const shop = own(ctx), o = row('orders', ctx.params.id, shop.id), f = await ctx.form(), to = f.get('to');
@@ -210,7 +210,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     const told = o.status === f.get('from') && app.orders.setStatus(shop, o, to);
     if (!told) return back(shop, `requests?show=${Object.keys(SHOWN).find((k) => SHOWN[k].includes(o.status))}`, 'moved');
     if (told === 'alone') return back(shop, `requests?show=${Object.keys(SHOWN).find((k) => SHOWN[k].includes(to))}`, 'alone');
-    return back(shop, `requests?show=${o.status === 'new' ? 'new' : Object.keys(SHOWN).find((k) => SHOWN[k].includes(to))}`, `${told}${to}`);
+    return back(shop, `requests?show=${o.status === 'new' ? 'new' : Object.keys(SHOWN).find((k) => SHOWN[k].includes(to))}&did=${o.id}`, `${told}${to}`);
   });
   // A customer may ask the shop to delete what they left. What was ordered and its value stay for the report.
   router.post('/app/s/:shop/requests/:id/forget', async (ctx) => {
