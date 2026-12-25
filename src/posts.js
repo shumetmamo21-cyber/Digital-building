@@ -88,6 +88,7 @@ export function planner(app) {
       fs.writeFileSync(path.join(dir(shopId), name), buf, { mode: 0o600 });
       return name;
     },
+    hasPhoto(shopId, name) { const p = photoPath(shopId, name); return !!p && fs.existsSync(p); },
     readPhoto(shopId, name) {
       const p = photoPath(shopId, name);
       if (!p || !fs.existsSync(p)) return null;

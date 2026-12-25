@@ -82,7 +82,7 @@ After that:
 
 - Tell a few shops you know, and help the first five set up by hand. You learn what they ask. On **Admin**, open **Accounts**, pick one, and you can give it a free plan.
 - When something breaks, you get an email and a Telegram message. It also stands at the top of **Admin**.
-- Each week, press **Download a backup** on Admin and keep the file private. Then delete the older file. Your privacy page promises that backups are gone after 7 days. If the server is ever lost, a new copy of the app takes that file on its setup page, and everything is back except photos in posts. It then asks on Admin if it is your real app. If you only try out a backup, don't press that. With outside copies (step 6), the photos come back too.
+- Each week, press **Download a backup** on Admin and keep the file private. Then delete the older file. Your privacy page promises that backups are gone after 7 days. If the server is ever lost, a new copy of the app takes that file on its setup page, and everything is back except photos (of posts, products and shop pages). It then asks on Admin if it is your real app. If you only try out a backup, don't press that. With outside copies (step 6), the photos come back too.
 - **Somebody has no card that works abroad?** They can pay you another way. Your address stands beside the prices, so they write to you. When the money is there, open **Accounts** on Admin, pick theirs, and add the plan under **Paid another way**. It counts at once, and ends by itself.
 - **Numbers** on Admin shows visits, sign-ups, shops that went live, payments, income and AI cost.
 - **Plans by the year** and **a free month for bringing another shop** are switched off. The switches are on Admin under **Plans for sale**. Read the two sentences that they add to the terms first.
@@ -122,6 +122,7 @@ If the app is broken after a change:
 
 1. In Railway, open your service, then **Deployments**.
 2. Find the last one that worked, press the three dots next to it, then **Rollback**, and confirm. Your data stays as it is.
+   One exception: a version from before 25 December 2026 does not know the pages for shops. It deletes their logos and large pictures after half a minute, and the shops have to add them again. Later versions keep them.
 3. If it is too old for that, Railway offers **Redeploy** instead. On the Hobby plan, it keeps old versions for about 3 days.
 4. Tell me what you saw. The mistake still stands in GitHub, so the next change would bring it back until I fix it there.
 

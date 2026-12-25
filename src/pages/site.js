@@ -102,11 +102,12 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   router.get('/privacy', (ctx) => send(ctx, { title: T('Privacy'), index: false, body: privacy(app) }));
   router.get('/terms', (ctx) => send(ctx, { title: T('Terms'), index: false, body: terms(app) }));
 
+  // Many phones can share one address in a mobile network, so there is plenty of room.
   // A page that is only the chat, for shops without a website.
   // Once the owner has turned their page on, the same link opens that. The page's buttons lead to the chat alone where a phone runs no scripts.
   router.get('/c/:key', (ctx) => {
     const shop = app.db.get('SELECT * FROM shops WHERE key=?', ctx.params.key);
-    return (shop && app.publicPage(ctx, shop, () => { if (!app.limiter.ok(`page:${ctx.ip}`, 90, 60000) || (Number(ctx.query.get('n')) > 100 && !app.limiter.ok(`pagelong:${ctx.ip}`, 15, 60000))) throw new HttpError(429, 'Please wait a minute, then try again.'); })) || onlyChat(ctx, shop);
+    return (shop && app.publicPage(ctx, shop, () => { if (!app.limiter.ok(`page:${ctx.ip}`, 240, 60000) || (Number(ctx.query.get('n')) > 100 && !app.limiter.ok(`pagelong:${ctx.ip}`, 30, 60000))) throw new HttpError(429, 'Please wait a minute, then try again.'); })) || onlyChat(ctx, shop);
   });
   router.get('/c/:key/chat', (ctx) => onlyChat(ctx, app.db.get('SELECT * FROM shops WHERE key=?', ctx.params.key)));
   const onlyChat = (ctx, shop) => {

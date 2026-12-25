@@ -169,6 +169,8 @@ export function jobs(app) {
       const now = app.now();
       if (self.unsure()) { app.log('clean_up_waits', { why: 'the clock jumped' }); return; }
       const long = now - config.chatRetentionDays * DAY, wrong = [];
+      // What was deleted should not stay readable in the file next to the database either.
+      try { db.raw.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* somebody is reading right now, so the next round does it */ }
       // Each part by itself, so that one that fails doesn't keep the others from making room.
       const part = (fn) => { try { fn(); } catch (e) { wrong.push(e); } };
       for (const [sql, ...v] of [

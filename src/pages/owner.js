@@ -159,7 +159,7 @@ ${next && html`<h2>A good next step</h2><ul class="tasks">${task(next)}</ul>`}
   const tooLong = async (shop, adds, oldId = 0, productId = 0) => {
     const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=? AND id!=? AND (kind_id IS NULL OR kind_id NOT IN (SELECT id FROM kinds WHERE product_id=?)) ORDER BY id', shop.id, oldId, productId), ...adds.map(([topic, body], i) => ({ id: 1e9 + i, topic, body }))];
     // When it can't be counted just now, it is saved. The check before each answer still holds, and tells the owner.
-    const ok = await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true);
+    let slow; const ok = await Promise.race([Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true), new Promise((r) => { slow = setTimeout(r, 8000, true); })]).finally(() => clearTimeout(slow));
     return ok ? '' : T('The AI can\'t read this many facts in one go. Amharic takes more of its room than English. Shorten or delete a few facts first.');
   };
   // A fact that was written from a product is changed there, or the two would no longer say the same.
@@ -233,16 +233,16 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), list = choices(f, shop, true);
     return show(ctx, { title: T('Which time is it?'), shop, tab: 'facts', body: html`<h1>Which time is it?</h1><div class="mid card"><p class="body"><b>${f.topic}</b><br>${f.body}</p><p>Pick what a customer should be told.</p>${list.length ? pickForm(ctx, shop, f, list, true) : html`<p>There is only one way to read it. <a href="/app/s/${shop.id}/facts/${f.id}">Change the fact</a> if it is wrong.</p>`}<p><a href="/app/s/${shop.id}/facts">Back to facts</a></p></div>` });
   });
-  router.post('/app/s/:shop/facts/:id/clear', async (ctx) => {
+  router.post('/app/s/:shop/facts/:id/clear', inTurn(async (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), v = await ctx.form();
     return back(shop, 'facts', chooseReading(db, shop, f, v.get('pick'), v.get('again') === 'yes') ? 'clear' : 'notclear');
-  });
+  }));
   const noFact = (ctx, shop, f) => app.undo.remove(ctx, shop, 'fact', f, () => db.run('DELETE FROM facts WHERE id=?', f.id), { name: f.topic, to: `/app/s/${shop.id}/facts${stay(ctx)}#f${f.id}`, room: async () => roomFor(ctx, shop, f.topic, f.body) || tooLong(shop, [[f.topic, f.body]]) });
-  router.post('/app/s/:shop/facts/:id/keep', async (ctx) => {
+  router.post('/app/s/:shop/facts/:id/keep', inTurn(async (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), other = row('facts', (await ctx.form()).get('other'), shop.id);
     if (other.kind_id && other.id !== f.id) return toProduct(shop, other);
     return back(shop, 'facts', other.id === f.id ? 'saved' : `savedone&undo=${noFact(ctx, shop, other)}`);
-  });
+  }));
   router.post('/app/s/:shop/facts/:id/both', async (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), other = row('facts', (await ctx.form()).get('other'), shop.id), [a, b] = [f.id, other.id].sort((x, y) => x - y);
     if (a !== b) db.run('INSERT INTO pairs(a,b,ok_at,at) VALUES(?,?,?,?) ON CONFLICT(a,b) DO UPDATE SET ok_at=excluded.ok_at', a, b, app.now(), app.now());
@@ -254,12 +254,12 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
     db.run('UPDATE facts SET checked_at=? WHERE id=?', app.now(), f.id);
     return back(shop, 'facts', 'saved');
   });
-  router.post('/app/s/:shop/facts/:id/delete', async (ctx) => {
+  router.post('/app/s/:shop/facts/:id/delete', inTurn(async (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id);
     await ctx.form();
     if (f.kind_id) return toProduct(shop, f);
     return back(shop, `facts${stay(ctx)}`, `deleted&undo=${noFact(ctx, shop, f)}`);
-  });
+  }));
   // Turns a fact into a draft post. The AI's words are checked against the fact, and the fact itself is used if they fail.
   router.post('/app/s/:shop/facts/:id/post', async (ctx) => {
     const shop = own(ctx), fact = row('facts', ctx.params.id, shop.id), now = app.now();
@@ -604,8 +604,8 @@ ${c.joined > 0 && html`<p>${N(c.joined, '{1} shop signed up with your link.', '{
     return show(ctx, { title: T('Plan'), body: html`<h1>Your plan</h1>${ctx.query.get('paid') === '1' ? note('good', paying ? 'Thank you. Your plan is active.' : 'Thank you. Your plan starts as soon as the payment is confirmed, usually within a minute. Refresh this page to see it.') : ''}${planNote(ctx)}<div class="card">${paused && html`<p><b>${PLANS[a.plan].name}</b>, ${priceText(a.plan, a.plan_every)}. It is paused, because your payment did not go through. The chat passes every question to you until it does.</p><form method="post" action="/app/billing/portal">${csrf(ctx)}<button class="go">Update your card</button></form>`}<p>${!paused && html`<b>${p.ended && (PAID.includes(a.plan) || a.hand_plan) ? T('You have no plan right now') : T(p.name)}</b>${paying && !p.handEnds ? html`, ${priceText(a.plan, a.plan_every)}` : ''}. `}${paused ? '' : p.handEnds ? (free ? T`This is your free month, until ${showDay(p.handEnds, 'UTC')}. It ends by itself.` : then ? T`It is paid until ${showDay(p.handEnds, 'UTC')}.` : T`It is paid until ${showDay(p.handEnds, 'UTC')}, and then ends by itself.`) : p.trialEnds && (a.hand_plan || PAID.includes(a.plan)) ? '' : p.trialEnds ? (p.active ? T`It ends on ${showDay(p.trialEnds, 'UTC')}. Nothing is charged then.` : T`It ended on ${showDay(p.trialEnds, 'UTC')}.`) : a.plan_cancels ? T`You cancelled it. It works until ${showDay(a.plan_period_end, 'UTC')}.` : a.plan_period_end && !p.pastDue ? T`It renews on ${showDay(a.plan_period_end, 'UTC')}.` : ''}</p>${h && then && html`<p>${T`After that you have ${PLANS[then.plan].name}, until ${showDay(then.ends_at, 'UTC')}.`}</p>`}${h && paying && html`<p class="soft">${p.handEnds ? T`You also pay by card for ${PLANS[a.plan].name}, ${priceText(a.plan, a.plan_every)}.` : T`You also have ${PLANS[h.key].name} until ${showDay(h.until, 'UTC')}, without your card.`}</p>`}
 ${meter(u.answers, p.answers, 'AI answers used this month')}${meter(u.posts, p.posts, 'Posts used this month')}<p class="soft small">${T('The count starts again on the first day of the month.')} ${p.active && T`In one day, you can use up to ${n(p.day)} answers.`}</p>
 ${paying && !paused && html`<form method="post" action="/app/billing/portal">${csrf(ctx)}<button>${a.plan_cancels ? T('Keep my plan, invoices and card') : T('Cancel, invoices and card')}</button></form>`}</div>
-${!open && !p.handEnds && html`<div class="note"><p>${p.active ? T('Paid plans are not open yet.') : T('Paid plans are not open yet, so there is nothing to pick here for now. Your facts, chats and requests stay as they are.')}</p></div>`}
-${ready && billing.status().scope === 'sandbox' && html`<div class="note"><p>Payments are in practice mode. No real money moves.</p></div>`}${open && !paying && locked && html`<div class="note"><p>You paid for this time already. In the last 7 days of it, you can pick a plan here and pay by card.${config.supportEmail && html` To change your plan before that, write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a>.`}</p></div>`}${open && !paying && !locked && paidTo > app.now() && html`<div class="note"><p>You can pay by card now. The days you have left are added to it, so you lose nothing.</p></div>`}${open && !paying && !locked && free && html`<div class="note"><p>You can pick a plan now. It starts today, and the rest of your free month ends then.</p></div>`}${!paying && config.supportEmail && html`<div class="note"><p>No card that works abroad? You can pay another way. Write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a> and say which plan you want.</p></div>`}${open && !paying && !locked && p.trialEnds && p.active && html`<div class="note"><p>If you pick a plan now, you pay today, and the rest of your free trial ends.</p></div>`}${open && html`<h2>Plans</h2>`}${open && planCards(sold, (k) => {
+${!open && !p.handEnds && html`<div class="note"><p>${sold.length && config.supportEmail ? T('You can\'t pay by card here yet.') : p.active ? T('Paid plans are not open yet.') : T('Paid plans are not open yet, so there is nothing to pick here for now. Your facts, chats and requests stay as they are.')}</p></div>`}
+${ready && billing.status().scope === 'sandbox' && html`<div class="note"><p>Payments are in practice mode. No real money moves.</p></div>`}${open && !paying && locked && html`<div class="note"><p>You paid for this time already. In the last 7 days of it, you can pick a plan here and pay by card.${config.supportEmail && html` To change your plan before that, write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a>.`}</p></div>`}${open && !paying && !locked && paidTo > app.now() && html`<div class="note"><p>You can pay by card now. The days you have left are added to it, so you lose nothing.</p></div>`}${open && !paying && !locked && free && html`<div class="note"><p>You can pick a plan now. It starts today, and the rest of your free month ends then.</p></div>`}${!paying && sold.length > 0 && config.supportEmail && html`<div class="note"><p>No card that works abroad? You can pay another way. Write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a> and say which plan you want.</p></div>`}${open && !paying && !locked && p.trialEnds && p.active && html`<div class="note"><p>If you pick a plan now, you pay today, and the rest of your free trial ends.</p></div>`}${open && html`<h2>Plans</h2>`}${open && planCards(sold, (k) => {
       const year = app.sale.years().includes(k), mine = paying && a.plan === k;
       if (paying && a.plan_cancels) return mine ? html`<p><b class="tag yes">This is your plan</b></p>` : '';
       if (paying) return html`${mine && html`<p><b class="tag yes">This is your plan</b></p>`}${(!mine || a.plan_every === 'year') && app.sale.offered(a).includes(k) && html`<a class="btn" href="/app/billing/change/${k}">${mine ? T('Pay by the month') : T`Change to ${PLANS[k].name}`}</a>`}${year && !(mine && a.plan_every === 'year') && html`<a class="btn plain" href="/app/billing/change/${k}?every=year">${mine ? T('Pay for a year') : T`Change to ${PLANS[k].name} for a year`}</a>`}`;

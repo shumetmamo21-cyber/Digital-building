@@ -235,7 +235,7 @@ button{cursor:pointer}
       log.append(form); down();
     };
     const suggest = () => {
-      if (!cfg.suggestions.length) return;
+      if (!cfg.suggestions.length || cfg.closed) return;
       log.append(el('div', { class: 'sug' }, ...cfg.suggestions.map((s) => el('button', { type: 'button', onclick: () => ask(s) }, s))));
     };
     // Looks for the owner's reply while the box is open and a question is waiting.
@@ -292,7 +292,9 @@ button{cursor:pointer}
     };
     const begin = async () => {
       letters(cfg.name + T.placeholder + T.ai + cfg.suggestions.join(' '));
-      if (cfg.closed) { hello = bubble('', cfg.closed, 'auto', '', cfg.lang); hello.id = 'hello'; form.hidden = true; return; }
+      // A shop that is closed here: what was said before can still be read, and nothing new is asked.
+      const shut = () => { const m = bubble('', cfg.closed, 'auto', '', cfg.lang); if (!hello) { hello = m; m.id = 'hello'; } };
+      if (cfg.closed) { form.hidden = true; if (!state.chat) return shut(); }
       hello = bubble('', cfg.welcome, 'auto', '', cfg.welcomeLang); hello.id = 'hello'; showActs();
       const tongues = () => { if (cfg.tongues && !state.lang) { log.append(el('div', { class: 'sug tongue' }, ...cfg.tongues.map(([l, name]) => el('button', { type: 'button', lang: l, onclick: () => api(`config?lang=${l}`).then((c) => { speak(c); input.focus({ preventScroll: true }); }).catch(() => { err.textContent = T.oops; err.hidden = false; }) }, name)))); down(); } };
       if (!state.chat) { tongues(); return suggest(); }
@@ -308,6 +310,7 @@ button{cursor:pointer}
         if (!h.messages.length) suggest();
         if (waiting) watch();
       } catch (e) { if (e.status === 404) { state = { lang: state.lang }; save(state); } suggest(); }
+      if (cfg.closed) shut();
     };
     // On a phone the open box covers the page, so the page behind it is out of reach for a keyboard and a screen reader too.
     const full = window.matchMedia ? window.matchMedia('(max-width:480px)') : {}, hidden = [], modal = () => {

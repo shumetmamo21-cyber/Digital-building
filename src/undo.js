@@ -10,7 +10,7 @@ export function undo(app) {
   const { db } = app, kept = new Map();
   // Links to something that is deleted too, such as two facts that belong together. They come back when their other half does.
   let apart = [];
-  const clean = () => { const now = app.now(); for (const [key, k] of kept) if (k.until <= now) kept.delete(key); apart = apart.filter((a) => a.until > now); };
+  const clean = () => { const now = app.now(); for (const [key, k] of kept) if (k.until <= now && !k.held) kept.delete(key); apart = apart.filter((a) => a.until > now); };
   const take = (table, where, ...v) => ({ table, rows: db.all(`SELECT * FROM ${table} WHERE ${where}`, ...v) });
   const insert = (table, r) => { const c = Object.keys(r); db.run(`INSERT INTO ${table}(${c.join(',')}) VALUES(${c.map(() => '?').join(',')})`, ...Object.values(r)); };
   const put = ({ table, rows }) => { for (const r of rows) insert(table, r); };
@@ -105,7 +105,9 @@ export function undo(app) {
       clean();
       const k = kept.get(key);
       if (!k || k.account !== account) return { ok: 'undolate' };
-      return app.inTurn(k.shop, () => self.put(key, k));
+      // It counts when it was pressed, also when something else of this shop is being saved first.
+      k.held = true;
+      try { return await app.inTurn(k.shop, () => self.put(key, k)); } finally { k.held = false; clean(); }
     },
     async put(key, k) {
       const heavy = k.pic && !app.posts.readPhoto(k.shop, k.photo) && app.posts.photoBytes(k.shop) + k.pic.length > k.most;

@@ -47,6 +47,8 @@ export function botOrders(app, { say, call }) {
   // What is asked next, in this order.
   const STEPS = { order: ['pick', 'name', 'phone', 'place', 'check'], visit: ['what', 'day', 'time', 'name', 'phone', 'check'], stay: ['day', 'nights', 'people', 'name', 'phone', 'check'] };
   async function next(b, shop, row, c, lang) {
+    // Only one part was changed. Everything else stays as it is.
+    if (c.edit) return show(b, shop, row, { ...c, edit: false, step: 'check' }, lang);
     const steps = STEPS[c.mode]; let step = steps[steps.indexOf(c.step) + 1];
     // What the customer already wrote is not asked again when only a price changed.
     while (['name', 'phone', 'place'].includes(step) && c[step]) step = steps[steps.indexOf(step) + 1];
@@ -60,9 +62,12 @@ export function botOrders(app, { say, call }) {
       const r = app.orders.priced(shop, input(c).lines); const cur = currencyOf(shop); c.total = r.total; c.currency = cur; keep(row, c);
       const text = [W.check, [...r.lines.map((l) => (c.mode === 'order' ? lineOf(l, cur, W, lang) : l.name)), c.day && `${c.mode === 'stay' ? W.arrive : W.day}: ${localDay(c.day, lang)}`, c.time && `${W.time}: ${localTime(c.time, lang)}`, c.nights && `${W.nights}: ${c.nights}`, c.people && `${W.people} ${c.people}`, c.mode === 'order' && r.total !== null && `${W.total}: ${showPrice(r.total, cur, lang)}${r.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n'), [`${W.name}: ${c.name}`, `${W.phone}: ${c.phone}`, c.place && `${W.place} ${c.place}`].filter(Boolean).join('\n'), W.notice, W.keep].join('\n\n');
       // Each part can be changed on its own. What was picked, and the rest, stays.
-      const parts = STEPS[c.mode].filter((k) => k !== 'check' && !(k === 'nights' || k === 'people' ? false : k === 'what' && !kindsNow(shop).length)).map((k) => btn(`✎ ${k === 'pick' ? W.change : k === 'what' ? W.what : W[k]}`, `c:edit:${k}`));
+      const parts = STEPS[c.mode].filter((k) => k !== 'check' && (k !== 'what' || kindsNow(shop).length)).map((k) => btn(`✎ ${k === 'pick' ? W.change : k === 'what' ? W.what : W[k]}`, `c:edit:${k}`));
       return send(text, [[btn(W.send, 'c:send')], ...rows(parts, 2), stop(W)]);
     }
+    // Late in the evening no time is left today, so another day is picked first, and then its time.
+    const times = Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`).filter((t) => c.day !== today.date || t > today.time);
+    if (c.step === 'time' && !times.length) c = { ...c, edit: false, step: 'day' };
     keep(row, c);
     if (c.step === 'what') return send(W.what, [...rows(kindsNow(shop).slice(0, 40).map((k) => btn(k.name, `c:what:${k.id}`)), 2), [btn(W.nothing, 'c:what:0')], stop(W)]);
     if (c.step === 'day') {
@@ -70,7 +75,7 @@ export function botOrders(app, { say, call }) {
       const label = (d) => (WEEK[lang] ? `${WEEK[lang][new Date(`${d}T00:00:00Z`).getUTCDay()]} ${ethiopianDate(readDate(d), lang).replace(/,? \d{4}.*$/, '')} (${Number(d.slice(8))}/${Number(d.slice(5, 7))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(Date.parse(`${d}T00:00:00Z`)));
       return send(W.askDay, [...rows(days.map((d) => btn(label(d), `c:day:${d}`)), 2), stop(W)]);
     }
-    if (c.step === 'time') return send(W.askTime, [...rows(Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`).filter((t) => c.day !== today.date || t > today.time).map((t) => btn(localTime(t, lang), `c:time:${t}`)), 2), stop(W)]);
+    if (c.step === 'time') return send(W.askTime, [...rows(times.map((t) => btn(localTime(t, lang), `c:time:${t}`)), 2), stop(W)]);
     if (c.step === 'nights' || c.step === 'people') return send(c.step === 'nights' ? W.askNights : W.people, [...rows(Array.from({ length: c.step === 'nights' ? 14 : 10 }, (_, i) => btn(i + 1, `c:${c.step}:${i + 1}`)), 5), stop(W)]);
     if (c.step === 'phone') return send(W.askPhone, null, { reply_markup: { keyboard: [[{ text: W.share, request_contact: true }], [{ text: W.stop }]], resize_keyboard: true, one_time_keyboard: true } });
     return send(c.step === 'name' ? W.askName : `${W.place}\n${W.placeHint}`, [stop(W)]);
@@ -121,7 +126,7 @@ export function botOrders(app, { say, call }) {
       if (what === 'edit') {
         if (c.step !== 'check' || !STEPS[c.mode].includes(value) || value === 'check') return;
         await quiet();
-        return show(b, shop, row, { ...c, step: value, ...(['name', 'phone', 'place'].includes(value) ? { [value]: '' } : {}) }, lang);
+        return show(b, shop, row, { ...c, edit: true, step: value, ...(['name', 'phone', 'place'].includes(value) ? { [value]: '' } : {}) }, lang);
       }
       if (what === 'send') {
         if (c.step !== 'check') return;

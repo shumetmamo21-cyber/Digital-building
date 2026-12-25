@@ -20,10 +20,10 @@ Each part has its own branch, one push and one merge. After Part A nothing chang
 - [x] B2: the owner's phone: `/app/phone`, src/push.js (standard web push without a package, checked against the example of RFC 8291), public/sw.js, table `phones`. A strict review found 20 weak spots, all fixed and tested. On main as `eadeece`. Not tried on a real phone
 - [x] B3: search and filters (src/find.js), "Undo" for one minute (src/undo.js, only in memory), table files (src/table-file.js), the report for 7, 30 and 90 days, one reply form at a time. A strict review found 16 weak spots, all fixed and tested (test/daily.test.js). On main as `8df135b`. Not opened in the real Excel, only in LibreOffice and openpyxl
 - [ ] B4: built on `stage-night-b4`: the front page with four real pictures, plans side by side, `/how` and `/safety` (src/pages/trust.js, test/trust.test.js). A strict review compared every sentence with the code, and what said too much is corrected. Still to do: the new pictures (scripts/shots.py), and three rounds over every screen (round 1 done: the strip of pictures on a wide screen, space under the table, a shorter phone page)
-- [ ] B5: attack it, use it, old data, going back, backup, privacy draft
+- [ ] B5: on `stage-night-b5`, which stands on top of B4, so both go to main together. An attack found 6 weak spots, five made-up people who used the whole app found 20, a strict review of the fixes found 8 more, and a test of old data, going back and backups found 3. All are fixed and tested in test/night.test.js, except: two that need frozen files, and the hint for closed days (both under "For the owner" and "Later"). Two older tests were changed, because they described the old behaviour: a product's photo now needs an open page or an open list, and a paused owner reads "closed while your account is paused"
 - [ ] The report for the morning, with the proof of the freeze
 
-**Next step:** on `stage-night-b4`: take the pictures d-shot-*.png from the branch `pictures`, run `python3 scripts/shots.py FOLDER`, look at every screen at 360, 390, 768 and 1440 in three rounds, then merge when it is green.
+**Next step:** push `stage-night-b5`, wait for the pictures, cut them with `python3 scripts/shots.py FOLDER`, look at the screens, push once more, merge when all six checks are green, then write the report for the morning.
 
 **Frozen files** (compare with `git diff 72a6805..HEAD -- <files>`, it has to be empty): src/ai, eval, and in src: answer.js guard.js beside.js latin.js lang.js gloss.js whose.js claims.js clear.js clock.js calendar.js digits.js facts.js products.js hours.js meaning.js money.js names.js places.js sale.js sold.js terms.js health.js prompts and every other file that answer.js or guard.js loads. `node scripts/frozen.js` checks it.
 
@@ -33,6 +33,7 @@ Each part has its own branch, one push and one merge. After Part A nothing chang
 - Read `/how` and `/safety` once. They say only what the app does, and they are not legal texts.
 - PRIVACY-DRAFT.md: new sentences for the privacy page, only a draft. The owner decides before the app opens.
 - Notifications: try them once on a real Android phone, and on an iPhone if there is one (Menu, On your phone, Turn on, Send me a test).
+- For the planner, because it needs frozen files: some words for danger are not known ("My baby drank bleach", "I cannot breathe", a child who ate soap in Amharic or Afaan Oromo), so the chat passes such a question to the shop but does not say at once to call for help. Two facts that disagree in other words (150 and 200 birr for delivery) are not always noticed. A price list where one line says "birr" and the next does not loses that price.
 - The page of a shop: nobody who speaks Amharic or Afaan Oromo has read its new texts yet.
 
 ## After both real tests on 8d27c24, step by step
@@ -262,6 +263,7 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 Ideas that are not in the plan. Nothing here is built until the owner says yes.
 
+- A customer can ask for a day on which the shop is closed, because the opening hours stand only on the shop's page and the list for requests doesn't look at them. A short hint would help.
 - When a customer asks for the price of a burger and the answer only says "It costs 60 birr", plain code could look at the question too. Today only the second AI check does.
 - **A paused customer can delete the account and sign up again** with the same address. They get no new trial, but can buy a plan. Stopping it means keeping a note about them after deletion, and the privacy page would have to say so. The planner decided on 23 December 2026 to leave it as it is, and to look at it again if it really happens.
 

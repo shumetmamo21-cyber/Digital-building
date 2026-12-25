@@ -168,12 +168,12 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
   // After the pages with a name of their own, so that "new" and "many" are never taken for a number.
   router.get('/app/s/:shop/products/:id', (ctx) => { const shop = own(ctx); return productForm(ctx, shop, formOf(shop, row('products', ctx.params.id, shop.id))); });
   router.post('/app/s/:shop/products/:id', inTurn((ctx) => { const shop = own(ctx); return save(ctx, shop, row('products', ctx.params.id, shop.id)); }));
-  router.post('/app/s/:shop/products/:id/delete', async (ctx) => {
+  router.post('/app/s/:shop/products/:id/delete', inTurn(async (ctx) => {
     const shop = own(ctx), p = row('products', ctx.params.id, shop.id), f = await ctx.form();
     const was = { ...p, kinds: kindsOf(db, p.id) };
     const key = app.undo.remove(ctx, shop, 'product', p, () => { db.run('DELETE FROM products WHERE id=?', p.id); if (p.photo) app.posts.dropPhoto(shop.id, p.photo); }, { name: p.name, to: `/app/s/${shop.id}/products#p${p.id}`, room: () => noRoom(ctx, shop, factsOf(shop, was, was.kinds)), photo: p.photo, most: photoRoom(plan(ctx).key) });
     return redirect(`/app/s/${shop.id}/products?${listOf(f)}ok=deleted&undo=${key}`);
-  });
+  }));
 
   // ---- Requests from customers
   const SHOWN = { new: ['new'], confirmed: ['confirmed'], finished: ['done', 'cancelled'] };

@@ -4,8 +4,8 @@ for (const [from, to, n] of SAME) for (let i = 0; i < n; i++) ALIKE.set(from + i
 export const fold = (s) => {
   let t = String(s ?? '').toLowerCase();
   // Plain Amharic has no accents to take away, and leaving that step out makes looking through many chats much faster.
-  // NFD, not NFKD: some single signs would turn into a whole sentence there, and a chat full of them would hold everybody up.
-  if (/[^\u0000-\u007f\u1200-\u137c\u2010-\u201d]/.test(t)) t = t.normalize('NFD').replace(/\p{M}+/gu, '').replace(/[\uff10-\uff19]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  // A few Arabic signs stand for a whole sentence each. A chat full of them would hold everybody up, so they are left out.
+  if (/[^\u0000-\u007f\u1200-\u137c\u2010-\u201d]/.test(t)) t = t.replace(/[\ufdf0-\ufdfb]/g, ' ').normalize('NFKD').replace(/\p{M}+/gu, '');
   if (/[\u1200-\u135a]/.test(t)) t = t.replace(/[\u1200-\u135a]/g, (c) => { const to = ALIKE.get(c.codePointAt(0)); return to ? String.fromCodePoint(to) : c; });
   return t.replace(/['’‘ʼ`´]/g, '').replace(/\s+/g, ' ').trim();
 };

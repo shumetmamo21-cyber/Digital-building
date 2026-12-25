@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { openPage } from './page.js';
 import { bot, keys, shop, two } from './shop.js';
 import { fold, has, sift, wordsOf } from '../src/find.js';
 
@@ -25,8 +27,8 @@ test('a sign that stands for a whole sentence never holds the search up', async 
 
 test('somebody who opens a public page again and again is slowed down, and nobody else is', async (t) => {
   const x = await shop(t), { s, o } = x; await two(x); await o.post(o.at('/page'), PAGE); await o.post(o.at('/page/turn'), { on: 'yes' }); const u = `/c/${o.shop().key}`, v = s.browser();
-  const long = []; for (let i = 0; i < 16; i++) long.push((await v.get(`${u}?n=1000`)).status); assert.equal(long.filter((c) => c === 200).length, 15); assert.equal(long.at(-1), 429); assert.equal((await v.get(u)).status, 200, 'the normal page still opens');
-  let last; for (let i = 0; i < 80; i++) last = (await v.get(u)).status; assert.equal(last, 429); s.clock.t += 61000; assert.equal((await v.get(u)).status, 200);
+  const long = []; for (let i = 0; i < 31; i++) long.push((await v.get(`${u}?n=1000`)).status); assert.equal(long.filter((c) => c === 200).length, 30); assert.equal(long.at(-1), 429); assert.equal((await v.get(u)).status, 200, 'the normal page still opens');
+  let last; for (let i = 0; i < 215; i++) last = (await v.get(u)).status; assert.equal(last, 429); s.clock.t += 61000; assert.equal((await v.get(u)).status, 200);
 });
 
 test('many saves at once never go past what the plan allows', async (t) => {
@@ -95,4 +97,35 @@ test('a search stays after a delete, and the note says what is gone and for how 
   const x = await shop(t), { o, db } = x; for (let i = 0; i < 12; i++) await o.post(o.at('/facts'), { topic: `Rule ${i}`, body: 'Only for members.' }); const h = (await o.get(o.at('/facts?q=members'))).html, action = /action="([^"]*\/delete\?q=members)"/.exec(h)[1]; assert.match(h, /role="status" data-said>12 found/);
   const to = (await o.post(action)).headers.get('location'); assert.match(to, /facts\?q=members&ok=deleted&undo=/); const page = (await o.get(to)).html; assert.match(page, /11 found/); assert.match(page, /Deleted\. <b dir="auto">Rule 0<\/b> <span class="small">You can take it back for one minute\./);
   await x.add({ name: 'Pot', kprice: '5' }); assert.match((await o.get(o.at('/facts'))).html, new RegExp(`${db.get('SELECT count(*) n FROM facts WHERE kind_id IS NULL AND shop_id=?', o.shopId).n} facts\\. And one price from your products\\.`));
+});
+
+test('what a strict review of these fixes found stays fixed', async (t) => {
+  const x = await shop(t), { s, o, db } = x;
+  // Everything that was typed comes back on the page of a pause: long lists, short names and prices.
+  const c1 = await s.widget(o.shop(), 'ask', { question: 'Do you sell elephants?' }); await two(x); db.run("UPDATE accounts SET paused_at=1, paused_reason='A check' WHERE email='owner@example.com'"); const long = Array.from({ length: 200 }, (_, i) => `Item ${i}: ${'text '.repeat(10)}end${i}`).join('\n');
+  assert.match((await o.post(o.at('/facts/bulk'), { bulk: long })).html, /end199/); let h = (await o.post(o.at('/products/save'), { n: ['ቡና', 'Mug'], p: ['450', '12'], k: ['', ''], u: ['', ''], on: ['0', '1'] })).html; for (const w of ['ቡና', 'Mug', '450', '12']) assert.ok(h.includes(`>${w}</pre>`), w);
+  h = (await o.post(o.at('/telegram'), { token: '12345678:secretsecretsecretsecretsecretsecret' })).html; assert.doesNotMatch(h, /secretsecret/);
+  // A customer still reads what was said before.
+  const p = await openPage(s, o.shop(), { store: JSON.stringify({ chat: c1.data.chat }) }); t.after(() => p.window.close()); p.click(p.$('.fab')); await p.until(() => p.$$('.m').length >= 4, 'the chat from before and the note'); assert.match(p.$('.box').textContent, /Do you sell elephants\?/); assert.match(p.$$('.m').at(-1).textContent, /closed/i); assert.equal(p.$('form.form').hidden, true);
+  const fresh = await openPage(s, o.shop()); t.after(() => fresh.window.close()); fresh.click(fresh.$('.fab')); await fresh.until(() => fresh.$('#hello'), 'the note'); assert.match(fresh.$('#hello').textContent, /closed/i); assert.equal(fresh.$$('.m').length, 1); db.run('UPDATE accounts SET paused_at=NULL');
+  // Undo counts from the press, and a delete never meets a save that is half done.
+  s.app.ai.fits = async () => { await new Promise((r) => { setTimeout(r, 60); }); return true; }; await o.post(o.at('/facts'), { topic: 'Edited', body: 'One.' }); await o.post(o.at('/facts'), { topic: 'Away', body: 'Two.' }); const id = (n) => db.get('SELECT id FROM facts WHERE topic=?', n).id, key = keyOf(await o.post(o.at(`/facts/${id('Away')}/delete`)));
+  s.clock.t += 59000; const csrf = await o.csrf(), save = o.raw(o.at('/facts'), { _csrf: csrf, topic: 'Slow', body: 'Three.' }); await new Promise((r) => { setTimeout(r, 20); }); const back = o.raw('/app/undo', { _csrf: csrf, key, at: '/app' }); await new Promise((r) => { setTimeout(r, 15); }); s.clock.t += 5000; await save; assert.match((await back).headers.get('location'), /undone/); assert.ok(id('Away'));
+  const [edit, gone] = await Promise.all([o.raw(o.at(`/facts/${id('Edited')}`), { _csrf: csrf, topic: 'Edited', body: 'One, but much longer than before.' }), o.raw(o.at(`/facts/${id('Edited')}/delete`), { _csrf: csrf })]); assert.ok([302, 303].includes(edit.status) && [302, 303, 404].includes(gone.status), `${edit.status} ${gone.status}`); assert.equal(s.logs.filter((l) => l.what === 'error').length, 0);
+  assert.ok(has(wordsOf('abc'), 'ＡＢＣ')); assert.ok(has(wordsOf('m2'), '12 m²'));
+});
+
+test('late in the evening, changing the time asks for another day, and only the changed part is asked', async (t) => {
+  const x = await bot(t); await two(x); await x.on('visit'); x.s.clock.t = Date.parse('2026-12-21T17:30:00Z'); await x.write(7, 'Ask for a day and time'); await x.press(7, 'c:what:0'); await x.press(7, 'c:day:2026-12-21'); await x.press(7, 'c:time:21:00'); await x.write(7, 'Sara'); let out = await x.write(7, '0911 23 45 67'); assert.ok(keys(out.at(-1)).includes('c:edit:time'));
+  x.s.clock.t = Date.parse('2026-12-21T19:10:00Z'); out = await x.press(7, 'c:edit:time'); assert.ok(keys(out.at(-1)).some((k) => /^c:day:2026-12-22/.test(k))); out = await x.press(7, 'c:day:2026-12-22'); assert.ok(keys(out.at(-1)).some((k) => /^c:time:/.test(k))); out = await x.press(7, 'c:time:10:00'); assert.ok(keys(out.at(-1)).includes('c:send'));
+  out = await x.press(7, 'c:edit:day'); out = await x.press(7, 'c:day:2026-12-23'); assert.ok(keys(out.at(-1)).includes('c:send'), 'the time stays');
+});
+
+test('what was deleted is not left in the file of the database', async (t) => {
+  const x = await shop(t), { s, o, db } = x, word = 'Quetzalcoatl-secret-word'; await o.post(o.at('/facts'), { topic: 'Hidden', body: word }); db.raw.exec('PRAGMA wal_checkpoint(TRUNCATE)'); const file = db.raw.prepare('PRAGMA database_list').all().find((d) => d.name === 'main').file, holds = () => [file, `${file}-wal`].some((f) => fs.existsSync(f) && fs.readFileSync(f).includes(word));
+  assert.ok(holds()); await o.post(o.at(`/facts/${db.get('SELECT id FROM facts WHERE body=?', word).id}/delete`)); s.app.jobs.cleanUp(); assert.ok(!holds());
+});
+
+test('after a backup without photos, the page of a shop does without them', async (t) => {
+  const x = await shop(t), { s, o, db } = x; await x.add({ name: 'Pot', kprice: '5' }); await o.post(o.at('/page'), PAGE); await o.post(o.at('/page/turn'), { on: 'yes' }); db.run("UPDATE pages SET logo='gone.jpg', cover='gone2.jpg'"); db.run("UPDATE products SET photo='gone3.jpg'"); assert.doesNotMatch((await s.browser().get(`/c/${o.shop().key}`)).html, /gone\d?\.jpg/);
 });

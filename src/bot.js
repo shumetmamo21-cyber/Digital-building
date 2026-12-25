@@ -205,9 +205,11 @@ export function bots(app) {
       if (!id) { await done(T('Sent.')); return; }
       const x = db.get("SELECT * FROM questions WHERE id=? AND shop_id=? AND status='answered'", Number(id), shopId);
       if (!x) { await done(T('Sent. That question is no longer here, so nothing was saved.')); return; }
+      await app.inTurn(shop.id, async () => {
       const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=?', shop.id), { id: 1e9, topic: asked(x.body.slice(0, 120)), body: x.reply }];
       if (!(await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true))) { await done(T('Sent. The AI can\'t read more facts in one go, so it was not saved. Shorten or delete a few first.')); return; }
       await done(self.learn(shop, x) || T('Sent, and saved as a fact. I can answer this next time.'));
+      });
     },
     // Saves an answered question as a fact. Returns the problem, or ''.
     learn(shop, x) {
