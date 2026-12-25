@@ -12,6 +12,7 @@ import { noOwner, otherThing, whose } from './whose.js';
 import { wrongHours } from './hours.js';
 import { garbled } from './names.js';
 import { beenSold } from './sold.js';
+import { besideIt } from './beside.js';
 import { movedPlace, unmet } from './terms.js';
 import { asOthers, otherPlace, wrongTown } from './places.js';
 
@@ -277,6 +278,6 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
   const said = c.check || text, plain = shopName ? said.replaceAll(shopName, ' ') : said, sources = used.map(sourceOf);
   const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), facts.map(sourceOf), String(lang || '').slice(0, 2) || undefined, asked);
-  const odd = bad || garbled(plain, sources, facts.map(sourceOf), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources) || otherThing(asked, plain, facts.map(sourceOf)) || noOwner(plain, facts.map(sourceOf)) || beenSold(plain, sources) || movedPlace(plain, facts.map(sourceOf)) || unmet(asked, plain, sources);
+  const odd = bad || garbled(plain, sources, facts.map(sourceOf), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources) || otherThing(asked, plain, facts.map(sourceOf)) || noOwner(plain, facts.map(sourceOf)) || beenSold(plain, sources) || movedPlace(plain, facts.map(sourceOf)) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || ''));
   return odd ? { ok: false, why: odd } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }

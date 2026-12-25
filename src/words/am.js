@@ -1719,5 +1719,8 @@ export default {
   "The AI wrote that the product has been sold, but your facts say that it is sold out. So the answer was stopped.": "AI ዕቃው እንደተሸጠ ጻፈ፤ መረጃዎ ግን ዕቃው አልቋል ይላል። ስለዚህ መልሱ ቆሟል።",
   "The AI put your shop in or at another place than your facts do, such as inside a building that it only stands next to. So the answer was stopped.": "AI ሱቅዎ የሚገኝበትን ቦታ ከመረጃዎችዎ በተለየ ሁኔታ ገለጸ፤ ለምሳሌ ሱቅዎ ከአንድ ሕንፃ አጠገብ ሆኖ ሳለ በሕንፃው ውስጥ ነው አለ። ስለዚህ መልሱ ቆሟል።",
   "The customer spoke of something that your facts ask for, and the AI did not say that it is needed. So the answer was stopped.": "ደንበኛው በመረጃዎችዎ መሠረት የሚያስፈልግ ነገር ጠቀሰ፤ AI ግን ያ ነገር እንደሚያስፈልግ አልገለጸም። ስለዚህ መልሱ ቆሟል።",
+  "The AI only said that your facts do not say this. That answers nothing, so the question came to you.": "AI መረጃዎችዎ ይህን እንደማይገልጹ ብቻ ነው የገለጸው። ይህ ጥያቄውን አይመልስም፤ ስለዚህ ጥያቄው ወደ እርስዎ መጥቷል።",
+  "The customer asked for a price, and the AI gave none. So the answer was stopped.": "ደንበኛው ዋጋ ጠየቀ፤ AI ግን ምንም ዋጋ አልሰጠም። ስለዚህ መልሱ ለደንበኛው አልታየም።",
+  "The customer asked when something comes back or arrives, and the AI gave no day and no time. So the answer was stopped.": "ደንበኛው አንድ ነገር መቼ እንደሚመለስ ወይም እንደሚመጣ ጠየቀ፤ AI ግን ቀንም ሰዓትም አልሰጠም። ስለዚህ መልሱ ለደንበኛው አልታየም።",
   "The AI gave two prices and did not say what each of them is for. So the answer was stopped.": "AI ሁለት ዋጋዎችን ሰጠ፤ እያንዳንዱ የምን ዋጋ እንደሆነ ግን አልገለጸም። ስለዚህ መልሱ ቆሟል።",
 };

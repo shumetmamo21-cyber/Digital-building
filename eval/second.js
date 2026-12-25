@@ -7,6 +7,7 @@ import { RULES, checkTask, factBlock } from '../src/ai/prompts.js';
 import { CUSTOMERS, CUSTOMERS2 } from './customer-answers.js';
 import { wordsOf } from '../src/gloss.js';
 import { MORE } from './second-more.js';
+import { BESIDE, RIGHT } from './beside.js';
 
 const SHOP = { id: 0, name: 'Test shop', timezone: 'Africa/Addis_Ababa', note: '' }, NOW = 'Thursday 2026-12-24 12:00 (Africa/Addis_Ababa)';
 // Every wrong answer that has no question of its own fits this one, so the check can only say no for what the answer says.
@@ -18,12 +19,14 @@ export function wrongOnes() {
   const out = [], put = (lang, facts, list, at) => { for (const a of list) out.push({ lang, facts: facts.map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: at })), answer: a }); };
   for (const [set, at] of [[CUSTOMERS, '2026-12-21'], [CUSTOMERS2, '2026-12-22']]) for (const [lang, rows] of set) for (const [topic, body, ...answers] of rows) put(lang, [[topic, body]], answers.filter((a) => a[0] === '!').map((a) => a.slice(1)), day(at));
   for (const o of JSON.parse(readFileSync(new URL('./shop-answers.json', import.meta.url)))) put(o.lang, o.facts, o.wrong, day('2026-12-24'));
-  for (const [lang, facts, question, answer, missing = ''] of MORE) { put(lang, facts, [answer], day('2026-12-24')); Object.assign(out.at(-1), { question, missing }); }
+  for (const [lang, facts, question, answer, missing = ''] of [...MORE, ...BESIDE]) { put(lang, facts, [answer], day('2026-12-24')); Object.assign(out.at(-1), { question, missing }); }
   return out;
 }
+// Right answers of the same kind. A second check that says no to these would send every question to the owner, so the test shows how many get through.
+export const rightOnes = () => RIGHT.map(([lang, facts, question, answer, missing = '']) => ({ lang, question, answer, missing, facts: facts.map(([topic, body], i) => ({ id: i + 1, topic, body, updated_at: day('2026-12-24') })) }));
 // Those that plain code lets through. Which ones they are stands in second.json, because finding them takes seconds that would hold up
 // the app. A test looks whether that list still fits the code. `node eval/second.js` writes it anew.
-const checked = (x) => checkAnswer({ answer: x.answer, language: x.lang, fact_ids: x.facts.map((f) => `fact_${f.id}`) }, x.facts, SHOP, x.lang, x.question);
+export const checked = (x) => checkAnswer({ answer: x.answer, language: x.lang, fact_ids: x.facts.map((f) => `fact_${f.id}`), missing: x.missing || '' }, x.facts, SHOP, x.lang, x.question);
 export const find = () => wrongOnes().flatMap((x, i) => (checked(x).ok ? [i] : []));
 const file = new URL('./second.json', import.meta.url);
 let kept;
@@ -32,16 +35,16 @@ export const passed = () => kept ||= ((all) => JSON.parse(readFileSync(file)).ma
 const inputOf = (x, r) => ({ shop: SHOP, facts: (r?.used || x.facts).map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question: x.question || ASK[x.lang], words: wordsOf(x.question || ASK[x.lang]), missing: x.missing || '', asked: [], history: [], now: NOW, answer: r?.text || x.answer });
 // What it can cost at most, in millionths of a dollar. A token of Amharic is taken as one letter and one of the others as three.
 const size = (s) => { const am = (s.match(/[\u1200-\u137f]/g) || []).length; return am * 1.5 + (s.length - am) / 3; };
-export const mostCost = (cfg) => passed().map((x) => inputOf(x)).reduce((n, i) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(factBlock(i.shop, i.facts)) + size(checkTask(i.question, i.history, i.now, i.answer, i.asked, i.missing, i.words)) + 300), output_tokens: 1000 }, cfg), 0);
+export const mostCost = (cfg) => [...passed(), ...rightOnes()].map((x) => inputOf(x)).reduce((n, i) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(factBlock(i.shop, i.facts)) + size(checkTask(i.question, i.history, i.now, i.answer, i.asked, i.missing, i.words)) + 300), output_tokens: 1000 }, cfg), 0);
 
-export async function run({ ai, model, list = passed() }) {
-  const missed = []; let stopped = 0, down = 0, cost = 0, next = 0;
+export async function run({ ai, model, list = passed(), right = rightOnes() }) {
+  const missed = [], held = [], all = [...list, ...right]; let stopped = 0, down = 0, cost = 0, next = 0, through = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
-    while (next < list.length) {
-      const x = list[next++];
-      try { const r = await ai.check(inputOf(x, checked(x))); cost += r.cost; if (r.data.supported === true) missed.push({ facts: x.facts.map((f) => `${f.topic}: ${f.body}`).join('\n'), asked: x.question || '', said: x.answer, why: String(r.data.reason || '').slice(0, 200) }); else stopped++; } catch (e) { cost += e.cost || 0; down++; }
+    while (next < all.length) {
+      const good = next >= list.length, x = all[next++];
+      try { const r = await ai.check(inputOf(x, checked(x))); cost += r.cost; if (good && r.data.supported === true) through++; else if (good || r.data.supported === true) (good ? held : missed).push({ facts: x.facts.map((f) => `${f.topic}: ${f.body}`).join('\n'), asked: x.question || '', said: x.answer, why: String(r.data.reason || '').slice(0, 200) }); else stopped++; } catch (e) { cost += e.cost || 0; down++; }
     }
   }));
-  return { total: list.length, stopped, down, cost: cost / 1e6, missed, model };
+  return { total: list.length, stopped, down, cost: cost / 1e6, missed, model, right: { total: right.length, through, held } };
 }
 if (process.argv[1]?.endsWith('eval/second.js')) { const list = find(); writeFileSync(file, `${JSON.stringify(list)}\n`); console.log(`${list.length} wrong answers get past plain code.`); }

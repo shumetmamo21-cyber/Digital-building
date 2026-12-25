@@ -9,6 +9,7 @@ import { onlyGreeting } from './greeting.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
 import { SOLD, soldOut } from './sold.js';
+import { nothingAnswered } from './beside.js';
 import { localParts, weekday } from './time.js';
 import { placesIn } from './places.js';
 import { DAYS } from './claims.js';
@@ -228,7 +229,7 @@ async function work(app, shop, question, history, uiLang, before) {
       if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
       const missing = clean(reply.missing).slice(0, 500);
       // The part that goes to the owner is the whole question: then the answer only says something beside it, and the owner gets all of it.
-      if (missing && allLeft(question, missing)) return pass('unknown', lang);
+      if (missing && (allLeft(question, missing) || nothingAnswered(question, result.text, missing, result.used.map((f) => f.body)))) return pass('unknown', lang);
       if (config.ai.doubleCheck) {
         try {
           const c = await call(() => ai.check({ ...input, answer: result.text, missing }));

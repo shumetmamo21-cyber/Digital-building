@@ -63,9 +63,9 @@ test('a post gets the same checks, and signs that nobody can see are taken out',
 });
 test('hundreds of right answers in eight languages get through', () => {
   const stopped = FIX.flatMap(([lang, topic, body, ...answers]) => answers.map((a) => [a, run(a, [{ id: 1, topic, body, updated_at: 1 }], lang)]).filter(([, r]) => !r.ok).map(([a, r]) => `[${lang}] ${body}\n   ${a}\n   => ${r.why}`));
-  // These three go to the owner on purpose: "9:00" can be two times in Ethiopia, "instead of $12" reads like an old price, and the fact
-  // never says "guarantee".
-  const owner = ['Mil gracias por escribir', 'instead of $12 each', 'one-year guarantee: if it breaks'];
+  // These four go to the owner on purpose: "9:00" can be two times in Ethiopia, "instead of $12" reads like an old price, and the fact
+  // never says "guarantee". The fourth speaks of "the facts", which the planner forbade on 25 December 2026.
+  const owner = ['Mil gracias por escribir', 'instead of $12 each', 'one-year guarantee: if it breaks', 'Refunds are not offered in the facts'];
   assert.ok(FIX.reduce((n, x) => n + x.length - 3, 0) > 500); assert.deepEqual(stopped.filter((x) => !owner.some((o) => x.includes(o))), []);
 });
 

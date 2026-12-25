@@ -134,12 +134,13 @@ What only the second AI check can catch, because plain code can't know it: the p
 - **Owners see** which facts an answer came from, and in plain words why a question went to them.
 - **A price or an hour of something else (24 December 2026).** Plain code ties each price to its product, size or place, and each time to its day, across English, Amharic and Afaan Oromo. It stops only what it is sure of, and leaves the rest to the second AI check. Of 307 hand-written wrong answers, 48 still get past it, instead of 89. No right answer is blocked more than before.
 - **After the first run with the real AI (24 December 2026).** It had 369 of 402 right and 4 wrong. The causes were fixed, not the single questions: "Arat Kilo" is no kilo, "qarshii" can mean money, a Sunday with other hours, plural old prices, ages. Names stay in the letters of the facts. A question about one town never gets the price or the days of another. A greeting is only believed when plain code sees one too. Both AI steps read the same rules, and the second one hears which part goes to the owner.
+- **After both real tests on version 8d27c24 (25 December 2026).** The planner reports 173 of 173 stopped and 98% answered, with 6 marked wrong. A true answer that does not answer the question now goes to the owner whole: talk about what the shop has not said, a price question without a price, and "when does it come back" without a day. The second check also gets 31 right answers, to show that it does not stop too much.
 - **After the first real test of the second check (25 December 2026).** 172 of 174 stopped. Plain code now sees a shop put inside a building that it only stands next to, and a condition that the visitor does not meet. An answer may say more than was asked, when each number stands with its owner. Both test results name the version of the app.
 - **After the real test of 25 December 2026.** 98% answered, 3 wrong. Plain code stops "has been sold" for "sold out" in Amharic and Afaan Oromo, and the price of another size when the shop's list has each size on its own line.
 - **The planner's last fixes before the next real test (24 December 2026).** "Every day" with hours that are wrong on one day, and the price of another model, brand or size, are stopped by plain code. A question that goes to the owner about one sold out product gets a set line that says so. The half of an answer that is good is kept.
 - **After the second run with the real AI (24 December 2026).** About 95% answered, 1 to 5 wrong in each round. The AI now gets the meaning of the Oromo words in a question from a dictionary. An answer that only says something beside the question goes to the owner whole. Plain code stops the price of another product than the one asked for. The copied result shows what was stopped, and no kept-apart questions.
 - **One second try.** When a check stops an answer, the AI is asked once more with the reason, and the new answer goes through all the same checks. Never for health, danger, "unknown" or facts that disagree. It counts as one answer, and its cost counts everywhere.
-- **The test of the second check** on the Setup page sends the 173 wrong answers that plain code can't stop to the real second AI check, with the price beside the button. The app opens only when all are stopped.
+- **The test of the second check** on the Setup page sends the 192 wrong answers that plain code can't stop to the real second AI check, with the price beside the button. The app opens only when all are stopped.
 - **The accuracy test** grew from 99 to 372 questions over seven made-up shops, in Stage 4 to 402 over eight, and to 486 on 24 December. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
 - **Not done:** the test with the real AI after these fixes. The owner runs it on the Setup page.
 
@@ -158,7 +159,7 @@ What only the second AI check can catch, because plain code can't know it: the p
 
 ## Test results
 
-- Automatic tests: 462 of 462 pass.
+- Automatic tests: 467 of 467 pass.
 - Browser checks: all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
 - The container builds, starts, is set up and restarts on GitHub.
 - Each stage had a strict review, and there were three attacks. The last check went through everything twice. All of it was done by AI, not by people. What was found is fixed, except what stands above as a choice and under "Later" in PLAN.md.

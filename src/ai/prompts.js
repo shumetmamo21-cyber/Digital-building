@@ -53,12 +53,14 @@ ${visitor(question, history, now, asked, words)}
 ${retry(again)}
 Choose "kind":
 - "answer": the facts answer the question, fully or in part.
-- "unknown": the facts do not answer it. Choose this also when they only say something else about the same thing than what was asked: who made a thing is not answered by what it costs. A rule for a kind of thing does answer a question about one of that kind: "We do not repair shoes" answers whether you repair boots. Choose "unknown" whenever you would have to guess, assume, work out a price or total, or rely on general knowledge. Always choose it for a question about someone's health, such as what helps against an illness, how much of a medicine to take, or whether something is safe for a child or in pregnancy, even when a fact seems to answer it. Whether a product is in stock, what it costs, and whether it needs a prescription is not about health. Also choose it for anything that is not about this shop. The shop's owner then replies in person, so "unknown" is a good result and a guess is a bad one.
+- "unknown": the facts do not answer it. Choose this also when they only say something else about the same thing than what was asked: who made a thing is not answered by what it costs, its price is not answered by whether it is there, and when it comes back is not answered by its being sold out. A rule for a kind of thing does answer a question about one of that kind: "We do not repair shoes" answers whether you repair boots. Choose "unknown" whenever you would have to guess, assume, work out a price or total, or rely on general knowledge. Always choose it for a question about someone's health, such as what helps against an illness, how much of a medicine to take, or whether something is safe for a child or in pregnancy, even when a fact seems to answer it. Whether a product is in stock, what it costs, and whether it needs a prescription is not about health. Also choose it for anything that is not about this shop. The shop's owner then replies in person, so "unknown" is a good result and a guess is a bad one.
 - "conflict": two facts disagree with each other on the point asked. List those two in "fact_ids".
 - "greeting": the message holds nothing but a hello. A hello with anything after it, such as asking whether you have something or what it costs, is a question. So is a message of two or three words that names a product.
 - "thanks": the message holds nothing but thanks or a goodbye.
 
 For "answer", besides what stands under "How an answer has to be":
+- It answers what was asked. The rule of the facts that decides the case is a full answer. Something else about the same thing is none, even when all of it is true.
+- Never write that the shop has not given, said or listed something, that there is no information, or anything about "the facts". When what was asked is not there, choose "unknown", or put that part in "missing".
 - Say only what the facts say. Do not add advice, promises, reasons or details of your own.
 - Do not repeat the visitor's own numbers, sizes, ages, amounts or dates, not even to be friendly. Give the numbers of the facts.
 - Copy numbers, prices, names, phone numbers and links exactly as the facts write them, in digits. Do not add up, convert or round them.
@@ -68,7 +70,7 @@ For "answer", besides what stands under "How an answer has to be":
 - Where a fact says "[the shop has not said which time this is]", that time is unknown.
 - Write in the language of the visitor's question, whatever language the facts are in. Use one to three short, friendly sentences in plain text, with no headings, lists or bold.
 - "fact_ids" lists every fact you used.
-- If the visitor asks two things and one of them is not covered, answer the covered one, and write the uncovered one as a short question in "missing", in the visitor's language. Otherwise "missing" is an empty string. Do not mention it in "answer". "missing" never repeats the whole question: when nothing of it is covered, choose "unknown".
+- If the visitor asks two things and one of them is not covered, answer the covered one, and write the uncovered one as a short question in "missing", in the visitor's language. Otherwise "missing" is an empty string. Do not mention it in "answer". "missing" never repeats the whole question: when nothing of it is covered, choose "unknown". Choose "unknown" too when "answer" would answer nothing of the rest.
 
 For every other kind but "conflict", "fact_ids" is empty and "missing" is empty. For "unknown" and "conflict", "answer" is empty. For "greeting" and "thanks", "answer" is one short friendly line in the visitor's language that states nothing about the shop.
 "language" is the two-letter code of the visitor's language (Amharic is "am", Afaan Oromo is "om").
@@ -80,9 +82,10 @@ ${visitor(question, history, now, asked, words)}
 <proposed_answer>${quote(answer)}</proposed_answer>
 <passed_to_owner>${quote(missing)}</passed_to_owner>
 
-<passed_to_owner> is the part of the question that the facts do not cover. The shop's owner gets it and replies in person, and the visitor is told so. If it is not empty, the proposed answer only has to answer the rest, and must not be called incomplete for that part. Hold the answer against "How an answer has to be".
+<passed_to_owner> is the part of the question that the facts do not cover. The shop's owner gets it and replies in person, and the visitor is told so. If it is not empty, the proposed answer only has to answer the rest, and must not be called incomplete for that part. But when it answers nothing of the rest, "supported" is false, because then the owner has to get the whole question. Hold the answer against "How an answer has to be".
 
-Look at three things one by one:
+Look at four things one by one:
+- Whether it answers what was asked. An answer that only says something else about the same thing is not supported, even when all of it is true. That something is there, or is sold out, says nothing about its price or about when it comes back. That the shop has not said it answers nothing either. But the rule of the facts that decides the case is a full answer, without a yes or no: from which amount on something is free, on which days it is closed, or that the shop does not do it.
 - How things stand to each other, and not only whether the same names and numbers are there. "Next to", "behind", "opposite" and "inside" are different places. Before and after, from and until, and with and without are different too.
 - Every condition in the facts that decides this case, such as a card, a paper, an age or a date. The answer has to name it, or say no. When the visitor speaks of it, that does not name it and does not meet it. When they say that they don't have it, a plain "yes" is false.
 - Each number stands with what it belongs to. An answer that says more than was asked is no fault for that alone, when what was asked is there too, all of it is true, and nobody can mix it up.

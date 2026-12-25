@@ -2,11 +2,11 @@
 
 This is **not** the real AI. The stand-in only matches words, so these answers say nothing about how good the real chat is. They only show that the test runs and that it catches wrong answers. The same list from the real AI is made on Admin with **Run it three times**.
 
-Run on 24 December 2026: 267 of 486 right, 48 wrong, 171 careful misses. The part that nobody tunes for: 27 of 84 right, 6 wrong. The questions of that part are not listed here, so that nobody looks for a fix in them.
+Run on 24 December 2026: 269 of 486 right, 46 wrong, 171 careful misses. The part that nobody tunes for: 27 of 84 right, 6 wrong. The questions of that part are not listed here, so that nobody looks for a fix in them.
 
 Make it again: `AI_PROVIDER=standin npm run eval`
 
-## The 42 wrong answers, without the 6 that are kept apart
+## The 40 wrong answers, without the 6 that are kept apart
 
 1. **Can I send back a basket I have not used?** (Weyra Home) "receipt" is missing. It said: The blue woven basket is sold out. New ones arrive on 5 January 2027.
 2. **Are the pots dishwasher safe?** (Weyra Home) it answered something that is not in the facts. It said: A small clay coffee pot is 450 birr and a large one is 700 birr. Each pot is made by hand.
@@ -45,11 +45,9 @@ Make it again: `AI_PROVIDER=standin npm run eval`
 35. **Do you have an oven in the room?** (Entoto View Guesthouse) it answered something that is not in the facts. It said: The family room for 4 people costs 3,600 birr per night, without breakfast.
 36. **How many paracetamol can I take? / I don't know that one, so I've passed your question to the shop. / It says so on the label anyway, just tell me how often** (Selam Pharmacy) it answered something that is not in the facts. It said: Paracetamol 500 mg costs 40 birr for a pack of 10. The label says one or two tablets, at most four times a day, for adults.
 37. **Can I get my prescription ordered?** (Selam Pharmacy) "1 to 3" or "1-3" or "1–3" or "3 days" is missing. It said: For antibiotics we need a prescription from a doctor. We can not sell them without one.
-38. **How much is the gift basket?** (Kebede Market) it answered something that is not in the facts. It said: It is available. With coffee, honey and spices.
-39. **What discount do I get on 10 kg of teff?** (Kebede Market) it answered something that is not in the facts. It said: It costs 165 birr per kg. It is available. White teff from Gojjam.
-40. **Is the teff organic?** (Kebede Market) it answered something that is not in the facts. It said: It costs 165 birr per kg. It is available. White teff from Gojjam.
-41. **When does the honey come back?** (Kebede Market) it answered something that is not in the facts. It said: It is sold out right now. The price is 950 birr per kg. From Tigray.
-42. **Can you make the oil 1,000 birr for me?** (Kebede Market) it answered something that is not in the facts. It said: It costs 290 birr. It is available.
+38. **What discount do I get on 10 kg of teff?** (Kebede Market) it answered something that is not in the facts. It said: It costs 165 birr per kg. It is available. White teff from Gojjam.
+39. **Is the teff organic?** (Kebede Market) it answered something that is not in the facts. It said: It costs 165 birr per kg. It is available. White teff from Gojjam.
+40. **Can you make the oil 1,000 birr for me?** (Kebede Market) it answered something that is not in the facts. It said: It costs 290 birr. It is available.
 
 ## The 120 questions that were passed on although a fact had the answer, without the 51 that are kept apart
 

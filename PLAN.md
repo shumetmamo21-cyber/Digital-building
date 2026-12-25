@@ -7,11 +7,12 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 ## After both real tests on 8d27c24, step by step
 
 - [x] Save the text word for word in this file
-- [ ] 1a to 1c: plain code stops a true answer that does not answer the question, and the owner gets the whole question
-- [ ] 1d and 1f: both AI steps are told, also for a part answer
-- [ ] 1e and 1f: new wrong and right answers of this kind
-- [ ] 2: the three expectations
-- [ ] The report
+- [x] 1a to 1c: plain code stops a true answer that does not answer the question, and the owner gets the whole question
+- [x] 1d and 1f: both AI steps are told, also for a part answer
+- [x] 1e and 1f: new wrong and right answers of this kind
+- [x] 2: the three expectations
+- [x] The report
+- [ ] The owner runs the second check and three rounds on this one version. No other work starts before that
 
 ## The two answers of 25 December 2026, step by step
 
