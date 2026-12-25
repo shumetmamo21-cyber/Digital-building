@@ -7,11 +7,12 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 ## The two answers of 25 December 2026, step by step
 
 - [x] Save the text word for word in this file
-- [ ] An answer may say more than was asked, when all of it is true and each number stands with its owner
-- [ ] Passed on with the sold out line counts as right, and not as answered
-- [ ] The two wrong answers that got past the second check: next to or inside, and a condition that the visitor does not meet
-- [ ] The version of the app in both test results
-- [ ] A short report for the planner. Then stop changing
+- [x] An answer may say more than was asked, when all of it is true and each number stands with its owner
+- [x] Passed on with the sold out line counts as right, and not as answered
+- [x] The two wrong answers that got past the second check: next to or inside, and a condition that the visitor does not meet
+- [x] The version of the app in both test results
+- [x] A short report for the planner. Then stop changing
+- [ ] The owner runs the second check and three rounds on this one version. No rule for the AI, no check and no expectation changes before that
 
 ## The last fixes before the next real test, step by step
 

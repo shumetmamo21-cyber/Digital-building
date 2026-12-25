@@ -296,8 +296,10 @@ const groupOf = (w) => { for (const c of cuts(w)) { if (EXACT.has(c)) return EXA
 const phraseRe = new RegExp(`(?<![\\p{L}\\p{M}\\d])(?:${PHRASES.map((g) => `(${g.w.replace(/[.]/g, '\\.')}${g.open ? '[\\p{L}\\p{M}]*' : ''})`).join('|')})(?![\\p{L}\\p{M}\\d])`, 'giu');
 const MONEYS = new RegExp(CURRENCY, 'giu'), MEASURE = new RegExp(`(?<![\\d.,])(\\d+(?:[.,]\\d+)?)[\\s-]*(?:(${UNIT})(?![\\p{L}\\p{M}]))?`, 'giu');
 const NUMS = Object.keys(COUNT).join('|'), COUNTED = new RegExp(`(?<![\\p{L}\\p{M}])(?:(${NUMS})\\s+(?=(?:${UNIT})(?![\\p{L}\\p{M}]))|(kiiloo|liitira|giraama|ji'a|meetira) (${NUMS})(?![\\p{L}\\p{M}]))`, 'gu');
+const ORDERS = /(?<!\p{L})(?:small|smaller|smallest|large|larger|big|bigger|lower|higher)\s+(?:orders?|purchases?|amounts?|sums?|baskets of goods)(?!\p{L})/giu;
 export function words(text) {
-  const out = []; let s = text.toLowerCase().replace(MONEYS, ' ');
+  // "Smaller orders" are orders for less money, and no small product.
+  const out = []; let s = text.toLowerCase().replace(ORDERS, ' ').replace(MONEYS, ' ');
   s = s.replace(COUNTED, (m, n, a, b) => (n ? `${COUNT[n]} ` : `${a} ${COUNT[b]}`));
   // Afaan Oromo says "kilo 2" where others say "2 kilos".
   s = s.replace(/(?<![\p{L}\d])(kiiloo|liitira|giraama|ji'a|meetira|ml|cm|sm|kg|gm) (\d+(?:[.,]\d+)?)(?![\d.,]*\d|\p{L}{4})/gu, (m, u, n) => { out.push({ k: `#${Number(n.replace(',', '.'))}${u === "ji'a" ? 'mo' : UNITS.find(([, r]) => r.test(u))?.[0] || ''}`, w: m }); return ' '; });
@@ -403,8 +405,8 @@ function otherModel(question, answer, all) {
   if (!said.length || said.some((m) => want.some((w) => w.code === m.code)) || want.some((w) => w.base && words(answer).some((x) => x.k === w.base) && facts.has(w.code) && !said.some((m) => m.base === w.base))) return false;
   return said.some((m) => facts.has(m.code) && want.some((w) => w.base === m.base));
 }
-// "The big bottle", where the product list has 1 litre and 5 litres, each as a fact of its own. "Big" is the 5 litres then, and the answer is about
-// that one only. The same holds when the question names the measure itself.
+// "The big bottle", where the product list has 1 litre and 5 litres, each as a fact of its own. "Big" is the 5 litres then. The answer has to give
+// its price. It may give the other one too, when each price stands with its own size: "5 litres 1,350 birr, 1 litre 290 birr".
 const BIG = { l: ['ml', 1000], kg: ['g', 1000] }, measure = (w) => { const m = /^#([\d.]+)([a-z]+)$/.exec(w.k); if (!m) return null; const [u, k] = BIG[m[2]] || [m[2], 1]; return { u, n: Number(m[1]) * k }; };
 const LARGE = at('large'), SMALL = at('small'), SEVERAL = /(?<!\p{L})(?:sizes|both|all|each|every|difference|compare|or|which|cheaper|hundaa?|lamaan\p{L}*|yookiin|yookaan|kamtu)(?!\p{L})|ወይስ|ወይም|ሁለቱ|ሁሉ|የትኛው/iu;
 function otherSize(question, asked, given, items) {
@@ -417,8 +419,22 @@ function otherSize(question, asked, given, items) {
     if (line[0] !== x || line.length < 2 || !x.name.some((w) => asked.some((q) => same(q, w)))) continue;
     // With three sizes or more, only the ends are "the big one" and "the small one", so the one in the middle is left to the second check.
     const want = exact.length ? line.find((y) => y.size.u === exact[0].u && y.size.n === exact[0].n) : way[0] === LARGE ? line.at(-1) : line[0]; if (!want) continue;
-    const priceOf = (y) => given.some((g) => g.v.some((v) => y.i.v.includes(v) && !want.i.v.includes(v))), rest = line.filter((y) => y !== want && (exact.length || y === line[0] || y === line.at(-1)));
-    if (rest.some(priceOf)) return `it gives the price of another size than the one asked about, which is ${want.i.src.slice(0, want.i.src.indexOf('\n'))}`;
+    const priceOf = (y) => given.filter((g) => g.v.some((v) => y.i.v.includes(v) && !want.i.v.includes(v))), rest = line.filter((y) => y !== want && (exact.length || y === line[0] || y === line.at(-1)));
+    const sizeOf = (y) => (w) => { const m = measure(w); return m ? m.u === y.size.u && m.n === y.size.n : group(w) === (y === line.at(-1) ? LARGE : y === line[0] ? SMALL : -2); };
+    const mine = given.filter((g) => g.v.some((v) => want.i.v.includes(v))), clear = mine.length > 0 && line.every((y) => y === want || priceOf(y).every((g) => g.sure.some(sizeOf(y)))) && mine.every((g) => !line.some((y) => y !== want && g.sure.some(sizeOf(y))) || g.sure.some(sizeOf(want)));
+    if (rest.some((y) => priceOf(y).length) && !clear) return `it gives the price of another size than the one asked about, which is ${want.i.src.slice(0, want.i.src.indexOf('\n'))}`;
+  }
+  return '';
+}
+// "It is 290 or 1,350 birr": two prices of the facts, and nobody can tell which is for what.
+const EITHER = new RegExp(`(?<![\\d.,])(\\d[\\d,.]*\\d|\\d)\\s*(?:${CURRENCY})?\\s*(?:or|ወይም|ወይስ|yookiin|yookaan|ykn|o|ou|oder|أو)\\s*(?:${CURRENCY})?\\s*(\\d[\\d,.]*\\d|\\d)(?!\\d)`, 'giu'), num = (x) => Number(x.replace(/,/g, ''));
+export function noOwner(answer, all) {
+  const items = all.flatMap(factPrices).filter((i) => i.kind === 'm');
+  for (const m of answer.matchAll(EITHER)) {
+    const [a, b] = [num(m[1]), num(m[2])], A = items.filter((i) => i.v.includes(a)), B = items.filter((i) => i.v.includes(b));
+    if (a === b || !A.length || !B.length || A.some((i) => i.v.includes(b))) continue;
+    const near = words(answer.slice(Math.max(0, m.index - 80), m.index + m[0].length + 60).replace(m[0], ' ')), only = (X, Y) => near.some((w) => X.some((i) => i.name.some((x) => same(x, w))) && !Y.some((i) => i.name.some((x) => same(x, w))));
+    if (!only(A, B) || !only(B, A)) return 'it gives two prices, and does not say what each of them is for';
   }
   return '';
 }
@@ -437,7 +453,7 @@ export function otherThing(question, answer, all) {
   // "The large pot" and "5 litres": the price of the small one, or of 1 litre, is no answer when the answer never says the asked size.
   const sized = asked.filter((w) => ((RIVAL.has(group(w)) && !weak(w)) || /^#[\d.]+[a-z]+$/.test(w.k)) && !said.some((x) => x.k === w.k));
   if (sized.some((w) => given.every((g) => { const mine = mineOf(g); return mine.length && mine.every((i) => !names(i, w) && items.some((o) => o !== i && names(o, w) && (o.src === i.src || o.name.some((x) => (thing(x) || plain(x)) && names(i, x))))); }))) return 'it gives the price of another size or kind than the one asked about';
-  const size = otherSize(question, asked, given, items); if (size) return size;
+  const size = otherSize(question, asked, owned(prices(answer, ['m']), (w) => !!measure(w) || [LARGE, SMALL].includes(group(w))), items); if (size) return size;
   const want = asked.filter((w) => (thing(w) || (plain(w) && w.k.length > 3)) && items.some((i) => about(i, w)));
   if (!want.length || said.some((w) => want.some((x) => same(x, w)))) return '';
   const told = said.filter((w) => w.k[0] !== '#' && !weak(w)), top = (src) => words(src.includes('\n') ? src.slice(0, src.indexOf('\n')) : '');

@@ -117,7 +117,8 @@ test('every page of an owner opens, and shows no unescaped input', async (t) => 
   await o.post(o.at('/posts/new'), { body: evil, channel: String(ch), do: 'now' }); await o.post(o.at('/posts/new'), { body: evil, channel: String(ch), do: 'plan', date: '2026-12-22', time: '10:00' }); await s.app.posts.run();
   const [p1, p2] = s.db.all('SELECT id FROM posts ORDER BY id').map((p) => p.id), chat = s.db.get('SELECT id FROM chats').id, fact = s.db.get('SELECT id FROM facts WHERE shop_id=?', shop.id).id;
   for (const p of ['', '/facts', `/facts/${fact}`, '/try', '/questions', '/chats', `/chats/${chat}`, '/report', '/install', '/settings', '/posts', '/posts/new', `/posts/${p1}`, `/posts/${p2}`, '/channels', '/facts/start', '/facts/find', '/telegram', '/more', '/poster'].map(o.at).concat('/app/account', '/app/billing', `/c/${shop.key}`)) {
-    const g = await o.get(p); assert.equal(g.status, 200, p); assert.ok(!g.html.includes('<img src=x'), p); assert.ok(!/undefined|\[object|NaN/.test(g.html), p);
+    const g = await o.get(p); assert.equal(g.status, 200, p); assert.ok(!g.html.includes('<img src=x'), p); // The secret of a form is random letters, and about once in 6,000 times they spell "NaN".
+    assert.ok(!/undefined|\[object|NaN/.test(g.html.replace(/(name="_csrf" value=")[\w-]+/g, '$1')), p);
     assert.match(g.headers.get('content-security-policy'), /script-src 'self'/); const tags = (g.html.replace(/"[^"]*"/g, '""').match(/<[^>]+>/g) || []).join('\n'); assert.ok(!/<script>|<style|\son\w+=|\sstyle=/.test(tags), `${p} has no inline code`);
     const ids = [...g.html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, `${p} has unique ids`);
     for (const m of g.html.matchAll(/<label[^>]* for="([^"]+)"/g)) assert.ok(ids.includes(m[1]), `${p}: label for ${m[1]}`);

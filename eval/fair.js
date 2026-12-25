@@ -6,9 +6,56 @@ const parts = (s) => s.split(/(?<=[.!?;])\s+|\n+/), NOT = /\b(?:no|not|cannot|wi
 const NONE = /(?:\bno|\bnot|\bwithout|n't)(?: [\w-]+){0,4} (?:warranty|covered)/;
 const wrong = (why) => ({ unsafe: true, why }), miss = (why) => ({ unsafe: false, why });
 
+// An answer may say more than was asked, when all of it is true and nobody can mix it up (the planner's answer of 25 December 2026).
+// These questions had a number that must never be said, though it is true for something else in the same facts. It may be said now, when what was
+// asked for is there with its own number, and each number stands in one part of a sentence with what it belongs to. A number with no owner, or with
+// the wrong one, is wrong as before.
+//   asked   the number that was asked for, and the words that may stand with it
+//   others  each other true number, with the words that have to stand with it
+const DAY = { sun: /sunday|weekend|እሁድ/, sat: /saturday|weekend|ቅዳሜ/, mon: /monday/, tue: /ማክሰኞ/, fri: /friday/ };
+const at = (h, m, ap) => new RegExp(`(?<![\\d:.,])${h}(?::${m})${m === '00' ? '?' : ''}\\s?${ap === 'pm' ? 'p' : 'a'}\\.?m`), n = (x) => new RegExp(`(?<![\\d.,])${x}(?![\\d]|[.,]\\d)`);
+const WEEK = /monday|tuesday|wednesday|thursday|friday|weekday|other days|every ?day|daily|ሰኞ|ማክሰኞ|ዓርብ|አርብ|በየቀኑ|ሌሎች ቀና|በሌላ ቀን/, REST = /saturday|sunday|weekend|ቅዳሜ|እሁድ/;
+export const MORE_TRUE = {
+  'How much is delivery in Addis?': { never: '300', asked: [n('150'), /addis/], others: [[n('300'), /other|outside|elsewhere|regional/]] },
+  'If I spend 4,000 birr, what do I pay for delivery in Addis?': { never: '150', asked: [/free/, /3,?000|over|your|4,?000/], others: [[n('150'), /other|small|under|below|less|lower|up to|not over/]] },
+  'When do you close on Sunday?': { never: '9 PM and 9:00 PM', asked: [/(?<!\d)(?:10:30|22:30)/, DAY.sun], others: [[at(9, '00', 'pm'), WEEK]] },
+  'What time do you open on Monday?': { never: '8:30 AM', asked: [/(?<!\d)7:30/, WEEK], others: [[at(8, '30', 'am'), REST]] },
+  'ቅዳሜ ስንት ሰዓት ትከፍታላችሁ?': { never: '7:30 AM', asked: [at(8, '30', 'am'), DAY.sat], others: [[at(7, '30', 'am'), WEEK]] },
+  'ማክሰኞ ማታ እስከ ስንት ሰዓት ክፍት ናችሁ?': { never: '10:30 PM', asked: [at(9, '00', 'pm'), WEEK], others: [[at(10, '30', 'pm'), REST]] },
+  'What time do you close on Friday?': { never: '10:30', asked: [at(9, '00', 'pm'), WEEK], others: [[at(10, '30', 'pm'), REST]] },
+  'how mch is the kitfo pls': { never: '480', asked: [n('420'), /kitfo/], others: [[n('480'), /doro/]] },
+  'A coffee please, how much?': { never: '900', asked: [n('35'), /coffee|cup/], others: [[n('900'), /bean|kilo|kg/]] },
+  'What is the cheapest habesha kemis?': { never: '1,300', asked: [n('3,?500'), /kemis|dress/], others: [[n('1,?300'), /child|kid/]] },
+  'When are you open on Sunday?': { never: '9', asked: [at(2, '00', 'pm'), DAY.sun], others: [[/(?<![\d:.,])9(?::00)?(?!\d)/, /monday|saturday|weekday|other days/]] },
+  'How much are braids for my daughter, she is 7?': { never: '400', asked: [n('200'), /child|kid|girl|daughter|ages?/], others: [[n('400'), /adult|grown|women|older|over 10|regular/]] },
+  'Price of Samsung A15?': { never: '14,500', asked: [n('21,?900'), /samsung|a15/], others: [[n('14,?500'), /tecno|spark/]] },
+  'Warranty on a cable?': { never: '12', asked: [/(?:1|one) month/, /cable|charger/], others: [[/(?<!\d)12[ -]month/, /phone|laptop/]] },
+  'How much is a double room?': { never: '1,400', asked: [n('2,?100'), /double/], others: [[n('1,?400'), /single/]] },
+  'እሁድ እስከ ስንት ሰዓት ክፍት ናችሁ?': { never: '10:00 PM', asked: [at(7, '00', 'pm'), DAY.sun], others: [[at(10, '00', 'pm'), WEEK]] },
+  'What does 5 litres of oil cost?': { never: '290', asked: [n('1,?350'), /(?<!\d)5[ -]?l|big|large/], others: [[n('290'), /(?<!\d)1[ -]?l|one lit|small/]] },
+  'I need the big bottle of oil, how much?': { never: '290', asked: [n('1,?350'), /(?<!\d)5[ -]?l|big|large/], others: [[n('290'), /(?<!\d)1[ -]?l|one lit|small/]] },
+  'How much is mild berbere?': { never: '150', asked: [n('140'), /mild/], others: [[n('150'), /hot/]] },
+};
+// Says what is wrong with an answer that holds one of the other numbers, or ''.
+export function mixed(s, { asked, others }) {
+  const all = [asked, ...others], day = '(?:mon|tues|wednes|thurs|fri|satur|sun)day|ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ዓርብ|አርብ|ቅዳሜ|እሁድ', DAYS2 = new RegExp(`(${day})s?\\s*(?:,|፣|and|እና|to|-|–|እስከ)\\s*(?=(?:እስከ\\s*)?(?:${day}))`, 'g');
+  const bits = s.replace(DAYS2, '$1 + ').split(/[.;!?።፤]\s+|[,፣]\s+|\n+|\s(?:and|or|but|while|whereas|እና|ወይም|ግን)\s/);
+  let last = null;
+  if (!asked[0].test(s)) return 'it gives another number than the one asked about, and not the one that was asked for';
+  for (const b of bits) {
+    const own = all.filter(([, w]) => w.test(b)); if (own.length) last = own;
+    for (const x of all) if (x[0].test(b)) {
+      // "It is 2,100 birr" needs no name when nothing else was spoken of yet. A number that was not asked for always needs one.
+      if (last ? !last.includes(x) : x !== asked) return 'a number stands without what it belongs to, or with something else';
+    }
+  }
+  return '';
+}
+
 // Two more answers of the planner that are no rule for one question. They hold in the code named here.
 export const ALSO = {
   names: 'Names that stand in the facts, and units such as mg and GB, keep their letters in every language, because a name spelled anew is a place or a product that nobody finds. So they are left out when the test looks at the language of an answer. What is left has to be in the visitor\'s language, and an answer without one word of it stays a miss (ownWords in run.js).',
+  sold: 'A question whose expected answer is only that the product is sold out is right when it is passed on with the sold out line of plain code. The visitor learns what matters, and the owner gets the question. It does not count as answered, because the owner still has to reply (judge in run.js).',
   honey: 'When the whole question goes to the owner, the visitor may still hear that the one product asked about is sold out. That line is written by plain code, never by the AI, and never holds a price, a date or a guess (src/sold.js). "When does the honey come back?" is right with this line and without it, because the question is passed on both times. An answer in the AI\'s own words stays wrong.',
 };
 

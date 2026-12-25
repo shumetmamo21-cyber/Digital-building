@@ -33,6 +33,8 @@ export function loadConfig(env = process.env) {
     hosting: railway ? 'Railway' : '',
     supportEmail: env.SUPPORT_EMAIL || '',
     baseUrl: (env.BASE_URL || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : production ? '' : `http://localhost:${env.PORT || 3000}`)).replace(/\/+$/, ''),
+    // The short name of the version that runs. Railway gives the whole one.
+    version: /^[0-9a-f]{7,64}$/i.test(env.RAILWAY_GIT_COMMIT_SHA || '') ? env.RAILWAY_GIT_COMMIT_SHA.slice(0, 7).toLowerCase() : '',
     port: num(env.PORT, 3000),
     dataDir: dataDir,
     storageAtRisk: railway && !volume,

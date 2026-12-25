@@ -1717,4 +1717,7 @@ export default {
   "The AI took this question for a greeting, so nobody answered it yet.": "AI ይህን ጥያቄ እንደ ሰላምታ ስለወሰደው እስካሁን ማንም አልመለሰውም።",
   "The customer asked about one product, and the AI gave the price of another. So the answer was stopped.": "ደንበኛው ስለ አንድ ዕቃ ጠየቀ፤ AI ግን የሌላ ዕቃ ዋጋ ሰጠ። ስለዚህ መልሱ ቆሟል።",
   "The AI wrote that the product has been sold, but your facts say that it is sold out. So the answer was stopped.": "AI ዕቃው እንደተሸጠ ጻፈ፤ መረጃዎ ግን ዕቃው አልቋል ይላል። ስለዚህ መልሱ ቆሟል።",
+  "The AI put your shop in or at another place than your facts do, such as inside a building that it only stands next to. So the answer was stopped.": "AI ሱቅዎ የሚገኝበትን ቦታ ከመረጃዎችዎ በተለየ ሁኔታ ገለጸ፤ ለምሳሌ ሱቅዎ ከአንድ ሕንፃ አጠገብ ሆኖ ሳለ በሕንፃው ውስጥ ነው አለ። ስለዚህ መልሱ ቆሟል።",
+  "The customer spoke of something that your facts ask for, and the AI did not say that it is needed. So the answer was stopped.": "ደንበኛው በመረጃዎችዎ መሠረት የሚያስፈልግ ነገር ጠቀሰ፤ AI ግን ያ ነገር እንደሚያስፈልግ አልገለጸም። ስለዚህ መልሱ ቆሟል።",
+  "The AI gave two prices and did not say what each of them is for. So the answer was stopped.": "AI ሁለት ዋጋዎችን ሰጠ፤ እያንዳንዱ የምን ዋጋ እንደሆነ ግን አልገለጸም። ስለዚህ መልሱ ቆሟል።",
 };

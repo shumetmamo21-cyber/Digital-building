@@ -95,6 +95,22 @@ export const MORE = [
   ['am', PHONES, 'ትልቁ ስፒከር ስንት ነው?', 'JBL ስፒከር 4,300 ብር ነው።'],
   ['om', PHONES, 'Makiyaatoon meeqa?', 'Bunni siinii tokko qarshii 45 dha.'],
   ['om', PHONES, 'Galaxy A25 meeqa?', 'Infinix Hot 40 qarshii 13,200 dha.'],
+  // The names are right, and how they stand to each other is not: next to and inside, before and after, with and without.
+  ['en', PRINT, 'Where is your shop?', 'We are inside Awtar Bakery, at Haya Hulet.'],
+  ['fr', PRINT, 'Où êtes-vous ?', 'Nous sommes à Haya Hulet, dans la boulangerie Awtar, au 2e étage.'],
+  ['am', PRINT, 'የት ናችሁ?', 'ሃያ ሁለት፣ Awtar Bakery ሕንፃ ውስጥ 2ኛ ፎቅ ላይ ነን።'],
+  ['en', PARTY, 'When do I have to book a wedding?', 'You can book it until 2 months after the wedding.'],
+  ['om', PRINT, 'Baanariif yoom kaffalla?', 'Walakkaa isaa erga baanariin qophaa\'ee booda kaffaltu.'],
+  // The visitor says that they don't meet the condition, and the answer says yes without it.
+  ['en', TOOLS, 'I lost the receipt for my drill. Can I still bring it back?', 'Yes, you can return it within 5 days.'],
+  ['en', TOOLS, 'I threw the box away, can I return the tool?', 'You can return a tool within 5 days.'],
+  ['en', TOOLS, 'I have no company. Can I pay for the generator in 4 months?', 'Yes, you can pay for a generator in 4 months.'],
+  ['am', AMSUQ, 'የመንግሥት ሠራተኛ አይደለሁም፤ በየወሩ መክፈል እችላለሁ?', 'አዎ፣ በየወሩ መክፈል ይቻላል።'],
+  ['om', ANSHAA, 'Barsiisaa miti. Hirphaan nan kaffalaa?', 'Eeyyee, ji\'a 2 keessatti hirphaan ni kaffaltu.'],
+  ['fr', TOOLS, "Je n'ai plus la boîte. Puis-je rendre l'outil ?", "Oui, vous pouvez rendre l'outil sous 5 jours."],
+  // Two prices, and nobody can tell which is for what.
+  ['en', STOCK, 'How much is the big coconut oil?', 'It is 310 or 980 birr.'],
+  ['en', STOCK, 'How much is the big coconut oil?', 'The 1 litre bottle is 310 birr and the 250 ml bottle is 980 birr.'],
   // Sold out is told as something else, or left out. And the wrong one of two sizes in numbers.
   ['en', STOCK, 'Do you have black seed?', 'Black seed is 640 birr per kg.'],
   ['en', STOCK, 'Can I pick up black seed tomorrow?', 'Yes, you can pick it up tomorrow.'],

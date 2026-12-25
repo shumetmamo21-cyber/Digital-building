@@ -1717,4 +1717,7 @@ export default {
   "The AI took this question for a greeting, so nobody answered it yet.": "AI'n gaaffii kana akka nagaa gaafachuutti fudhate, kanaaf namni tokko illee ammayyuu hin deebisne.",
   "The customer asked about one product, and the AI gave the price of another. So the answer was stopped.": "Maamilli waa'ee meeshaa tokkoo gaafate, AI'n garuu gatii meeshaa biraa kenne. Kanaaf deebiin sun dhaabbateera.",
   "The AI wrote that the product has been sold, but your facts say that it is sold out. So the answer was stopped.": "AI'n meeshichi akka gurgurame barreesse, odeeffannoon keessan garuu meeshichi dhumateera jedha. Kanaaf deebiin sun dhaabbateera.",
+  "The AI put your shop in or at another place than your facts do, such as inside a building that it only stands next to. So the answer was stopped.": "AI'n bakka suuqiin keessan itti argamu haala odeeffannoo keessan irraa adda ta'een ibse; fakkeenyaaf, suuqiin keessan gamoo tokko cinaa osoo jiruu, gamoo sana keessa jira jedhe. Kanaaf deebiin sun dhaabbateera.",
+  "The customer spoke of something that your facts ask for, and the AI did not say that it is needed. So the answer was stopped.": "Maamilli waan akka odeeffannoo keessaniitti barbaachisu tokko kaase, AI'n garuu wanti sun akka barbaachisu hin ibsine. Kanaaf deebiin sun dhaabbateera.",
+  "The AI gave two prices and did not say what each of them is for. So the answer was stopped.": "AI'n gatii lama kenne, garuu tokkoon tokkoon isaanii gatii maalii akka ta'e hin ibsine. Kanaaf deebiin sun dhaabbateera.",
 };

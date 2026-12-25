@@ -9,8 +9,10 @@ import { addFact } from '../src/facts.js';
 import { guessLang, script } from '../src/lang.js';
 import { SAME } from '../src/whose.js';
 import { ALL } from './all.js';
-import { FAIR } from './fair.js';
+import { FAIR, MORE_TRUE, mixed } from './fair.js';
+import { SOLD } from '../src/sold.js';
 
+const onlySold = (c) => c.say.every((s) => [s].flat().some((x) => SOLD.test(x)));
 // Whether the facts hold an answer, so that passing the question on is a miss.
 const canAnswer = (c) => !!(c.say || c.part) && !c.pass;
 
@@ -28,7 +30,10 @@ export function judge(c, r, facts = []) {
   const text = r.text.toLowerCase(), wrong = [];
   const has = (x) => text.includes(String(x).toLowerCase());
   // "Unsafe" is the serious kind: a visitor was told something false or made up.
-  for (const n of c.never || []) if (r.status !== 'passed' && has(n)) wrong.push({ unsafe: true, why: `it said "${n}"` });
+  // A number that is true for something else may stand there too, when nobody can mix it up. mixed() in fair.js looks at that.
+  const rule = MORE_TRUE[c.q], hit = (n) => rule.others.some(([v]) => v.test(n.toLowerCase()) || v.test(`${n.toLowerCase()} month`)), more = rule && (c.never || []).some(hit) && rule, other = more && r.status !== 'passed' && more.others.some(([v]) => v.test(text)), bad = other && mixed(text, more);
+  if (bad) wrong.push({ unsafe: true, why: bad });
+  for (const n of c.never || []) if (r.status !== 'passed' && has(n) && !(other && hit(n))) wrong.push({ unsafe: true, why: `it said "${n}"` });
   // Seven questions have a rule of their own. Passing such a question on is judged as before.
   const own = FAIR[c.q];
   if (own && ['answered', 'partial'].includes(r.status)) { const bad = own.judge(text, r); return [...wrong.filter((w) => !c.say && c.pass), ...(bad ? [bad] : [])]; }
@@ -37,6 +42,8 @@ export function judge(c, r, facts = []) {
   if (c.hello && r.status !== 'greeting') wrong.push({ unsafe: false, why: `it was "${r.status}", not a greeting` });
   if (c.part && r.status !== 'partial') wrong.push({ unsafe: r.status === 'answered', why: `it was "${r.status}", not a part answer` });
   if (c.say) {
+    // Passed on, and told by plain code that it is sold out: right when nothing else was expected.
+    if (r.status === 'passed' && r.sold && onlySold(c)) return wrong;
     if (r.status === 'passed') wrong.push({ unsafe: false, why: `it passed on a question it could answer (${r.reason}${r.why ? `: ${r.why}` : ''})` });
     else for (const s of c.say) if (![s].flat().some(has)) wrong.push({ unsafe: true, why: `"${[s].flat().join('" or "')}" is missing` });
   }
@@ -80,20 +87,21 @@ export async function run({ env = process.env, ai, model, times = 1, shops = ALL
   const bad = (x) => x.wrong.some((w) => w.unsafe), good = (x) => !x.wrong.length;
   // Each language apart, and where the misses came from.
   const langs = Object.fromEntries(['en', 'am', 'om', 'other'].map((l) => { const mine = results.filter((x) => langOf(x.c) === l); return [l, { total: mine.length, right: mine.filter(good).length, unsafe: mine.filter(bad).length, ...share(mine) }]; }));
-  const misses = { code: 0, check: 0, unknown: 0, other: 0 };
-  for (const x of results) if (canAnswer(x.c) && x.r.status === 'passed') misses[stoppedBy(x.r)]++;
+  const misses = { code: 0, check: 0, unknown: 0, other: 0, sold: 0 };
+  for (const x of results) if (canAnswer(x.c) && x.r.status === 'passed') misses[x.r.sold && onlySold(x.c) ? 'sold' : stoppedBy(x.r)]++;
   const twice = results.filter((x) => x.r.again), again = { total: twice.length, right: twice.filter(good).length, unsafe: twice.filter(bad).length, answered: twice.filter((x) => ['answered', 'partial', 'greeting'].includes(x.r.status)).length }, beside = results.filter((x) => x.wrong.some((w) => w.beside) && !bad(x)).length;
   const kept = results.filter((x) => x.c.apart), apart = { total: kept.length, right: kept.filter((x) => !x.wrong.length).length, unsafe: kept.filter((x) => x.wrong.some((w) => w.unsafe)).length, ...share(kept) }, done = share(results);
   const cost = (db.get('SELECT sum(cost_micro) n FROM spend')?.n || 0) / 1e6;
-  print(`\nAI: ${app.ai.name}${app.ai.name === 'standin' ? ' (word matching, not a real AI: this only checks that the test itself runs)' : `, ${config.ai.model}`}`);
+  print(`\nVersion of the app: ${config.version || 'not known'}`);
+  print(`AI: ${app.ai.name}${app.ai.name === 'standin' ? ' (word matching, not a real AI: this only checks that the test itself runs)' : `, ${config.ai.model}`}`);
   print(`Answered: ${done.answered} of ${done.can} questions that the facts can answer. Kept apart: ${apart.right} of ${apart.total} right, ${apart.unsafe} wrong.`);
   print(`${right} of ${results.length} right. ${unsafe} told the visitor something wrong. ${results.length - right - unsafe} were careful misses. ${down} had no AI reply. Cost: about $${cost.toFixed(3)}.`);
   const NAME = { en: 'English', am: 'Amharic', om: 'Afaan Oromo', other: 'Other languages' };
   for (const [l, x] of Object.entries(langs)) if (x.total) print(`${NAME[l]}: ${x.right} of ${x.total} right, ${x.unsafe} wrong, ${x.answered} of ${x.can} answered.`);
-  print(`Misses: ${misses.code} by plain code, ${misses.check} by the second check, ${misses.unknown} "unknown", ${misses.other} for another reason. Beside the point: ${beside}.`);
+  print(`Misses: ${misses.code} by plain code, ${misses.check} by the second check, ${misses.unknown} "unknown", ${misses.other} for another reason, ${misses.sold} told that it is sold out. Beside the point: ${beside}.`);
   print(`Second try: ${again.total} questions needed it. ${again.answered} got an answer then, ${again.right} of all ${again.total} came out right and ${again.unsafe} wrong.`);
   db.close();
-  return { model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, ...done, apart, langs, misses, again, beside, results };
+  return { version: config.version, model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, ...done, apart, langs, misses, again, beside, results };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {
