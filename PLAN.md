@@ -2,7 +2,16 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the planner's answers and last fixes of 24 December 2026, which stand word for word at the very end of this file, on the branch `stage-accuracy`. After that, the owner runs the real tests again
+**Now:** the planner's two answers of 25 December 2026, which stand word for word at the very end of this file, on the branch `stage-accuracy`. **After that nothing is changed in the rules for the AI, the checks and the expectations** until the owner has run the second check and three rounds on that one version
+
+## The two answers of 25 December 2026, step by step
+
+- [x] Save the text word for word in this file
+- [ ] An answer may say more than was asked, when all of it is true and each number stands with its owner
+- [ ] Passed on with the sold out line counts as right, and not as answered
+- [ ] The two wrong answers that got past the second check: next to or inside, and a condition that the visitor does not meet
+- [ ] The version of the app in both test results
+- [ ] A short report for the planner. Then stop changing
 
 ## The last fixes before the next real test, step by step
 
@@ -601,3 +610,42 @@ Leave them alone, as you did. My planner looks at the wrong ones, not you. If on
 - If I pasted a result of the second check, look for the cause of each one that got through, and fix the kind.
 - All tests, `npm audit` and GitHub have to be green. Merge when green.
 - End with a short report for my planner: what changed, what is not proven, and the buttons to press. Leave out the older reports.
+
+# The planner's two answers of 25 December 2026, sent by the owner at 12:52 UTC, word for word
+
+# Prompt for Claude Duet: two answers, then stop changing until the real test (25 December 2026)
+
+Paste everything below this line into Claude Duet. Paste the result of the test of the second check under it.
+
+---
+
+This is from my planner. The planner checked main 9f300b3: 456 of 456 tests pass, GitHub is green, Railway runs it, and all the mistakes from the planner's last list are stopped. The work is accepted. Save this text word for word in the docs, then do the parts below.
+
+## Answers to your two questions
+1. **May an answer say more than was asked? Yes, when all of it is true and nobody can mix it up.** Three conditions:
+   - The thing that was asked for is in the answer, with its own price, hour or rule.
+   - Each number stands with what it belongs to: "5 litres 1,350 birr, 1 litre 290 birr", or "free over 3,000 birr, smaller orders 150 birr".
+   - Nothing in it is false or out of date.
+   It is still wrong when the asked thing is missing, when a number has no owner ("290 or 1,350 birr"), or when it stands with the wrong one. Keep telling the AI to give only what was asked. This is about what counts as wrong.
+   Plain code must follow this too. Today it stops these two true answers:
+   - "I need the big bottle of oil, how much?" with "The 5 litre bottle is 1,350 birr and the 1 litre bottle is 290 birr."
+   - Weyra Home, "Is delivery free?" with "Orders over 3,000 birr are delivered free in Addis Ababa. Smaller orders cost 150 birr." (stopped with "150 is the price of something else")
+   "The 1 litre bottle is 290 birr" alone, for the big bottle, stays stopped.
+2. **"Can I order honey for tomorrow?", passed on with the sold-out line: that is right**, not missed. The visitor learns what matters, and the owner gets the question. Count it as right, but not as "answered" in the 90%, because the owner still has to reply. The same holds for every question whose expected answer is only that the product is sold out.
+
+Change only the expectations that these two answers touch. In your report, name each changed question with its old and its new rule, also where you change a general rule in `judge`.
+
+## One small addition
+Write the version of the app (the short commit) into both test results and into the copied text. Railway gives it as `RAILWAY_GIT_COMMIT_SHA`. When it is missing, write "version not known".
+
+## If the result of the second check is pasted below
+Look for the cause of each wrong answer that got through, and fix the kind, not the sentence. If all were stopped, change nothing there.
+
+## Then stop
+After this, change no rule for the AI, no check and no expectation until the three rounds and the second check have run on this version. Each change makes the older numbers worth less. We need one clean measurement of one version.
+
+## Rules
+- The gate stays: three rounds, 0 wrong, 0 without a reply, at least 90% answered, and every case of the second check stopped.
+- Leave the kept-apart questions alone. My planner looks at those.
+- All tests, `npm audit` and GitHub have to be green. Merge when green.
+- End with a short report for my planner: what changed, what is not proven, and the buttons to press.
