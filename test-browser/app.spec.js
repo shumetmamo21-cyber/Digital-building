@@ -225,7 +225,12 @@ test('an owner plans a post with a photo, and replies to a question', async ({ p
   page.once('dialog', (d) => d.accept());
   await page.goto(s.base + o.at('/facts'));
   await page.getByRole('listitem').filter({ hasText: 'for 30 birr' }).getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('Deleted.')).toBeVisible();
+  await expect(page.getByText('Deleted.')).toBeVisible(); await expect(page.locator('.note.undo')).toBeFocused(); await fits(page, 'undo'); await accessible(page, 'undo'); await shot(page, 'undo');
+  await page.getByRole('button', { name: 'Undo' }).click(); await expect(page.getByText('It is back.')).toBeVisible(); await expect(page.getByRole('listitem').filter({ hasText: 'for 30 birr' })).toBeVisible();
+  // One reply is open at a time, and what was typed in the other one stays.
+  for (const q of ['Do you sell elephants?', 'Can you repair violins?']) await s.widget(o.shop(), 'ask', { question: q });
+  await page.goto(s.base + o.at('/questions')); const forms = page.locator('details.answer'), box = (i) => forms.nth(i).locator('textarea'); await expect(forms).toHaveCount(2); await expect(box(0)).toBeVisible(); await expect(box(1)).toBeHidden();
+  await box(0).fill('Not yet'); await forms.nth(1).locator('summary').click(); await expect(box(1)).toBeVisible(); await expect(box(0)).toBeHidden(); await forms.nth(0).locator('summary').click(); await expect(box(0)).toHaveValue('Not yet'); await expect(box(1)).toBeHidden(); await accessible(page, 'questions'); await shot(page, 'questions-open');
 });
 
 test('the owner’s safety pages fit the screen and are accessible', async ({ page, s }) => {

@@ -20,6 +20,11 @@
     // A download doesn't open a new page, so its button has to come back.
     if ('download' in f.dataset) setTimeout(() => $$('button', f).forEach((b) => { b.disabled = false; }), 4000);
   }, 0); });
+  // One reply is open at a time. What was typed in the others stays there.
+  const replies = $$('details.answer');
+  for (const d of replies) d.addEventListener('toggle', () => { if (!d.open) return; for (const o of replies) if (o !== d) o.open = false; const top = d.getBoundingClientRect().top; if (top < 0) scrollBy(0, top - 90); });
+  // After a minute a delete can't be taken back any more, so its button goes.
+  for (const u of $$('[data-left]')) setTimeout(() => { const b = $('form', u), here = b.contains(document.activeElement); b.remove(); if (here) u.focus(); }, Number(u.dataset.left));
   // Work that takes a while says so, where the button was.
   for (const f of $$('form[data-wait]')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) { const b = $('button', f); b.dataset.old = b.textContent; b.textContent = f.dataset.wait; say(f.dataset.wait); } });
   for (const b of $$('[data-print]')) b.addEventListener('click', () => print());

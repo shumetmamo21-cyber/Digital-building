@@ -91,6 +91,8 @@ export function planner(app) {
       if (!p || !fs.existsSync(p)) return null;
       return { data: fs.readFileSync(p), type: typeOf(name), name };
     },
+    // A deleted photo comes back under the same name, when its delete is undone.
+    putBack(shopId, name, data) { const p = photoPath(shopId, name); if (p && !fs.existsSync(p)) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data); } },
     dropPhoto(shopId, name) {
       const p = photoPath(shopId, name);
       if (p && !db.get('SELECT 1 FROM posts WHERE shop_id=? AND photo=?', shopId, name) && !db.get('SELECT 1 FROM products WHERE shop_id=? AND photo=?', shopId, name) && !db.get('SELECT 1 FROM pages WHERE shop_id=? AND ? IN (logo, cover)', shopId, name)) fs.rmSync(p, { force: true });

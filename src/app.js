@@ -26,6 +26,7 @@ import { KINDS } from './pages/kinds.js';
 import { seedDemo } from './demo.js';
 import { setup } from './setup.js';
 import { push } from './push.js';
+import { undo } from './undo.js';
 import { afterRestore, forgetKey, isHeld } from './restore.js';
 import { bots } from './bot.js';
 import { orders } from './orders.js';
@@ -74,6 +75,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.orders = orders(app);
   app.pages = pages(db);
   app.push = push(app);
+  app.undo = undo(app);
   app.bots = bots(app);
   app.rhythm = rhythm();
   app.places = places();
@@ -213,6 +215,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     app.stopJobs?.();
     app.closing = true;
     app.places.close();
+    app.undo.stop();
     // Browsers can hold a connection open without using it. Running requests get five seconds, then everything is closed.
     const force = setTimeout(() => app.server.closeAllConnections(), 5000);
     await new Promise((r) => { app.server.close(r); app.server.closeIdleConnections(); });

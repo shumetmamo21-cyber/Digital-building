@@ -1,7 +1,7 @@
 // The small parts that every page is made of: icons, the logo, empty places, numbers and little charts.
 // The private page /admin/design shows them all. Pages use these and the classes in public/app.css, and nothing of their own.
 import { html, raw } from '../html.js';
-import { T } from '../i18n.js';
+import { N, T } from '../i18n.js';
 import { guessLang } from '../lang.js';
 
 // One set of icons, drawn for this app on a grid of 24, with lines of the same width.
@@ -26,6 +26,10 @@ export const num = (x) => Number(x).toLocaleString('en-US');
 
 // The top of a page: what it is, one line on what it is for, and what you can do here.
 export const head = (title, about = '', actions = '') => html`<div class="head"><div><h1>${T(title)}</h1>${about && html`<p class="lead">${T(about)}</p>`}</div>${actions && html`<div class="row">${actions}</div>`}</div>`;
+// Search above a list. `picks` is what else can be chosen: [name, words]. What was asked for stands in the address, so it works without scripts.
+export const sought = (ctx, picks = []) => { const q = String(ctx.query.get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 80), only = picks.some(([k]) => k === ctx.query.get('only')) ? ctx.query.get('only') : ''; return { q, only, on: !!(q || only) }; };
+export const queryOf = (o) => { const s = new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString(); return s && `?${s}`; };
+export const finder = (at, { q, only, on }, picks, label, found) => html`<form class="find wide" role="search" method="get" action="${at}"><label class="sr" for="find">${label}</label><input id="find" name="q" type="search" maxlength="80" autocomplete="off" value="${q}" placeholder="${label}"><label class="sr" for="only">What to show</label><select id="only" name="only"><option value="">Show all</option>${picks.map(([k, words]) => html`<option value="${k}"${k === only ? raw(' selected') : ''}>${words}</option>`)}</select><button>Search</button></form>${on && html`<p class="soft small found" role="status">${N(found, '{1} found.', '{1} found.')} <a href="${at}">Show all again</a></p>`}`;
 // A place with nothing in it yet says what will come here, and what to do first.
 export const empty = (pic, title, about, action = '') => html`<div class="empty"><span class="tile">${icon(pic)}</span><h2>${T(title)}</h2><p>${T(about)}</p>${action}</div>`;
 export const stat = (value, label, more = '') => html`<div class="stat"><b>${typeof value === 'number' ? num(value) : value}</b>${T(label)}${more && html`<small>${more}</small>`}</div>`;

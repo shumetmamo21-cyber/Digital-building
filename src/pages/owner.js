@@ -15,9 +15,10 @@ import { addFact, asked, changeFact, chooseReading, lookAt } from '../facts.js';
 import { checkPost } from '../guard.js';
 import { plainWhy } from '../why.js';
 import { addCost, giveBack, stopToday, take, todayOf } from '../usage.js';
-import { daily, numbersFor, report } from '../report.js';
+import { SPANS, daily, numbersFor, report } from '../report.js';
 import { closed, csrf, lookOf, note, ownerPage } from './layout.js';
-import { bars, empty, head, icon, meter, named, stat, task, tongue, wrong } from './parts.js';
+import { bars, empty, finder, head, icon, meter, named, queryOf, sought, stat, task, tongue, wrong } from './parts.js';
+import { has, wordsOf } from '../find.js';
 import { planCards } from './site.js';
 import { passwordProblem } from '../auth.js';
 import { extraRoutes } from './extras.js';
@@ -32,6 +33,8 @@ import { pathRoutes, tryOnce, way } from './path.js';
 import { N, T, UI, later, listed, pageLang } from '../i18n.js';
 
 // Space for photos in each shop, in bytes.
+// A short list needs no search above it.
+const FEW = 5;
 const PHOTO_ROOM = { trial: 50e6, paid: 200e6 };
 const n = (x) => Number(x).toLocaleString('en-US');
 const text = (f, name, max) => String(f.get(name) ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
@@ -163,10 +166,12 @@ ${look.unclear.map(({ fact: f, choices: list }) => html`<li><h3>${f.topic}: whic
 ${look.pairs.map((two) => { const [a, b] = two, sure = two.how === 'sure', both = html`<form method="post" action="/app/s/${shop.id}/facts/${a.id}/both">${csrf(ctx)}<input type="hidden" name="other" value="${b.id}"><button${raw(sure ? ' class="plain"' : '')}${named('Both are right', a.topic)}>Both are right</button></form>`; return html`<li><h3>${sure ? T('These two disagree. Which one is right?') : T('Do these two disagree?')}</h3>${sure && html`<p>Until you choose, questions about this come to you.</p>`}${two.map((f, i) => html`<div class="pick2"><p class="body"><b>${f.topic}</b><br>${f.body}</p>${two.how === 'ai' ? html`<a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}"${named('Change it', f.topic)}>Change it</a>` : two[1 - i].kind_id ? html`<a class="btn plain" href="/app/s/${shop.id}/products#p${productOf(two[1 - i])}">Open the other one in Products</a>` : html`<form method="post" action="/app/s/${shop.id}/facts/${f.id}/keep" data-confirm="${T`Keep "${f.body.slice(0, 80)}" and delete "${two[1 - i].body.slice(0, 80)}"?`}">${csrf(ctx)}<input type="hidden" name="other" value="${two[1 - i].id}"><button${raw(sure ? '' : ' class="plain"')}${named('Keep this, delete the other', f.body)}>Keep this, delete the other</button></form>`}</div>`)}${both}</li>`; })}
 ${look.old.map(({ fact: f, why }) => html`<li><h3>${why === 'date' ? T('The date in this fact has passed') : T('Is this still right?')}</h3><p class="body"><b>${f.topic}</b><br>${f.body}</p><div class="row"><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete">${csrf(ctx)}<button${named('Delete it', f.topic)}>Delete it</button></form><a class="btn" href="/app/s/${shop.id}/facts/${f.id}"${named('Change it', f.topic)}>Change it</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/still">${csrf(ctx)}<button class="plain"${named('It is still right', f.topic)}>It is still right</button></form></div></li>`)}</ul></section>`;
   const factsPage = (ctx, shop, { error = '', draft = {}, bulk = '' } = {}, status) => {
-    const every = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY topic COLLATE NOCASE, id', shop.id), used = every.reduce((s, f) => s + f.topic.length + f.body.length, 0), all = every.filter((f) => !f.kind_id), goods = every.length - all.length;
+    const every = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY topic COLLATE NOCASE, id', shop.id), used = every.reduce((s, f) => s + f.topic.length + f.body.length, 0), mine = every.filter((f) => !f.kind_id), goods = every.length - mine.length;
+    const picks = [['used', T('Used by the chat in the last 30 days')], ['unused', T('Not used in the last 30 days')]], s = sought(ctx, picks), words = wordsOf(s.q), at = `/app/s/${shop.id}/facts`, usedNow = s.only && new Set(db.all("SELECT DISTINCT j.value id FROM messages m JOIN chats c ON c.id=m.chat_id, json_each(m.fact_ids) j WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.fact_ids IS NOT NULL AND m.created_at>?", shop.id, app.now() - 30 * 86400000).map((x) => x.id));
+    const all = s.on ? mine.filter((f) => has(words, f.topic, f.body) && (!s.only || usedNow.has(f.id) === (s.only === 'used'))) : mine;
     const look = lookAt(db, shop, app.now()), { missing } = coverage(db, shop), ideas = missing.slice(0, 7).map((q) => q.topic.toLowerCase());
-    return show(ctx, { title: T('Facts'), shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Ready questions${missing.length > 0 && html` <span class="n">${missing.length}</span>`}</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${lookBox(ctx, shop, look)}<div class="two"><div>
-${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one price from your products.', 'The chat also knows {1} prices from your products.')} <a href="/app/s/${shop.id}/products">Open products</a></p>`}${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f) => html`<li id="f${f.id}"><h3>${f.topic}</h3><p class="body">${f.body}</p>${reads(shop, f)}<div class="row"><a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}"${named('Change', f.topic)}>Change</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/post">${csrf(ctx)}<button class="plain"${named('Make a post', f.topic)}>Make a post</button></form><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete" data-confirm="${T`${f.topic}: ${T('Delete this fact? The chat stops using it at once.')}`}">${csrf(ctx)}<button class="plain danger"${named('Delete', f.topic)}>Delete</button></form></div></li>`)}</ul>` : !goods && html`${empty('facts', 'No facts yet', "So the chat can't answer anything. The ready questions are the easiest way to begin.", html`<a class="btn go" href="/app/s/${shop.id}/facts/start">Answer them now</a>`)}`}
+    return show(ctx, { title: T('Facts'), shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Ready questions${missing.length > 0 && html` <span class="n">${missing.length}</span>`}</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${!s.on && lookBox(ctx, shop, look)}<div class="two"><div>
+${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), all.length)}${goods > 0 && !s.on && html`<p class="card small">${N(goods, 'The chat also knows one price from your products.', 'The chat also knows {1} prices from your products.')} <a href="/app/s/${shop.id}/products">Open products</a></p>`}${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f) => html`<li id="f${f.id}"><h3>${f.topic}</h3><p class="body">${f.body}</p>${reads(shop, f)}<div class="row"><a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}"${named('Change', f.topic)}>Change</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/post">${csrf(ctx)}<button class="plain"${named('Make a post', f.topic)}>Make a post</button></form><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete" data-confirm="${T`${f.topic}: ${T('Delete this fact? The chat stops using it at once.')}`}">${csrf(ctx)}<button class="plain danger"${named('Delete', f.topic)}>Delete</button></form></div></li>`)}</ul>` : !goods && !s.on && html`${empty('facts', 'No facts yet', "So the chat can't answer anything. The ready questions are the easiest way to begin.", html`<a class="btn go" href="/app/s/${shop.id}/facts/start">Answer them now</a>`)}`}
 <p class="soft small">${N(every.length, '{1} fact.', '{1} facts.')} ${T`${n(used)} of ${n(plan(ctx).factChars)} characters used.`}</p></div>
 <div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers may ask about: ${listed(ideas)}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, T('Add fact'), bulk ? '' : error)}</div>
 <details${bulk ? raw(' open') : ''}><summary>Add many at once</summary><form method="post" action="/app/s/${shop.id}/facts/bulk">${csrf(ctx)}<div class="field"><label for="bulk">One fact on each line <span class="hint">Write the subject, a colon, then the fact</span></label><textarea id="bulk" name="bulk" rows="8"${wrong(error && bulk)} required maxlength="60000" placeholder="Delivery: We deliver in the city in 1 to 2 days for $5.&#10;Returns: You can return unused items within 7 days.">${bulk}</textarea></div><button>Add all</button></form></details></div></div>` }, status);
@@ -223,11 +228,11 @@ ${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one pr
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), v = await ctx.form();
     return back(shop, 'facts', chooseReading(db, shop, f, v.get('pick'), v.get('again') === 'yes') ? 'clear' : 'notclear');
   });
+  const noFact = (ctx, shop, f) => app.undo.remove(ctx, shop, 'fact', f, () => db.run('DELETE FROM facts WHERE id=?', f.id), { to: `/app/s/${shop.id}/facts#f${f.id}`, room: async () => roomFor(ctx, shop, f.topic, f.body) || tooLong(shop, [[f.topic, f.body]]) });
   router.post('/app/s/:shop/facts/:id/keep', async (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), other = row('facts', (await ctx.form()).get('other'), shop.id);
     if (other.kind_id && other.id !== f.id) return toProduct(shop, other);
-    if (other.id !== f.id) db.run('DELETE FROM facts WHERE id=?', other.id);
-    return back(shop, 'facts', 'saved');
+    return back(shop, 'facts', other.id === f.id ? 'saved' : `savedone&undo=${noFact(ctx, shop, other)}`);
   });
   router.post('/app/s/:shop/facts/:id/both', async (ctx) => {
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id), other = row('facts', (await ctx.form()).get('other'), shop.id), [a, b] = [f.id, other.id].sort((x, y) => x - y);
@@ -244,8 +249,7 @@ ${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one pr
     const shop = own(ctx), f = row('facts', ctx.params.id, shop.id);
     await ctx.form();
     if (f.kind_id) return toProduct(shop, f);
-    db.run('DELETE FROM facts WHERE id=?', f.id);
-    return back(shop, 'facts', 'deleted');
+    return back(shop, 'facts', `deleted&undo=${noFact(ctx, shop, f)}`);
   });
   // Turns a fact into a draft post. The AI's words are checked against the fact, and the fact itself is used if they fail.
   router.post('/app/s/:shop/facts/:id/post', async (ctx) => {
@@ -266,6 +270,10 @@ ${goods > 0 && html`<p class="card small">${N(goods, 'The chat also knows one pr
   });
 
   extraRoutes(app, router, { own, row, show, back, text, plan, planNote, roomFor, tooLong, channelsOf, n });
+  router.post('/app/undo', async (ctx) => {
+    const account = ctx.need(), f = await ctx.form(), r = await app.undo.back(String(f.get('key') || ''), account.id), at = /^\/app\/s\/\d{1,15}\/[a-z]{1,20}$/.exec(f.get('at') || '')?.[0], [to, part] = (r.to || at || '/app').split('#');
+    return redirect(`${to}${to.includes('?') ? '&' : '?'}ok=${r.ok}${part && r.ok === 'undone' ? `#${part}` : ''}`);
+  });
   phoneRoutes(app, router, { show, text });
   shopPageRoutes(app, router, { own, show, back, text });
   shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, n });
@@ -297,11 +305,11 @@ ${r.status === 'passed' && html`<h3>Why it went to you</h3><p>${plainWhy(r.reaso
     const open = db.all("SELECT q.*, (SELECT count(*) FROM askers a JOIN chats c ON c.id=a.chat_id WHERE a.question_id=q.id AND c.contact IS NOT NULL) mails FROM questions q WHERE shop_id=? AND status='open' ORDER BY times DESC, id DESC LIMIT 100", shop.id);
     const done = db.all("SELECT * FROM questions WHERE shop_id=? AND status='answered' ORDER BY closed_at DESC LIMIT 20", shop.id);
     return show(ctx, { title: T('Questions'), shop, tab: 'questions', body: html`${head('Questions for you', 'Reply once. The customer sees your reply in the chat, and it can become a fact.')}${planNote(ctx)}${note('bad', error)}
-${open.length ? html`<h2 class="sr">Waiting</h2><ul class="items">${open.map((q) => html`<li><h3 dir="auto"${tongue(q.body)}>${q.body}</h3><p class="soft small">${[`${T(REASONS[q.reason] || q.reason)}.`, q.times > 1 && T`Asked ${q.times} times.`, T`First asked ${ago(q.created_at, now)}.`, q.mails > 0 && N(q.mails, 'One person wants the reply by email.', '{1} people want the reply by email.')].filter(Boolean).join(' ')}${q.chat_id ? html` <a href="/app/s/${shop.id}/chats/${q.chat_id}"${named('See the chat', q.body)}>See the chat</a>` : ''}</p>
+${open.length ? html`<h2 class="sr">Waiting</h2><ul class="items">${open.map((q, i) => html`<li id="q${q.id}"><h3 dir="auto"${tongue(q.body)}>${q.body}</h3><p class="soft small">${[`${T(REASONS[q.reason] || q.reason)}.`, q.times > 1 && T`Asked ${q.times} times.`, T`First asked ${ago(q.created_at, now)}.`, q.mails > 0 && N(q.mails, 'One person wants the reply by email.', '{1} people want the reply by email.')].filter(Boolean).join(' ')}${q.chat_id ? html` <a href="/app/s/${shop.id}/chats/${q.chat_id}"${named('See the chat', q.body)}>See the chat</a>` : ''}</p>
 ${q.wrong_answer && html`<div class="note bad"><p><b>The chat said:</b> ${q.wrong_answer}</p><p>If it is wrong, <a href="/app/s/${shop.id}/facts">fix the fact</a> as well.</p></div>`}
-<form class="mid" method="post" action="/app/s/${shop.id}/questions/${q.id}">${csrf(ctx)}<label for="r${q.id}">${T('Your reply')}<span class="sr"> <span${tongue(q.body)}>${q.body.slice(0, 120)}</span></span></label><textarea id="r${q.id}" name="reply" required maxlength="1500"${wrong(error && v.id === q.id && !v.about)}>${v.id === q.id ? v.reply : ''}</textarea>
+<details class="answer" name="answer"${(v.id ? v.id === q.id : i === 0) ? raw(' open') : ''}><summary>${icon('edit')}<span>Reply<span class="sr">: ${q.body.slice(0, 120)}</span></span></summary><form class="mid" method="post" action="/app/s/${shop.id}/questions/${q.id}">${csrf(ctx)}<label for="r${q.id}">${T('Your reply')}<span class="sr"> <span${tongue(q.body)}>${q.body.slice(0, 120)}</span></span></label><textarea id="r${q.id}" name="reply" required maxlength="1500"${wrong(error && v.id === q.id && !v.about)}>${v.id === q.id ? v.reply : ''}</textarea>
 <div class="field"></div>${q.reason === 'wrong' ? '' : html`<label class="check"><input type="checkbox" name="learn" value="yes"${(v.id === q.id ? v.learn : !NO_FACT.has(q.reason)) ? raw(' checked') : ''}><span>Save it as a fact, so the chat can answer next time</span></label><div class="field"><label for="t${q.id}">${T('Subject of the fact')}<span class="sr"> <span${tongue(q.body)}>${q.body.slice(0, 120)}</span></span></label><input id="t${q.id}" name="topic" maxlength="120"${wrong(error && v.id === q.id && v.about)} value="${v.id === q.id ? v.topic : q.body.slice(0, 120)}"></div>`}
-<div class="row"><button class="go"${named('Send reply', q.body)}>Send reply</button></div></form><form method="post" action="/app/s/${shop.id}/questions/${q.id}/dismiss" data-confirm="Remove this question? The customer gets no reply.">${csrf(ctx)}<button class="plain"${named('Remove without a reply', q.body)}>Remove without a reply</button></form></li>`)}</ul>` : empty('check', 'Nothing is waiting for you.', 'When the chat does not know something, the question comes here.')}
+<div class="row"><button class="go"${named('Send reply', q.body)}>Send reply</button></div></form></details><form method="post" action="/app/s/${shop.id}/questions/${q.id}/dismiss" data-confirm="Remove this question? The customer gets no reply.">${csrf(ctx)}<button class="plain"${named('Remove without a reply', q.body)}>Remove without a reply</button></form></li>`)}</ul>` : empty('check', 'Nothing is waiting for you.', 'When the chat does not know something, the question comes here.')}
 ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((q) => html`<li><b dir="auto"${tongue(q.body)}>${q.body}</b><p class="body" dir="auto"${tongue(q.reply)}>${q.reply}</p></li>`)}</ul>`}` }, status);
   };
   // Somebody answered it on another device, or in Telegram. What was typed isn't lost.
@@ -320,15 +328,21 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.post('/app/s/:shop/questions/:id/dismiss', async (ctx) => {
     const shop = own(ctx), q = row('questions', ctx.params.id, shop.id);
     await ctx.form();
-    db.run("UPDATE questions SET status='dismissed', closed_at=? WHERE id=? AND status='open'", app.now(), q.id);
-    return back(shop, 'questions', 'dismissed');
+    const key = app.undo.remove(ctx, shop, 'question', q, () => db.run("UPDATE questions SET status='dismissed', closed_at=? WHERE id=? AND status='open'", app.now(), q.id).changes > 0, { to: `/app/s/${shop.id}/questions#q${q.id}` });
+    return back(shop, 'questions', key ? `dismissed&undo=${key}` : 'dismissed');
   });
 
   // ---- Chats
+  const ONLY = { passed: " AND EXISTS(SELECT 1 FROM messages WHERE chat_id=c.id AND status='passed')", wrong: ' AND EXISTS(SELECT 1 FROM messages WHERE chat_id=c.id AND helpful=0)', request: ' AND EXISTS(SELECT 1 FROM orders WHERE chat_id=c.id)', reply: ' AND contact IS NOT NULL' };
   router.get('/app/s/:shop/chats', (ctx) => {
-    const shop = own(ctx), at = Math.max(0, Math.min(1000, parseInt(ctx.query.get('page'), 10) || 0));
-    const all = db.all("SELECT c.*, (SELECT body FROM messages WHERE chat_id=c.id AND role='visitor' ORDER BY id LIMIT 1) first, (SELECT count(*) FROM messages WHERE chat_id=c.id AND role='visitor') asked FROM chats c WHERE shop_id=? AND is_test=0 ORDER BY last_at DESC LIMIT 31 OFFSET ?", shop.id, at * 30);
-    return show(ctx, { title: T('Chats'), shop, tab: 'chats', body: html`${head('Chats', T`Read what customers asked and what the chat said. Chats are deleted ${config.chatRetentionDays} days after their last message.`)}${all.length ? html`<ul class="items">${all.slice(0, 30).map((c) => html`<li><a class="whole" href="/app/s/${shop.id}/chats/${c.id}"><span><b dir="auto"${c.first ? tongue(c.first) : ''}>${c.first || T('Empty chat')}</b><br><span class="soft small">${showTime(c.last_at, shop.timezone)}, ${N(c.asked, '{1} question', '{1} questions')}</span></span>${icon('arrow')}</a></li>`)}</ul><div class="row">${at > 0 && html`<a class="btn" href="?page=${at - 1}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="?page=${at + 1}">Older</a>`}</div>` : empty('chats', 'No chats yet.', 'As soon as a customer asks something, you can read it here.', html`<a class="btn" href="/app/s/${shop.id}/install">Share the chat</a>`)}` });
+    const shop = own(ctx), at = Math.max(0, Math.min(1000, parseInt(ctx.query.get('page'), 10) || 0)), base = `/app/s/${shop.id}/chats`;
+    const picks = [['passed', T('With a question that came to you')], ['wrong', T('Marked as wrong')], ['request', T('With a request')], ['reply', T('Wants a reply by email')]], s = sought(ctx, picks), words = wordsOf(s.q);
+    if (s.q && !app.limiter.ok(`find:${shop.id}`, 20, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.');
+    // Only the words of the search go in as values. The rest is written here.
+    const where = `shop_id=? AND is_test=0${words.map(() => " AND EXISTS(SELECT 1 FROM messages WHERE chat_id=c.id AND role!='order' AND instr(fold(body), ?)>0)").join('')}${ONLY[s.only] || ''}`;
+    const hits = s.on ? db.all(`SELECT id FROM chats c WHERE ${where} ORDER BY last_at DESC, id DESC`, shop.id, ...words).map((c) => c.id) : [], ids = hits.slice(at * 30, at * 30 + 31).join(',');
+    const all = db.all(`SELECT c.*, (SELECT body FROM messages WHERE chat_id=c.id AND role='visitor' ORDER BY id LIMIT 1) first, (SELECT count(*) FROM messages WHERE chat_id=c.id AND role='visitor') asked FROM chats c WHERE ${s.on ? `shop_id=? AND id IN (${ids})` : 'shop_id=? AND is_test=0'} ORDER BY last_at DESC, id DESC LIMIT 31 OFFSET ?`, shop.id, s.on ? 0 : at * 30);
+    return show(ctx, { title: T('Chats'), shop, tab: 'chats', body: html`${head('Chats', T`Read what customers asked and what the chat said. Chats are deleted ${config.chatRetentionDays} days after their last message.`)}${(all.length > FEW || at > 0 || s.on) && finder(base, s, picks, T('Search the chats'), hits.length)}${all.length ? html`<ul class="items">${all.slice(0, 30).map((c) => html`<li><a class="whole" href="/app/s/${shop.id}/chats/${c.id}"><span><b dir="auto"${c.first ? tongue(c.first) : ''}>${c.first || T('Empty chat')}</b><br><span class="soft small">${showTime(c.last_at, shop.timezone)}, ${N(c.asked, '{1} question', '{1} questions')}</span></span>${icon('arrow')}</a></li>`)}</ul><div class="row">${at > 0 && html`<a class="btn" href="${base}${queryOf({ q: s.q, only: s.only, page: at - 1 })}">Newer</a>`}${all.length > 30 && html`<a class="btn" href="${base}${queryOf({ q: s.q, only: s.only, page: at + 1 })}">Older</a>`}</div>` : s.on ? '' : empty('chats', 'No chats yet.', 'As soon as a customer asks something, you can read it here.', html`<a class="btn" href="/app/s/${shop.id}/install">Share the chat</a>`)}` });
   });
   router.get('/app/s/:shop/chats/:id', (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
@@ -341,25 +355,26 @@ ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((
   router.post('/app/s/:shop/chats/:id/delete', async (ctx) => {
     const shop = own(ctx), c = row('chats', ctx.params.id, shop.id);
     await ctx.form();
-    db.tx(() => {
+    const key = app.undo.remove(ctx, shop, 'chat', c, () => db.tx(() => {
       // Its open questions go too, unless someone else asked the same.
       db.run('DELETE FROM questions WHERE id IN (SELECT question_id FROM askers WHERE chat_id=?) AND (SELECT count(*) FROM askers WHERE question_id=questions.id)=1', c.id);
       // So do the name, number and place in its requests. What was ordered stays for the report.
       app.orders.forget('chat_id=?', c.id);
       db.run('DELETE FROM chats WHERE id=?', c.id);
-    });
-    return back(shop, 'chats', 'deleted');
+    }), { to: `/app/s/${shop.id}/chats/${c.id}`, list: `/app/s/${shop.id}/chats` });
+    return back(shop, 'chats', `deleted&undo=${key}`);
   });
 
   // ---- Report
   router.get('/app/s/:shop/report', (ctx) => {
-    const shop = own(ctx), r = report(db, shop, app.now()), w = r.now, b = r.before;
-    const o = app.orders.numbers(shop.id, app.now() - 7 * 86400000, app.now()), money = (list) => list.map((x) => showPrice(x.total, x.currency, pageLang())).join(' + ');
-    const was = (k) => html`<br><span class="soft small">${n(b[k])} the week before</span>`;
-    return show(ctx, { title: T('Report'), shop, tab: 'report', body: html`${head('Report', 'Your last 7 days')}<div class="nums"><div><b>${n(w.asked)}</b>${N(w.asked, 'question', 'questions')}${was('asked')}</div><div><b>${n(w.answered)}</b>answered${was('answered')}</div><div><b>${n(w.passed)}</b>passed to you${was('passed')}</div><div><b>${n(w.wrong)}</b>marked wrong${was('wrong')}</div></div>
+    // Chats are kept for a while only. A time that they no longer cover is not offered, and nothing is compared with days that are gone.
+    const shop = own(ctx), spans = SPANS.filter((d) => d === 7 || d <= config.chatRetentionDays), days = spans.find((d) => String(d) === ctx.query.get('days')) || 7, r = report(db, shop, app.now(), days), w = r.now, b = days * 2 <= config.chatRetentionDays && shop.created_at < app.now() - days * 86400000 ? r.before : null;
+    const o = app.orders.numbers(shop.id, app.now() - days * 86400000, app.now()), money = (list) => list.map((x) => showPrice(x.total, x.currency, pageLang())).join(' + ');
+    const was = (k) => b && html`<br><span class="soft small">${days === 7 ? T`${n(b[k])} the week before` : T`${n(b[k])} in the ${days} days before`}</span>`;
+    return show(ctx, { title: T('Report'), shop, tab: 'report', body: html`${head('Report', T`Your last ${days} days`)}<nav class="seg" aria-label="How many days">${spans.map((d) => html`<a href="/app/s/${shop.id}/report?days=${d}"${d === days ? raw(' aria-current="page"') : ''}>${T`${d} days`}</a>`)}</nav><div class="nums"><div><b>${n(w.asked)}</b>${N(w.asked, 'question', 'questions')}${was('asked')}</div><div><b>${n(w.answered)}</b>answered${was('answered')}</div><div><b>${n(w.passed)}</b>passed to you${was('passed')}</div><div><b>${n(w.wrong)}</b>marked wrong${was('wrong')}</div></div>
 <div class="two"><div class="card"><h2>Asked about most</h2>${r.top.length ? html`<ul class="bars">${r.top.map((x) => html`<li><label for="b${x.fact.id}">${x.fact.topic}: ${N(x.times, '{1} time', '{1} times')}</label><progress id="b${x.fact.id}" max="${r.top[0].times}" value="${x.times}"></progress><form method="post" action="/app/s/${shop.id}/facts/${x.fact.id}/post">${csrf(ctx)}<button class="plain"${named('Make a post', x.fact.topic)}>Make a post</button></form></li>`)}</ul>` : html`<p class="soft">Nothing yet. This fills up as customers ask.</p>`}</div>
 <div class="card"><h2>Waiting for your reply</h2>${r.open.length ? html`<ul class="lines">${r.open.map((q) => html`<li dir="auto">${q.body}${q.times > 1 ? html` <span class="soft">(${N(q.times, '{1} time', '{1} times')})</span>` : ''}</li>`)}</ul><a class="btn" href="/app/s/${shop.id}/questions">Reply</a>` : html`<p class="soft">Nothing is waiting.</p>`}</div></div>
-${(o.all > 0 || modesOf(shop).length > 0) && html`<div class="card"><h2>Requests in these 7 days</h2>${o.all ? html`<div class="stats">${stat(o.all, N(o.all, 'request', 'requests'), T`${n(o.asked)} came after a question`)}${stat(o.waiting, 'waiting for you')}${stat(o.confirmed, 'confirmed', money(o.worthConfirmed))}${stat(o.done, 'done', money(o.worthDone))}${stat(o.cancelled, 'cancelled')}</div><p class="soft small">The value counts only what you confirmed or marked as done yourself. The app doesn't know what was really paid.</p>` : html`<p class="soft">No requests in these days.</p>`}<a class="btn" href="/app/s/${shop.id}/requests">See the requests</a></div>`}` });
+${(o.all > 0 || modesOf(shop).length > 0) && html`<div class="card"><h2>${T`Requests in these ${days} days`}</h2>${o.all ? html`<div class="stats">${stat(o.all, N(o.all, 'request', 'requests'), T`${n(o.asked)} came after a question`)}${stat(o.waiting, 'waiting for you')}${stat(o.confirmed, 'confirmed', money(o.worthConfirmed))}${stat(o.done, 'done', money(o.worthDone))}${stat(o.cancelled, 'cancelled')}</div><p class="soft small">The value counts only what you confirmed or marked as done yourself. The app doesn't know what was really paid.</p>` : html`<p class="soft">No requests in these days.</p>`}<a class="btn" href="/app/s/${shop.id}/requests">See the requests</a></div>`}` });
   });
 
   // ---- Add to website
@@ -471,7 +486,12 @@ ${p.next_id && db.get('SELECT 1 FROM posts WHERE id=?', p.next_id) && html`<p>It
   };
   router.post('/app/s/:shop/posts/new', savePost(false));
   router.post('/app/s/:shop/posts/:id', savePost(true));
-  router.post('/app/s/:shop/posts/:id/delete', async (ctx) => { const shop = own(ctx), p = row('posts', ctx.params.id, shop.id); await ctx.form(); return back(shop, 'posts', posts.remove(shop, p.id) ? 'deleted' : 'nopost'); });
+  router.post('/app/s/:shop/posts/:id/delete', async (ctx) => {
+    const shop = own(ctx), p = row('posts', ctx.params.id, shop.id); await ctx.form();
+    const room = () => ['draft', 'planned'].includes(p.status) && db.get("SELECT count(*) n FROM posts WHERE shop_id=? AND status IN ('draft','planned')", shop.id).n >= 500;
+    const key = app.undo.remove(ctx, shop, 'post', p, () => posts.remove(shop, p.id), { room, to: `/app/s/${shop.id}/posts`, photo: p.photo });
+    return back(shop, 'posts', key ? `deleted&undo=${key}` : 'nopost');
+  });
   router.post('/app/s/:shop/posts/:id/retry', async (ctx) => {
     const shop = own(ctx), p = row('posts', ctx.params.id, shop.id);
     await ctx.form();
