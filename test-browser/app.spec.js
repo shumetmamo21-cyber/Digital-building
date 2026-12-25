@@ -33,8 +33,10 @@ const fits = async (page, name) => {
   expect(wide, `${name} fits the screen`).toBeLessThanOrEqual(0);
 };
 const accessible = async (page, name) => {
+  // A button that is still changing its color is looked at when it has settled.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   const r = await withTool(page, () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze());
-  expect(r.violations.map((v) => `${name}: ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  expect(r.violations.map((v) => `${name}: ${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${JSON.stringify(n.any[0]?.data || '').slice(0, 200)}`).join(' | ')}`)).toEqual([]);
 };
 const signIn = async (page, s, o) => {
   await page.goto(s.base + '/login');
