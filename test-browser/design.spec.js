@@ -142,6 +142,30 @@ for (const lang of ['en', 'am', 'om']) test(`products and requests at four sizes
   await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ colorScheme: 'dark' });
   for (const p of ['/products', `/products/${pot}`, '/requests']) { await page.goto(s.base + o.at(p)); await axe(page, `${lang} ${p} in dark`); await save(page, `${name(p)}-dark`); }
 });
+// Orders that get paid: where the shop delivers, how customers pay, and the summary, as somebody has them who filled everything in.
+const PAYS = {
+  en: { areas: ['Bole', 'Addis Ababa, outside Bole', 'Bishoftu, Dukem and all places on the way there', 'Mekelle'], who: 'Weyra Home and Kitchen PLC', bank: 'Commercial Bank of Ethiopia' },
+  am: { areas: ['ቦሌ', 'አዲስ አበባ፣ ከቦሌ ውጭ', 'ቢሾፍቱ፣ ዱከም እና በመንገዱ ላይ ያሉ ቦታዎች ሁሉ', 'መቀሌ'], who: 'ወይራ የቤትና የማእድ ቤት ዕቃዎች ኃ/የተ/የግ/ማ', bank: 'የኢትዮጵያ ንግድ ባንክ' },
+  om: { areas: ['Boolee', 'Finfinnee, Boolee ala', 'Bishooftuu, Dukam fi iddoowwan karaa irra jiran hunda', 'Maqalee'], who: 'Meeshaalee Manaa Ejersaa Dh.D.D.M', bank: 'Baankii Daldala Itoophiyaa' },
+};
+async function getsPaid(s, o, lang) {
+  const { areas, who, bank } = PAYS[lang]; await o.post(o.at('/delivery'), { id: ['', '', '', ''], name: areas, fee: ['150', '250', '', ''], from: ['2000', '', '', ''], no: '3', pickup: 'yes' });
+  await o.post(o.at('/pay'), { telebirr: '0911 22 33 44', telebirrName: who, bank0: bank, number0: '1000 1234 5678 9', name0: who, bank1: 'Awash', number1: '0132 0123 4567 00', name1: who, cash: 'yes', password: 'correct horse battery' });
+  const kind = s.db.get('SELECT k.id, k.price FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.shop_id=? AND k.stock=1 AND k.price IS NOT NULL ORDER BY k.id', o.shop().id), area = s.db.all('SELECT id FROM areas WHERE shop_id=? ORDER BY place', o.shop().id);
+  const send = async (n, goes, fee) => { const r = await s.widget(o.shop(), 'order', { lang, idem: String(n).padStart(24, 'b'), currency: 'ETB', kind: 'order', name: 'Hana', phone: `091155667${n}`, place: '2', goes: String(goes), total: kind.price * 2 + fee, lines: [{ kind: kind.id, count: 2 }] }); expect(r.status, JSON.stringify(r.data)).toBe(200); return s.db.get('SELECT * FROM orders ORDER BY id DESC LIMIT 1'); };
+  const known = await send(1, area[0].id, 15000), open = await send(2, area[2].id, 0), paid = await send(3, area[1].id, 25000); for (const x of [known, open, paid]) await o.post(o.at(`/requests/${x.id}`), { from: 'new', to: 'confirmed' });
+  await o.post(o.at(`/requests/${paid.id}/pay`), { act: 'paid' }); const token = (x) => s.db.get('SELECT token FROM orders WHERE id=?', x.id).token; await s.browser().raw(`/r/${token(known)}`, { ref: 'FT25361ABCD9' });
+  return { known: token(known), open: token(open), paid: token(paid) };
+}
+for (const lang of ['en', 'am', 'om']) test(`orders that get paid, at four sizes, in ${lang}`, async ({ page, s }) => {
+  test.setTimeout(150000);
+  const o = await s.owner('paid@example.com', { zone: 'Africa/Addis_Ababa', shop: { en: LONG, am: 'ወይራ የቤት ዕቃዎች', om: 'Meeshaalee Manaa Ejersaa' }[lang] }); if (lang !== 'en') await o.post('/language', { lang, back: '/app' }); s.db.run('UPDATE shops SET language=? WHERE id=?', lang, o.shop().id); await sells(s, o, lang); await enter(page, s, o);
+  const empty = [['pay-new', o.at('/pay')], ['delivery-new', o.at('/delivery')]]; await page.setViewportSize({ width: 390, height: 844 }); for (const [what, p] of empty) { await page.goto(s.base + p); await good(page, `${lang} ${what}`); await save(page, `${lang}-paid-${what}-390`); }
+  const link = await getsPaid(s, o, lang), all = [['pay', o.at('/pay')], ['delivery', o.at('/delivery')], ['requests', o.at('/requests?show=confirmed')], ['new', o.at('/requests')], ['settings', o.at('/products')], ['summary', `/r/${link.known}`], ['summary-open', `/r/${link.open}`], ['summary-paid', `/r/${link.paid}`]];
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const [what, p] of all) { await page.goto(s.base + p); await expect(page.locator('html')).toHaveAttribute('lang', lang); await good(page, `${lang} ${what} at ${width}`); if (width === 390) await axe(page, `${lang} ${what}`); await save(page, `${lang}-paid-${what}-${width}`); } }
+  await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ colorScheme: 'dark' }); for (const [what, p] of all) { await page.goto(s.base + p); await axe(page, `${lang} ${what} in dark`); await save(page, `${lang}-paid-${what}-dark`); }
+  await page.emulateMedia({ colorScheme: 'light' }); if (lang === 'en') { await page.goto(`${s.base}/r/${link.known}?lang=ar`); await good(page, 'the summary from right to left'); await save(page, 'ar-paid-summary-390'); await page.emulateMedia({ media: 'print' }); await save(page, 'en-paid-summary-print'); }
+});
 test('ordering in the chat box: four sizes, dark, Amharic, and from right to left', async ({ page, s }) => {
   test.setTimeout(120000);
   const o = await s.owner('selling@example.com', { zone: 'Africa/Addis_Ababa' }), shop = o.shop(), w = await site(s, shop); await sells(s, o);

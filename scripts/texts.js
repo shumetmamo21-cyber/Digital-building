@@ -6,6 +6,7 @@ import { ALL } from '../eval/all.js';
 import { HINTS as DEMO } from '../src/demo.js';
 import { STRINGS } from '../src/lang.js';
 import { ORDER } from '../src/order-words.js';
+import { PAY } from '../src/pay-words.js';
 import am from '../src/words/am.js';
 import om from '../src/words/om.js';
 import { all } from './words.js';
@@ -23,7 +24,7 @@ const WHERE = {
 const result = (c) => (c.hello ? 'Says hello back' : c.pass ? 'Passes the question to the shop, because the facts do not say it' : [c.say?.length ? `The answer holds: ${c.say.map((x) => [x].flat().join(' or ')).join(', and ')}` : '', c.never?.length ? `It never says: ${c.never.join(', ')}` : ''].filter(Boolean).join('. ') || 'An answer in the same language');
 
 export function tables() {
-  const texts = Object.entries(STRINGS.en).map(([k, en]) => [k, WHERE[k] || '', k === 'name' ? 'Amharic / Afaan Oromo' : en, STRINGS.am[k], '', STRINGS.om[k], '', '']).concat(Object.entries(ORDER.en).map(([k, en]) => [`order.${k}`, 'When a customer orders, or asks for a day and time', String(en), String(ORDER.am[k]), '', String(ORDER.om[k]), '', '']));
+  const texts = Object.entries(STRINGS.en).map(([k, en]) => [k, WHERE[k] || '', k === 'name' ? 'Amharic / Afaan Oromo' : en, STRINGS.am[k], '', STRINGS.om[k], '', '']).concat(Object.entries(ORDER.en).map(([k, en]) => [`order.${k}`, 'When a customer orders, or asks for a day and time', String(en), String(ORDER.am[k]), '', String(ORDER.om[k]), '', '']), Object.entries(PAY.en).map(([k, en]) => [`pay.${k}`, 'When a customer reads what a delivery costs, how to pay, or the summary of a request', String(en), String(PAY.am[k]), '', String(PAY.om[k]), '', '']));
   const questions = ALL.flatMap((s) => s.questions.map((c) => ({ ...c, shop: s.name }))).filter((c) => c.native).map((c, i) => [`Q${i + 1}`, (c.history || []).map((h) => h[1]).join(' / '), c.en, c.q, '', result(c), '', '']);
   const pages = [...all().keys].map(([en, file]) => [PLACE[file] || 'Short messages', en, am[en], '', om[en], '', '']);
   return {

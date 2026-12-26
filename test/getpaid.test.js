@@ -1,0 +1,147 @@
+// Orders that get paid: how the shop is paid, what the delivery costs, the summary, and what each side may do.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { bot, keys, shop, two } from './shop.js';
+import { openOrders } from './page.js';
+import { STRINGS } from '../src/lang.js';
+import { pw } from '../src/pay-words.js';
+import { readRef, readWays } from '../src/getpaid.js';
+
+const PW = 'correct horse battery', WAYS = { telebirr: '0911 22 33 44', telebirrName: 'Weyra Home', bank0: 'Commercial Bank of Ethiopia', number0: '1000 1234 5678 9', name0: 'Weyra Home PLC', cash: 'yes' };
+const setWays = (x, more = {}) => x.o.post(x.o.at('/pay'), { ...WAYS, password: PW, ...more });
+const areas = (x, rows, more = {}) => x.o.post(x.o.at('/delivery'), { id: rows.map((r) => r.id || ''), name: rows.map((r) => r.name), fee: rows.map((r) => r.fee ?? ''), from: rows.map((r) => r.from ?? ''), no: rows.map((r, i) => (r.no ? String(i) : null)).filter((v) => v !== null), ...more });
+const last = (x) => x.db.get('SELECT * FROM orders ORDER BY id DESC LIMIT 1'), said = (x, o = last(x)) => x.db.all("SELECT body FROM messages WHERE chat_id=? AND role='order' ORDER BY id", o.chat_id).map((m) => m.body);
+const one = async (x, v = {}) => { const k = x.kind('Clay pot, small'); const r = await x.order({ lines: [{ kind: k.id, count: 2 }], total: 90000, ...v }); assert.equal(r.status, 200, JSON.stringify(r.data)); return last(x); };
+const move = (x, o, to, more = {}) => x.o.post(x.o.at(`/requests/${o.id}`), { from: o.status, to, ...more });
+
+test('the customer reads how to pay only after the shop confirmed, with the exact amount, the number of the request and the details of that moment', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); await setWays(x);
+  const o = await one(x); assert.ok(!said(x).join('\n').includes('1000 1234'), 'nothing before the shop confirmed'); assert.equal(o.token, null);
+  const menu = await x.s.widget(x.o.shop(), 'menu?lang=en'); assert.ok(!JSON.stringify(menu.data).includes('1234'), 'the list of products does not hold it either');
+  await move(x, o, 'confirmed'); const text = said(x).at(-1), now = last(x);
+  assert.match(text, /900 birr/); assert.ok(text.includes(String(o.number))); assert.match(text, /telebirr: \+?251911223344|telebirr: .*0?911/); assert.match(text, /Commercial Bank of Ethiopia: .*1000 1234 5678 9 \(Weyra Home PLC\)/); assert.ok(text.includes(`${x.s.base}/r/${now.token}`)); assert.equal(now.due, 90000); assert.ok(now.token.length >= 20);
+  // A later change of the shop's details changes nothing for somebody who already got them.
+  await setWays(x, { number0: '1000999988887' }); const page = await x.s.browser().get(`/r/${now.token}`); assert.equal(page.status, 200); assert.match(page.html, /1000 1234 5678 9/); assert.doesNotMatch(page.html, /1000999988887/);
+  const p = await one(x, { lines: [{ kind: x.kind('Clay pot, small').id, count: 1 }], total: 45000 }); await move(x, p, 'confirmed'); assert.match(said(x).at(-1), /1000999988887/);
+  // The AI never sees any of it.
+  assert.ok(!x.db.all('SELECT topic, body FROM facts').some((f) => /1000 ?1234|1000999988887/.test(f.topic + f.body)));
+});
+
+test('changing how customers pay needs the password, tells the owner by email, and takes no card', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); await x.s.mails(); x.s.world.calls.length = 0;
+  for (const password of ['', 'wrong password here']) { const r = await setWays(x, { password }); assert.equal(r.status, 422); assert.match(r.html, /Nothing was changed/); assert.match(r.html, /1000 1234 5678 9/, 'what was typed stays'); assert.doesNotMatch(r.html, /wrong password here/); }
+  assert.equal(x.db.get('SELECT count(*) n FROM pay').n, 0); assert.equal((await x.s.mails()).length, 0);
+  assert.equal((await setWays(x)).status, 303); const m = (await x.s.mails()).at(-1); assert.equal(m.to[0], 'owner@example.com'); assert.match(m.subject, /how customers pay you was changed/); assert.match(m.text, /…6789|…5678|…\d{4}/); assert.ok(!m.text.includes('1000 1234') && !m.text.includes('911223344'), 'the email holds no whole number');
+  const n = (await x.s.mails()).length; await setWays(x); assert.equal((await x.s.mails()).length, n, 'the same once more is no change');
+  for (const bad of [{ number0: '4111 1111 1111 1111' }, { name0: 'Card 5500 0000 0000 0004' }, { telebirr: '4111111111111111' }]) { const r = await setWays(x, bad); assert.equal(r.status, 422, JSON.stringify(bad)); assert.match(r.html, /number of a bank card/); }
+  for (const [bad, says] of [[{ telebirr: '12' }, /check the telebirr number/], [{ telebirrName: '' }, /name that telebirr shows/], [{ bank0: '' }, /name of the bank/], [{ number0: 'soon' }, /check the account number/], [{ name0: '' }, /name on the bank account/]]) { const r = await setWays(x, bad); assert.equal(r.status, 422); assert.match(r.html, says); }
+  assert.match(x.db.get('SELECT data FROM pay').data, /1000 1234 5678 9/);
+  // Someone who guesses the password is stopped.
+  for (let i = 0; i < 12; i++) await setWays(x, { password: `guess ${i}`, number0: '1000000000001' }); assert.equal((await setWays(x, { number0: '1000000000001' })).status, 429); assert.match(x.db.get('SELECT data FROM pay').data, /1000 1234 5678 9/);
+  // Emptied, nothing is told any more.
+  x.s.clock.t += 16 * 60000; assert.equal((await x.o.post(x.o.at('/pay'), { password: PW })).status, 303); assert.equal(x.db.get('SELECT count(*) n FROM pay').n, 0); assert.match((await x.s.mails()).at(-1).text, /nothing about how to pay/);
+  // An account number of 13 digits can look like an old card by chance. It is not one.
+  assert.deepEqual(readWays({ telebirr: '', telebirrName: '', banks: [{ bank: 'B', number: '4222222222222', name: 'N' }] }, 'Africa/Addis_Ababa').bad, []);
+});
+
+test('the delivery is in the total before the customer sends it, free from an amount, and a changed fee is shown first', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order');
+  assert.equal((await areas(x, [{ name: 'Bole', fee: '150', from: '1000' }, { name: 'Megenagna', fee: '0' }, { name: 'Adama', fee: '' }, { name: 'Mekelle', no: true }], { pickup: 'yes' })).status, 303);
+  const [bole, meg, adama, mek] = x.db.all('SELECT * FROM areas ORDER BY id'), menu = (await x.s.widget(x.o.shop(), 'menu?lang=en')).data, small = x.kind('Clay pot, small').id;
+  assert.deepEqual(menu.areas.map((a) => [a.name, a.fee, a.from, a.no]), [['Bole', 15000, 100000, false], ['Megenagna', 0, null, false], ['Adama', null, null, false], ['Mekelle', null, null, true]]); assert.equal(menu.pickup, true);
+  const send = (v) => x.order({ lines: [{ kind: small, count: 2 }], ...v });
+  assert.equal((await send({ total: 90000 })).data.error !== undefined, true, 'a place has to be picked'); assert.equal((await send({ total: 90000, goes: '999' })).status, 422); assert.equal((await send({ total: 90000, goes: String(mek.id) })).status, 422); assert.equal(last(x), undefined);
+  // An amount that leaves the fee out, or that the customer made up, is not taken.
+  for (const total of [90000, 100, 90001]) { const r = await send({ total, goes: String(bole.id) }); assert.equal(r.status, 409, String(total)); assert.equal(last(x), undefined); }
+  assert.equal((await send({ total: 105000, goes: String(bole.id) })).status, 200); let o = last(x); assert.equal(o.total, 105000); assert.equal(o.fee, 15000); assert.equal(o.area, 'Bole'); assert.match(said(x).at(-1), /Delivery.*Bole.*150 birr/);
+  assert.equal((await x.order({ lines: [{ kind: small, count: 3 }], total: 135000, goes: String(bole.id) })).status, 200); assert.equal(last(x).fee, 0); assert.match(said(x).at(-1), /Bole: free/i);
+  assert.equal((await send({ total: 90000, goes: String(meg.id) })).status, 200); assert.equal(last(x).fee, 0);
+  // Told later: the total stays open, and the shop names the amount when it confirms.
+  x.s.clock.t += 25 * 3600000; x.db.run('UPDATE sessions SET expires_at=?', x.s.clock.t + 1e10); await setWays(x);
+  assert.equal((await send({ total: 90000, goes: String(adama.id) })).status, 200); o = last(x); assert.equal(o.fee, null); assert.equal(o.open_price, 1);
+  await move(x, o, 'confirmed'); assert.doesNotMatch(said(x).at(-1), /1000 1234/, 'no amount, so nothing to pay yet'); o = last(x); assert.equal(o.due, null);
+  assert.match((await x.o.get(x.o.at('/requests?show=confirmed'))).html, /Send how to pay/); assert.match((await x.o.post(x.o.at(`/requests/${o.id}/pay`), { act: 'ask', amount: 'some' })).headers.get('location'), /badamount/);
+  await x.o.post(x.o.at(`/requests/${o.id}/pay`), { act: 'ask', amount: '1,250' }); assert.equal(last(x).due, 125000); assert.match(said(x).at(-1), /1,250 birr/); assert.match(said(x).at(-1), /1000 1234/);
+  // Picked up: no fee and no address.
+  assert.equal((await send({ total: 90000, goes: 'pickup', place: '' })).status, 200); assert.equal(last(x).goes, 'pickup'); assert.equal(last(x).fee, null);
+  // The fee changed while the customer typed: they see the new total first.
+  await areas(x, [{ id: bole.id, name: 'Bole', fee: '200', from: '1000' }]); const r = await send({ total: 105000, goes: String(bole.id) }); assert.equal(r.status, 409); assert.equal(r.data.total ?? 110000, 110000);
+  assert.equal((await send({ total: 90000, goes: 'pickup', place: '' })).status, 422, 'picking up was switched off'); assert.equal((await send({ total: 90000, goes: String(meg.id) })).status, 422, 'a place that was taken off the list');
+});
+
+test('the list of places says what is wrong with it, and becomes one fact for the chat', async (t) => {
+  const x = await shop(t, { owner: { facts: [] } }); await two(x); await x.on('order');
+  for (const [rows, more, says] of [[[{ name: '', fee: '10' }], {}, /needs the name/], [[{ name: 'Bole', fee: '100 or 150' }], {}, /not one clear number/], [[{ name: 'Bole', from: '1000' }], {}, /needs a price for the delivery/], [[{ name: 'Bole', fee: '1' }, { name: 'bole', fee: '2' }], {}, /same name/], [[{ name: 'Bole', no: true }], {}, /nobody could order/]]) { const r = await areas(x, rows, more); assert.equal(r.status, 422); assert.match(r.html, says); }
+  assert.equal(x.db.get('SELECT count(*) n FROM areas').n, 0);
+  await areas(x, [{ name: 'Bole <b>', fee: '150', from: '2000' }, { name: 'Adama', no: true }], { pickup: 'yes' }); let p = await x.o.get(x.o.at('/delivery')); assert.match(p.html, /Does the chat know this too/); assert.match(p.html, /Delivery to Bole &lt;b&gt; costs 150 birr\. From 2,000 birr on, it is free\. We don(?:&#39;|')t deliver to Adama\./); assert.doesNotMatch(p.html, /Bole <b>/);
+  await x.o.post(x.o.at('/delivery/fact')); const f = () => x.db.all("SELECT * FROM facts WHERE shop_id=2 AND topic LIKE 'Delivery%'"); assert.equal(f().length, 1, JSON.stringify(f())); assert.match((await x.o.get(x.o.at('/delivery'))).html, /answers questions about delivery with these prices/);
+  const id = x.db.get("SELECT id FROM areas WHERE name LIKE 'Bole%'").id; await areas(x, [{ id, name: 'Bole', fee: '180' }]); assert.match((await x.o.get(x.o.at('/delivery'))).html, /still says something older/); await x.o.post(x.o.at('/delivery/fact')); assert.equal(f().length, 1); assert.equal(f()[0].body, 'Delivery to Bole costs 180 birr.');
+  for (const [lang, has] of [['am', /ማድረስ 180 ብር/], ['om', /geessuun qarshii 180/]]) { x.db.run('UPDATE shops SET language=? WHERE id=?', lang, x.o.shopId); assert.match(x.s.app.getpaid.fact(x.o.shop()).body, has, lang); }
+});
+
+test('only the shop marks a request as paid, once, and it can be taken back', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); await setWays(x); const o = await one(x), pay = (act, v = {}) => x.o.post(x.o.at(`/requests/${o.id}/pay`), { act, ...v });
+  assert.match((await pay('paid')).headers.get('location'), /moved/, 'not before it is confirmed'); assert.equal(last(x).paid_at, null);
+  await move(x, o, 'confirmed'); const n = said(x).length; await Promise.all([pay('paid'), pay('paid'), pay('paid')]); assert.equal(said(x).length, n + 1, 'the customer is told once'); assert.ok(last(x).paid_at); assert.match(said(x).at(-1), /has got your payment/);
+  const list = (await x.o.get(x.o.at('/requests?show=confirmed'))).html; assert.match(list, /Not paid after all/); assert.doesNotMatch(list, />It is paid</);
+  await pay('ask', { amount: '1' }); assert.equal(last(x).due, 90000, 'nothing is asked for once it is paid'); await pay('unpaid'); assert.equal(last(x).paid_at, null); await pay('other'); assert.equal(last(x).paid_at, null);
+  // Another shop can do none of it.
+  const b = await x.s.owner('b@example.com', { shop: 'B', website: 'b.example' }); for (const at of [b.at(`/requests/${o.id}/pay`), x.o.at(`/requests/${o.id}/pay`)]) assert.equal((await b.post(at, { act: 'paid' })).status, 404); assert.equal(last(x).paid_at, null);
+  // The table for Excel tells it too.
+  await pay('paid'); assert.equal((await x.o.get(x.o.at('/requests/table'))).status, 200);
+});
+
+test('the summary: products, delivery, total, paid or not, and nothing about the customer', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); await setWays(x); await areas(x, [{ name: 'Bole', fee: '150' }]);
+  const o = await one(x, { total: 105000, goes: String(x.db.get('SELECT id FROM areas').id), note: 'call me first', name: 'Sara Tadesse' }); await move(x, o, 'confirmed'); const { token } = last(x), who = x.s.browser(), at = `/r/${token}`;
+  const r = await who.get(at); assert.equal(r.status, 200); for (const has of [/2 × Clay pot, small/, /900 birr/, /Bole/, /150 birr/, /1,050 birr/, /not a tax receipt/i, /Not paid/i, /data-print/, /data-copy/]) assert.match(r.html, has);
+  for (const not of ['Sara', 'Tadesse', '911234567', '234567', 'near the church', 'call me first']) assert.ok(!r.html.includes(not), not); assert.match(r.headers.get('x-robots-tag'), /noindex/); assert.equal(r.headers.get('referrer-policy'), 'no-referrer'); assert.match(r.html, /noindex/);
+  for (const l of Object.keys(STRINGS)) { const p = await who.get(`${at}?lang=${l}`); assert.equal(p.status, 200, l); assert.ok(p.html.includes(pw(l).noTax.split("'")[0].slice(0, 12)), l); assert.match(p.html, new RegExp(`<html lang="${l}"`)); assert.doesNotMatch(p.html, /undefined|\{1\}|\[object/); }
+  for (const bad of ['x', 'a'.repeat(24), `${token}x`, token.slice(0, -1), `${token.slice(0, -1)}%00`, '..%2f..%2fapp']) assert.ok([400, 404].includes((await who.get(`/r/${bad}`)).status), bad);
+  // The customer types the number of the payment. The shop hears of it, and nothing is paid by it.
+  const post = (ref, h) => who.raw(at, { ref }, h); x.s.world.calls.length = 0; assert.equal((await post('FT25361ABCD9')).status, 303); assert.equal(last(x).ref, 'FT25361ABCD9'); assert.equal(last(x).paid_at, null); assert.match((await who.get(at)).html, /FT25361ABCD9/); const m = (await x.s.mails()).at(-1); assert.match(m.subject, /says that request \d+ is paid/); assert.match(m.text, /can't check a payment/);
+  assert.match((await x.o.get(x.o.at('/requests?show=confirmed'))).html, /FT25361ABCD9/);
+  for (const ref of ['1234', '4111 1111 1111 1111', 'my pin is 4321', 'OTP 88213', '<script>alert(1)</script>9', '', 'hello']) { const e = await post(ref); assert.equal(e.status, 422, ref); assert.equal(last(x).ref, 'FT25361ABCD9'); assert.doesNotMatch(e.html, /<script>alert/); if (/\d{4}/.test(ref) && !ref.includes('<')) assert.ok(!e.html.includes(`value="${ref}"`), `${ref} is not shown again`); }
+  assert.ok([400, 403].includes((await post('FT25361ZZZZ9', { origin: 'https://evil.example' })).status)); assert.equal(last(x).ref, 'FT25361ABCD9');
+  for (let i = 0; i < 12; i++) await post(`FT25361AAAA${i}`); assert.equal((await post('FT25361BBBB1')).status, 429);
+  await x.o.post(x.o.at(`/requests/${o.id}/pay`), { act: 'paid' }); const done = (await who.get(at)).html; assert.match(done, />Paid</); assert.doesNotMatch(done, /1000 1234|name="ref"/, 'once paid, the details are gone from it'); const ref = last(x).ref; x.s.clock.t += 2 * 3600000; await post('FT25361CCCC1'); assert.equal(last(x).ref, ref);
+  // The customer asks the shop to delete what they left: the number of the payment goes too.
+  x.db.run('UPDATE sessions SET expires_at=?', x.s.clock.t + 1e10); await x.o.post(x.o.at(`/requests/${o.id}/forget`)); assert.equal(last(x).ref, ''); assert.ok([200, 404].includes((await who.get(at)).status));
+});
+
+test('the numbers of payments that telebirr and the banks write are taken, and secrets are not', () => {
+  for (const good of ['BLK4X9ZQ2T', 'FT25361ABCD9', 'FT25361ABCD9\\BNK'.replace('\\', '/'), 'CIL8A1B2C3', '120250361234567', 'TT 2536 1XYZ', '፻'.length ? 'DGB3K5' : '']) assert.deepEqual(readRef(good), { ref: good }, good);
+  for (const bad of ['123456', '9876', '4111111111111111', 'PIN 123456', 'ኮድ 123456', 'otp: 778899']) assert.deepEqual(readRef(bad), { error: 'secret' }, bad); for (const bad of ['', 'paid', 'yes I paid it', 'ABCDEF', 'a'.repeat(50)]) assert.equal(readRef(bad).error, 'badRef', bad);
+});
+
+test('in the chat box, the delivery is picked, the total counts it, and an address is asked for only when it goes somewhere', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); await setWays(x); await areas(x, [{ name: 'Bole', fee: '150', from: '1000' }, { name: 'Adama', no: true }], { pickup: 'yes' });
+  const p = await openOrders(x.s, x.o.shop()); t.after(() => p.window.close()); p.press('See products and order'); await p.until(() => p.$('.pan h2'), 'the list');
+  const plus = p.$$('.step button').find((b) => b.textContent === '+' && b.getAttribute('aria-label').includes('small')); p.click(plus); p.click(plus); p.click(p.$('.sum .go')); await p.until(() => p.$('#f-goes'), 'the form');
+  const go = p.$('#f-goes'), pick = (v) => { go.value = v; go.dispatchEvent(new p.window.Event('input', { bubbles: true })); }; assert.deepEqual([...go.options].map((o) => o.textContent).slice(1).map((s) => s.replace(/\s+/g, ' ')), ['Bole: 150 birr, free from 1,000 birr', p.$$('#f-goes option')[2].textContent, p.$$('#f-goes option')[3].textContent]);
+  const bole = String(x.db.get("SELECT id FROM areas WHERE name='Bole'").id); pick(bole); assert.match(p.$('.pan').textContent, /1,050 birr/); pick('pickup'); assert.equal(p.$('#f-place').closest('[hidden]') !== null, true); assert.doesNotMatch(p.$('.pan').textContent, /1,050 birr/); pick(bole);
+  p.type('name', 'Sara'); p.type('phone', '0911234567'); p.type('place', 'Bole road'); p.submit(p.$('.pan form')); await p.until(() => p.$('.m.order'), 'sent'); assert.equal(last(x).total, 105000); assert.equal(last(x).goes, 'area');
+  await move(x, last(x), 'confirmed'); p.click(p.$$('.acts button').at(-1)); await p.until(() => p.$('.pan .tag.confirmed'), 'my requests'); const link = p.$('.pan a[href*="/r/"]'); assert.ok(link, 'a link to the summary'); assert.match(link.rel, /noopener/);
+});
+
+test('in Telegram: the place, the fee, how to pay, the number of the payment, and "It is paid" for the owner', async (t) => {
+  const x = await bot(t); await two(x); await x.on('order'); await setWays(x); await areas(x, [{ name: 'Bole', fee: '150' }], { pickup: 'yes' });
+  const code = (await x.o.get(x.o.at('/telegram'))).html.match(/start=(owner_[\w-]+)/)[1]; await x.write(999, `/start ${code}`);
+  await x.write(5, 'See products and order'); await x.press(5, `c:add:${x.kind('Clay pot, small').id}`); let [m] = await x.press(5, 'c:go'); const bole = x.db.get('SELECT id FROM areas').id;
+  assert.ok(keys(m).includes(`c:goes:${bole}`), JSON.stringify(keys(m))); assert.ok(keys(m).includes('c:goes:pickup')); assert.match(JSON.stringify(m.reply_markup), /Bole: 150 birr/);
+  await x.press(5, `c:goes:${bole}`); await x.write(5, 'Sara'); await x.write(5, '0911 23 45 67'); [m] = await x.write(5, 'Bole, blue door'); assert.match(m.text, /Bole: 150 birr/); assert.match(m.text, /600 birr/);
+  const k = x.g.sent.length; await x.press(5, 'c:send'); await x.s.app.bots.idle(); assert.equal(last(x).total, 60000); const note = x.g.sent.slice(k).find((y) => String(y.chat_id) === '999'); assert.match(note.text, /Bole/);
+  await x.press(999, `o:c:${last(x).id}`); await x.s.app.bots.idle(); const how = x.g.sent.filter((y) => String(y.chat_id) === '5').at(-1).text; assert.match(how, /600 birr/); assert.match(how, /1000 1234 5678 9/); assert.ok(how.includes(`/r/${last(x).token}`));
+  const n = x.g.sent.length; await x.s.browser().raw(`/r/${last(x).token}`, { ref: 'FT25361ABCD9' }); await x.s.app.bots.idle(); const hears = x.g.sent.slice(n).find((y) => String(y.chat_id) === '999'); assert.match(hears.text, /FT25361ABCD9/); assert.match(hears.text, /your own account first/); assert.ok(keys(hears).includes(`o:p:${last(x).id}`));
+  // Only the owner's own chat can mark it, and only once.
+  await x.press(5, `o:p:${last(x).id}`); assert.equal(last(x).paid_at, null); const told = () => said(x).filter((y) => /has got your payment/.test(y)).length, was = told(); await x.press(999, `o:p:${last(x).id}`); await x.press(999, `o:p:${last(x).id}`); assert.ok(last(x).paid_at); assert.equal(told(), was + 1);
+});
+
+test('an older version of the app opens the new data, takes orders in it, and the new one goes on', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); await setWays(x); const o = await one(x); await move(x, o, 'confirmed');
+  // What the version before this one writes: none of the new columns.
+  x.db.run("INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,day,time,nights,people,total,open_price,currency,lang,asked,created_at,changed_at) SELECT shop_id,chat_id,number+1,'oldversionoldversion','order',name,phone,place,note,day,time,nights,people,total,open_price,currency,lang,asked,created_at,changed_at FROM orders WHERE id=?", o.id);
+  const n = last(x); assert.equal(n.goes, ''); assert.equal(n.pay, ''); await move(x, n, 'confirmed'); assert.match(said(x).at(-1), /900 birr/); assert.equal((await x.o.get(x.o.at('/requests?show=confirmed'))).status, 200);
+  const sql = fs.readFileSync(new URL('../src/db.js', import.meta.url), 'utf8'); assert.doesNotMatch(sql.slice(sql.indexOf('// 20:')), /DROP|RENAME/);
+});

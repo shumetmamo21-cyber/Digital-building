@@ -175,7 +175,7 @@ export function orders(app) {
         if (!db.run('UPDATE orders SET status=?, changed_at=?, by_customer=0 WHERE id=? AND shop_id=? AND status=?', status, app.now(), o.id, shop.id, o.status).changes) return '';
         let text = fill(W[{ new: 'saidNew', confirmed: 'saidConfirmed', done: 'saidDone', cancelled: 'saidCancelled' }[status]], o.number);
         // With the answer comes how to pay, when the shop wrote that down and the amount is certain.
-        if (status === 'confirmed') text += `\n\n${self.askPay(shop, self.get(shop.id, o.id), amountToPay ?? self.certain(o))}`;
+        if (status === 'confirmed') { const pay = self.askPay(shop, self.get(shop.id, o.id), amountToPay ?? self.certain(o)); if (pay) text += `\n\n${pay}`; }
         self.tell(o, text);
         const chat = o.chat_id && db.get('SELECT tg_chat FROM chats WHERE id=?', o.chat_id);
         if (chat?.tg_chat) app.bots.queue(shop.id, chat.tg_chat, text, 'order', T`Request ${o.number}`);
@@ -187,8 +187,10 @@ export function orders(app) {
     certain: (o) => (o.due !== null ? o.due : o.kind === 'order' && !o.open_price && o.total > 0 ? o.total : null),
     // Keeps what is to be paid and how, as it is right now, and returns the words for the customer. Without an amount or a way, only the link of the request.
     askPay(shop, o, amount) {
-      const P = pw(o.lang), w = app.getpaid.ways(shop.id), link = app.getpaid.link(o); if (o.paid_at) return `${P.see} ${link}`;
-      if (!(amount > 0) || !anyWay(w)) { db.run("UPDATE orders SET due=?, pay='' WHERE id=?", amount > 0 ? amount : null, o.id); return `${P.see} ${link}`; }
+      const P = pw(o.lang), w = app.getpaid.ways(shop.id), link = app.getpaid.link(o); // A shop that never wrote down how it is paid says no more than before. The summary is in the list of requests.
+      if (!anyWay(w) && !o.paid_at) { db.run("UPDATE orders SET due=?, pay='' WHERE id=?", amount > 0 ? amount : null, o.id); return ''; }
+      if (o.paid_at) return `${P.see} ${link}`;
+      if (!(amount > 0)) { db.run("UPDATE orders SET due=NULL, pay='' WHERE id=?", o.id); return `${P.see} ${link}`; }
       db.run('UPDATE orders SET due=?, pay=? WHERE id=?', amount, JSON.stringify(w), o.id);
       return `${app.getpaid.how({ ...o, due: amount }, w, o.lang)}\n\n${P.open} ${link}`;
     },

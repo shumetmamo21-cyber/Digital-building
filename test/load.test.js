@@ -4,6 +4,7 @@ import { startApp } from './helpers.js';
 import { AT_ONCE } from '../src/answer.js';
 import { LANGS, STRINGS } from '../src/lang.js';
 import { ORDER } from '../src/order-words.js';
+import { PAY } from '../src/pay-words.js';
 import { load } from '../scripts/load.js';
 import { tables } from '../scripts/texts.js';
 import { ALL } from '../eval/all.js';
@@ -33,7 +34,7 @@ test('too many questions at once wait in a line, one shop cannot take every plac
 });
 
 test('the table for a native speaker holds every chat text and every marked question, with the English beside it', () => {
-  const x = tables(), keys = x.texts.slice(1).map((r) => r[0]); assert.deepEqual(keys, [...Object.keys(STRINGS.en), ...Object.keys(ORDER.en).map((k) => `order.${k}`)]); assert.ok(LANGS.includes('om'));
+  const x = tables(), keys = x.texts.slice(1).map((r) => r[0]); assert.deepEqual(keys, [...Object.keys(STRINGS.en), ...Object.keys(ORDER.en).map((k) => `order.${k}`), ...Object.keys(PAY.en).map((k) => `pay.${k}`)]); assert.ok(LANGS.includes('om'));
   for (const r of x.texts) { assert.equal(r.length, x.texts[0].length); assert.ok(r[1] && r[2] && r[3] && r[5], r[0]); }
   assert.equal(x.questions.length - 2, QUESTIONS.filter((c) => c.native).length); for (const r of x.questions.slice(1)) assert.ok(r[2] && r[3] && r[5], r[3]);
   for (const c of QUESTIONS) if (/[\u1200-\u137f]/.test(c.q)) assert.ok(c.native && c.en, c.q);

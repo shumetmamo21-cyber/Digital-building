@@ -36,9 +36,9 @@ ${now && html`<p class="soft small">${T('A request that you confirmed before kee
   router.post('/app/s/:shop/pay', async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), a = ctx.account, get = (k) => String(f.get(k) || '');
     const v = { telebirr: get('telebirr'), telebirrName: get('telebirrName'), banks: Array.from({ length: MOST_BANKS }, (_, i) => ({ bank: get(`bank${i}`), number: get(`number${i}`), name: get(`name${i}`) })).filter((b) => b.bank.trim() || b.number.trim() || b.name.trim()), cash: f.get('cash') === 'yes' };
-    if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
     const { ways, bad } = readWays(v, shop.timezone);
     if (bad.length) return payPage(ctx, shop, v, { bad, errors: [...new Set(bad.map((b) => T(BAD[b.replace(/\d$/, '')])))] }, 422);
+    if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
     if (!(await app.auth.checkPassword(a, get('password')))) return payPage(ctx, shop, v, { errors: [T('That password is not right. Nothing was changed.')] }, 422);
     const old = app.getpaid.ways(shop.id); if (JSON.stringify(old) === JSON.stringify(anyWay(ways) ? ways : null)) return back(shop, 'pay', 'saved');
     app.getpaid.save(shop.id, ways);
