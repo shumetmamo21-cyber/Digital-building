@@ -90,6 +90,9 @@ test('who has paid what they were told is never turned away', async (t) => {
   // Somebody whose account is paused, or who has paid for more than a year, is told before they pay.
   await pay(o, { months: '12', ref: 'YEAR00001' }); await decide(boss, rows().at(-1), 'received'); await pay(o, { months: '1', ref: 'YEAR00002' }); await decide(boss, rows().at(-1), 'received'); const far = (await o.get(at)).html; assert.match(far, /more than a year ahead already/); assert.ok(!far.includes('Commercial Bank')); const p = await s.owner('p@example.com'); s.db.run("UPDATE accounts SET paused_at=1, paused_reason='x' WHERE email='p@example.com'"); assert.equal((await p.get(at)).status, 303);
 });
+test('while it is on, the prices and the help name it, and while it is off, they do not', async (t) => {
+  const { s, boss } = await start(t), v = s.browser(); for (const p of ['/pricing', '/guides/plans']) assert.match((await v.get(p)).html, /telebirr/, p); await boss.post('/admin/transfers', { ...SET, on: '' }); for (const p of ['/pricing', '/guides/plans']) assert.ok(!/telebirr/.test((await v.get(p)).html), p);
+});
 test('one payment can\'t be used twice without a warning, and nobody decides about a number they did not see', async (t) => {
   const { s, boss, o, mails, rows, now } = await start(t), warned = async () => /The same number was sent before/.test((await boss.get('/admin/transfers')).html);
   await pay(o); const seen = { ...rows()[0] }; await o.post(`${at}/number`, { ref: 'RIGHT22222' }); for (const what of ['received', 'refused']) { const r = await decide(boss, seen, what); assert.equal(r.status, 422); assert.match(r.html, /corrected the number since/); } assert.equal(rows()[0].status, 'waiting'); await decide(boss, rows()[0], 'received'); assert.equal(now().key, 'starter');
