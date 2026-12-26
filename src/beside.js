@@ -4,6 +4,7 @@
 import { FREE } from './claims.js';
 import { oneMark, plainDigits } from './digits.js';
 import { guessLang, script } from './lang.js';
+import { warmDanger } from './danger.js';
 import { amharicWords, warmLatin } from './latin.js';
 import { CURRENCY } from './money.js';
 import { placesIn } from './places.js';
@@ -281,6 +282,7 @@ export function nothingAnswered(question, answer, missing, sources = []) {
 export const asks = { wantsPrice, wantsBack, topicOf };
 // Makes the patterns ready in small steps after a start, so that no first visitor has to wait for them.
 export function warm(step = (f) => { setImmediate(f).unref?.(); }) {
+  warmDanger(step);
   warmLatin(step);
   const list = [['How much is it?', 'It is there.'], ['When will it be back?', 'It is sold out.'], ['Where are you?', 'We sell pots.'], ['What is your phone number?', 'We sell pots.'], ['When are you open?', 'We sell pots.'], ['ዋጋው ስንት ነው?', 'አለን።'], ['selam suk yet nachihu', 'አለን።'], ['Gatiin meeqa?', 'Ni jira.']];
   const go = () => { const [q, a] = list.shift(); besideIt(q, a, ['x']); nothingAnswered(q, a, q); if (list.length) step(go); }; step(go);

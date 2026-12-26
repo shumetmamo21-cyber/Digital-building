@@ -3,7 +3,7 @@
 import { decrypt, encrypt, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
 import { addFact, asked } from './facts.js';
-import { REASONS, ask, isPaused, replyToQuestion } from './answer.js';
+import { REASONS, ask, inDanger, isPaused, replyToQuestion } from './answer.js';
 import { LANGS, STRINGS, pickLang } from './lang.js';
 import { TelegramError } from './telegram.js';
 import { entitlement } from './plans.js';
@@ -139,7 +139,7 @@ export function bots(app) {
       const chat = String(m.chat.id), isOwner = b.owner_chat === chat, lang = langIn(shop, chat, isOwner, m.from), C = STRINGS[lang];
       const text = typeof m.text === 'string' ? m.text.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
       if (!app.limiter.ok(`tg-any:${shopId}:${chat}`, 30, MINUTE)) return;
-      if (isPaused(db, shop)) { await say(b, chat, C.off); return; }
+      if (isPaused(db, shop)) { await say(b, chat, inDanger(text.slice(0, 500))?.text || C.off); return; }
       const link = /^\/start owner_([\w-]{8,40})$/.exec(text);
       if (link) {
         if (!safeEqual(link[1], b.link_code)) { await say(b, chat, T('This link was already used or is out of date. Open the Telegram page of your shop and use the newest one.')); return; }
@@ -149,7 +149,7 @@ export function bots(app) {
         return;
       }
       if (isOwner && m.reply_to_message) { await self.ownerReply(shop, b, m, text); return; }
-      if (!shop.chat_on) { await say(b, chat, C.off); return; }
+      if (!shop.chat_on) { await say(b, chat, inDanger(text.slice(0, 500))?.text || C.off); return; }
       const tongue = shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' && ['am', 'om'].find((l) => STRINGS[l].name === text);
       if (tongue) db.run('UPDATE chats SET language=? WHERE id=?', tongue, chatRow(shop, chat, isOwner).id);
       if (tongue || /^\/(start|help)\b/.test(text)) {

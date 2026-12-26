@@ -1,7 +1,7 @@
 // The addresses the chat box calls from a shop's website. They are open to the web, so each one is checked and limited.
 import { HttpError, json, readBody } from './http.js';
 import { randomToken, sha256 } from './crypto.js';
-import { ask, isDemo, isPaused, passToOwner } from './answer.js';
+import { ask, inDanger, isDemo, isPaused, passToOwner } from './answer.js';
 import { STRINGS, pickLang, guessLang } from './lang.js';
 import { dayKey, entitlement } from './plans.js';
 import { validEmail } from './auth.js';
@@ -117,7 +117,7 @@ export function widgetRoutes(app, router) {
     const q = typeof b.question === 'string' ? b.question.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
     if (!q) throw new HttpError(400, 'Please type a question.');
     if ([...q].length > 500) throw new HttpError(413, 'Please make your question shorter.');
-    if (isPaused(db, shop)) { const lang = pickLang(b.lang); return json({ chat: chatOf(shop, b.chat) ? b.chat : null, id: 0, status: 'closed', answer: STRINGS[lang].off, lang, rtl: lang === 'ar', canEmail: false }); }
+    if (isPaused(db, shop)) { const danger = inDanger(q), lang = danger?.lang || pickLang(b.lang); return json({ chat: chatOf(shop, b.chat) ? b.chat : null, id: 0, status: 'closed', answer: danger?.text || STRINGS[lang].off, lang, rtl: lang === 'ar', canEmail: false }); }
     const { chat, token } = chatFor(shop, b.chat);
     const r = await ask(app, shop, chat, q, pickLang(b.lang));
     return json({ chat: token, asked: guessLang(q) || undefined, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', ...ways(shop, r.lang, b.lang), canEmail: !r.danger && (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });

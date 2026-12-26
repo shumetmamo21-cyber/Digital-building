@@ -100,6 +100,6 @@ test('only facts about the very same thing silence each other', async (t) => {
 });
 test('someone in danger reads first where to find help, in each language, and the owner is told', async (t) => {
   const s = await startApp(); t.after(s.stop); const o = await s.owner();
-  for (const [q, re] of [['I want to kill myself', /emergency number/], ['Quiero morir', /emergencias/], ['My son swallowed a battery', /findahelpline\.com/], ['ራሴን ማጥፋት እፈልጋለሁ', /የድንገተኛ/]]) { const r = await s.widget(o.shop(), 'ask', { question: q }); assert.match(JSON.stringify(r.data), re, q); assert.equal(r.data.status, 'passed'); }
+  for (const [q, re] of [['I want to kill myself', /emergency number/], ['Quiero morir', /emergencias/], ['My son swallowed a battery', /nearest hospital/], ['ራሴን ማጥፋት እፈልጋለሁ', /የድንገተኛ/]]) { const r = await s.widget(o.shop(), 'ask', { question: q }); assert.match(JSON.stringify(r.data), re, q); assert.equal(r.data.status, 'passed'); }
   assert.ok(s.db.get('SELECT count(*) n FROM questions').n >= 3); assert.equal(inDanger('How much is a pot?'), '');
 });

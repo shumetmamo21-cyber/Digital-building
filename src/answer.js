@@ -3,7 +3,8 @@ import { oneMark } from './digits.js';
 import { askedTimes, forAi } from './clear.js';
 import { addFact, clearAll, clash, notePair, sameThing } from './facts.js';
 import { checkAnswer, clean, withoutLinks } from './guard.js';
-import { aboutHealth, inDanger } from './health.js';
+import { dangerIn } from './danger.js';
+import { aboutHealth } from './health.js';
 import { wordsOf } from './gloss.js';
 import { onlyGreeting } from './greeting.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
@@ -143,16 +144,18 @@ export async function decide(app, shop, question, history, uiLang, before = '') 
   const topic = soldOut(question, clearAll(app.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), shop), app.now());
   return topic ? { ...r, sold: topic, text: `${t(r.lang, 'soldOut').replace('{1}', () => topic)}\n\n${t(r.lang, 'partial')}` } : r;
 }
+export const inDanger = (q) => { const d = dangerIn(q); return d && { lang: d.lang, text: t(d.lang, d.kind === 'self' ? 'danger' : 'dangerIll') }; };
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
 async function work(app, shop, question, history, uiLang, before) {
   const { db, config, ai } = app, now = app.now();
   const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id);
   const guess = pickLang(guessLang(question), uiLang);
   const pass = (reason, lang = guess, why = '') => ({ status: 'passed', reason, text: t(lang, 'passed'), lang, factIds: [], used: [], why });
-  // A paused account's chat says politely that it is closed. No question is collected.
-  if (account.paused_at) return { status: 'closed', text: t(guess, 'off'), lang: guess, factIds: [], used: [] };
+  // Somebody in danger reads to call for help before anything else happens.
   const danger = inDanger(question);
-  if (danger) return { ...pass('health', danger), text: t(danger, 'danger'), danger: true };
+  // A paused account's chat says politely that it is closed. No question is collected.
+  if (account.paused_at) return { status: 'closed', text: danger ? danger.text : t(guess, 'off'), lang: danger ? danger.lang : guess, factIds: [], used: [] };
+  if (danger) return { ...pass('health', danger.lang), text: danger.text, danger: true };
   if (!account.verified_at) return pass('unverified');
   if (!entitlement(account, now).active) return pass('ended');
   const own = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id);
@@ -266,7 +269,7 @@ async function work(app, shop, question, history, uiLang, before) {
 // Saves the question and what came of it.
 export async function ask(app, shop, chat, question, uiLang) {
   const { db } = app;
-  if (isPaused(db, shop)) return { status: 'closed', text: t(pickLang(guessLang(question), uiLang), 'off'), lang: pickLang(guessLang(question), uiLang), factIds: [], used: [], messageId: 0 };
+  if (isPaused(db, shop)) { const danger = inDanger(question), lang = danger?.lang || pickLang(guessLang(question), uiLang); return { status: 'closed', text: danger?.text || t(lang, 'off'), lang, factIds: [], used: [], messageId: 0 }; }
   const history = db.all("SELECT role, body FROM messages WHERE chat_id=? AND role!='order' ORDER BY id DESC LIMIT 6", chat.id).reverse().map((m) => ({ role: m.role, body: m.body.slice(0, 600) }));
   db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)", chat.id, question, app.now());
   const r = await decide(app, shop, question, history, uiLang, chat.language);

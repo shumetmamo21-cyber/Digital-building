@@ -231,7 +231,7 @@ me, or for me|lene|ine|ene|ne|ኔ
 for my child|lelije*|leleje*|lelje*`.split('\n').map((l) => l.split('|'));
 
 // ---- From Ethiopic letters to the ways people type them.
-const ROWS = ['h', 'l', 'h', 'm', 's', 'r', 's', 'sh', 'q', 'qw', 'q', 'qw', 'b', 'v', 't', 'ch', 'h', 'hw', 'n', 'ny', "'", 'k', 'kw', 'h', 'hw', 'w', "'", 'z', 'zh', 'y', 'd', 'd', 'j', 'g', 'gw', 'g', 't', 'ch', 'p', 'ts', 'ts', 'f', 'p'];
+export const ROWS = ['h', 'l', 'h', 'm', 's', 'r', 's', 'sh', 'q', 'qw', 'q', 'qw', 'b', 'v', 't', 'ch', 'h', 'hw', 'n', 'ny', "'", 'k', 'kw', 'h', 'hw', 'w', "'", 'z', 'zh', 'y', 'd', 'd', 'j', 'g', 'gw', 'g', 't', 'ch', 'p', 'ts', 'ts', 'f', 'p'];
 const CONS = { h: 'h{0,2}', q: '(?:qu?|k|kk|qq|c)', k: '(?:k|kk|q|c)', sh: '(?:sh|ssh)', ch: '(?:t?ch|c)', ny: '(?:gn|ny|gny|nny|n)', ts: '(?:ts|tz|x|s)', zh: '(?:zh|j)', "'": "['h]?", qw: '(?:qu|kw|qw|ku|ko)', kw: '(?:ku|kw|qu)', gw: '(?:gu|gw|go)', hw: '(?:hu|hw|ku|kw)', j: '(?:j|jj|dj)', y: '(?:y|yy|i)', f: '(?:f|ff|ph)' };
 const VOW = ['[ae]{1,2}', '[uo]{1,2}', '(?:[iey]|ee)', '(?:[ae]{1,2}h?)', '(?:i?ye|[ei]{1,2})', '[ieyu]?', '(?:[ou]{1,2}|w[oae])', 'w?[ua]{1,2}'];
 const ETH = /[\u1200-\u1357]/, esc = (s) => s.replace(/[.+^${}()|[\]\\]/g, '\\$&');

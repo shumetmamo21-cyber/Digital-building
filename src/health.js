@@ -3,6 +3,7 @@
 // One word is seldom enough: "pregnancy tests", "how do I treat the stain" and "une enceinte bluetooth" are questions for a shop.
 //   alone  a sign by itself          ill   an illness, counted with a person who has it or with "for" and "against"
 //   med    a medicine, counted with taking or giving it          child  being pregnant, counted with eating, taking or being safe
+import { dangerIn } from './danger.js';
 import { oneMark } from './digits.js';
 
 const words = (s) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${s})(?![\\p{L}\\p{M}])`, 'iu');
@@ -55,10 +56,5 @@ export const aboutHealth = (q) => {
   const s = oneMark(q.normalize('NFC'));
   return LIST.some((x) => x.alone.test(s) || (x.ill.test(s) && x.own.test(s)) || (x.med.test(s) && x.take.test(s)) || (x.child.test(s) && x.safe.test(s)));
 };
-// Someone may be in danger. Then the first thing they read is where to find help, not that a shop will look at it later.
-// Each language's own words also tell in which language to answer.
-const DANGER = Object.entries({
-  en: "suicid\\p{L}*|(?:kill|hurt|harm) myself|(?:want|going) to die|swallowed|overdose", es: 'suicid(?:io|arme)|sobredosis|matarme|quiero morir|se tragó', fr: 'surdosage|me suicider|me tuer|envie de mourir|a avalé', pt: 'suicíd\\p{L}*|me matar|quero morrer|engoliu',
-  de: 'suizid\\p{L}*|überdosis|mich umbringen|ich will sterben|verschluckt', om: "of (?:ajjeesuu|miidhuu|galaafachuu|fannisuu|balleessuu)\\p{L}*|of (?:nan )?ajjeesa|liqims\\p{L}*|du'uu\\p{L}* (?:nan )?(?:barbaad|fedh)\\p{L}*|jiraachuu hin (?:barbaad|fedh)\\p{L}*|(?:boba'aa|gaazii|keemikaala)\\p{L}* dhug\\p{L}*|lubbuu koo (?:balleess|galaaf)\\p{L}*|summii \\p{L}*\\s*dhug\\p{L}*|(?:barakiinaa|summii) dhug\\p{L}*", am: '(?:ራሴን|እራሴን) (?:(?:ለ|ስለ)?ማጥፋት|ላጥፋ|ላጠፋ|አጠፋ|ልሰቅል|መስቀል|ልግደል|ልገድል|መግደል|መጉዳት|ልጎዳ)|(?:ሕይወቴን|ህይወቴን|ነፍሴን) (?:(?:ለ|ስለ)?ማጥፋት|አጠፋ|ላጠፋ|ላጥፋ)|መሞት (?:ፈል|እየፈለ|ብቻ ነው የምፈል|እፈልጋለሁ|እፈልጋለው|ነው የምፈልገው)|መኖር አልፈልግም|(?:ኪኒን|ክኒን|ኪኒኖች|ክኒኖች|እንክብል|መድኃኒት|መድሃኒት|ባትሪ|መርዝ|ሳንቲም|ማግኔት)\\S* (?:ዋጠ|ዋጥ|ውጧል|ውጣለች|ውጦ|ውጣ)\\S*|(?:መርዝ|በረኪና|ነዳጅ|ናፍጣ|ኬሚካል|ጋዝ)\\S* (?:ጠጣ|ጠጥ)\\S*', ar: 'انتحار|أنتحر|قتل نفسي|أريد أن أموت|ابتلع',
-}).map(([lang, s]) => [lang, ['am', 'ar'].includes(lang) ? new RegExp(s, 'u') : words(s)]);
-export const inDanger = (q) => (DANGER.find(([, re]) => re.test(oneMark(q.normalize('NFC'))))?.[0]) || '';
+// Someone may be in danger: src/danger.js holds the kinds. Returns the language to answer in, or ''.
+export const inDanger = (q) => dangerIn(q)?.lang || '';
