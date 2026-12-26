@@ -29,6 +29,14 @@ const good = async (page, name) => {
   });
   expect.soft(bad, name).toEqual([]);
 };
+// Nothing lies over a button of the shop page: each "Order" button can be moved to a place where a finger reaches all of it, and the last line of the page too.
+const clear = async (page, width) => {
+  const bad = await page.evaluate(async () => {
+    const out = [], over = (e, r, y) => { for (const x of [r.left + 6, (r.left + r.right) / 2, r.right - 6]) { const t = document.elementFromPoint(x, y); if (!t || !(e === t || e.contains(t))) return true; } return false; };
+    for (const e of document.querySelectorAll('.goods .btn,footer a,footer summary')) { e.scrollIntoView({ block: 'end' }); await new Promise((r) => { requestAnimationFrame(r); }); const r = e.getBoundingClientRect(); if (over(e, r, r.top + 4) || over(e, r, r.bottom - 4)) out.push(e.textContent.trim()); }
+    return out;
+  }); expect.soft(bad, `covered at ${width}`).toEqual([]); await page.evaluate(() => scrollTo(0, 0));
+};
 const axe = async (page, name) => { const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze(); expect.soft(r.violations.map((v) => `${name}: ${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.any?.[0]?.message || ''}`).join(' | ')}`)).toEqual([]); };
 const enter = async (page, s, o) => { await page.context().addCookies([...o.jar].map(([name, value]) => ({ name, value, url: s.base }))); };
 // A shop that has been open for a while. Its name and its customers are made up.
@@ -230,7 +238,7 @@ test('the page of a shop: four sizes, dark, Amharic, with 0, 3 and 200 products,
   await sells(s, o); await page.goto(url); await good(page, 'three products without photos'); await axe(page, 'three products'); await save(page, 'page-words-390');
   const all = s.db.all('SELECT id FROM products WHERE shop_id=?', shop.id); for (const [i, p] of all.entries()) s.db.run('UPDATE products SET photo=? WHERE id=?', pic(['#a83a26', '#e0a021', '#1c5fa8'][i % 3]), p.id);
   await o.post(o.at('/page'), { ...form, logo: pic('#e0a021'), cover: pic('#0b5f49') });
-  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await page.goto(url); await expect(page.locator('[data-shop-chat] .fab')).toBeVisible(); await good(page, `the page at ${width}`); await save(page, `page-${width}`); } await axe(page, 'the page');
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await page.goto(url); await expect(page.locator('[data-shop-chat] .fab')).toHaveCount(1); await expect(page.locator(width < 1100 ? '.askbar a' : '[data-shop-chat] .fab')).toBeVisible(); await good(page, `the page at ${width}`); await clear(page, width); await save(page, `page-${width}`); } await axe(page, 'the page');
   await page.goto(s.base + o.at('/page/preview')); await good(page, 'the preview'); await axe(page, 'the preview'); await save(page, 'page-preview-1440', false);
   for (const [lang, color, look, name] of [['am', '#ffd400', 'dark', 'ወይራ የቤት ዕቃዎች እና የእጅ ሥራዎች መደብር'], ['om', '#7b3fa0', 'light', LONG], ['en', '#101010', 'dark', 'A']]) {
     s.db.run('UPDATE shops SET language=?, color=?, look=?, name=? WHERE id=?', lang, color, look, name, shop.id); await page.setViewportSize({ width: 360, height: 740 }); await page.goto(url); await expect(page.locator('html')).toHaveAttribute('lang', lang); await good(page, `the page in ${lang}`); await axe(page, `the page in ${lang}`); await save(page, `page-${lang}-360`);
@@ -321,7 +329,7 @@ test('pictures of the product for the front page', async ({ browser, s }) => {
   for (const [name, p, width, height, scale] of [['questions', '/questions', 390, 760, 2], ['posts', '/posts', 820, 900, 2]]) { const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale }), page = await ctx.newPage(); await enter(page, s, o); await page.goto(s.base + o.at(p)); await page.evaluate(() => document.fonts.ready); await save(page, `shot-${name}`, false); await ctx.close(); }
   // The three that a customer sees: an answer in the chat, a list to order from, and the page of the shop.
   const c = await s.owner('looks@example.com', { zone: 'Africa/Addis_Ababa' }), shop = c.shop(), url = `${s.base}/c/${shop.key}`; await sells(s, c); await c.post(c.at('/page'), { line: 'Handmade pots, baskets and coffee sets from Addis Ababa', place: 'Bole Road, Selam Building', phone: '0911 23 45 67', shown: ['products', 'hours', 'place', 'phone'], do: 'save', ...Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap((d) => [[`from${d}`, '08:30'], [`to${d}`, '19:00']])) }); await c.post(c.at('/page/turn'), { on: 'yes' });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2 }), page = await ctx.newPage(); await page.goto(url); await page.evaluate(() => document.fonts.ready); const fab = page.locator('[data-shop-chat] .fab'), box = page.locator('[data-shop-chat] .box'); await expect(fab).toBeVisible(); await save(page, 'shot-page', false);
-  await fab.click(); await box.locator('#q').fill('How much is delivery?'); await page.keyboard.press('Enter'); await expect(box).toContainText('150 birr'); await expect(box.locator('.dots')).toHaveCount(0); await box.locator('#q').fill('Do you sell shoes for children?'); await page.keyboard.press('Enter'); await expect(box.locator('.mail')).toBeVisible(); await page.waitForTimeout(400); await save(page, 'shot-chat', false);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2 }), page = await ctx.newPage(); await page.goto(url); await page.evaluate(() => document.fonts.ready); const fab = page.locator('[data-shop-chat] .fab'), box = page.locator('[data-shop-chat] .box'); await expect(fab).toHaveCount(1); await save(page, 'shot-page', false);
+  await page.locator('.askbar a').click(); await box.locator('#q').fill('How much is delivery?'); await page.keyboard.press('Enter'); await expect(box).toContainText('150 birr'); await expect(box.locator('.dots')).toHaveCount(0); await box.locator('#q').fill('Do you sell shoes for children?'); await page.keyboard.press('Enter'); await expect(box.locator('.mail')).toBeVisible(); await page.waitForTimeout(400); await save(page, 'shot-chat', false);
   await box.locator('.acts button').first().click(); const plus = box.locator('.step button:last-child'); await plus.first().click(); await plus.first().click(); await plus.nth(1).click(); await page.waitForTimeout(300); await save(page, 'shot-order', false); await ctx.close();
 });

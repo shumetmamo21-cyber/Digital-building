@@ -113,3 +113,11 @@ test('what the strict review found stays fixed', async (t) => {
   assert.match((await s.browser().get(`${x.url}?lang=en`, { 'accept-language': 'am' })).html, /data-lang="en"/);
   db.run('UPDATE shops SET chat_on=0 WHERE id=?', o.shopId); assert.match((await o.get(o.at('/install'))).html, /Your page still opens/); db.run('UPDATE accounts SET paused_at=1, paused_reason=?', 'x'); assert.match((await o.get(o.at('/page'))).html, /Your page is closed while your account is paused/);
 });
+test('on a phone, nothing floats over the "Order" buttons: the way to the chat has a bar of its own', async (t) => {
+  const x = await setup(t), { s, o } = x; await two(x); await x.on('order'); const css = await (await fetch(`${s.base}/shop.css`)).text(), js = await (await fetch(`${s.base}/widget.js`)).text(); await o.post(o.at('/page'), { shown: ['products'], phone: '0911234567', do: 'save' }); await o.post(o.at('/page/turn'), { on: 'yes' }); const h = (await s.browser().get(`/c/${o.shop().key}`)).html;
+  assert.match(h, /<div class="askbar"><div class="wrap"><a class="btn [^"]*" href="\/c\/[^"]+\/chat" data-open-chat="">/); assert.match(h, /<body class="bar">/); assert.match(h, /data-shop="[^"]+" data-bar /);
+  // The bar and the button that floats change at the same width, so there is always one of them and never both.
+  assert.match(css, /@media\(max-width:1099px\)\{\.bar \.askbar\{display:block;position:fixed/); assert.match(css, /scroll-padding-bottom/); assert.match(js, /@media\(max-width:1099px\)\{\.fab\.wide\{display:none\}\}/); assert.equal((h.match(/class="btn go/g) || []).length, 1, 'one main button');
+  // Without a chat there is no bar, and the preview of the owner has none.
+  assert.ok(!(await o.get(o.at('/page/preview'))).html.includes('askbar')); s.db.run('UPDATE shops SET chat_on=0'); const off = (await s.browser().get(`/c/${o.shop().key}`)).html; assert.ok(!off.includes('askbar') && !off.includes('<body class="bar">'));
+});

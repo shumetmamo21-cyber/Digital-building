@@ -6,7 +6,7 @@
   if (!key || window.__shopChat) return;
   window.__shopChat = true;
   const base = new URL(tag.src, location.href).origin;
-  const inlineIn = tag.getAttribute('data-inline');
+  const inlineIn = tag.getAttribute('data-inline'), bar = tag.hasAttribute('data-bar');
   const store = 'shop-chat-' + key;
   let mem = null;
   const load = () => { try { return JSON.parse(localStorage.getItem(store)) || {}; } catch { return mem || {}; } };
@@ -53,6 +53,7 @@ button{cursor:pointer}
 .fab{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));right:18px;z-index:2147483000;display:flex;align-items:center;gap:10px;min-height:56px;max-width:calc(100vw - 36px);padding:8px 22px;padding-inline-start:18px;border:1px solid var(--rim);border-radius:20px;background:var(--c);color:var(--i);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Ethiopic",sans-serif;font-weight:650;line-height:1.25;box-shadow:0 10px 30px -8px rgba(33,26,20,.5);transition:transform .16s}
 .fab:hover{transform:translateY(-2px)}
 .left .fab{right:auto;left:18px}
+@media(max-width:1099px){.fab.wide{display:none}}
 .fab svg{width:25px;height:25px;flex:none}
 .box{position:fixed;z-index:2147483001;right:18px;bottom:18px;width:392px;max-width:calc(100vw - 24px);height:640px;max-height:calc(100% - 36px);background:var(--bg);border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 70px -16px rgba(33,26,20,.45);display:flex;flex-direction:column;overflow:hidden;animation:up .22s cubic-bezier(.2,.7,.3,1)}
 .left .box{right:auto;left:18px}
@@ -144,7 +145,7 @@ button{cursor:pointer}
     const input = el('input', { id: 'q', type: 'text', maxlength: '500', autocomplete: 'off', enterkeyhint: 'send', placeholder: T.placeholder, 'aria-label': T.placeholder });
     const send = el('button', { class: 'go', type: 'submit', title: T.send }, icon('M5 12h14M13 6l6 6-6 6'), el('span', { class: 'sr' }, T.send));
     const err = el('p', { class: 'err', role: 'alert', hidden: true });
-    const openText = el('span', null, T.open), fab = el('button', { class: 'fab', type: 'button', 'aria-haspopup': 'dialog', onclick: () => open() }, icon('M12 3.5 20.5 12 12 20.5l-1.6-1.6-4 1.6 1-4.2L3.5 12z'), openText);
+    const openText = el('span', null, T.open), fab = el('button', { class: bar ? 'fab wide' : 'fab', type: 'button', 'aria-haspopup': 'dialog', onclick: () => open() }, icon('M12 3.5 20.5 12 12 20.5l-1.6-1.6-4 1.6 1-4.2L3.5 12z'), openText);
     const close = el('button', { class: 'x', type: 'button', 'aria-label': T.close, onclick: () => shut() }, icon('M6 6l12 12M18 6L6 18'));
     // Products, a day and time, and the visitor's own requests. Their part of the box comes only when somebody presses one of these.
     const acts = el('div', { class: 'acts', hidden: true });
