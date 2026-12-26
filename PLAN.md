@@ -9,12 +9,12 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 Each part has its own branch, one push and one merge, when every GitHub check is green. A part that is not finished stays off main. Both real tests ran on `b698e75`: the second check stopped 203 of 203, and one round got 470 of 486 right, 96% answered, 3 marked wrong.
 
 - [x] Save the text word for word in this file
-- [ ] A1: danger first (src/danger.js), at least 60 cases of each side
-- [ ] A2: a third step beside the second check, with a switch, and both looks in the test, the costs and the gate
-- [ ] A3: one language in one answer
-- [ ] A4: one truth for hours, phone, place and for facts that disagree in other words
-- [ ] A5: price lists where only some lines name the currency
-- [ ] A6: the two expectations that the text names, and no others
+- [x] A1: danger first (src/danger.js, src/danger-more.js): about 2,000 dangerous and 2,000 ordinary sentences in nine languages are tests now. A blind review of new sentences found 213 of 237 (90%), with 5 false alarms in 232, before its misses were added too. Danger in words that nobody thought of can still be missed, and then the question goes the usual way. A bare "help" gets no such line on purpose
+- [x] A2: a third step beside the second check, with a switch on the Setup page. Both have to say yes. It counts in the day's limit, the cost test and the 40% rule. The test on the Setup page shows what each look stopped alone. Tested with a stand-in AI only
+- [x] A3: one language in one answer (src/tongue.js, src/gloss.js), checked by plain code. Names of people, places and products stay
+- [x] A4: one truth for hours, phone, place and holidays (src/truth.js, src/hours.js), and facts that disagree in other words. When it is not sure, the owner is asked and nothing is offered to press
+- [x] A5: price lists where only some lines name the currency. The owner still looks at each such line
+- [x] A6: the two expectations that the text names, and no others (eval/fair.js)
 - [ ] A7: review, tests, merge, freeze again
 - [ ] B1: orders that get paid
 - [ ] B2: bookings that work
@@ -25,11 +25,14 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 - [ ] B7: the last check, with 0.5 GB of memory and disk
 - [ ] The report for the morning, with the proof of the freeze
 
-**Next step:** A1 on the branch `stage-night2-a`. All of Part A stands on that one branch.
+**Next step:** `stage-night2-a` holds all of Part A, was reviewed twice (about 40 faults the first time, about 60 smaller ones the second, all but a few harmless ones fixed) and is on its way through GitHub. When it is on main: A7, the freeze (`scripts/frozen.js` to that commit, with every file the answers use), first thing on the branch `stage-night2-b1`, then B1.
 
 ### For the owner in the morning, second night
 
-- Both real tests on the last version: they cost money, so the owner presses them.
+- Both real tests and the cost test on the last version, with the third look on: they cost money, so the owner presses them. Old results count as "third look off".
+- No emergency number is named, because two official pages disagree about Addis Ababa (gov.uk: 911 police, 907 ambulance; smartraveller.gov.au: 991 for all).
+- "My scalp is burning after the colour, what should I do?" now gets the line to call for help too. It went to the owner before, and still does.
+- A native reader should look at the two danger lines in Amharic and Afaan Oromo (src/lang.js).
 
 ## The night of 25 December 2026, step by step
 
