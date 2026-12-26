@@ -1,7 +1,7 @@
 // Work that happens by itself: sending due posts and mail, reports, warnings, backups and clean-up.
 import fs from 'node:fs';
 import path from 'node:path';
-import { reportMail } from './report.js';
+import { reportMail, trialLines } from './report.js';
 import { GRACE_DAYS, dayKey, entitlement, monthKey } from './plans.js';
 import { localParts, showDay, weekKey, weekday } from './time.js';
 import { N, T, withLang } from './i18n.js';
@@ -90,7 +90,7 @@ export function jobs(app) {
           db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
           withLang(a.lang, () => app.mail({
             to: a.email, subject: T('Your free trial ends soon'),
-            body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.')}\n\n${T('Pick a plan:')} ${config.baseUrl}/app/billing`,
+            body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${trialLines(app, a).map((x) => `${x}\n\n`).join('')}${T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.')}\n\n${T('Pick a plan:')} ${config.baseUrl}/app/billing`,
           }));
         });
       }

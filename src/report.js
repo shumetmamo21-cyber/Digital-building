@@ -1,6 +1,7 @@
 import { localParts, shortDay } from './time.js';
+import { PLANS } from './plans.js';
 import { N, T } from './i18n.js';
-import { usageOf } from './usage.js';
+import { showPrice } from './products.js';
 const DAY = 86400000;
 // How many days a report can look back.
 export const SPANS = [7, 30, 90];
@@ -35,17 +36,21 @@ export function report(db, shop, now, days = 7) {
 export function reportMail(app, shop, account) {
   const r = report(app.db, shop, app.now()), n = r.now;
   const at = `${app.config.baseUrl}/app/s/${shop.id}`, o = app.orders.numbers(shop.id, app.now() - 7 * 86400000, app.now()), waits = app.orders.waiting(shop.id);
+  const from = app.now() - 7 * DAY, w = app.worth.money(shop.id, from, app.now()), closed = app.worth.whileClosed(shop, from, app.now()), miss = app.worth.missed(shop, from, app.now()), money = (list) => list.map((x) => showPrice(x.total, x.currency, account.lang || 'en')).join(' + ');
   const lines = [n.asked
     ? [N(n.asked, 'Visitors asked one question this week.', 'Visitors asked {1} questions this week.'), N(n.answered, 'The chat answered one from your facts.', 'The chat answered {1} from your facts.'), N(n.passed, 'It passed one to you.', 'It passed {1} to you.')].join(' ')
     : o.all ? '' : shop.domains === '[]' ? T('Nobody asked a question this week. Put the link of your chat where customers see it: in your Telegram, Instagram or Facebook profile, or on a poster in your shop.') : T('Nobody asked a question this week. Check that the chat box shows on your website.')];
   if (!lines[0]) lines.shift();
-  if (o.all) lines.push(`${N(o.all, 'Customers sent one request.', 'Customers sent {1} requests.')}${waits ? ` ${N(waits, 'One waits for your answer:', '{1} wait for your answer:')} ${at}/requests` : ''}`);
+  if (closed > 0) lines[0] += ` ${N(closed, 'It answered one of them while you were closed.', 'It answered {1} of them while you were closed.')}`;
+  if (o.all) lines.push(`${N(o.all, 'Customers sent one request.', 'Customers sent {1} requests.')}${w.asked.length ? ` ${T`Those with a price are worth ${money(w.asked)}.`}` : ''}${waits ? ` ${N(waits, 'One waits for your answer:', '{1} wait for your answer:')} ${at}/requests` : ''}`);
+  if (w.paid.length) lines.push(T`You marked ${money(w.paid)} as paid.`);
+  if (miss.sold.length) lines.push(`${T('Customers asked for this, and it is sold out:')}\n${miss.sold.slice(0, 3).map((x) => `- ${x.name}: ${x.times}`).join('\n')}\n${at}/report#missed`);
   if (r.before.asked) lines.push(N(r.before.asked, 'The week before, there was one question.', 'The week before, there were {1} questions.'));
   if (n.wrong) lines.push(N(n.wrong, 'Visitors marked one answer as wrong. Please check it.', 'Visitors marked {1} answers as wrong. Please check them.'));
   if (r.openCount) lines.push(`${N(r.openCount, 'One question is waiting for your reply:', '{1} questions are waiting for your reply:')}\n${r.open.map((q) => `- ${q.body.slice(0, 140)}`).join('\n')}`);
   if (r.top.length) lines.push(`${T('Asked about most:')}\n${r.top.map((x) => `- ${x.fact.topic}: ${x.times}`).join('\n')}\n${T('A common question can make a good post.')}`);
   if (n.posts) lines.push(N(n.posts, 'One post went out.', '{1} posts went out.'));
-  lines.push(T`AI answers used this month: ${usageOf(app.db, account.id, app.now()).answers}.`, `${T('See the full report:')} ${at}/report\n${T('Turn this email off:')} ${at}/settings`);
+  lines.push(`${T('See the full report:')} ${at}/report\n${T('Turn this email off:')} ${at}/settings`);
   return { to: account.email, subject: T`${shop.name}: your week in questions`, body: lines.join('\n\n') };
 }
 
@@ -56,4 +61,13 @@ export function daily(db, shop, now, many = 14) {
     const d = sum.get(localParts(m.at, shop.timezone).date); if (d) d[m.status === 'passed' ? 'passed' : 'answered'] += m.n;
   }
   return days.map((d) => ({ ...sum.get(d), label: shortDay(d) }));
+}
+
+// What the free trial brought, for the email and the page of the plan at its end. Only what was really counted, and the plan that is large enough.
+export function trialLines(app, a) {
+  const t = app.worth.trial(a), f = app.worth.fits(a), money = (list) => list.map((x) => showPrice(x.total, x.currency, a.lang || 'en')).join(' + '), out = [];
+  if (t.answered) out.push(`${N(t.answered, 'So far, the chat answered one question of your customers.', 'So far, the chat answered {1} questions of your customers.')}${t.closed > 0 ? ` ${N(t.closed, 'One of them came while you were closed.', '{1} of them came while you were closed.')}` : ''}`);
+  if (t.requests) out.push([N(t.requests, 'Customers sent one request.', 'Customers sent {1} requests.'), t.asked.length && T`Those with a price are worth ${money(t.asked)}.`, t.paid.length && T`You marked ${money(t.paid)} as paid.`].filter(Boolean).join(' '));
+  if (f) out.push(f.used ? T`${PLANS[f.key].name} is the smallest plan that is large enough for you: you used ${f.used} AI answers in ${f.days} days, and it has ${PLANS[f.key].answers.toLocaleString('en-US')} a month.` : T`${PLANS[f.key].name} is the smallest plan, and large enough for what you have now.`);
+  return out;
 }

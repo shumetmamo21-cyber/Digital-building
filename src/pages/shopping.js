@@ -76,11 +76,13 @@ export function shoppingRoutes(app, router, { own, row, show, back, text, plan, 
     return redirect(`/app/s/${shop.id}/products?${listOf(f)}ok=${v === 'yes' ? 'instock' : 'soldout'}#p${db.get('SELECT product_id p FROM kinds WHERE id=?', id).p}`);
   });
 
+  // The question that led here from the report.
+  const wanted = (ctx) => { const id = ctx.query.get('ask'); return /^\d{1,15}$/.test(id || '') ? db.get('SELECT body FROM questions WHERE id=? AND shop_id=?', Number(id), own(ctx).id)?.body.slice(0, 300) || '' : ''; };
   // ---- One product
   const blank = () => ({ id: 0, name: '', price: '', stock: true });
   const productForm = (ctx, shop, v, errors = [], status) => {
     const at = `/app/s/${shop.id}/products`, many = v.kinds.length > 1;
-    return show(ctx, { title: v.id ? T('Change a product') : T('Add a product'), shop, tab: 'products', body: html`<h1>${v.id ? T('Change a product') : T('Add a product')}</h1>${errors.map((e) => note('bad', e))}<form class="mid card" method="post" action="${at}/${v.id || 'new'}">${csrf(ctx)}<button class="sr" name="do" value="save" tabindex="-1" aria-hidden="true">Save</button>
+    return show(ctx, { title: v.id ? T('Change a product') : T('Add a product'), shop, tab: 'products', body: html`<h1>${v.id ? T('Change a product') : T('Add a product')}</h1>${errors.map((e) => note('bad', e))}${v.ask && html`<div class="note"><p>${T('A customer asked:')} <b dir="auto">${v.ask}</b></p></div>`}<form class="mid card" method="post" action="${at}/${v.id || 'new'}">${csrf(ctx)}<button class="sr" name="do" value="save" tabindex="-1" aria-hidden="true">Save</button>
 <div class="field"><label for="name">Name</label><input id="name" name="name" required maxlength="80" value="${v.name}"></div>
 <div class="field"><label for="about">A few words about it <span class="hint">Optional. The chat can tell customers this</span></label><textarea id="about" name="about" maxlength="300" rows="2">${v.about}</textarea></div>
 ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '' : 'sr'}">${T`Size or kind ${i + 1}`}</legend><input type="hidden" name="kid" value="${k.id || ''}">${many && html`<div class="field"><label for="kname${i}">Size or kind</label><input id="kname${i}" name="kname" maxlength="40" value="${k.name}"${v.more && i === v.kinds.length - 1 ? raw(' autofocus') : ''}></div>`}<div class="field"><label for="kprice${i}">${T`Price in ${currencyOf(shop)}`}</label><input id="kprice${i}" name="kprice" inputmode="decimal" maxlength="20" value="${k.price}"${wrong(errors.length > 0 && Number.isNaN(readPrice(k.price, currencyOf(shop))))}></div><label class="check"><input type="checkbox" name="kstock" value="${i}"${k.stock ? raw(' checked') : ''}><span>In stock</span></label></fieldset>`)}
@@ -90,7 +92,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
 <button class="go" name="do" value="save">Save</button><p><a href="${at}">Back to products</a></p></form>` }, status);
   };
   const formOf = (shop, p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, on_page: p.on_page, kinds: kindsOf(db, p.id).map((k) => ({ id: k.id, name: k.name, price: k.price === null ? '' : amount(k.price), stock: !!k.stock })) });
-  router.get('/app/s/:shop/products/new', (ctx) => productForm(ctx, own(ctx), { id: 0, name: '', about: '', unit: '', photo: null, kinds: [blank()] }));
+  router.get('/app/s/:shop/products/new', (ctx) => productForm(ctx, own(ctx), { ask: wanted(ctx), id: 0, name: '', about: '', unit: '', photo: null, kinds: [blank()] }));
   // Checks a typed product. Returns it ready to be saved, and what is wrong in plain words.
   const check = (shop, v) => {
     const errors = [], kinds = v.kinds.map((k) => ({ ...k, minor: readPrice(k.price, currencyOf(shop)) }));

@@ -42,6 +42,7 @@ import { letters } from './letters.js';
 import { tips } from './tips.js';
 import { hands } from './hand.js';
 import { transfers } from './transfer.js';
+import { worth } from './worth.js';
 import { numbers } from './numbers.js';
 import { invites } from './invites.js';
 import { twoStep } from './totp.js';
@@ -86,6 +87,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.getpaid = getPaid(app);
   app.bookings = bookings(app);
   app.orders = orders(app);
+  app.worth = worth(app);
   app.pages = pages(db);
   app.push = push(app);
   app.undo = undo(app);
