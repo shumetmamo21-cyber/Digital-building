@@ -154,3 +154,9 @@ test('Telegram: a room first, then the days on which it is free', async (t) => {
   const x = await bot(t); await x.add({ name: 'Single', kprice: '800' }); await x.add({ name: 'Breakfast', kprice: '100' }); const k = x.kind('Single').id; await setup(x, { [`q${k}`]: '1' }); await ask(x, { kind: 'stay', time: undefined, nights: 1, day: '2026-12-23', lines: [{ kind: k, count: 1 }] });
   let m = (await x.write(81, 'Ask for a stay')).at(-1); assert.match(m.text, /Which room/); assert.deepEqual(keys(m), [`c:what:${k}`, 'c:stop'], 'breakfast is no room'); [m] = await x.press(81, `c:what:${k}`); assert.ok(!keys(m).includes('c:day:2026-12-23')); [m] = await x.press(81, `c:day:${TUE}`); assert.deepEqual(keys(m), ['c:nights:1', 'c:stop']); await x.press(81, 'c:nights:1'); await x.press(81, 'c:people:2'); await x.write(81, 'Sara'); m = (await x.write(81, '0911 23 45 81')).at(-1); assert.match(m.text, /Single/); await x.press(81, 'c:send'); assert.equal(last(x).day, TUE);
 });
+
+test('a week and a day name the same day in Afaan Oromo, and services stand after the days off', async (t) => {
+  const x = await salon(t); await x.o.post('/language', { lang: 'om', back: '/app' }); const [, m, d] = TUE.split('-').map(Number);
+  assert.ok((await x.o.get(x.o.at(`/bookings?view=week&day=${TUE}`))).html.includes(`<span class="soft">${d}/${m}</span>`)); assert.match((await x.o.get(x.o.at(`/bookings?day=${TUE}`))).html, /<h2>Kibxata, /);
+  const page = (await x.o.get(x.o.at('/bookings/setup'))).html; assert.ok(page.indexOf('name="off_from"') < page.indexOf('class="lines services"')); assert.match(page, /Guyyaa jalqabaa/); assert.doesNotMatch(page, /Madda:/);
+});

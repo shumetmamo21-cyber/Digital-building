@@ -91,7 +91,8 @@ test('who has paid what they were told is never turned away', async (t) => {
   await pay(o, { months: '12', ref: 'YEAR00001' }); await decide(boss, rows().at(-1), 'received'); await pay(o, { months: '1', ref: 'YEAR00002' }); await decide(boss, rows().at(-1), 'received'); const far = (await o.get(at)).html; assert.match(far, /more than a year ahead already/); assert.ok(!far.includes('Commercial Bank')); const p = await s.owner('p@example.com'); s.db.run("UPDATE accounts SET paused_at=1, paused_reason='x' WHERE email='p@example.com'"); assert.equal((await p.get(at)).status, 303);
 });
 test('while it is on, the prices and the help name it, and while it is off, they do not', async (t) => {
-  const { s, boss } = await start(t), v = s.browser(); for (const p of ['/pricing', '/guides/plans']) assert.match((await v.get(p)).html, /telebirr/, p); await boss.post('/admin/transfers', { ...SET, on: '' }); for (const p of ['/pricing', '/guides/plans']) assert.ok(!/telebirr/.test((await v.get(p)).html), p);
+  // The guide also says that a free trial needs no telebirr, so there it is the offer itself that has to be gone.
+  const { s, boss } = await start(t), v = s.browser(), OFFER = { '/pricing': /telebirr/, '/guides/plans': /Pay by telebirr or bank/ }; for (const p of ['/pricing', '/guides/plans']) assert.match((await v.get(p)).html, OFFER[p], p); await boss.post('/admin/transfers', { ...SET, on: '' }); for (const p of ['/pricing', '/guides/plans']) assert.ok(!OFFER[p].test((await v.get(p)).html), p);
 });
 test('one payment can\'t be used twice without a warning, and nobody decides about a number they did not see', async (t) => {
   const { s, boss, o, mails, rows, now } = await start(t), warned = async () => /The same number was sent before/.test((await boss.get('/admin/transfers')).html);

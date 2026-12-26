@@ -16,6 +16,8 @@
   // The question can stand on the form, or on the one button that was pressed.
   let last = null; document.addEventListener('click', (e) => { last = e.target.closest ? e.target.closest('button') : null; });
   for (const f of $$('form')) f.addEventListener('submit', (e) => { const b = e.submitter || (last && last.form === f ? last : null), ask = (b && b.dataset.confirm) || f.dataset.confirm; if (ask && !confirm(ask)) e.preventDefault(); });
+  // Another plan or another time has another amount. The old one is gone until the new one is shown.
+  const picks = $('form[data-pick]'); if (picks) picks.addEventListener('change', () => $$('[data-sum]').forEach((e) => { e.hidden = true; }));
   // One press, one request.
   for (const f of $$('form')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) setTimeout(() => {
     $$('button', f).forEach((b) => { b.disabled = true; });

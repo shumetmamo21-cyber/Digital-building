@@ -184,3 +184,13 @@ test('an older version of the app opens the new data, takes orders in it, and th
   const n = last(x); assert.equal(n.goes, ''); assert.equal(n.pay, ''); await move(x, n, 'confirmed'); assert.match(said(x).at(-1), /900 birr/); assert.equal((await x.o.get(x.o.at('/requests?show=confirmed'))).status, 200);
   const sql = fs.readFileSync(new URL('../src/db.js', import.meta.url), 'utf8'); assert.doesNotMatch(sql.slice(sql.indexOf('// 20:')), /DROP|RENAME/);
 });
+
+test('the pages say what is true: an emptied line is removed, the state has its color, and a sent number is not asked for again', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); assert.match((await x.o.get(x.o.at('/pay'))).html, /Customers now read nothing about how to pay/); await setWays(x); assert.doesNotMatch((await x.o.get(x.o.at('/pay'))).html, /Customers now read nothing/);
+  await areas(x, [{ name: 'Bole', fee: '150', from: '1000' }, { name: 'Megenagna', fee: '200' }]); const [bole, mek] = x.db.all('SELECT * FROM areas ORDER BY id');
+  assert.equal((await areas(x, [{ id: bole.id, name: '', fee: '150', from: '1000' }, { id: mek.id, name: 'Megenagna', fee: '200' }])).status, 303); assert.deepEqual(x.db.all('SELECT name FROM areas').map((a) => a.name), ['Megenagna']);
+  assert.equal((await areas(x, [{ name: '', fee: '150' }])).status, 422, 'a new line with a price and no name is still a mistake');
+  await areas(x, [{ id: mek.id, name: '' }]); const o = await one(x); await move(x, o, 'confirmed'); const at = `/r/${last(x).token}`, v = x.s.browser(); let p = (await v.get(at)).html; assert.match(p, /class="tag planned">[^<]*(Not paid|not paid)/); assert.match(p, /You have paid\?/);
+  await v.raw(at, { ref: 'FT25361ABCD9' }); p = (await v.get(at)).html; assert.match(p, /Is the number wrong\? Write the right one/); assert.doesNotMatch(p, /You have paid\?|class="go"/);
+  assert.match((await v.get('/r/aaaaaaaaaaaaaaaaaaaaaaaa?lang=ar')).html, /<main class="slip" dir="rtl"/);
+});
