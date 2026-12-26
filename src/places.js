@@ -1,5 +1,6 @@
 // Places in Ethiopia, as each of the three languages writes them. "Adama", "Adaamaa" and "አዳማ" are one place, and Bole is a part of Addis Ababa.
 // A customer who asks about one town must not hear the price or the days of another one.
+import { once } from './once.js';
 const L = (s, area) => s.trim().split('\n').map((l) => ({ area, names: l.split('|').map((x) => x.trim()) }));
 const ADDIS = 'addis';
 const ALL = [
@@ -112,7 +113,7 @@ export function otherPlace(question, answer, facts) {
   if ([...asked].some((a) => [...said].some((b) => covers(a, b)))) return '';
   // "We do not deliver to other areas" is no offer for other places.
   const offers = facts.split(/(?<=[.!?።])\s+|\n+/).some((s) => ELSEWHERE.test(s) && !ONLY.test(s));
-  if (ONLY.test(answer) && !(offers || [...asked].some((a) => placesIn(facts).has(a)))) return '';
+  if (ONLY.test(answer) && !(offers || [...asked].some((a) => placesOf(facts).has(a)))) return '';
   return 'it speaks of another place than the one asked about';
 }
 
@@ -144,9 +145,10 @@ export function wrongTown(question, answer, facts) {
 }
 // For the check of whose price it is: Hawassa is one of the "other cities" of the facts, when they don't name it themselves.
 const OTHERS = { am: 'ሌሎች ከተሞች', om: 'magaalota biraa' };
+const speaksOut = once((facts) => OUT.test(facts), 60), placesOf = once((facts) => placesIn(facts), 60);
 export function asOthers(text, asked, facts, lang) {
-  if (!OUT.test(facts)) return text;
-  const word = OTHERS[lang] || 'other cities', known = placesIn(facts), far = (id) => id !== ADDIS && !areaOf.get(id) && !known.has(id);
+  if (!speaksOut(facts)) return text;
+  const word = OTHERS[lang] || 'other cities', known = placesOf(facts), far = (id) => id !== ADDIS && !areaOf.get(id) && !known.has(id);
   let s = text;
   const said = [...placesIn(text)];
   for (const p of LIST) if (said.includes(p.id) && far(p.id)) { p.re.lastIndex = 0; s = s.replace(p.re, ` ${word} `); }

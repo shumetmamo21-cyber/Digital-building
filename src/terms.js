@@ -1,4 +1,5 @@
 // Two faults that the second AI check let through on 25 December 2026, each found by plain code since then.
+import { once } from './once.js';
 
 // ---- Next to, behind, opposite or inside. "We are next to Harbor Cafe" is no shop inside Harbor Cafe, though the name, the street and the floor
 // all match. A name that the facts only use as a landmark has to keep a word of the same kind beside it.
@@ -18,7 +19,8 @@ const COMMON = /^(?:the|our|we|shop|building|mall|hotel|bakery|cafe|bank|school|
 const parts = (name) => name.replace(/[.,]+$/, '').split(/\s+/).filter((w) => w.length > 2 && !COMMON.test(w)).map((w) => w.replace(/^[የከበለ](?=[\u1200-\u137f]{3})/u, '').toLowerCase());
 // The landmarks of the facts: { names, kinds }. A name that also stands alone, such as in "inside Harbor Mall", is an address of its own.
 const kept = new Map(), RELATED = new RegExp(Object.values(KINDS).map((r) => r.source).join('|'), 'iu');
-function landmarks(facts) {
+const landmarks = once((joined) => findMarks(joined.split('\u0000')), 60);
+function findMarks(facts) {
   // Few facts of a shop say where it is. The others are left out at once, because a shop can have hundreds.
   const near = facts.filter((f) => { let r = kept.get(f); if (r === undefined) { if (kept.size > 20000) kept.clear(); r = f.length < 5000 && RELATED.test(f); kept.set(f, r); } return r; }), out = []; if (!near.length) return out;
   for (const line of near.flatMap((f) => f.split(/(?<=[.!?።;])\s+|\n+/))) {
@@ -34,7 +36,7 @@ function landmarks(facts) {
 }
 const SENT = /(?<!\p{L})(?:deliver|send|bring|ship|take you|geess|erg)|እናደርሳ|ማድረስ|እንልካ/iu;
 export function movedPlace(answer, facts) {
-  const marks = landmarks(facts); if (!marks.length) return '';
+  const marks = landmarks(facts.join('\u0000')); if (!marks.length) return '';
   for (const s of answer.split(/(?<=[.!?።;])\s+|\n+/)) {
     if (SENT.test(s)) continue;
     const low = s.toLowerCase();

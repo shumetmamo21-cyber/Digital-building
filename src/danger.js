@@ -300,7 +300,7 @@ const groups = [
   { lang: 'am', script: /\p{Script=Ethiopic}/u, turn: evenAm, rules: ready([...AM, ...MORE.am], ethiopic) },
   { lang: 'am', loose: true, rules: ready([...AM, ...MORE.am], latin) },
 ];
-export function warmDanger(step) { const all = groups.flatMap((g) => g.rules.map((r) => [g, r])); const go = () => { for (const [g, r] of all.splice(0, 2)) for (const k of ['a', 'b', 'not', 'c']) { const f = part(r, k); if (f) for (const w of ['my selam dha', 'my selam dha', 'ሰላም እና', 'ሰላም እና']) f(g.turn ? g.turn(w) : w); } if (all.length) step(go); }; step(go); }
+export function warmDanger(step) { const all = groups.flatMap((g) => g.rules.map((r) => [g, r])); const go = () => { for (const [g, r] of all.splice(0, 2)) { const f = part(r, 'a'); if (f) for (const w of ['my selam dha', 'my selam dha', 'ሰላም እና', 'ሰላም እና']) f(g.turn ? g.turn(w) : w); } if (all.length) step(go); else for (const g of groups) harmless(g)('my selam'); }; step(go); }
 
 // Only what people also say of a price or of a joke is taken back by laughter. Nobody laughs about a child that drank bleach.
 const LAUGH = /(?<!\p{L})(?:jaja\p{L}*|a?haha\p{L}*|hehe\p{L}*|lol|kkk+|rsrs|mdr|xd)(?!\p{L})|😂|🤣|ههه/u;

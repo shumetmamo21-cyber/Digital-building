@@ -1,5 +1,6 @@
 // A number can stand in the facts and still be said wrongly: the old price, one end of a range, a price without "from", or without
 // "per kilo". This is plain code that looks at the words around each amount, in the languages the chat speaks.
+import { once } from './once.js';
 import { even } from './clock.js';
 import { FREE as FREE_WORDS } from './claims.js';
 import { CURRENCY } from './money.js';
@@ -91,9 +92,11 @@ const JOINED = re(`^${JOIN}$`), ANDED = re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi
 const KILO_PLACE = /(?<!\p{L})(arat|aratt|sidist|siddist|amist|ammist)[ -]?(?:kilo|kiiloo|ኪሎ)(?!\p{L})/giu, KILO_MAYBE = /(?<![\p{L}\d.,])((?:[በለከየ]|ወደ\s?|እስከ\s?)?)(4|5|6|አራት|አምስት|ስድስት)[ -]?(?:kilo|ኪሎ)(ም|ና|ን)?(?![\p{L}\p{M}])/giu;
 const PLACE_TALK = /(?<!\p{L})(?:deliver\p{L}*|ship\p{L}*|bring|near|next to|behind|opposite|branch|address|located|find us|where|area|campus|university|piassa|piazza|bole|megenagna|merkato|mexico|kazanchis|geess\p{L}*|argam\p{L}*|bira|naannoo)(?!\p{L})|ማድረስ|እናደርሳ|አጠገብ|ፊት ለፊት|ቅርንጫፍ|አድራሻ|አካባቢ|እንገኛለን|ሱቃችን|ፒያሳ|ቦሌ|መገናኛ|መርካቶ|ካዛንቺስ|ዩኒቨርሲቲ/iu;
 const GOODS_TALK = /(?:per|a|each|በ1|በአንድ)\s*(?:kilo|ኪሎ)/iu, NAME_OF = { 4: 'arat', 5: 'amist', 6: 'sidist', አራት: 'arat', አምስት: 'amist', ስድስት: 'sidist' };
-export const placeNames = (s) => s.replace(/(?<=\b(?:Air|Pro|Note|\d+)\s)Max(?!\p{L})/gu, 'Maks').replace(KILO_PLACE, '$1qiilo').split(/(?<=[.!?።\n])/u).map((x) => (PLACE_TALK.test(x) && !GOODS_TALK.test(x) ? x.replace(KILO_MAYBE, (m, p, n, e) => `${p}${NAME_OF[n]}qiilo${e || ''}`) : x)).join('');
+export const placeNames = once((s) => s.replace(/(?<=\b(?:Air|Pro|Note|\d+)\s)Max(?!\p{L})/gu, 'Maks').replace(KILO_PLACE, '$1qiilo').split(/(?<=[.!?።\n])/u).map((x) => (PLACE_TALK.test(x) && !GOODS_TALK.test(x) ? x.replace(KILO_MAYBE, (m, p, n, e) => `${p}${NAME_OF[n]}qiilo${e || ''}`) : x)).join(''));
 // Every amount of money and every percentage in a text, with what the words around it say.
-export function amounts(text) {
+const READ = once(readAmounts);
+export const amounts = (text) => READ(text).map((x) => ({ ...x }));
+function readAmounts(text) {
   const s = even(text), out = [];
   const all = [...s.matchAll(new RegExp(`(?<![\\d.,:])(?:${NUM})(?![\\d:])`, 'gu'))].map((m) => ({ v: value(m[0]), at: m.index, end: m.index + m[0].length }));
   const percent = /^\s*(?:%|percent|per cent|በመቶ|ፐርሰንት|por ciento|por cento|pour cent|prozent|بالمئة|في المئة)/iu, percentB = /dhibbeentaa\s*$/iu;

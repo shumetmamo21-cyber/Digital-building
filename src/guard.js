@@ -1,6 +1,7 @@
 // Checks an AI answer against the facts it says it used. Plain code, not AI, so it can't be talked round.
 // Every number, time, percentage, currency, link, email address, phone number and handle in the answer must stand in those facts.
 // It would rather stop a right answer than let a made-up detail through: a stopped answer goes to the shop's owner.
+import { once } from './once.js';
 import { HIDDEN, claims } from './claims.js';
 import { clearAnswer, clearFact, showAnswer } from './clear.js';
 import { plainDigits } from './digits.js';
@@ -249,7 +250,7 @@ function stands(text, src, have, phones, linkText, cash) {
 
 // The words of a fact that an answer may lean on. A subject that is a customer's question says nothing by itself: "Is it 500 birr?"
 const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
-const meant = (s) => placeNames(fullNumbers(s));
+const meant = once((s) => placeNames(fullNumbers(s)));
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
 export const wrongly = (text, sources, more, near = sources, lang = undefined, asked = '') => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || whose(meant(asOthers(text, asked, near.join('\n'), lang || guessLang(text))), near.map(meant), lang) || wrongHours(text, near, asked);
 
