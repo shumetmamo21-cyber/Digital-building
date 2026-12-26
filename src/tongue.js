@@ -37,7 +37,7 @@ export function otherTongue(text, lang, facts, asked = '') {
   for (const m of s.matchAll(WORD)) {
     const w = m[0].replace(/[-'’]+$/, ''), low = w.toLowerCase();
     if (UNIT.test(w) || mine.has(low)) continue;
-    if (/^[\u1200-\u135a]+$/u.test(w)) { if (lang !== 'am' && (AMHARIC.test(w) || GOODS.has(w))) out.push(w); continue; }
+    if (/^[\u1200-\u135a]+$/u.test(w)) { if (lang !== 'am' && ENGLISH[lang || 'en'] !== undefined && (AMHARIC.test(w) || GOODS.has(w))) out.push(w); continue; }
     if (lang !== 'om' && /^\d+-?ff?aa?$/i.test(w)) { out.push(w); continue; }
     if (!/^[a-z][a-z'’-]*$/i.test(w)) continue;
     // A capital letter that the facts write too, in the middle of a sentence, makes it a name.
