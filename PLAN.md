@@ -15,8 +15,8 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 - [x] A4: one truth for hours, phone, place and holidays (src/truth.js, src/hours.js), and facts that disagree in other words. When it is not sure, the owner is asked and nothing is offered to press
 - [x] A5: price lists where only some lines name the currency. The owner still looks at each such line
 - [x] A6: the two expectations that the text names, and no others (eval/fair.js)
-- [ ] A7: review, tests, merge, freeze again
-- [ ] B1: orders that get paid
+- [x] A7: on main as `561e4b3`, all six checks green. The first runs on GitHub found that fifty people at once waited 10 to 12 seconds, so what is read from a fact is now kept until it changes (src/once.js): about 5 seconds here, 4 before Part A. `node scripts/frozen.js` compares 35 files, src/ai and eval with that commit
+- [ ] B1: orders that get paid: built, tested, reviewed strictly (12 faults and some small ones, fixed), on its way through GitHub
 - [ ] B2: bookings that work
 - [ ] B3: paying for Melsi by telebirr or bank
 - [ ] B4: show owners their money
@@ -25,14 +25,15 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 - [ ] B7: the last check, with 0.5 GB of memory and disk
 - [ ] The report for the morning, with the proof of the freeze
 
-**Next step:** `stage-night2-a` holds all of Part A, was reviewed twice (about 40 faults the first time, about 60 smaller ones the second, all but a few harmless ones fixed) and is on its way through GitHub. When it is on main: A7, the freeze (`scripts/frozen.js` to that commit, with every file the answers use), first thing on the branch `stage-night2-b1`, then B1.
+**Next step:** `stage-night2-b1` (src/getpaid.js, src/pay-words.js, src/pages/getpaid.js, migration 20) goes to main when all six checks are green. Then `stage-night2-b2`: bookings (src/bookings.js, src/book-words.js, src/pages/bookings.js, migration 21).
 
 ### For the owner in the morning, second night
 
 - Both real tests and the cost test on the last version, with the third look on: they cost money, so the owner presses them. Old results count as "third look off".
 - No emergency number is named, because two official pages disagree about Addis Ababa (gov.uk: 911 police, 907 ambulance; smartraveller.gov.au: 991 for all).
 - "My scalp is burning after the colour, what should I do?" now gets the line to call for help too. It went to the owner before, and still does.
-- A native reader should look at the two danger lines in Amharic and Afaan Oromo (src/lang.js).
+- A native reader should look at the two danger lines in Amharic and Afaan Oromo (src/lang.js), and at the words about paying (src/pay-words.js).
+- GitHub's free space for files was full on 26 December, because each run of the checks left its pictures there for 14 days. The checks no longer store any. The old ones go by themselves.
 
 ## The night of 25 December 2026, step by step
 
