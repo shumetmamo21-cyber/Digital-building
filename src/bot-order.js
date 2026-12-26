@@ -2,6 +2,7 @@
 // What somebody picked is kept in the database, so a restart in the middle loses nothing.
 import { fill, ORDER, ow } from './order-words.js';
 import { pw } from './pay-words.js';
+import { bw } from './book-words.js';
 import { MOST_THINGS, cleanPhone, hasCard, localDay, localTime, modesOf, short } from './orders.js';
 import { STRINGS } from './lang.js';
 import { currencyOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
@@ -46,7 +47,10 @@ export function botOrders(app, { say, call }) {
   };
   const input = (c, lang) => ({ kind: c.mode, idem: c.idem, name: c.name, phone: c.phone, place: c.place, day: c.day, time: c.time, nights: c.nights, people: c.people, goes: c.goes, total: c.total, currency: c.currency, lines: Object.entries(c.lines).map(([k, n]) => ({ kind: Number(k), count: n })), lang });
   // What is asked next, in this order.
-  const STEPS = { order: ['pick', 'goes', 'name', 'phone', 'place', 'check'], visit: ['what', 'day', 'time', 'name', 'phone', 'check'], stay: ['day', 'nights', 'people', 'name', 'phone', 'check'] };
+  const STEPS = { order: ['pick', 'goes', 'name', 'phone', 'place', 'check'], visit: ['what', 'day', 'time', 'name', 'phone', 'check'], stay: ['what', 'day', 'nights', 'people', 'name', 'phone', 'check'] };
+  // What can be picked for a day or a stay: everything the shop has, or only its rooms once it wrote how many there are.
+  const servicesNow = (shop, mode) => (mode !== 'stay' ? kindsNow(shop) : app.bookings.picks(shop, 'stay') ? app.bookings.services(shop.id).filter((s) => s.rooms && s.stock) : []);
+  const serviceOf = (c) => Number(Object.keys(c.lines)[0] || 0), freeFor = (shop, c) => (app.bookings.picks(shop, c.mode) ? app.bookings.free(shop, c.mode, serviceOf(c), 14) : null);
   async function next(b, shop, row, c, lang) {
     // Only one part was changed. Everything else stays as it is.
     if (c.edit) return show(b, shop, row, { ...c, edit: false, step: c.step === 'goes' && c.goes !== 'pickup' && !c.place ? 'place' : 'check' }, lang);
@@ -55,7 +59,7 @@ export function botOrders(app, { say, call }) {
     while (['name', 'phone', 'place'].includes(step) && c[step]) step = steps[steps.indexOf(step) + 1];
     if (step === 'goes' && !app.getpaid.areas(shop.id).length) step = 'name';
     while (['name', 'phone', 'place'].includes(step) && (c[step] || (step === 'place' && c.goes === 'pickup'))) step = steps[steps.indexOf(step) + 1];
-    if (step === 'what' && !kindsNow(shop).length) step = 'day';
+    if (step === 'what' && !servicesNow(shop, c.mode).length) step = 'day';
     return show(b, shop, row, { ...c, step }, lang);
   }
   async function show(b, shop, row, c, lang, before = '') {
@@ -69,22 +73,24 @@ export function botOrders(app, { say, call }) {
       c.total = r.total === null ? null : r.total + (d.fee || 0); c.currency = cur; keep(row, c);
       const text = [W.check, [...r.lines.map((l) => (c.mode === 'order' ? lineOf(l, cur, W, lang) : l.name)), c.day && `${c.mode === 'stay' ? W.arrive : W.day}: ${localDay(c.day, lang)}`, c.time && `${W.time}: ${localTime(c.time, lang)}`, c.nights && `${W.nights}: ${c.nights}`, c.people && `${W.people} ${c.people}`, d.goes === 'pickup' ? P.pickedUp : d.goes && `${P.delivery}, ${d.area}: ${d.fee === null ? W.noPrice : d.fee ? showPrice(d.fee, cur, lang) : P.free}`, c.mode === 'order' && c.total !== null && `${W.total}: ${showPrice(c.total, cur, lang)}${r.open || d.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n'), [`${W.name}: ${c.name}`, `${W.phone}: ${c.phone}`, c.place && c.goes !== 'pickup' && `${d.goes ? P.street : W.place} ${c.place}`].filter(Boolean).join('\n'), W.notice, W.keep].join('\n\n');
       // Each part can be changed on its own. What was picked, and the rest, stays.
-      const parts = STEPS[c.mode].filter((k) => k !== 'check' && (k !== 'goes' || d.goes) && (k !== 'place' || d.goes !== 'pickup') && (k !== 'what' || kindsNow(shop).length)).map((k) => btn(`✎ ${k === 'pick' ? W.change : k === 'what' ? W.what : k === 'goes' ? P.goes : k === 'place' && d.goes ? P.street : W[k]}`, `c:edit:${k}`));
+      const parts = STEPS[c.mode].filter((k) => k !== 'check' && (k !== 'goes' || d.goes) && (k !== 'place' || d.goes !== 'pickup') && (k !== 'what' || servicesNow(shop, c.mode).length)).map((k) => btn(`✎ ${k === 'pick' ? W.change : k === 'what' ? W.what : k === 'goes' ? P.goes : k === 'place' && d.goes ? P.street : W[k]}`, `c:edit:${k}`));
       return send(text, [[btn(W.send, 'c:send')], ...rows(parts, 2), stop(W)]);
     }
     // Late in the evening no time is left today, so another day is picked first, and then its time.
-    const times = Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`).filter((t) => c.day !== today.date || t > today.time);
-    if (c.step === 'time' && !times.length) c = { ...c, edit: false, step: 'day' };
+    const free = ['day', 'time', 'nights'].includes(c.step) ? freeFor(shop, c) : null, ofDay = free?.find((f) => f.day === c.day), B = bw(lang);
+    if (free && !free.length) { forget(row); return send(B.none); }
+    const times = free && c.mode === 'visit' ? ofDay?.times || [] : Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`).filter((t) => c.day !== today.date || t > today.time);
+    if ((c.step === 'time' && !times.length) || (c.step === 'nights' && free && !ofDay)) c = { ...c, edit: false, step: 'day' };
     keep(row, c);
-    if (c.step === 'what') return send(W.what, [...rows(kindsNow(shop).slice(0, 40).map((k) => btn(k.name, `c:what:${k.id}`)), 2), [btn(W.nothing, 'c:what:0')], stop(W)]);
+    if (c.step === 'what') return send(c.mode === 'stay' ? B.room : W.what, [...rows(servicesNow(shop, c.mode).slice(0, 40).map((k) => btn(k.name, `c:what:${k.id}`)), 2), ...(c.mode === 'stay' ? [] : [[btn(W.nothing, 'c:what:0')]]), stop(W)]);
     if (c.step === 'goes') { const P = pw(lang), all = app.getpaid.choices(shop, currencyOf(shop), lang); return send(P.goes, [...all.filter((a) => !a.no).map((a) => [priceBtn(a.name, a.shown.slice(a.name.length), `c:goes:${a.id}`)]), ...(shop.pickup ? [[btn(P.pickup, 'c:goes:pickup')]] : []), stop(W)], {}); }
     if (c.step === 'day') {
-      const days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(`${today.date}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10)).filter((d) => c.mode !== 'visit' || d !== today.date || today.time < '21:00');
+      const days = free ? free.map((f) => f.day) : Array.from({ length: 14 }, (_, i) => new Date(Date.parse(`${today.date}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10)).filter((d) => c.mode !== 'visit' || d !== today.date || today.time < '21:00');
       const label = (d) => (WEEK[lang] ? `${WEEK[lang][new Date(`${d}T00:00:00Z`).getUTCDay()]} ${ethiopianDate(readDate(d), lang).replace(/,? \d{4}.*$/, '')} (${Number(d.slice(8))}/${Number(d.slice(5, 7))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(Date.parse(`${d}T00:00:00Z`)));
       return send(W.askDay, [...rows(days.map((d) => btn(label(d), `c:day:${d}`)), 2), stop(W)]);
     }
     if (c.step === 'time') return send(W.askTime, [...rows(times.map((t) => btn(localTime(t, lang), `c:time:${t}`)), 2), stop(W)]);
-    if (c.step === 'nights' || c.step === 'people') return send(c.step === 'nights' ? W.askNights : W.people, [...rows(Array.from({ length: c.step === 'nights' ? 14 : 10 }, (_, i) => btn(i + 1, `c:${c.step}:${i + 1}`)), 5), stop(W)]);
+    if (c.step === 'nights' || c.step === 'people') return send(c.step === 'nights' ? W.askNights : W.people, [...rows(Array.from({ length: c.step === 'nights' ? Math.min(14, ofDay?.most || 14) : 10 }, (_, i) => btn(i + 1, `c:${c.step}:${i + 1}`)), 5), stop(W)]);
     if (c.step === 'phone') return send(W.askPhone, null, { reply_markup: { keyboard: [[{ text: W.share, request_contact: true }], [{ text: W.stop }]], resize_keyboard: true, one_time_keyboard: true } });
     return send(c.step === 'name' ? W.askName : app.getpaid.areas(shop.id).length ? pw(lang).street : `${W.place}\n${W.placeHint}`, [stop(W)]);
   }
@@ -144,14 +150,17 @@ export function botOrders(app, { say, call }) {
         if (row.is_test) { forget(row); return change(T('This was only a try, so no request was saved. A customer sends it here, and it comes to you.')); }
         const r = app.orders.place(shop, row, input(c, lang), lang);
         if (r.error === 'changed') { const now = new Set(kindsNow(shop).map((k) => String(k.id))); c.lines = Object.fromEntries(Object.entries(c.lines).filter(([k]) => now.has(k))); c.idem = randomToken(12); await quiet(); return show(b, shop, row, { ...c, step: c.mode === 'order' ? 'pick' : 'day' }, lang, W.changed); }
+        // Somebody else was faster. What was picked and written stays, and only what is free now is shown.
+        if (r.error === 'taken' || r.error === 'badRoom') { await quiet(); return show(b, shop, row, { ...c, idem: randomToken(12), edit: false, step: r.error === 'badRoom' ? 'what' : 'day', time: '', nights: 0 }, lang, bw(lang)[r.error]); }
         if (r.error === 'badDay' || r.error === 'badTime') return show(b, shop, row, { ...c, step: 'day' }, lang, W[r.error]);
         await quiet();
         // What was picked stays when the customer only has to wait.
         if (r.error === 'slow' || r.error === 'many') return show(b, shop, row, c, lang, W[r.error] || STRINGS[lang].slow);
         // Where they deliver changed just now. What was picked and written stays, and only the place is asked again.
         if (c.mode === 'order' && ['badGoes', 'notThere', 'badPlace'].includes(r.error)) return show(b, shop, row, { ...c, idem: randomToken(12), step: 'check' }, lang, W.changed);
-        if (r.error) { forget(row); return say(b, chat, W[r.error] || pw(lang)[r.error]); }
+        if (r.error) { forget(row); return say(b, chat, W[r.error] || pw(lang)[r.error] || bw(lang)[r.error]); }
         // The words that it arrived go out first. A stop in between then says it twice, and never not at all.
+        if (r.order.status === 'confirmed') { await say(b, chat, `${fill(W.saidConfirmed, r.order.number)}\n\n${pw(lang).see} ${app.getpaid.link(r.order)}`, { keep: true, reply_markup: { remove_keyboard: true } }); return forget(row); }
         await say(b, chat, fill(W.sent, r.order.number), { keep: true, reply_markup: { inline_keyboard: [[btn(W.takeBack, `c:back:${r.order.id}`)]] } });
         return forget(row);
       }

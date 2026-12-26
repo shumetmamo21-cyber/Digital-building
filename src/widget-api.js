@@ -6,7 +6,9 @@ import { STRINGS, pickLang, guessLang } from './lang.js';
 import { dayKey, entitlement } from './plans.js';
 import { validEmail } from './auth.js';
 import { ow } from './order-words.js';
+import { localDay, localTime } from './orders.js';
 import { pw } from './pay-words.js';
+import { bw } from './book-words.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
 const hostOf = (origin) => { try { const u = new URL(origin); return /^https?:$/.test(u.protocol) ? u.hostname.toLowerCase() : ''; } catch { return ''; } };
@@ -137,6 +139,13 @@ export function widgetRoutes(app, router) {
     limited(ctx, shop, 'menu', 60, MINUTE);
     return json(app.orders.menu(shop, pickLang(ctx.query.get('lang'))));
   });
+  // The days and times, or nights, that are still free for one service or room.
+  router.get('/w/v1/:key/free', (ctx) => {
+    const shop = open(ctx), lang = pickLang(ctx.query.get('lang')), mode = ctx.query.get('mode') === 'stay' ? 'stay' : 'visit', kind = /^\d{1,15}$/.test(ctx.query.get('kind') || '') ? Number(ctx.query.get('kind')) : 0;
+    limited(ctx, shop, 'free', 60, MINUTE);
+    if (!app.orders.open(shop).includes(mode) || !app.bookings.picks(shop, mode)) return json({ days: [] });
+    return json({ days: app.bookings.free(shop, mode, kind && app.orders.priced(shop, [{ kind, count: 1 }]).lines.length ? kind : 0).map((d) => ({ day: d.day, shown: localDay(d.day, lang), ...(d.times ? { times: d.times.map((t) => [t, localTime(t, lang)]) } : { most: d.most }) })) });
+  });
   router.get('/w/v1/:key/photo/:name', (ctx) => {
     const shop = open(ctx), one = db.get('SELECT max(on_page) shown FROM products WHERE shop_id=? AND photo=? HAVING count(*)>0', shop.id, ctx.params.name), p = one && (app.orders.open(shop).length || app.pages.shows(shop, one.shown)) && app.posts.readPhoto(shop.id, ctx.params.name);
     if (!p) throw new HttpError(404, 'That photo is not here.');
@@ -159,7 +168,7 @@ export function widgetRoutes(app, router) {
     // A chat that was only made for this and holds nothing is not kept.
     if (r.error && !found) db.run('DELETE FROM chats WHERE id=?', chat.id);
     // The new secret of a chat that was found again goes back in every case, or its owner would lose it.
-    if (r.error) return json({ error: ow(lang, b.kind)[r.error] || pw(lang)[r.error] || STRINGS[lang].slow, what: r.error, field: r.field, ...(lost ? { chat: token } : {}) }, { changed: 409, slow: 429, shut: 403 }[r.error] || 422);
+    if (r.error) return json({ error: ow(lang, b.kind)[r.error] || pw(lang)[r.error] || bw(lang)[r.error] || STRINGS[lang].slow, what: r.error, field: r.field, ...(lost ? { chat: token } : {}) }, { changed: 409, taken: 409, slow: 429, shut: 403 }[r.error] || 422);
     // The words that it arrived come with this answer, so they show even when the next look-up fails.
     return json({ chat: token, message: db.get("SELECT id, role, body FROM messages WHERE chat_id=? AND role='order' ORDER BY id DESC LIMIT 1", chat.id), requests: app.orders.mine(chat, lang) });
   });

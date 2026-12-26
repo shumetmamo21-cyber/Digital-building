@@ -1,5 +1,6 @@
 // Requests from customers: products to buy, or a day they want to come. It stays a request until the shop confirms it.
 // Plain code checks everything and works out the total from the prices of that moment. The AI has no part in it.
+import { randomToken } from './crypto.js';
 import { isDemo, isPaused } from './answer.js';
 import { ethiopian } from './clock.js';
 import { AM_SHOW, OM_SHOW, ethiopianDate, readDate } from './calendar.js';
@@ -7,6 +8,8 @@ import { plainDigits } from './digits.js';
 import { asked, fill, ow } from './order-words.js';
 import { pw } from './pay-words.js';
 import { anyWay } from './getpaid.js';
+import { bw } from './book-words.js';
+import { validEmail } from './auth.js';
 import { entitlement } from './plans.js';
 import { WAY, amount, currencyOf, nameOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
 import { localParts, showDay } from './time.js';
@@ -75,7 +78,7 @@ export function orders(app) {
     menu(shop, lang) {
       const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date, modes = self.open(shop);
       return {
-        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup, says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }))(pw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
+        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup, says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }))(pw(lang)) } : {}), book: { visit: modes.includes('visit') && app.bookings.picks(shop, 'visit'), stay: modes.includes('stay') && app.bookings.picks(shop, 'stay') ? app.bookings.services(shop.id).filter((s) => s.rooms && s.stock).map((s) => s.id) : null }, ...(modes.some((m) => m !== 'order') ? { ask: (({ room, looking, none, email }) => ({ room, looking, none, email }))(bw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
         products: (modes.length ? productsOf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
       };
     },
@@ -130,18 +133,25 @@ export function orders(app) {
         if (kind === 'stay' && !(nights = whole(v.nights, 1, 60))) return { error: 'badNumber' };
         if (v.people !== undefined && v.people !== null && !(people = whole(v.people, 1, 99))) return { error: 'badNumber', field: 'people' };
       }
+      // Only what is free. Nothing below waits for anything, so nobody can come in between this look and the saving.
+      const service = picked.lines[0]?.kind_id || 0, email = kind === 'order' ? '' : line(v.email, 200), book = kind === 'visit' && app.bookings.picks(shop, 'visit') ? app.bookings.get(shop.id) : null, minutes = book ? app.bookings.minutesOf(book, service) : null;
+      if (kind !== 'order') { const full = app.bookings.problem(shop, kind, { day, time, nights, minutes }, service); if (full) return { error: full }; }
       if (!name) return { error: 'badName' };
       if (!phone) return { error: 'badPhone' };
       if (kind === 'order' && !place && way.goes !== 'pickup') return { error: 'badPlace' };
+      if (email && !validEmail(email)) return { error: 'badEmail' };
+      // The shop can let free times be confirmed by themselves. Only for what customers could pick from.
+      const auto = kind !== 'order' && app.bookings.picks(shop, kind) && !!app.bookings.get(shop.id)?.auto;
       // The same person is known by the chat or by the phone number.
       const mine = db.all("SELECT status FROM orders WHERE shop_id=? AND (chat_id=? OR phone=?) AND (status='new' OR created_at>?) LIMIT 50", shop.id, chat.id, phone, now - DAY);
       if (mine.filter((o) => o.status === 'new').length >= WAITING || mine.length >= IN_A_DAY) return { error: 'many' };
       if (db.get('SELECT count(*) n FROM orders WHERE shop_id=? AND created_at>?', shop.id, now - HOUR).n >= SHOP_HOUR) return { error: 'slow' };
       const order = db.tx(() => {
         const number = (db.get('SELECT max(number) n FROM orders WHERE shop_id=?', shop.id).n || 100) + 1, asked = db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor' AND created_at>?", chat.id, now - DAY).n;
-        const id = Number(db.run('INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,day,time,nights,people,total,open_price,goes,area,fee,currency,lang,asked,created_at,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', shop.id, chat.id, number, idem, kind, name, phone, way.goes === 'pickup' ? '' : place, note, kind === 'order' ? null : day, kind === 'visit' ? time : null, nights, people, kind === 'order' ? total : null, kind === 'order' ? picked.open + way.open : 0, way.goes, way.area, way.fee, currencyOf(shop), lang, asked, now, now).lastInsertRowid);
+        const id = Number(db.run('INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,day,time,nights,people,total,open_price,goes,area,fee,currency,lang,asked,created_at,changed_at,minutes,email,auto,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', shop.id, chat.id, number, idem, kind, name, phone, way.goes === 'pickup' ? '' : place, note, kind === 'order' ? null : day, kind === 'visit' ? time : null, nights, people, kind === 'order' ? total : null, kind === 'order' ? picked.open + way.open : 0, way.goes, way.area, way.fee, currencyOf(shop), lang, asked, now, now, minutes, email, auto ? 1 : 0, auto ? 'confirmed' : 'new').lastInsertRowid);
         for (const l of picked.lines) db.run('INSERT INTO order_lines(order_id,kind_id,name,unit,price,count) VALUES(?,?,?,?,?,?)', id, l.kind_id, l.name, l.unit, l.price, l.count);
         const o = self.get(shop.id, id);
+        if (auto) { const pay = self.askPay(shop, o, null); self.tell(o, `${self.sums(o, lang)}\n\n${fill(W.saidConfirmed, number)}${pay ? `\n\n${pay}` : ''}`); return self.get(shop.id, id); }
         self.tell(o, `${self.sums(o, lang)}\n\n${fill(W.sent, number)}`);
         return o;
       });
@@ -168,8 +178,10 @@ export function orders(app) {
     // The shop moves a request on. The customer is told once for each change. Returns 'told' for Telegram, 'seen' for the chat box,
     // where the customer reads it the next time, 'alone' when the customer's chat
     // is no longer here, or '' when nothing changed.
+    // 'full' when a cancelled booking is opened again and its time or room is taken by now.
     setStatus(shop, o, status, amountToPay = null) {
       if (!NEXT[o.status]?.includes(status) || (status === 'confirmed' && (o.by_customer || o.wiped_at))) return '';
+      if (status === 'confirmed' && o.status === 'cancelled' && o.kind !== 'order' && self.full(shop, o)) return 'full';
       const W = ow(o.lang, o.kind), changed = db.tx(() => {
         // Only the state that was on the page can be changed, so two devices don't undo each other's work.
         if (!db.run('UPDATE orders SET status=?, changed_at=?, by_customer=0 WHERE id=? AND shop_id=? AND status=?', status, app.now(), o.id, shop.id, o.status).changes) return '';
@@ -182,6 +194,24 @@ export function orders(app) {
         return !o.chat_id ? 'alone' : chat?.tg_chat ? 'told' : 'seen';
       });
       return changed;
+    },
+    // Whether somebody else has the time or the room of this request by now. A day that has passed is nobody's concern.
+    full: (shop, o) => o.day >= localParts(app.now(), shop.timezone).date && (o.kind === 'visit' ? !!o.minutes : true) && app.bookings.problem(shop, o.kind, o, linesOf(o.id)[0]?.kind_id || 0, o.id) === 'taken',
+    // A booking that came by phone. The owner writes it down, so that nobody else gets the same time. Returns { order } or { error }.
+    write(shop, v) {
+      const now = app.now(), kind = v.kind === 'stay' ? 'stay' : 'visit', name = line(v.name, 80), phone = v.phone ? cleanPhone(v.phone, shop.timezone) : '', note = line(v.note, 300), today = localParts(now, shop.timezone).date;
+      const picked = v.service ? self.priced(shop, [{ kind: v.service, count: 1 }]) : { lines: [] }, day = /^\d{4}-\d\d-\d\d$/.test(v.day || '') && !Number.isNaN(Date.parse(`${v.day}T00:00:00Z`)) ? v.day : '', time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time || '') ? v.time : '', nights = kind === 'stay' ? whole(v.nights, 1, 60) : null;
+      if (!name) return { error: 'name' }; if (v.phone && !phone) return { error: 'phone' }; if (!day || day < today || Date.parse(day) - Date.parse(today) > 366 * DAY) return { error: 'day' };
+      if (kind === 'visit' ? !time : !nights) return { error: kind === 'visit' ? 'time' : 'nights' }; if (kind === 'stay' && !picked.lines.length) return { error: 'room' };
+      const book = app.bookings.get(shop.id), minutes = kind === 'visit' ? app.bookings.minutesOf(book || { minutes: 60 }, picked.lines[0]?.kind_id || 0) : null;
+      // The owner may put somebody in between, after they saw that it is full.
+      if (!v.sure && app.bookings.problem(shop, kind, { day, time, nights, minutes }, picked.lines[0]?.kind_id || 0)) return { error: 'full' };
+      return db.tx(() => {
+        const number = (db.get('SELECT max(number) n FROM orders WHERE shop_id=?', shop.id).n || 100) + 1;
+        const id = Number(db.run("INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,day,time,nights,people,total,open_price,currency,lang,asked,created_at,changed_at,minutes,status,mailed_at) VALUES(?,NULL,?,?,?,?,?,'',?,?,?,?,NULL,NULL,0,?,?,0,?,?,?,'confirmed',?)", shop.id, number, `by-hand-${randomToken(12)}`, kind, name, phone, note, day, kind === 'visit' ? time : null, nights, currencyOf(shop), ['am', 'om'].includes(shop.language) ? shop.language : 'en', now, now, minutes, now).lastInsertRowid);
+        for (const l of picked.lines) db.run('INSERT INTO order_lines(order_id,kind_id,name,unit,price,count) VALUES(?,?,?,?,?,?)', id, l.kind_id, l.name, l.unit, l.price, 1);
+        return { order: self.get(shop.id, id) };
+      });
     },
     // The exact amount of a request, when plain code knows it: all prices were known when it was sent.
     certain: (o) => (o.due !== null ? o.due : o.kind === 'order' && !o.open_price && o.total > 0 ? o.total : null),
@@ -239,13 +269,13 @@ export function orders(app) {
     mail() {
       const now = app.now();
       for (const s of db.all(`SELECT s.id, s.name, s.timezone, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE a.paused_at IS NULL AND a.verified_at IS NOT NULL
-        AND EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at IS NULL AND status='new') AND NOT EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at>?)
+        AND EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at IS NULL AND (status='new' OR (auto=1 AND status='confirmed'))) AND NOT EXISTS(SELECT 1 FROM orders WHERE shop_id=s.id AND mailed_at>?)
         AND NOT EXISTS(SELECT 1 FROM outbox o WHERE o.to_addr=a.email AND o.status='waiting' AND o.attempts>0 AND o.created_at>?)`, now - 5 * 60000, now - 3600000)) db.tx(() => {
-        const all = db.all("SELECT * FROM orders WHERE shop_id=? AND mailed_at IS NULL AND status='new' ORDER BY id", s.id);
+        const all = db.all("SELECT * FROM orders WHERE shop_id=? AND mailed_at IS NULL AND (status='new' OR (auto=1 AND status='confirmed')) ORDER BY id", s.id);
         db.run('UPDATE orders SET mailed_at=? WHERE shop_id=? AND mailed_at IS NULL', now, s.id);
         withLang(s.lang, () => app.mail({
           to: s.email, subject: all.length === 1 ? T`${s.name}: a new request` : T`${s.name}: ${all.length} new requests`,
-          body: `${all.slice(0, 10).map((o) => self.forOwner(o)).join('\n\n----\n\n')}\n\n${all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n\n` : ''}${T('The customer waits until you confirm it here:')}\n${config.baseUrl}/app/s/${s.id}/requests`,
+          body: `${all.slice(0, 10).map((o) => self.forOwner(o)).join('\n\n----\n\n')}\n\n${all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n\n` : ''}${all.every((o) => o.status !== 'new') ? T('It is confirmed already, as you set it. You find it here:') : T('The customer waits until you confirm it here:')}\n${config.baseUrl}/app/s/${s.id}/${all.every((o) => o.status !== 'new') ? 'bookings' : 'requests'}`,
         }));
       });
     },
@@ -255,7 +285,7 @@ export function orders(app) {
       return [`${T`Request ${o.number}`}`, self.sums(o, mine), !o.wiped_at && [`${T('Name')}: ${o.name}`, `${T('Phone')}: ${o.phone}`, o.place && `${T('Place')}: ${o.place}`, o.note && `${T('Note')}: ${o.note}`, o.paid_at ? T('Paid') : o.pay && T`To pay: ${showPrice(o.due, o.currency, mine)}`, o.ref && `${T('Number of the payment')}: ${o.ref}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
     },
     // Personal details go after a clear time. What was asked for and its value stay, for the report.
-    forget: (sql, ...values) => db.run(`UPDATE orders SET name='', phone='', place='', note='', ref='', wiped_at=? WHERE wiped_at IS NULL AND (${sql})`, app.now(), ...values).changes,
+    forget: (sql, ...values) => db.run(`UPDATE orders SET name='', phone='', place='', note='', ref='', email='', wiped_at=? WHERE wiped_at IS NULL AND (${sql})`, app.now(), ...values).changes,
     wipe() {
       const now = app.now();
       return self.forget("(status IN ('done','cancelled') AND changed_at<?) OR created_at<?", now - KEEP.finished, now - KEEP.any);

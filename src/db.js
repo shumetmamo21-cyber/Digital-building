@@ -252,6 +252,16 @@ ALTER TABLE orders ADD COLUMN ref_at INTEGER;
 ALTER TABLE orders ADD COLUMN paid_at INTEGER;
 ALTER TABLE orders ADD COLUMN token TEXT;
 CREATE UNIQUE INDEX orders_token ON orders(token) WHERE token IS NOT NULL;
+`,
+// 21: when a shop works, how long a service takes and how many rooms there are, and what a booking needs: its length, who confirmed it, and a reminder.
+`CREATE TABLE books(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, data TEXT NOT NULL, changed_at INTEGER NOT NULL);
+CREATE TABLE services(kind_id INTEGER PRIMARY KEY REFERENCES kinds(id) ON DELETE CASCADE, minutes INTEGER, rooms INTEGER);
+ALTER TABLE orders ADD COLUMN minutes INTEGER;
+ALTER TABLE orders ADD COLUMN email TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN auto INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN reminded_at INTEGER;
+CREATE INDEX orders_day ON orders(shop_id, day) WHERE day IS NOT NULL;
+CREATE INDEX orders_remind ON orders(day) WHERE status='confirmed' AND reminded_at IS NULL AND day IS NOT NULL;
 `];
 
 export const VERSION = MIGRATIONS.length;

@@ -87,7 +87,7 @@
       input.addEventListener('input', () => { typed[name] = input.value; right(input); if (['day', 'time', 'nights', 'people', 'what'].includes(name)) fresh(); });
       return { name, input, node: el('div', { class: 'fd' }, el('label', { for: id }, label), hint ? el('small', { id: `${id}-h` }, hint) : null, input) };
     };
-    const BAD = { badGoes: 'goes', notThere: 'goes', badName: 'name', badPhone: 'phone', badPlace: 'place', badDay: 'day', badTime: 'time', badNumber: 'nights' };
+    const BAD = { badGoes: 'goes', notThere: 'goes', badName: 'name', badPhone: 'phone', badPlace: 'place', badDay: 'day', badTime: 'time', badNumber: 'nights', badRoom: 'what', badEmail: 'email', taken: 'day' };
     const details = (mode) => {
       const order = mode === 'order', w = order ? W() : Object.assign({}, W(), menu.asked), all = [];
       const add = (...a) => { const f = field(...a); all.push(f); return f.node; };
@@ -103,32 +103,45 @@
         sumAll.textContent = `${w.total}: ${whole() === null ? '…' : money(whole())}`;
       };
       const list = order && el('div', { class: 'req' }, el('p', { dir: 'auto' }, kinds().filter((k) => picked.get(k.id)).map((k) => `${picked.get(k.id)} × ${k.full}${k.per}: ${k.price === null ? w.noPrice : money(k.price * picked.get(k.id))}`).join('\n')), sumLine, sumAll, el('button', { type: 'button', onclick: () => goods() }, w.change));
-      const can = kinds().filter((k) => k.stock), what = !order && can.length ? add('what', w.what, { options: [['', w.nothing], ...can.map((k) => [k.id, k.shown ? `${k.full}: ${k.shown}` : k.full])] }) : null;
-      const when = order ? null : el('div', { class: 'pair' }, dayField(mode === 'stay' ? w.arrive : w.day), mode === 'stay' ? add('nights', w.nights, { type: 'number', min: '1', max: '60', inputmode: 'numeric', required: true, value: '1' }) : add('time', w.time, menu.times ? { options: [['', '…'], ...menu.times], required: true } : { type: 'time', step: '900', required: true }), add('people', w.people, { type: 'number', min: '1', max: '99', inputmode: 'numeric', value: '1' }));
+      const can = kinds().filter((k) => k.stock), book = !order && menu.book ? menu.book[mode] : null, rooms = mode === 'stay' && book ? can.filter((k) => book.indexOf(k.id) >= 0) : null;
+      const what = !order && can.length ? add('what', rooms ? menu.ask.room : w.what, { required: !!rooms, options: [['', rooms ? '…' : w.nothing], ...(rooms || can).map((k) => [k.id, k.shown ? `${k.full}: ${k.shown}` : k.full])] }) : null;
+      const picks = book ? el('p', { class: 'soft', role: 'status' }) : null;
+      const when = order ? null : book ? el('div', { class: 'pair' }, add('day', mode === 'stay' ? w.arrive : w.day, { options: [['', '…']], required: true }), mode === 'stay' ? add('nights', w.nights, { options: [['', '…']], required: true }) : add('time', w.time, { options: [['', '…']], required: true }), add('people', w.people, { type: 'number', min: '1', max: '99', inputmode: 'numeric', value: '1' })) : el('div', { class: 'pair' }, dayField(mode === 'stay' ? w.arrive : w.day), mode === 'stay' ? add('nights', w.nights, { type: 'number', min: '1', max: '60', inputmode: 'numeric', required: true, value: '1' }) : add('time', w.time, menu.times ? { options: [['', '…'], ...menu.times], required: true } : { type: 'time', step: '900', required: true }), add('people', w.people, { type: 'number', min: '1', max: '99', inputmode: 'numeric', value: '1' }));
+      // Only what is still free stands in the lists. Another service or room has other free times.
+      const by = (name) => all.find((f) => f.name === name).input, fillIn = (input, options, keep) => { put(input, el('option', { value: '' }, '…'), ...options.map(([v, t]) => el('option', { value: v }, t))); input.value = options.some(([v]) => String(v) === String(keep)) ? keep : ''; };
+      let free = [], asked = 0;
+      const second = () => { const d = free.find((f) => f.day === by('day').value), part = mode === 'stay' ? 'nights' : 'time'; fillIn(by(part), !d ? [] : d.times || Array.from({ length: d.most }, (_, i) => [i + 1, String(i + 1)]), typed[part]); };
+      const look = async () => {
+        const me = ++asked, kind = what ? by('what').value : ''; free = []; fillIn(by('day'), [], ''); second(); if (rooms && !kind) { picks.textContent = ''; return; }
+        picks.textContent = menu.ask.looking;
+        try { const r = await api(`free?mode=${mode}&lang=${encodeURIComponent(cfg.lang)}${kind ? `&kind=${kind}` : ''}`); if (me !== asked) return; free = r.days; fillIn(by('day'), free.map((d) => [d.day, d.shown]), typed.day); second(); picks.textContent = free.length ? '' : menu.ask.none; } catch { if (me === asked) picks.textContent = cfg.text.error; }
+      };
       const err = el('p', { class: 'err', id: 'f-err', role: 'alert', hidden: true }), send = el('button', { class: 'go', type: 'submit' }, w.send), busy = el('p', { class: 'soft', role: 'status' });
       const form = el('form', { class: 'pan', style: null, novalidate: true, onsubmit: async (e) => {
         e.preventDefault(); if (send.disabled) return;
         send.disabled = true; err.hidden = true; busy.textContent = w.sending; for (const f of all) right(f.input);
         const v = Object.fromEntries(all.map((f) => [f.name, f.input.value.trim()])), num = (x) => (x ? Number(x) : undefined);
         try {
-          const r = await api('order', { chat: chat(), lang: cfg.lang, idem, kind: mode, name: v.name, phone: v.phone, place: v.place, note: v.note, day: v.day, time: v.time, nights: num(v.nights), people: num(v.people), total: order ? whole() : undefined, goes: order && many() ? v.goes : undefined, currency: menu.currency, lines: order ? [...picked].map(([kind, count]) => ({ kind, count })) : v.what ? [{ kind: Number(v.what), count: 1 }] : [] });
+          const r = await api('order', { chat: chat(), lang: cfg.lang, idem, kind: mode, name: v.name, phone: v.phone, place: v.place, note: v.note, day: v.day, time: v.time, nights: num(v.nights), people: num(v.people), email: v.email, total: order ? whole() : undefined, goes: order && many() ? v.goes : undefined, currency: menu.currency, lines: order ? [...picked].map(([kind, count]) => ({ kind, count })) : v.what ? [{ kind: Number(v.what), count: 1 }] : [] });
           picked.clear(); delete typed.note; fresh(); leave(); sent(r);
         } catch (x) {
           if (x.chat) keep(x.chat);
           err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : cfg.text.error; err.hidden = false; send.disabled = false; busy.textContent = '';
           const bad = all.find((f) => f.name === (x.field || BAD[x.what])); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.setAttribute('aria-describedby', [...ids(bad.input), 'f-err'].join(' ')); bad.input.focus(); }
+          if (x.what === 'taken') { await look(); by('day').focus(); }
           // The shop changed something while this customer was choosing. They see it before they send it again.
           if (['badGoes', 'notThere'].includes(x.what) && (v.goes || !many())) { const said = err.textContent; await load(); if (!goes()) delete typed.goes; fresh(); details(mode); pan.insertBefore(el('p', { class: 'err', role: 'alert' }, said), pan.children[2]); return; }
           if (x.what === 'changed') { const said = err.textContent; await load(); for (const k of kinds()) if (!k.stock) picked.delete(k.id); for (const id of picked.keys()) if (!kinds().some((k) => k.id === id)) picked.delete(id); fresh(); if (order) goods(); else details(mode); pan.insertBefore(el('p', { class: 'err', role: 'alert' }, said), pan.children[2]); }
         }
-      } }, list, what, when, add('name', w.name, { autocomplete: 'name', maxlength: '80', required: true }), add('phone', w.phone, { type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '25', required: true, dir: 'ltr' }),
+      } }, list, what, when, picks, add('name', w.name, { autocomplete: 'name', maxlength: '80', required: true }), add('phone', w.phone, { type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '25', required: true, dir: 'ltr' }),
       order && many() ? add('goes', menu.says.goes, { required: true, options: [['', '…'], ...menu.areas.map((a) => [a.id, a.shown]), ...(menu.pickup ? [['pickup', menu.says.pickup]] : [])] }) : null,
-      order ? add('place', many() ? menu.says.street : w.place, { hint: many() ? '' : w.placeHint, autocomplete: 'street-address', maxlength: '200', required: true }) : null, add('note', `${w.note} (${w.optional})`, { area: true, maxlength: '300' }), el('p', { class: 'told' }, w.notice), el('p', { class: 'soft' }, w.keep), err, send, busy);
+      order ? add('place', many() ? menu.says.street : w.place, { hint: many() ? '' : w.placeHint, autocomplete: 'street-address', maxlength: '200', required: true }) : null, add('note', `${w.note} (${w.optional})`, { area: true, maxlength: '300' }), order ? null : add('email', `${menu.ask.email} (${w.optional})`, { type: 'email', autocomplete: 'email', maxlength: '200', dir: 'ltr' }), el('p', { class: 'told' }, w.notice), el('p', { class: 'soft' }, w.keep), err, send, busy);
       if (order) {
         const g = all.find((f) => f.name === 'goes'), p = all.find((f) => f.name === 'place'), turn = () => { p.node.hidden = many() && (typed.goes === 'pickup' || !typed.goes); p.input.required = !p.node.hidden; addUp(); };
         if (g) g.input.addEventListener('input', () => { fresh(); turn(); });
         turn();
       }
+      if (book) { by('day').addEventListener('input', () => { typed[mode === 'stay' ? 'nights' : 'time'] = ''; second(); }); if (what) by('what').addEventListener('input', look); look(); }
       form.classList.remove('pan'); form.classList.add('goods');
       page(order ? w.send : w[mode], form);
     };

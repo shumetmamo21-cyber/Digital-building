@@ -344,3 +344,9 @@ h2.after,.after{margin-top:34px}
 .bankrow{border:0;border-top:1px solid var(--line);padding:16px 0 0;margin:0 0 6px;min-width:0}.bankrow:first-of-type{border-top:0;padding-top:0}.bankrow legend:not(.sr){font-weight:700;float:left;width:100%;margin-bottom:8px}.bankrow legend+*{clear:both}
 .areas>li{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:end}.areas .wide,.areas .check{grid-column:1/-1}.areas .field{min-width:0}.areas .check{margin-bottom:0}.field.amount{max-width:320px;margin-bottom:10px}
 @media print{.slip .tools,.slip form,.slip section .soft{display:none}.slip section{box-shadow:none}.slip{max-width:none;padding:0}}
+/* Bookings: one day, or a week that stands below each other on a phone */
+.dayline{align-items:center;flex-wrap:nowrap;margin:var(--s3) 0}.dayline h2{margin:0;font-size:1.15rem;min-width:0}.dayline .btn{min-width:46px;justify-content:center;flex:none}
+.booked .when{font-size:1.1rem}.booked p,.week li p{margin:0 0 4px}
+.week{display:grid;gap:10px;margin-bottom:var(--s4)}.week section{background:var(--card);border:1px solid var(--line);border-radius:var(--r2);padding:12px 14px;min-width:0}.week .now{border-color:var(--go)}.week h3{margin:0 0 6px;font-size:1rem}.week h3 a{display:inline-flex;gap:8px;min-height:32px;align-items:center}.week ul{list-style:none;margin:0;padding:0}.week li{border-top:1px solid var(--line);padding:8px 0;margin:0;font-size:.93rem;overflow-wrap:anywhere}.week .small{margin:0}
+@media(min-width:1100px){.week{grid-template-columns:repeat(7,minmax(0,1fr))}.week section{padding:10px}}
+.services .pair{margin-top:8px}
