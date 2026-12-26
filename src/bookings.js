@@ -4,12 +4,16 @@
 import { bw } from './book-words.js';
 import { fill } from './order-words.js';
 import { nameOf, productsOf } from './products.js';
+import { withoutLinks } from './guard.js';
+import { entitlement } from './plans.js';
 import { isTime } from './shop-page.js';
-import { localParts } from './time.js';
+import { localParts, localToUtc } from './time.js';
 
 const DAY = 86400000;
 // Names and phone numbers are deleted 90 days after they came, as the privacy page says. So nobody books further ahead than that allows.
 export const AHEAD = { visit: 60, stay: 80, owner: 80 }, MOST_NIGHTS = 60, MOST_OFF = 20;
+// So many reminders go out by email for one account in a day. Anybody can book with anybody's address, so an account can't be used to write to strangers.
+const MAILS = { trial: 10, paid: 300 };
 const min = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), at = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export const plusDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const weekday = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -95,7 +99,7 @@ export function bookings(app) {
     remind() {
       const now = app.now(), about = new Date(now).toISOString().slice(0, 10);
       for (let from = 0; ;) {
-        const some = db.all("SELECT o.*, s.name shop, s.timezone, c.tg_chat FROM orders o JOIN shops s ON s.id=o.shop_id JOIN accounts a ON a.id=s.account_id LEFT JOIN chats c ON c.id=o.chat_id WHERE o.id>? AND o.status='confirmed' AND o.reminded_at IS NULL AND o.day>=? AND o.day<=? AND o.kind IN ('visit','stay') AND o.wiped_at IS NULL AND a.paused_at IS NULL AND (o.email!='' OR c.tg_chat IS NOT NULL) ORDER BY o.id LIMIT 200", from, plusDays(about, -1), plusDays(about, 2));
+        const some = db.all("SELECT o.*, s.name shop, s.timezone, s.account_id, c.tg_chat FROM orders o JOIN shops s ON s.id=o.shop_id JOIN accounts a ON a.id=s.account_id LEFT JOIN chats c ON c.id=o.chat_id WHERE o.id>? AND o.status='confirmed' AND o.reminded_at IS NULL AND o.day>=? AND o.day<=? AND o.kind IN ('visit','stay') AND o.wiped_at IS NULL AND a.paused_at IS NULL AND (o.email!='' OR c.tg_chat IS NOT NULL) ORDER BY o.id LIMIT 200", from, plusDays(about, -1), plusDays(about, 2));
         if (!some.length) return; from = some.at(-1).id;
         for (const o of some) {
           const here = localParts(now, o.timezone); if (o.day !== plusDays(here.date, 1) || here.time < '09:00' || here.time >= '20:00' || localParts(o.created_at, o.timezone).date >= here.date) continue;
@@ -104,7 +108,9 @@ export function bookings(app) {
             if (!db.run('UPDATE orders SET reminded_at=? WHERE id=? AND reminded_at IS NULL', now, o.id).changes) return;
             if (o.tg_chat) { app.orders.tell(o, text); app.bots.queue(o.shop_id, o.tg_chat, text, 'order', ''); return; }
             // Anybody can write anybody's address into a form. So one address gets two of these in a day at most, whatever was booked with it.
-            if (app.limiter.ok(`remind:${o.email.toLowerCase()}`, 2, DAY)) app.mail({ to: o.email, subject: fill(B.subject, o.shop), body: `${text}\n\n${B.see}\n${app.getpaid.link(o)}` });
+            const trial = entitlement(db.get('SELECT * FROM accounts WHERE id=?', o.account_id), now).key === 'trial', safe = (x) => (trial ? withoutLinks(x, '…') : x);
+            // Nobody needs it once the day has begun, however long the mail had to wait.
+            if (app.limiter.ok(`remind-from:${o.account_id}`, trial ? MAILS.trial : MAILS.paid, DAY) && app.limiter.ok(`remind:${o.email.toLowerCase()}`, 2, DAY)) app.mail({ to: o.email, subject: fill(B.subject, safe(o.shop)), body: `${safe(text)}\n\n${B.see}\n${app.getpaid.link(o)}`, until: localToUtc(o.day, '00:00', o.timezone) });
           });
         }
       }

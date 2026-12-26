@@ -154,7 +154,8 @@ export function widgetRoutes(app, router) {
   });
   router.post('/w/v1/:key/order', async (ctx) => {
     const shop = open(ctx);
-    limited(ctx, shop, 'order', 60, HOUR);
+    // Half of what a shop takes in an hour, so one computer can't close it for everybody.
+    limited(ctx, shop, 'order', 30, HOUR);
     const b = await body(ctx), lang = pickLang(b.lang);
     // A booking holds a place until the shop answers, so one computer can't take a whole calendar.
     if (b.kind === 'visit' || b.kind === 'stay') limited(ctx, shop, 'book', 12, 6 * HOUR);

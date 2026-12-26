@@ -2364,4 +2364,9 @@ export default {
   "What you told us you paid": "Hanga kaffalle nuun jettan",
   "Did this money leave your account? Then don't pay again. Send us the right number below.": "Maallaqni kun herrega keessan keessaa ba'eeraa? Yoos irra deebi'aa hin kaffalinaa. Lakkoofsa sirrii armaan gadiin nuu ergaa.",
   "This is only a try, so nobody got this question. Later such a question goes to the owner, who answers it once. Do you want something changed? Write to the person who sent you this link.": "Kun yaalii qofa, kanaaf gaaffiin kun nama tokko illee hin geenye. Gara fuulduraatti gaaffiin akkasii gara abbaa suuqii deema, innis yeroo tokko qofa deebisa. Wanti jijjiiramuu qabu jiraa? Nama liinkii kana isiniif erge sanaaf barreessaa.",
+  "One request that waits for its money still shows your old details to the customer.": "Ajajni kaffaltii eegu tokko ammas odeeffannoo keessan isa durii maamilichatti agarsiisa.",
+  "{1} requests that wait for their money still show your old details to the customers.": "Ajajawwan kaffaltii eegan {1} ammas odeeffannoo keessan isa durii maamiltootatti agarsiisu.",
+  "Send them the new details": "Odeeffannoo haaraa isaaniif ergaa",
+  "On the page about how customers pay you, one press sends them the new ones.": "Fuula akkamitti maamiltoonni isinii kaffalan jedhu irratti, tuquun tokko isa haaraa isaaniif erga.",
+  "Sent. Whoever has not paid yet reads the new details now.": "Ergameera. Warri ammaaf hin kaffalin amma odeeffannoo haaraa dubbisu.",
 };

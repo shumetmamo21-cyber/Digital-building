@@ -99,6 +99,8 @@ export function getPaid(app) {
     link(o) { let t = o.token; if (!t) { t = randomToken(18); db.run('UPDATE orders SET token=? WHERE id=? AND token IS NULL', t, o.id); t = db.get('SELECT token FROM orders WHERE id=?', o.id).token; } return `${config.baseUrl}/r/${t}`; },
     byToken: (t) => (/^[\w-]{20,40}$/.test(String(t)) ? db.get('SELECT * FROM orders WHERE token=?', t) : null),
     snapshot: (o) => read(o.pay || ''),
+    // Confirmed requests without their money that still show details from before the last change.
+    older(shop) { const now = self.ways(shop.id), is = JSON.stringify(now); return now ? db.all("SELECT * FROM orders WHERE shop_id=? AND status IN ('confirmed','done') AND paid_at IS NULL AND wiped_at IS NULL AND pay!='' AND due>0 ORDER BY id DESC LIMIT 200", shop.id).filter((o) => JSON.stringify(self.snapshot(o)) !== is) : []; },
     // What the customer is told when there is something to pay.
     how(o, w, lang) { const P = pw(lang), lines = wayLines(w, lang); return `${P.toPay}: ${showPrice(o.due, o.currency, lang)}\n${onAccount(w) ? `${fill(P.mark, o.number)}\n` : ''}\n${lines.length > 1 ? P.ways : P.way}\n${lines.map((l) => `• ${l}`).join('\n')}\n\n${P.direct}`; },
   };

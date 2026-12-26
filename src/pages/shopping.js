@@ -216,7 +216,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
   });
   // Whoever writes only the price of the delivery would ask for far too little.
   const misread = (o, due, f) => (!(due > 0) ? 'badamount' : o.kind === 'order' && o.total > 0 && due < o.total && f.get('sure') !== 'yes' ? 'lowamount' : '');
-  const askAgain = (shop, o, typed, ok) => redirect(`/app/s/${shop.id}/requests?show=${Object.keys(SHOWN).find((k) => SHOWN[k].includes(o.status))}&at=${o.id}&typed=${encodeURIComponent(typed)}&ok=${ok}#r${o.id}`);
+  const askAgain = (shop, o, typed, ok) => redirect(`/app/s/${shop.id}/requests?show=${Object.keys(SHOWN).find((k) => SHOWN[k].includes(o.status))}&at=${o.id}&typed=${encodeURIComponent(typed.toWellFormed())}&ok=${ok}#r${o.id}`);
   router.post('/app/s/:shop/requests/:id', async (ctx) => {
     const shop = own(ctx), o = row('orders', ctx.params.id, shop.id), f = await ctx.form(), to = f.get('to');
     const typed = text(f, 'amount', 20), due = typed && to === 'confirmed' ? readPrice(typed, o.currency) : null; const wrongly = due === null ? '' : misread(o, due, f); if (wrongly) return askAgain(shop, o, typed, wrongly);

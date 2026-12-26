@@ -2364,4 +2364,9 @@ export default {
   "What you told us you paid": "ከፈልኩ ያሉን መጠን",
   "Did this money leave your account? Then don't pay again. Send us the right number below.": "ይህ ገንዘብ ከሂሳብዎ ወጥቷል? እንግዲያው እንደገና አይክፈሉ። ትክክለኛውን ቁጥር ከዚህ በታች ይላኩልን።",
   "This is only a try, so nobody got this question. Later such a question goes to the owner, who answers it once. Do you want something changed? Write to the person who sent you this link.": "ይህ ሙከራ ብቻ ነው፣ ስለዚህ ይህ ጥያቄ ለማንም አልደረሰም። ወደፊት እንዲህ ያለ ጥያቄ ወደ ባለቤቱ ይሄዳል፣ እሱንም አንድ ጊዜ ብቻ ይመልሳሉ። የሚቀየር ነገር አለ? ይህን ሊንክ ለላከልዎ ሰው ይጻፉ።",
+  "One request that waits for its money still shows your old details to the customer.": "ክፍያውን የሚጠብቅ አንድ ትዕዛዝ አሁንም የቀድሞ ዝርዝርዎን ለደንበኛው ያሳያል።",
+  "{1} requests that wait for their money still show your old details to the customers.": "ክፍያቸውን የሚጠብቁ {1} ትዕዛዞች አሁንም የቀድሞ ዝርዝርዎን ለደንበኞች ያሳያሉ።",
+  "Send them the new details": "አዲሱን ዝርዝር ይላኩላቸው",
+  "On the page about how customers pay you, one press sends them the new ones.": "ደንበኞች እንዴት እንደሚከፍሉዎት በሚለው ገጽ ላይ አንድ ጊዜ በመጫን አዲሱን ይላኩላቸዋል።",
+  "Sent. Whoever has not paid yet reads the new details now.": "ተልኳል። ገና ያልከፈሉ አሁን አዲሱን ዝርዝር ያነባሉ።",
 };

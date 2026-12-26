@@ -30,9 +30,9 @@ export function botOrders(app, { say, call }) {
   const kindsNow = (shop) => productsOf(db, shop.id).flatMap((p) => p.kinds.filter((k) => k.stock).map((k) => ({ id: k.id, price: k.price, unit: p.unit, name: k.name ? `${p.name}, ${k.name}` : p.name })));
   // With everything sold out, a list to order from would hold nothing but Stop.
   const openNow = (shop) => app.orders.open(shop).filter((m) => m !== 'order' || kindsNow(shop).length);
-  const btn = (text, data) => ({ text: String(text).slice(0, 60), callback_data: data }), rows = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+  const whole = (s) => s.replace(/[\uD800-\uDBFF]$/, ''), btn = (text, data) => ({ text: whole(String(text).slice(0, 60)), callback_data: data }), rows = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
   // A long name is made shorter, so that its price still fits on the button.
-  const priceBtn = (name, price, data) => btn(name.length + price.length > 60 ? `${name.slice(0, 59 - price.length)}…${price}` : name + price, data);
+  const priceBtn = (name, price, data) => btn(name.length + price.length > 60 ? `${whole(name.slice(0, 59 - price.length))}…${price}` : name + price, data);
   // One picked thing in a line, with what it costs.
   const lineOf = (l, cur, W, lang) => `${l.count} × ${short(l.name)}${unitOf(l.unit) && ` (${l.unit})`}${l.price === null ? ` (${W.noPrice})` : `: ${showPrice(l.price * l.count, cur, lang)}`}`;
   const stop = (W) => [btn(W.stop, 'c:stop')];

@@ -9,7 +9,8 @@ import { asked, fill, ow } from './order-words.js';
 import { pw } from './pay-words.js';
 import { anyWay } from './getpaid.js';
 import { bw } from './book-words.js';
-import { AHEAD } from './bookings.js';
+import { AHEAD, MOST_NIGHTS } from './bookings.js';
+import { isDate } from './shop-page.js';
 import { validEmail } from './auth.js';
 import { entitlement } from './plans.js';
 import { WAY, amount, currencyOf, nameOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
@@ -102,7 +103,7 @@ export function orders(app) {
     place(shop, chat, v, lang) {
       const now = app.now(), kind = line(v.kind, 20), W = ow(lang, kind), idem = line(v.idem, 60);
       if (!self.open(shop).includes(kind)) return { error: 'shut' };
-      if (!/^[\w-]{8,60}$/.test(idem)) return { error: 'badNumber' };
+      if (!/^[\w-]{8,60}$/.test(idem) || idem.startsWith('by-hand-')) return { error: 'badNumber' };
       const name = line(v.name, 80), phone = cleanPhone(v.phone, shop.timezone), place = line(v.place, 200), note = line(v.note, 300);
       if ([v.name, v.place, v.note].some((x) => hasCard(typeof x === 'string' ? x : '')) || cardInPhone(v.phone)) return { error: 'noCards' };
       // A second press, or a request that the phone sent twice, brings back the first one. When the customer corrected
@@ -128,10 +129,10 @@ export function orders(app) {
       if (way.error) return { error: way.error };
       const total = picked.total === null ? null : picked.total + (way.fee || 0);
       if (picked.gone || (kind === 'order' && ((v.total ?? null) !== total || v.currency !== currencyOf(shop)))) return { error: 'changed', total };
-      const today = localParts(now, shop.timezone).date, day = typeof v.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(v.day) && !Number.isNaN(Date.parse(`${v.day}T00:00:00Z`)) ? v.day : null, time = typeof v.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : null;
+      const today = localParts(now, shop.timezone).date, day = typeof v.day === 'string' && isDate(v.day) ? v.day : null, time = typeof v.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : null;
       let nights = null, people = null;
       if (kind !== 'order') {
-        if (!day || day < today || Date.parse(day) - Date.parse(today) > 366 * DAY) return { error: 'badDay' };
+        if (!day || day < today || Date.parse(day) - Date.parse(today) > (app.bookings.picks(shop, kind) ? AHEAD[kind] : 366) * DAY) return { error: 'badDay' };
         if (kind === 'visit' && (!time || (day === today && time <= localParts(now, shop.timezone).time))) return { error: 'badTime' };
         if (kind === 'stay' && !(nights = whole(v.nights, 1, 60))) return { error: 'badNumber' };
         if (v.people !== undefined && v.people !== null && !(people = whole(v.people, 1, 99))) return { error: 'badNumber', field: 'people' };
@@ -148,6 +149,8 @@ export function orders(app) {
       // The same person is known by the chat or by the phone number.
       const mine = db.all("SELECT status FROM orders WHERE shop_id=? AND (chat_id=? OR phone=?) AND (status='new' OR created_at>?) LIMIT 50", shop.id, chat.id, phone, now - DAY);
       if (mine.filter((o) => o.status === 'new').length >= WAITING || mine.length >= IN_A_DAY) return { error: 'many' };
+      // One guest can't keep all the rooms for months with requests that nobody answered yet.
+      if (kind === 'stay' && nights + db.get("SELECT coalesce(sum(nights),0) n FROM orders WHERE shop_id=? AND (chat_id=? OR phone=?) AND status='new' AND kind='stay'", shop.id, chat.id, phone).n > MOST_NIGHTS) return { error: 'many' };
       if (db.get('SELECT count(*) n FROM orders WHERE shop_id=? AND created_at>?', shop.id, now - HOUR).n >= SHOP_HOUR) return { error: 'slow' };
       const order = db.tx(() => {
         const number = (db.get('SELECT max(number) n FROM orders WHERE shop_id=?', shop.id).n || 100) + 1, asked = db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor' AND created_at>?", chat.id, now - DAY).n;
@@ -189,6 +192,7 @@ export function orders(app) {
       const W = ow(o.lang, o.kind), changed = db.tx(() => {
         // Only the state that was on the page can be changed, so two devices don't undo each other's work.
         if (!db.run('UPDATE orders SET status=?, changed_at=?, by_customer=0 WHERE id=? AND shop_id=? AND status=?', status, app.now(), o.id, shop.id, o.status).changes) return '';
+        if (status === 'cancelled') self.quiet(o);
         let text = fill(W[{ new: 'saidNew', confirmed: 'saidConfirmed', done: 'saidDone', cancelled: 'saidCancelled' }[status]], o.number);
         // With the answer comes how to pay, when the shop wrote that down and the amount is certain.
         if (status === 'confirmed') { const pay = self.askPay(shop, self.get(shop.id, o.id), amountToPay ?? self.certain(o)); if (pay) text += `\n\n${pay}`; }
@@ -202,7 +206,7 @@ export function orders(app) {
     // A booking that came by phone. The owner writes it down, so that nobody else gets the same time. Returns { order } or { error }.
     write(shop, v) {
       const now = app.now(), kind = v.kind === 'stay' ? 'stay' : 'visit', name = line(v.name, 80), phone = v.phone ? cleanPhone(v.phone, shop.timezone) : '', note = line(v.note, 300), today = localParts(now, shop.timezone).date;
-      const k = v.service ? db.get('SELECT k.*, p.name product, p.unit FROM kinds k JOIN products p ON p.id=k.product_id WHERE k.id=? AND p.shop_id=?', v.service, shop.id) : null, day = /^\d{4}-\d\d-\d\d$/.test(v.day || '') && !Number.isNaN(Date.parse(`${v.day}T00:00:00Z`)) ? v.day : '', time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time || '') ? v.time : '', nights = kind === 'stay' ? whole(v.nights, 1, 60) : null;
+      const k = v.service ? db.get('SELECT k.*, p.name product, p.unit FROM kinds k JOIN products p ON p.id=k.product_id WHERE k.id=? AND p.shop_id=?', v.service, shop.id) : null, day = isDate(v.day) ? v.day : '', time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time || '') ? v.time : '', nights = kind === 'stay' ? whole(v.nights, 1, 60) : null;
       if (!name) return { error: 'name' }; if (v.phone && !phone) return { error: 'phone' }; if (!day || day < today || Date.parse(day) - Date.parse(today) > AHEAD.owner * DAY) return { error: day > today ? 'far' : 'day' };
       if (kind === 'visit' ? !time : !nights) return { error: kind === 'visit' ? 'time' : 'nights' }; if (kind === 'stay' && !(k && db.get('SELECT 1 n FROM services WHERE kind_id=? AND rooms>0', k.id))) return { error: 'room' };
       const book = app.bookings.get(shop.id), minutes = kind === 'visit' ? app.bookings.minutesOf(book || { minutes: 60 }, k?.id || 0) : null, want = { day, time, nights, minutes };
@@ -245,9 +249,11 @@ export function orders(app) {
         return did ? self.say(shop, o, fill(pw(o.lang)[yes ? 'saidPaid' : 'saidUnpaid'], o.number)) : '';
       });
     },
+    // A reminder that still waits for the mail service must not go out for something that is over.
+    quiet: (o) => { if (o.email && o.token) db.run("DELETE FROM outbox WHERE status='waiting' AND to_addr=? AND instr(coalesce(body,''),?)>0", o.email, o.token); },
     // The customer wrote the number of their payment. It proves nothing, and is only a help for the shop to find it.
     setRef(o, ref) {
-      if (!['confirmed', 'done'].includes(o.status) || o.paid_at || o.wiped_at || !o.pay) return false;
+      if (!['confirmed', 'done'].includes(o.status) || o.paid_at || o.wiped_at || !o.pay || isPaused(db, db.get('SELECT * FROM shops WHERE id=?', o.shop_id))) return false;
       if (o.ref === ref) return true;
       db.run('UPDATE orders SET ref=?, ref_at=? WHERE id=?', ref, app.now(), o.id);
       // The first number, and a corrected one or two, are worth a message. More of them would only fill the owner's mailbox.
@@ -288,7 +294,11 @@ export function orders(app) {
       return [`${T`Request ${o.number}`}`, self.sums(o, mine, true), !o.wiped_at && [`${T('Name')}: ${o.name}`, `${T('Phone')}: ${o.phone}`, o.place && `${T('Place')}: ${o.place}`, o.note && `${T('Note')}: ${o.note}`, o.paid_at ? T('Paid') : o.pay && T`To pay: ${showPrice(o.due, o.currency, mine)}`, o.ref && `${T('Number of the payment')}: ${o.ref}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
     },
     // Personal details go after a clear time. What was asked for and its value stay, for the report.
-    forget: (sql, ...values) => db.run(`UPDATE orders SET name='', phone='', place='', note='', ref='', email='', wiped_at=? WHERE wiped_at IS NULL AND (${sql})`, app.now(), ...values).changes,
+    forget(sql, ...values) {
+      // The list of sent emails holds the address too.
+      for (const o of db.all(`SELECT email, token FROM orders WHERE email!='' AND wiped_at IS NULL AND (${sql})`, ...values)) { self.quiet(o); db.run("UPDATE outbox SET to_addr='' WHERE to_addr=? AND status!='waiting' AND to_addr NOT IN (SELECT email FROM accounts)", o.email); }
+      return db.run(`UPDATE orders SET name='', phone='', place='', note='', ref='', email='', wiped_at=? WHERE wiped_at IS NULL AND (${sql})`, app.now(), ...values).changes;
+    },
     wipe() {
       const now = app.now();
       return self.forget("(status IN ('done','cancelled') AND changed_at<?) OR created_at<?", now - KEEP.finished, now - KEEP.any);

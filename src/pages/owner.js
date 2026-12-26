@@ -462,7 +462,7 @@ ${miss.count > miss.wanted.length + miss.open.length && html`<p><a href="/app/s/
     const shop = own(ctx), f = await ctx.form();
     if (text(f, 'sure', 80) !== shop.name) return settingsPage(ctx, shop, T('The name you typed does not match, so nothing was deleted.'), 422);
     await app.bots.disconnect(shop);
-    db.run('DELETE FROM shops WHERE id=?', shop.id);
+    db.tx(() => { app.orders.forget('shop_id=?', shop.id); db.run('DELETE FROM shops WHERE id=?', shop.id); });
     posts.dropShopPhotos(shop.id);
     return redirect('/app?ok=deleted');
   });

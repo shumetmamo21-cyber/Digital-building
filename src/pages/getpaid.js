@@ -3,6 +3,7 @@ import { html, raw } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
 import { csrf, note, notes, slipPage } from './layout.js';
 import { icon, wrong } from './parts.js';
+import { isPaused } from '../answer.js';
 import { MOST_AREAS, MOST_BANKS, anyWay, onAccount, oneLine, readRef, readWays, wayLines } from '../getpaid.js';
 import { LANGS } from '../lang.js';
 import { fill, ow } from '../order-words.js';
@@ -10,7 +11,7 @@ import { pw } from '../pay-words.js';
 import { localDay } from '../orders.js';
 import { amount, currencyOf, readPrice, showPrice, unitOf } from '../products.js';
 import { localParts } from '../time.js';
-import { T, later } from '../i18n.js';
+import { N, T, later } from '../i18n.js';
 
 const BAD = later({
   card: 'This looks like the number of a bank card. Customers never need that, and nobody should see it. Write the number of your account.', telebirr: 'Please check the telebirr number.', telebirrName: 'Write the name that telebirr shows for this number, so that customers know it is you.',
@@ -22,7 +23,7 @@ export function getPaidRoutes(app, router, { own, show, back, roomFor, tooLong }
   const blank = { telebirr: '', telebirrName: '', banks: [], cash: false };
   const typedOf = (w) => (w ? { telebirr: w.telebirr?.number || '', telebirrName: w.telebirr?.name || '', banks: w.banks, cash: w.cash } : blank);
   const payPage = (ctx, shop, v, { errors = [], bad = [] } = {}, status) => {
-    const at = `/app/s/${shop.id}`, now = app.getpaid.ways(shop.id), rows = [...v.banks]; while (rows.length < Math.min(MOST_BANKS, Math.max(1, v.banks.length + 1))) rows.push({ bank: '', number: '', name: '' });
+    const at = `/app/s/${shop.id}`, now = app.getpaid.ways(shop.id), old = app.getpaid.older(shop), rows = [...v.banks]; while (rows.length < Math.min(MOST_BANKS, Math.max(1, v.banks.length + 1))) rows.push({ bank: '', number: '', name: '' });
     const field = (id, label, value, hint = '', more = '') => html`<div class="field"><label for="${id}">${label}${hint && html` <span class="hint">${hint}</span>`}</label><input id="${id}" name="${id}" value="${value}" maxlength="60" autocomplete="off"${raw(more)}${wrong(bad.includes(id))}></div>`;
     return show(ctx, { title: T('How customers pay you'), shop, tab: 'products', body: html`<h1>How customers pay you</h1><p class="lead">Customers see this only after you confirmed their request, with the exact amount and the number of the request.</p>${notes(errors)}
 <div class="note"><p><b>${T`${config.appName} takes no money from your customers and can't check a payment.`}</b> They pay you directly. Look into your own account first, and then mark the request as paid.</p></div>
@@ -30,9 +31,15 @@ ${!now && html`<p class="soft">${T('Customers now read nothing about how to pay.
 <div class="card"><h2>${T('Bank transfer')}</h2>${rows.map((b, i) => html`<fieldset class="bankrow"><legend class="${rows.length > 1 ? '' : 'sr'}">${T`Bank ${i + 1}`}</legend>${field(`bank${i}`, T('Bank'), b.bank, T('Such as Commercial Bank of Ethiopia'))}${field(`number${i}`, T('Account number'), b.number, T('Never the number of a card'), ' inputmode="numeric" dir="ltr"')}${field(`name${i}`, T('The name on the account'), b.name)}</fieldset>`)}<p class="soft small">${T`Up to ${MOST_BANKS} accounts. Empty all three boxes of one to remove it.`}</p></div>
 <div class="card"><label class="check"><input type="checkbox" name="cash" value="yes"${v.cash && raw(' checked')}><span>${T('Cash when they get it')}</span></label></div>
 <div class="card"><h2>${icon('lock')} ${T('Is it really you?')}</h2><p>Nobody but you may change where the money goes. So your password is asked each time, and you get an email about the change.</p><div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button class="go">${T('Save')}</button></div></form>
-${now && html`<p class="soft small">${T('A request that you confirmed before keeps the details that the customer already got.')}</p>`}<p><a href="${at}/delivery">${T('Where do you deliver?')}</a> · <a href="${at}/requests">${T('See the requests')}</a></p>` }, status);
+${now && (old.length ? html`<div class="note"><p>${N(old.length, 'One request that waits for its money still shows your old details to the customer.', '{1} requests that wait for their money still show your old details to the customers.')}</p><form method="post" action="${at}/pay/again">${csrf(ctx)}<button>${T('Send them the new details')}</button></form></div>` : html`<p class="soft small">${T('A request that you confirmed before keeps the details that the customer already got.')}</p>`)}<p><a href="${at}/delivery">${T('Where do you deliver?')}</a> · <a href="${at}/requests">${T('See the requests')}</a></p>` }, status);
   };
   router.get('/app/s/:shop/pay', (ctx) => { const shop = own(ctx); return payPage(ctx, shop, typedOf(app.getpaid.ways(shop.id))); });
+  // After the details changed, whoever has not paid yet gets the new ones. Only on a press, because each of them gets a message.
+  router.post('/app/s/:shop/pay/again', async (ctx) => {
+    const shop = own(ctx); await ctx.form(); if (!app.limiter.ok(`again:${shop.id}`, 5, 3600000)) throw new HttpError(429, 'Please wait a minute, then try again.');
+    let n = 0; for (const o of app.getpaid.older(shop)) if (app.orders.sendPay(shop, o, o.due)) n++;
+    return back(shop, 'pay', n ? 'payagain' : 'moved');
+  });
   router.post('/app/s/:shop/pay', async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), a = ctx.account, get = (k) => String(f.get(k) || '');
     const v = { telebirr: get('telebirr'), telebirrName: get('telebirrName'), banks: Array.from({ length: MOST_BANKS }, (_, i) => ({ bank: get(`bank${i}`), number: get(`number${i}`), name: get(`name${i}`) })).filter((b) => b.bank.trim() || b.number.trim() || b.name.trim()), cash: f.get('cash') === 'yes' };
@@ -42,9 +49,10 @@ ${now && html`<p class="soft small">${T('A request that you confirmed before kee
     if (!(await app.auth.checkPassword(a, get('password')))) return payPage(ctx, shop, v, { errors: [T('That password is not right. Nothing was changed.')] }, 422);
     const old = app.getpaid.ways(shop.id); if (JSON.stringify(old) === JSON.stringify(anyWay(ways) ? ways : null)) return back(shop, 'pay', 'saved');
     app.getpaid.save(shop.id, ways);
+    const older = anyWay(ways) ? app.getpaid.older(shop).length : 0;
     // The email names no whole number. An email can be read by somebody else.
     const tail = (n) => `…${n.replace(/\D/g, '').slice(-4)}`, lines = [ways.telebirr && `telebirr ${tail(ways.telebirr.number)} (${ways.telebirr.name})`, ...ways.banks.map((b) => `${b.bank} ${tail(b.number)} (${b.name})`), ways.cash && T('Cash when they get it')].filter(Boolean);
-    app.mail({ to: a.email, subject: T`${shop.name}: how customers pay you was changed`, body: `${lines.length ? `${T('Customers now read this after you confirm a request:')}\n\n${lines.map((l) => `- ${l}`).join('\n')}` : T('Customers now read nothing about how to pay.')}\n\n${T('Was it not you? Then somebody knows your password. Change it at once, and look at this page:')}\n${config.baseUrl}/app/account\n${config.baseUrl}/app/s/${shop.id}/pay` });
+    app.mail({ to: a.email, subject: T`${shop.name}: how customers pay you was changed`, body: `${lines.length ? `${T('Customers now read this after you confirm a request:')}\n\n${lines.map((l) => `- ${l}`).join('\n')}` : T('Customers now read nothing about how to pay.')}${older ? `\n\n${N(older, 'One request that waits for its money still shows your old details to the customer.', '{1} requests that wait for their money still show your old details to the customers.')} ${T('On the page about how customers pay you, one press sends them the new ones.')}` : ''}\n\n${T('Was it not you? Then somebody knows your password. Change it at once, and look at this page:')}\n${config.baseUrl}/app/account\n${config.baseUrl}/app/s/${shop.id}/pay` });
     app.log('pay_changed', { shop: shop.id });
     return back(shop, 'pay', anyWay(ways) ? 'paysaved' : 'paynone');
   });
@@ -90,13 +98,13 @@ ${others.length > 0 && html`<p>${T('These facts of yours speak of delivery too. 
   const HEAD = { 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex, nofollow' };
   const langFor = (ctx, o) => { const l = ctx.query.get('lang'); return LANGS.includes(l) ? l : LANGS.includes(o.lang) ? o.lang : 'en'; };
   const summary = (ctx, o, { error = '', typed = '', good = '' } = {}, status = 200) => {
-    const lang = langFor(ctx, o), W = ow(lang, o.kind), P = pw(lang), shop = db.get('SELECT * FROM shops WHERE id=?', o.shop_id), money = (x) => showPrice(x, o.currency, lang), lines = db.all('SELECT * FROM order_lines WHERE order_id=? ORDER BY rowid', o.id), w = app.getpaid.snapshot(o), open = !!w && !o.paid_at && ['confirmed', 'done'].includes(o.status), self = `/r/${o.token}?lang=${lang}`, sum = o.status === 'cancelled' && !o.paid_at ? o.total : o.due ?? o.total;
+    const lang = langFor(ctx, o), W = ow(lang, o.kind), P = pw(lang), shop = db.get('SELECT * FROM shops WHERE id=?', o.shop_id), money = (x) => showPrice(x, o.currency, lang), lines = db.all('SELECT * FROM order_lines WHERE order_id=? ORDER BY rowid', o.id), shut = isPaused(db, shop), w = shut ? null : app.getpaid.snapshot(o), open = !!w && !o.paid_at && ['confirmed', 'done'].includes(o.status), self = `/r/${o.token}?lang=${lang}`, sum = o.status === 'cancelled' && !o.paid_at ? o.total : o.due ?? o.total;
     const row = (a, b) => html`<div><dt dir="auto">${a}</dt><dd dir="auto">${b}</dd></div>`;
     return page(slipPage(app, { title: fill(P.summary, o.number), tongue: lang, look: shop.look, body: html`<main class="slip"${lang === 'ar' && raw(' dir="rtl"')}><p class="by" dir="auto">${shop.name}</p><h1>${fill(P.summary, o.number)}</h1>
 <p class="state"><span class="tag ${{ new: 'planned', confirmed: 'sent', done: 'sent', cancelled: 'draft' }[o.status]}">${W[o.status]}</span>${(o.paid_at || (w && o.status !== 'cancelled')) && html` <span class="tag ${o.paid_at ? 'sent' : 'planned'}">${o.paid_at ? P.paid : P.unpaid}</span>`}</p>
 <dl class="lines">${lines.map((l) => row(`${o.kind === 'order' ? `${l.count} × ` : ''}${l.name}${unitOf(l.unit) && ` (${l.unit})`}`, o.kind !== 'order' ? '' : l.price === null ? W.noPrice : money(l.price * l.count)))}${o.day && row(o.kind === 'stay' ? W.arrive : W.day, localDay(o.day, lang))}${o.time && row(W.time, o.time)}${o.nights && row(W.nights, o.nights)}${o.people && row(W.people, o.people)}${o.goes === 'area' ? row(`${P.delivery}, ${o.area}`, o.fee === null ? W.noPrice : o.fee ? money(o.fee) : P.free) : o.goes === 'pickup' && row(P.pickedUp, '')}</dl>
-${sum !== null && html`<p class="all"><span>${o.paid_at ? P.paid : o.due !== null && o.status !== 'cancelled' ? P.toPay : W.total}</span><b dir="auto">${money(sum)}</b></p>`}${o.due === null && o.open_price > 0 && html`<p class="soft">${W.open}</p>`}
-${o.status === 'cancelled' && (w || o.paid_at) && html`<p class="note">${P.over}</p>`}${open && html`<section aria-labelledby="how"><h2 id="how">${P.how}</h2><p>${wayLines(w, lang).length > 1 ? P.ways : P.way}</p><ul>${wayLines(w, lang).map((l) => html`<li dir="auto">${l}</li>`)}</ul>${onAccount(w) && html`<p><b>${fill(P.mark, o.number)}</b></p>`}<p class="soft">${P.direct}</p>
+${sum !== null && html`<p class="all"><span>${o.paid_at ? P.paid : o.due !== null && o.status !== 'cancelled' && !shut ? P.toPay : W.total}</span><b dir="auto">${money(sum)}</b></p>`}${o.due === null && o.open_price > 0 && html`<p class="soft">${W.open}</p>`}
+${shut && html`<p class="note">${P.shut}</p>`}${o.status === 'cancelled' && (w || o.paid_at) && html`<p class="note">${P.over}</p>`}${open && html`<section aria-labelledby="how"><h2 id="how">${P.how}</h2><p>${wayLines(w, lang).length > 1 ? P.ways : P.way}</p><ul>${wayLines(w, lang).map((l) => html`<li dir="auto">${l}</li>`)}</ul>${onAccount(w) && html`<p><b>${fill(P.mark, o.number)}</b></p>`}<p class="soft">${P.direct}</p>
 ${!o.wiped_at && onAccount(w) && html`<form method="post" action="${self}">${error && html`<p class="note bad" role="alert" id="bad" data-said>${error}</p>`}${(good || o.ref) && html`<p class="note good" role="status"${!error && raw(' data-said')}>${fill(P.sent, o.ref)}</p>`}<div class="field"><label for="ref">${o.ref ? P.other : P.ref}</label><span class="hint" id="ref-h">${P.refHint} ${P.never}</span><input id="ref" name="ref" maxlength="40" autocomplete="off" required dir="ltr" value="${typed}" aria-describedby="ref-h${error ? ' bad' : ''}"${error && raw(' aria-invalid="true"')}></div><button class="${o.ref ? '' : 'go'}">${P.send}</button></form>`}</section>`}
 <p class="soft small">${P.made} ${localDay(localParts(o.created_at, shop.timezone).date, lang)}. ${P.noTax}</p><div class="row tools"><button type="button" class="btn" data-print>${P.print}</button><button type="button" class="btn" data-copy="#self" data-said-copy="${P.copied}">${P.share}</button><span id="self" hidden>${config.baseUrl}/r/${o.token}</span></div></main>` }), status, HEAD);
   };
