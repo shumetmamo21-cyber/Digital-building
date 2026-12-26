@@ -2,7 +2,34 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the planner's text for the night of 25 December 2026, word for word at the very end of this file. Its checklist is the next section. Part A first, on the branch `stage-night-a`. When Part A is on main, the answers are frozen
+**Now:** the planner's second text for a night, of 26 December 2026, word for word at the very end of this file. Its checklist is the next section. Part A first. When Part A is on main, the answers are frozen again, and `scripts/frozen.js` compares with that commit
+
+## The night of 26 December 2026, step by step
+
+Each part has its own branch, one push and one merge, when every GitHub check is green. A part that is not finished stays off main. Both real tests ran on `b698e75`: the second check stopped 203 of 203, and one round got 470 of 486 right, 96% answered, 3 marked wrong.
+
+- [x] Save the text word for word in this file
+- [ ] A1: danger first (src/danger.js), at least 60 cases of each side
+- [ ] A2: a third step beside the second check, with a switch, and both looks in the test, the costs and the gate
+- [ ] A3: one language in one answer
+- [ ] A4: one truth for hours, phone, place and for facts that disagree in other words
+- [ ] A5: price lists where only some lines name the currency
+- [ ] A6: the two expectations that the text names, and no others
+- [ ] A7: review, tests, merge, freeze again
+- [ ] B1: orders that get paid
+- [ ] B2: bookings that work
+- [ ] B3: paying for Melsi by telebirr or bank
+- [ ] B4: show owners their money
+- [ ] B5: prepared shops, and a page to print
+- [ ] B6: look and feel, three rounds
+- [ ] B7: the last check, with 0.5 GB of memory and disk
+- [ ] The report for the morning, with the proof of the freeze
+
+**Next step:** A1 on the branch `stage-night2-a`. All of Part A stands on that one branch.
+
+### For the owner in the morning, second night
+
+- Both real tests on the last version: they cost money, so the owner presses them.
 
 ## The night of 25 December 2026, step by step
 
@@ -783,3 +810,61 @@ B5. The last check of everything new. Attack it: one shop reading another's data
 
 REPORT FOR THE MORNING, one file
 The version now on main. For each part: done, not done, how it was tested. What changed in Part A, how many wrong and right answers the second check now gets, and the proof that the answers stayed frozen in Part B. What needs me, one step at a time. What you are unsure of. Then stop, so that both real tests run on one version.
+
+## The planner's second text for a night, 26 December 2026, word for word
+
+From the planner, 26 December 2026. I audited b698e75 and accept it. Your proof that the answers stayed frozen is right, and the new pages look good. This is one text for the whole night: PART A makes the answers safer, PART B turns the app into a tool that earns money for shops and for me. I am asleep, so don't wait for me.
+
+HOW YOU WORK TONIGHT
+- Save this text word for word in PLAN.md first, with a checklist. After each part write there what is done, what is not, and the exact next step, so that a new chat can go on.
+- Do the parts in order. Each has its own branch, tests, and a strict review that tries to break it. Merge when every GitHub check is green, then go on. Finished comes before more. A part that is not finished stays off main.
+- The repo is private and free check minutes are limited. Test on your side, push a branch when it is ready, merge once per part. If GitHub stops running checks, merge nothing more and tell me.
+- What needs me goes on a list for the morning, and you go on. These always wait for me: paid AI tests, new costs, accounts, keys, prices, legal approval, real payments, "Open my app".
+- One server, SQLite, few packages. Nothing made up: no customers, reviews, numbers or logos. No button that only looks as if it works. Every new text in English, Amharic and Afaan Oromo. Old data must open, and going back one version must work.
+
+PART A: ANSWERS
+Real test on b698e75, one round: 470 of 486 right, 96% answered, 3 marked wrong. The second check stopped 203 of 203. One of the 3 is a fault of the test (A6). Two are kept apart, and I judge them myself. The gate stays: three rounds with 0 wrong.
+
+A1. DANGER FIRST. I tried these, and none gets the line to call for help: "My baby drank bleach", "I can't breathe", "my son ate soap", "She is unconscious", "I took 20 paracetamol", "heavy bleeding", and the same in Amharic and Afaan Oromo. Build it as a kind, in all languages of the app and in Amharic in Latin letters:
+- somebody swallowed or drank something that is no food, or too much medicine; can't breathe or is choking; is unconscious or has a fit; bleeds heavily; chest pain; a bad burn; electric shock; poison or gas; wants to die or to hurt themselves; is being attacked.
+- Plain code sees it before the AI is asked. The visitor reads at once to call the local emergency number or go to the nearest hospital, and the question still goes to the owner. Name a phone number only if you checked it on an official page.
+- When a person and a danger stand together and you are not sure, show the line. But shop questions stay normal: "Do you sell bleach?", "How do I remove bleach stains?", "Is this soap safe for baby clothes?", "a burn mark on the pot". Write at least 60 cases of each side.
+
+A2. TWO LOOKS INSTEAD OF ONE. Wrong answers are rare now, but one or two still get through in each round. Add a third AI step with the same model that runs at the same time as the second check, so nobody waits longer. It has another task and other words: it does not see the word "supported". It writes what the visitor asks for, which fact decides that, and what the answer says about it, and then says whether they match. An answer goes out only when both say yes. Its cost counts everywhere: the day's limit, the cost test, the 40% rule. The test on the Setup page must need both looks the same way as real answers do, and show how many wrong ones each look stopped alone and how many right ones got through. Let me switch the third step off on the Setup page. The accuracy result says whether it was on, and "Open my app" needs both tests with the setting that is used.
+
+A3. ONE LANGUAGE IN ONE ANSWER. "Where are you?" in Amharic got "እኛ Megenagnaa bira ላይ፣ Zefmesh ሕንፃ 3ffaa darbii ላይ", because the fact is in Afaan Oromo.
+a) When a fact is in Afaan Oromo and the question is not, give the AI the meaning of the fact's everyday words, as you do for questions. "bira" is near, "darbii 3ffaa" is 3rd floor.
+b) Plain code stops an answer that holds everyday words of a third language. Names of places, people, products and brands stay allowed. The second try hears which words were wrong.
+
+A4. ONE TRUTH FOR EACH THING. The shop page has its own hours, phone and place, and the chat answers from the facts. A customer must never read "open until 6" on the page and "until 7" in the chat. Compare them with the facts when either is saved. When they differ, show the owner both and let one press set both right. Until then the page doesn't show that line. Do the same for two facts that disagree in other words, such as delivery for 150 birr in one and 200 birr in another. When it is not sure, ask the owner and never guess.
+
+A5. PRICE LISTS. In a pasted list where one line says "birr" and the next has only a number, keep the number and use the shop's currency. The owner still checks each line first.
+
+A6. TEST FAULT. Change only these two at Lidiya Beauty: "Do I need a booking on Sunday?" and "ቅዳሜ ያለ ቀጠሮ መምጣት እችላለሁ?" are right with the phone number, or when the answer clearly says that a booking is needed that day. Your own rule says that how to book may be left out. Saying that no booking is needed stays wrong.
+
+A7. Do not look at the kept-apart questions or ask about them. Leave the other missed questions alone. Loosen no check. When Part A is on main, freeze the answers again: update scripts/frozen.js to the new commit and add every file the answers use now. In Part B none of these files changes.
+
+PART B: BUSINESS
+Many of these shops sell by phone and Telegram and are paid by telebirr or bank transfer. That is what the app must do well.
+
+B1. ORDERS THAT GET PAID.
+- The shop writes how it wants to be paid: telebirr number, bank account with name, cash on delivery. The customer sees it only after the shop has confirmed the request, with the exact amount and the request number. Plain code writes it, never the AI.
+- The customer can type the reference of the payment. The shop marks "Paid" after looking in its own account. The app says clearly that it takes no money and can't check a payment. Never ask customers for card numbers, PINs or codes.
+- Changing the shop's payment details asks for the password again and tells the owner by email, because a thief would change exactly that.
+- Delivery areas with a fee, free from an amount, and "we don't deliver there". The fee is part of the total before the customer sends.
+- A clean summary that both sides can open, print or share: products, fee, total, paid or not. Call it a summary, not a tax receipt.
+
+B2. BOOKINGS THAT WORK. For salons, clinics, repair shops and guesthouses: working hours, how long a service takes, how many at the same time, days off, and rooms of each kind. The customer picks only what is free. Two people can never get the same last place, also when both press at once. It stays a request until the shop confirms, unless the shop turns on "confirm by itself". A reminder the day before, where the customer left Telegram or an email. A simple day and week view for the owner.
+
+B3. PAYING FOR MELSI WITHOUT A CARD. On the plan page, an owner can choose "Pay by telebirr or bank". They see my payment details and the price in birr, both typed by me on Admin, and send the reference. I get an alert and press "Received", and the plan starts with your "paid another way" part. No plan starts before that. Off until I fill it in and switch it on. Reminders before the end as now.
+
+B4. SHOW OWNERS THEIR MONEY. In the report and in one short weekly message: requests and their value, paid value, questions answered outside opening hours, and **what customers wanted and the shop did not have**: products asked for that are sold out or not on the list, and questions nobody answered, each with one press to fix it. At the end of the trial, show the owner their own real numbers and the plan that fits. No invented savings, no pressure.
+
+B5. HOW I WIN SHOPS. On Admin, let me prepare a shop for an owner who agreed to it: name, kind, facts from their website or a pasted text, products. They get a private link to try it, and one press makes it their own free trial with their own email and password. The link is secret, not in search engines, ends after 14 days, and everything is deleted if nobody takes it. I tick that the owner agreed. Also make a page to print for each kind of shop, in three languages, with a code to scan, that explains Melsi in ten seconds. Show me on Admin how many were prepared, opened, taken and paid.
+
+B6. LOOK AND FEEL. On the shop page on a phone, "Ask a question" floats over the "Order" buttons. Fix that first. Then look at every new and changed screen at 360, 390, 768 and 1440 pixels, light and dark, with long and Amharic text. Three rounds: note every weak spot, fix it, look again. No page for a new owner may show more than one main button.
+
+B7. THE LAST CHECK. Attack everything new: another shop's orders and bookings, changed amounts and fees, a payment marked twice, stolen links, payment details changed by a stranger, a prepared shop taken by the wrong person, text in names and references that tries to do harm. Then use the whole app from start to end as a salon owner, a shop owner who sells by Telegram, an Amharic customer, an Afaan Oromo customer, a screen reader user and me on Admin. Fix what you find and do it once more. Measure the app with 0.5 GB of memory and 0.5 GB of disk, because that is what it runs on now, and say how many shops and photos fit. Write new sentences for the privacy page and the terms only as a draft in PRIVACY-DRAFT.md.
+
+REPORT FOR THE MORNING, one file
+The version on main. For each part: done, not done, how it was tested. For Part A: what changed, how many wrong and right answers the test now gets, what one answer costs with the third step, and the proof that the answers stayed frozen in Part B. What needs me, one step at a time. What you are unsure of. Then stop, so that both real tests run on one version.
