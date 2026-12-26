@@ -26,6 +26,11 @@ test('a pasted price list becomes products, and nothing unclear is guessed', () 
   for (const s of ['Haircut from 300 birr', 'Dress 400-600 birr', 'Shoes was 500 birr, now 400 birr']) { const x = readLine(s); assert.equal(x.price, null, s); assert.equal(x.check, true, s); }
   // A bare number beside lines with "birr" is more likely a name.
   const mixed = readList('Case 200 birr\niPhone 13', readCsv); assert.deepEqual([mixed[1].name, mixed[1].price, mixed[1].check], ['iPhone 13', null, true]);
+  // Where one line says "birr" and the next has only its number, the number stays, in the shop's currency, and the owner looks at it.
+  const some = readList('Shiro 90 birr\nTibs 250\nKitfo - 300\nCoffee: 25\nTea ... 15\nWater 1 l\niPhone 13\nጥብስ 260\nBeyaynetu 120 birr', readCsv, 'ETB'); assert.deepEqual(some.map((p) => [p.name, p.price, p.check]), [['Shiro', 9000, false], ['Tibs', 25000, true], ['Kitfo', 30000, true], ['Coffee', 2500, true], ['Tea', 1500, true], ['Water 1 l', null, false], ['iPhone 13', null, true], ['ጥብስ', 26000, true], ['Beyaynetu', 12000, false]]);
+  for (const [s, name, price] of [['iPhone 13 - 45,000 birr', 'iPhone 13', 4500000], ['A15 - 400 birr', 'A15', 40000]]) { const x = readLine(s, 'ETB'); assert.deepEqual([x.name, x.price, x.check], [name, price, false], s); }
+  for (const s of ['Dress 400 - 600 birr', 'Cake 50 - 600 birr']) assert.equal(readLine(s, 'ETB').price, null, s);
+  assert.deepEqual(readList('Phone 28,000 birr\niPhone 13\niPhone 14 Pro\nSamsung A 15 - 21,500\nNokia 3310 4500', readCsv, 'ETB').map((p) => [p.name, p.price, p.check]), [['Phone', 2800000, false], ['iPhone 13', null, true], ['iPhone 14 Pro', null, true], ['Samsung A 15', 2150000, true], ['Nokia 3310 4500', null, true]]);
   assert.deepEqual(list('Clay pot, small 450\nClay pot, large 700\nSalt, pepper 30').map((p) => [p.name, p.kinds.map((k) => k.name)]), [['Clay pot', ['small', 'large']], ['Salt, pepper', ['']]]);
   assert.deepEqual(list('Name;Size;Price;Stock\nPot;S;450;3\nPot;L;700;0').map((p) => p.kinds.map((k) => [k.name, k.price, k.stock])), [[['S', 45000, 1], ['L', 70000, 0]]]);
   assert.deepEqual(list('ስም\tዋጋ\nጀበና\t450\nስኒ\t80').map((p) => [p.name, p.kinds[0].price]), [['ጀበና', 45000], ['ስኒ', 8000]]);

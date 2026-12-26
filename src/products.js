@@ -126,8 +126,10 @@ export function readLine(all0, currency = '') {
     const before = s.slice(0, pick.at).replace(near, ''), after = s.slice(pick.end).replace(next, ''), other = all[all.indexOf(pick) - 1];
     // "400-600 birr", "from 300 birr" and "was 500, now 400" need the owner's eye.
     // In "iPhone 13 450 birr" the space may stand between two numbers. "3 for 100 birr" is not the price of one.
+    // "iPhone 13 - 45,000": the first number is far too small to be the other end of a price.
+    const far = (a, b) => { const [x, y] = [readPrice(a.text), readPrice(b.text)]; return x > 0 && y >= x * 20; };
     const joined = /\d \d/.test(pick.text) && !(/[-–—:=|,(\t]\s*$/.test(before) || !before.trim());
-    check = foreign || joined || was || /\d\s*(?:for|pcs|pieces|x|በ|ለ|gatii)\s*$/iu.test(before) || /^\s*(?:for|\/|per)\s*\d/iu.test(after) || money.length > 1 || FROM.test(before) || FROM_AFTER.test(after) || !!(other && /^\s*(?:-|–|—|to|እስከ|hanga)\s*$/iu.test(s.slice(other.end, pick.at)));
+    check = foreign || joined || was || /\d\s*(?:for|pcs|pieces|x|በ|ለ|gatii)\s*$/iu.test(before) || /^\s*(?:for|\/|per)\s*\d/iu.test(after) || money.length > 1 || FROM.test(before) || FROM_AFTER.test(after) || !!(other && /^\s*(?:-|–|—|to|እስከ|hanga)\s*$/iu.test(s.slice(other.end, pick.at)) && !far(other, pick));
     if (!check) {
       price = readPrice(pick.text, currency); if (Number.isNaN(price)) { price = null; check = true; }
       const per = PER.exec(after); if (per) unit = (per[1] || per[2]).trim();
@@ -163,13 +165,16 @@ export function readList(text, table, currency = '') {
   const isTable = lines.some((l) => l.includes('\t')) || (/[,;]/.test(lines[0]) && lines[0].split(/[,;]/).filter((c) => Object.values(HEADS).some((re) => re.test(c.trim()))).length > 1);
   return sameName(isTable ? readRows(table(text), currency) : byHand(lines, currency));
 }
-// Where the other lines name the money, a bare number is more likely a part of the name: "iPhone 13".
+// Where other lines name the money, a bare number at the end is a price in the shop's own currency when it stands apart ("Shiro - 80") or is about as
+// high as the others. A small one is a part of the name: "iPhone 13". The owner looks at each such line either way.
+const STANDS_APART = /(?:\s[-–—]|[:=|,፦፡]|\t|\.{2,}|\s[-–—]{2,})\s*\d[\d ,.']*(?:\s*\/=)?[\s.*_)]*$/u, AT_END = /\d[\s.*_)]*$/u;
 function byHand(lines, currency) {
   const all = lines.map((l) => [l.slice(0, MOST_LINE), readLine(l, currency)]).filter(([, x]) => x.name || x.bare), money = all.some(([, x]) => x.price !== null && !x.bare);
   // "*Dresses*" and "Shoes:" stand above the lines that belong to them. They are shown without a tick.
   const heading = (l, x) => x.price === null && !x.bare && !x.check && money && (/^\s*[*_]{1,2}[^*_]+[*_]{1,2}:?\s*$/.test(l) || /[:፦]\s*$/.test(l));
   for (const [l, x] of all) if (heading(l, x)) x.off = true;
-  return all.map(([l, { bare, ...x }]) => (bare && (money || !x.name) ? { ...x, name: tidy(l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '')), price: null, unit: '', check: true } : x));
+  const least = Math.min(...all.filter(([, x]) => x.price > 0 && !x.bare).map(([, x]) => x.price)), priced = (l, x) => { const s = plainDigits(l); return x.name && x.price > 0 && (STANDS_APART.test(s) || (AT_END.test(s) && x.price >= least / 5)); };
+  return all.map(([l, { bare, ...x }]) => (bare && money && priced(l, x) ? { ...x, check: true } : bare && (money || !x.name) ? { ...x, name: tidy(l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '')), price: null, unit: '', check: true } : x));
 }
 // "Clay pot, small" and "Clay pot, large" are two kinds of one product. "Salt, pepper" alone stays as it is.
 function sameName(items) {
