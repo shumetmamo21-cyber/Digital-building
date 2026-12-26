@@ -1,7 +1,10 @@
 // What an attack on everything new found, before it went live: each one stays closed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shop as withShop } from './shop.js';
+import { bot as withBot, keys, shop as withShop, two } from './shop.js';
+import { openOrders } from './page.js';
+import { ow } from '../src/order-words.js';
+import { pw } from '../src/pay-words.js';
 import { removeAccount } from '../src/remove.js';
 
 const DAY = 86400000, TUE = '2026-12-22', PW = 'correct horse battery', WEEK = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].flatMap((d) => [[`from${d}`, '09:00'], [`to${d}`, '12:00']]));
@@ -51,4 +54,44 @@ test('what is typed in odd ways is refused in words, and nobody can hide a reque
 test('sixty orders in an hour are the most of a shop, and one place can make half of them', async (t) => {
   const x = await withShop(t, { app: { env: { TRUST_PROXY_HOPS: '1' } } }); await x.add({ name: 'Pot', kprice: '100' }); await x.on('order'); const v = (i) => ({ lines: [{ kind: x.kind('Pot').id, count: 1 }], total: 10000, phone: `09330${String(i).padStart(5, '0')}` });
   const got = []; for (let i = 0; i < 40; i++) got.push((await x.order(v(i), { ip: '10.88.88.88' })).status); assert.deepEqual([got.filter((c) => c === 200).length, got.filter((c) => c === 429).length], [30, 10]); assert.equal((await x.order(v(99), { ip: '10.88.88.89' })).status, 200);
+});
+
+const paying = { telebirr: '0911 22 33 44', telebirrName: 'Weyra', password: PW };
+test('in Telegram nobody is told that something is cancelled when it is not, and money is spoken of when it is', async (t) => {
+  const x = await withBot(t), { s, o, db, g } = x; await two(x); await x.on('order'); await o.post(o.at('/pay'), paying); const code = (await o.get(o.at('/telegram'))).html.match(/start=(owner_[\w-]+)/)[1]; await x.write(999, `/start ${code}`); const pot = x.kind('Clay pot, small').id;
+  const buy = async (id) => { await x.write(id, ow('en').order); await x.press(id, `c:add:${pot}`); await x.press(id, 'c:go'); await x.write(id, 'Sara'); await x.write(id, '0911234567'); await x.write(id, 'Bole'); await x.press(id, 'c:send'); return last(x); };
+  const a = await buy(5); let [m] = await x.write(5, 'cancel'); assert.match(m.text, /still with the shop\. Nothing was cancelled/); [m] = await x.write(5, 'haqaa', { lang: 'om' }); assert.match(m.text, /Homtuu hin haqamne/); await x.press(999, `o:c:${a.id}`); assert.equal(last(x).status, 'confirmed');
+  // The old button from before the shop confirmed.
+  m = (await x.press(5, `c:back:${a.id}`)).find((y) => String(y.chat_id) === '5'); assert.match(m.text, /still with the shop/); assert.equal(last(x).status, 'confirmed');
+  // A picture of the payment, and the number at the link that the answer names.
+  [m] = await x.write(5, undefined, { photo: [{ file_id: 'x' }] }); assert.ok(m.text.includes(pw('en').noPhoto) && m.text.includes(`/r/${last(x).token}`)); await s.browser().raw(`/r/${last(x).token}`, { ref: 'FT25361ABCD9' });
+  // With money in it, cancelling takes a second tap, and both sides read about the money.
+  await x.press(999, `o:y:${a.id}`); assert.equal(last(x).status, 'confirmed'); assert.deepEqual(g.edits.at(-1).reply_markup.inline_keyboard.flat().map((k) => k.callback_data), [`o:q:${a.id}`, `o:n:${a.id}`]); await x.press(999, `o:n:${a.id}`); assert.equal(last(x).status, 'confirmed'); assert.ok(g.edits.at(-1).reply_markup.inline_keyboard.flat().some((k) => k.callback_data === `o:y:${a.id}`));
+  await x.press(999, `o:y:${a.id}`); m = (await x.press(999, `o:q:${a.id}`)).find((y) => String(y.chat_id) === '5'); assert.equal(last(x).status, 'cancelled'); assert.match(m.text, /ask the shop for your money back/); assert.match(g.edits.at(-1).text, /If the money came, give it back/); [m] = await x.write(5, 'cancel'); assert.equal(m.text, ow('en').stopped);
+  // Whoever starts again is not asked for a name in the middle of nothing.
+  await x.write(6, ow('en').order); await x.press(6, `c:add:${pot}`); await x.press(6, 'c:go'); await x.write(6, '/start'); assert.equal(db.get('SELECT count(*) n FROM carts').n, 0); void keys;
+});
+test('the customer reads the Ethiopian clock, the amount that the shop asked for, and no word for an order at a booking', async (t) => {
+  const x = await salon(t, { from2: '09:00', to2: '18:00' }); await x.o.post(x.o.at('/pay'), paying); await ask(x, { time: '15:00', lang: 'am', lines: [{ kind: x.kind('Haircut').id, count: 1 }] }); const o = last(x); await x.o.post(x.o.at(`/requests/${o.id}`), { from: 'new', to: 'confirmed', amount: '300' });
+  const p = (await x.s.browser().get(`/r/${last(x).token}?lang=am`)).html; assert.match(p, /3:00 PM \(ከቀኑ 9:00\)/); assert.doesNotMatch(p, /15:00|ትዕዛዝ/); const om = (await x.s.browser().get(`/r/${last(x).token}?lang=om`)).html; assert.doesNotMatch(om.replace(/<style[^]*?<\/style>/g, ''), /[Aa]jaj/);
+  const y = await withShop(t); await two(y); await y.on('order'); await y.o.post(y.o.at('/pay'), paying); await y.o.post(y.o.at('/delivery'), { id: '', name: 'Gondar', fee: '', from: '' }); const sent = await y.order({ lines: [{ kind: y.kind('Clay pot, small').id, count: 2 }], total: 90000, goes: String(y.db.get('SELECT id FROM areas').id) }), c = last(y); await y.o.post(y.o.at(`/requests/${c.id}`), { from: 'new', to: 'confirmed', amount: '1300' });
+  const mine = (await y.s.widget(y.o.shop(), 'requests', { chat: sent.data.chat, lang: 'en' })).data.requests[0]; assert.match(mine.lines, /To pay: 1,300 birr/); assert.match(mine.lines, /Gondar: in the amount to pay/); assert.doesNotMatch(mine.lines, /Total: 900/); assert.doesNotMatch((await y.s.browser().get(`/r/${last(y).token}`)).html, /tells you the price/);
+});
+test('a phone number is no number of a payment, a discount is no mistake, and the table names what was asked for', async (t) => {
+  const x = await withShop(t); await two(x); await x.on('order'); await x.o.post(x.o.at('/pay'), paying); await x.o.post(x.o.at('/delivery'), { id: '', name: 'Bole', fee: '150', from: '' }); await x.order({ lines: [{ kind: x.kind('Clay pot, small').id, count: 2 }], total: 105000, goes: String(x.db.get('SELECT id FROM areas').id) }); const o = last(x); await x.o.post(x.o.at(`/requests/${o.id}`), { from: 'new', to: 'confirmed' });
+  const at = `/r/${last(x).token}`; for (const ref of ['0911 22 33 44', '+251911223344', '251-911-223344']) { const r = await x.s.browser().raw(at, { ref }); assert.equal(r.status, 422, ref); assert.match(r.html, /This is a phone number/); } assert.equal((await x.s.browser().raw(at, { ref: 'DAB0911223' })).status, 303);
+  const r = await x.o.post(x.o.at(`/requests/${o.id}/pay`), { act: 'ask', amount: '1000' }); assert.doesNotMatch(r.headers.get('location'), /lowamount/); assert.equal(last(x).due, 100000);
+});
+test('days on which the page says closed can\'t be booked, and a new salon is shown how customers can book', async (t) => {
+  const x = await salon(t); await x.o.post(x.o.at('/page'), { line: 'Hair', closed_from: '2026-12-23', closed_to: '2026-12-24' }); x.db.run("INSERT INTO pages(shop_id,is_on,closed_from,closed_to,changed_at) VALUES(?,1,'2026-12-23','2026-12-24',1) ON CONFLICT(shop_id) DO UPDATE SET is_on=1, closed_from='2026-12-23', closed_to='2026-12-24'", x.o.shopId);
+  assert.equal((await ask(x, { day: '2026-12-23' })).status, 409); assert.equal((await ask(x, { day: '2026-12-25' })).status, 200); assert.match((await x.o.get(x.o.at('/bookings/setup'))).html, /Your page says that you are closed/); assert.ok(!JSON.parse(x.db.get('SELECT data FROM books').data).off.length, 'it is no day off of its own');
+  const y = await withShop(t, { owner: {} }); y.db.run("UPDATE shops SET trade='salon', asks='' WHERE id=?", y.o.shopId); assert.match((await y.o.get(y.o.at('/start?at=share'))).html, /Let customers pick a free time or a room/); assert.match((await y.o.get(y.o.at('/bookings'))).html, /Customers can(&#39;|')t ask for a time yet/);
+});
+test('the order box says it when a price is still open, speaks the total, and does not call a lost answer a failure', async (t) => {
+  const x = await withShop(t); await two(x); await x.on('order'); await x.o.post(x.o.at('/delivery'), { id: ['', ''], name: ['Bole', 'Gondar'], fee: ['150', ''], from: ['', ''] }); const p = await openOrders(x.s, x.o.shop()); t.after(() => p.window.close());
+  p.press('See products and order'); await p.until(() => p.$('.pan h2'), 'the list'); p.click(p.$$('.step button').find((b) => b.textContent === '+' && b.getAttribute('aria-label').includes('small'))); p.click(p.$('.sum .go')); await p.until(() => p.$('#f-goes'), 'the form');
+  const pick = (i) => { const g = p.$('#f-goes'); g.selectedIndex = i; g.dispatchEvent(new p.window.Event('input', { bubbles: true })); }, sum = () => p.$('.req b'); assert.equal(sum().getAttribute('role'), 'status'); pick(1); assert.match(sum().textContent, /Total: 600 birr$/); pick(2); assert.match(sum().textContent, /Total: 450 birr \(.+\)$/);
+  // The order arrives, and only the answer gets lost. A second press makes no second order.
+  const real = p.window.fetch; let drop = true; p.window.fetch = async (u, v) => { const r = await real(u, v); if (drop && /\/order$/.test(String(u))) { drop = false; throw new TypeError('lost'); } return r; };
+  p.type('name', 'Hana'); p.type('phone', '0911234599'); p.type('place', 'Red gate'); p.submit(p.$('.pan form')); await p.until(() => p.$('#f-err') && !p.$('#f-err').hidden, 'the message'); assert.equal(p.$('#f-err').textContent, pw('en').lost); p.submit(p.$('.pan form')); await p.until(() => p.$('.m.order'), 'sent'); assert.equal(x.db.get('SELECT count(*) n FROM orders').n, 1);
 });

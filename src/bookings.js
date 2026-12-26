@@ -26,7 +26,7 @@ export function bookings(app) {
   const self = {
     get(shopId) {
       const r = db.get('SELECT data FROM books WHERE shop_id=?', shopId); if (!r) return null;
-      try { const v = JSON.parse(r.data); return { ...EMPTY_BOOK, ...v, hours: Array.from({ length: 7 }, (_, i) => (Array.isArray(v.hours?.[i]) && v.hours[i].every(isTime) ? v.hours[i] : null)) }; } catch { return null; }
+      try { const v = JSON.parse(r.data); const p = db.get('SELECT closed_from, closed_to FROM pages WHERE shop_id=? AND is_on=1', shopId); return { ...EMPTY_BOOK, ...v, away: p?.closed_from ? { from: p.closed_from, to: p.closed_to || p.closed_from } : null, hours: Array.from({ length: 7 }, (_, i) => (Array.isArray(v.hours?.[i]) && v.hours[i].every(isTime) ? v.hours[i] : null)) }; } catch { return null; }
     },
     save(shopId, v, services) {
       db.tx(() => {
@@ -41,7 +41,8 @@ export function bookings(app) {
     // The rooms that can be picked right now. One that is sold out can't.
     rooms: (shopId) => self.services(shopId).filter((s) => s.rooms && s.stock),
     minutesOf: (book, kindId) => (kindId && db.get('SELECT minutes FROM services WHERE kind_id=?', kindId)?.minutes) || book.minutes,
-    closed: (book, date) => book.off.some((o) => date >= o.from && date <= (o.to || o.from)),
+    // Days off, and the days on which the shop's own page says that it is closed.
+    closed: (book, date) => [...book.off, ...(book.away ? [book.away] : [])].some((o) => date >= o.from && date <= (o.to || o.from)),
     // What stands in the calendar of one day already, as [from, to] in minutes. `skip` is a request that is being moved or opened again.
     taken: (shop, book, date, skip = 0) => db.all("SELECT time, minutes FROM orders WHERE shop_id=? AND kind='visit' AND day=? AND status IN ('new','confirmed') AND time IS NOT NULL AND id!=?", shop.id, date, skip).map((o) => [min(o.time), min(o.time) + (o.minutes || book.minutes)]),
     // At no moment may more be going on than the shop can take.

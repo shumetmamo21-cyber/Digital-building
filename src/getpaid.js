@@ -39,6 +39,8 @@ export const wayLines = (w, lang) => { const P = pw(lang); return [w.telebirr &&
 export function readRef(v) {
   const s = plainDigits(oneLine(v, 60)), tight = s.replace(/[^\p{L}\d]/gu, ''), digits = s.replace(/\D/g, '');
   if (hasCard(s) || (digits.length > 13 && isCard(digits)) || /(?:^|[^a-z])(?:pin|otp|cvv|cvc|password|passcode|code)(?![a-z])|ፒን|ሚስ[ጢጥ]ር|ምስ[ጢጥ]ር|ኮድ|(?<!\p{L})koodii|iccii?tii/iu.test(s) || /^\d{1,6}$/.test(tight)) return { error: 'secret' };
+  // The number to pay to stands on the same page, and is easily taken for the number of the payment.
+  if (/^\+?[\d\s().-]+$/.test(s) && /^(?:00251|251|0)[79]\d{8}$/.test(digits)) return { error: 'phoneRef' };
   return /^[\p{L}\d][\p{L}\d\s/_-]*$/u.test(s) && tight.length >= 6 && s.length <= 40 && /\d/.test(s) ? { ref: s } : { error: 'badRef' };
 }
 

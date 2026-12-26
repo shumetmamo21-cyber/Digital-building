@@ -6,12 +6,13 @@ import { TERMS } from '../transfer.js';
 import { wayLines } from '../getpaid.js';
 import { showPrice } from '../products.js';
 import { showDay } from '../time.js';
-import { N, T, later } from '../i18n.js';
+import { N, T, dot, later } from '../i18n.js';
 import { csrf, note } from './layout.js';
 import { wrong } from './parts.js';
 
 const BAD = later({
   secret: 'This looks like a secret code or the number of a card. Never send that to anybody. We need only the number of the payment.',
+  phoneRef: 'This is a phone number. We need the number of the payment, from the message that you got after paying.',
   badRef: 'Please check the number. It stands in the message from telebirr or your bank, and is 6 to 40 letters and digits long.',
   old: 'This page was open for too long. Please look at the amount again. If you have paid already, send the number here all the same, and we look at it.', often: 'You sent several payments today that did not work out. Please write to us, or try again tomorrow.',
 });
@@ -26,7 +27,7 @@ export function transferRoutes(app, router, { show, tooSmall }) {
     const until = app.transfers.begins(a), trial = !until && a.plan_status === 'none' && a.trial_ends_at > app.now(), small = tooSmall(a, k);
     return show(ctx, { title: T('Pay by telebirr or bank'), body: html`<h1>${T('Pay by telebirr or bank')}</h1>${note('bad', error)}${!error && last?.status === 'refused' && note('warn', T`We could not find the payment with the number ${last.ref}. Please compare it with the message from telebirr or your bank, and send it again.`)}
 <form class="mid" method="get" action="${at}" data-pick><div class="card"><h2>1. ${T('What do you want to pay for?')}</h2><div class="pair"><div class="field"><label for="plan">${T('Plan')}</label><select id="plan" name="plan">${list.map((x) => html`<option value="${x}"${x === k ? raw(' selected') : ''}>${T`${PLANS[x].name}, ${money(v.price[x])} a month`}</option>`)}</select></div><div class="field"><label for="months">${T('For how long')}</label><select id="months" name="months">${TERMS.map((x) => html`<option value="${x}"${x === n ? raw(' selected') : ''}>${months(x)}</option>`)}</select></div></div><button>${T('Show the amount')}</button></div></form>
-${small ? note('bad', small) : html`<div class="card mid" data-sum><h2>2. ${sent ? T('What you told us you paid') : T('Pay this amount')}</h2><p class="price">${money(sum)}</p>${sent && html`<p><b>${T("Did this money leave your account? Then don't pay again. Send us the right number below.")}</b></p>`}<p>${PLANS[k].name}, ${months(n)}. ${until ? T`You have a plan until ${showDay(until, 'UTC')}. This time is added after it, so you lose nothing.` : T('It ends by itself. Nothing is ever taken from your account.')}${trial && html` ${T('The rest of your free trial ends when it starts.')}`}</p><ul class="lines">${wayLines({ ...v.ways, cash: false }, a.lang).map((l) => html`<li><b dir="auto">${l}</b></li>`)}</ul></div>
+${small ? note('bad', small) : html`<div class="card mid" data-sum><h2>2. ${sent ? T('What you told us you paid') : T('Pay this amount')}</h2><p class="price">${money(sum)}</p>${sent && html`<p><b>${T("Did this money leave your account? Then don't pay again. Send us the right number below.")}</b></p>`}<p>${PLANS[k].name}, ${months(n)}${dot()} ${until ? T`You have a plan until ${showDay(until, 'UTC')}. This time is added after it, so you lose nothing.` : T('It ends by itself. Nothing is ever taken from your account.')}${trial && html` ${T('The rest of your free trial ends when it starts.')}`}</p><ul class="lines">${wayLines({ ...v.ways, cash: false }, a.lang).map((l) => html`<li><b dir="auto">${l}</b></li>`)}</ul></div>
 <form class="card mid" method="post" action="${at}" data-sum>${csrf(ctx)}<h2>3. ${T('Send us the number of the payment')}</h2><input type="hidden" name="quote" value="${app.transfers.quote(a, k, n, sum)}">${refField(ref, !!error)}<button class="go">${T('I have paid')}</button><p class="soft small">${until ? T('A person checks that the money came. Until then, nothing changes.') : T('A person checks that the money came. Your plan starts after that, not at once.')}</p></form>`}${back()}` }, status);
   };
   router.get(at, (ctx) => {

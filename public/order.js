@@ -70,7 +70,7 @@
           k.stock ? el('span', { class: 'step' }, el('button', { type: 'button', 'aria-label': fill(W().less, name), onclick: move(-1) }, '−'), out, el('button', { type: 'button', 'aria-label': fill(W().more, name), onclick: move(1) }, '+')) : el('span', { class: 'none' }, W().soldOut));
       };
       page(W().pick, el('p', { class: 'soft' }, W().notice), el('ul', { class: 'goods' }, ...menu.products.map((p) => el('li', { 'data-id': p.id },
-        el('div', { class: 'top2' }, p.photo ? el('img', { src: `${base}/w/v1/${key}/photo/${p.photo}`, alt: '', loading: 'lazy', width: '72', height: '72', onerror: (e) => e.target.remove() }) : null, el('div', { dir: 'auto' }, el('h3', null, p.name), p.about ? el('p', { class: 'soft' }, p.about) : null)),
+        el('div', { class: 'top2' }, p.photo ? el('img', { src: `${base}/w/v1/${key}/photo/${p.photo}`, alt: '', loading: 'lazy', width: '72', height: '72', onerror: (e) => e.target.remove() }) : null, el('div', { dir: 'auto' }, el('h3', { lang: p.lang || null }, p.name), p.about ? el('p', { class: 'soft' }, p.about) : null)),
         ...p.kinds.map((k) => row(p, k))))));
       foot = el('div', { class: 'sum' }, said, next); box.append(foot); show();
       // Somebody who pressed the button beside one product lands on that one.
@@ -97,10 +97,10 @@
         if (menu.months) { const both = el('small', { id: 'f-day-both', role: 'status' }), say = () => { both.textContent = local(f.input.value); }; f.input.setAttribute('aria-describedby', 'f-day-both'); f.input.addEventListener('input', say); say(); f.node.append(both); }
         return f.node;
       };
-      const sumLine = el('p', { dir: 'auto' }), sumAll = el('b'), addUp = () => {
+      const sumLine = el('p', { dir: 'auto' }), sumAll = el('b', { role: 'status' }), addUp = () => {
         const a = goes(), t = total();
         sumLine.textContent = typed.goes === 'pickup' ? menu.says.pickedUp : a && a.no ? menu.says.notThere : a ? `${menu.says.delivery}, ${a.name}: ${a.fee === null ? w.noPrice : fee(t) ? money(fee(t)) : menu.says.free}` : ''; sumLine.hidden = !sumLine.textContent;
-        sumAll.textContent = `${w.total}: ${whole() === null ? '…' : money(whole())}`;
+        sumAll.textContent = `${w.total}: ${whole() === null ? '…' : money(whole())}${(a && !a.no && a.fee === null) || kinds().some((k) => picked.get(k.id) && k.price === null) ? ` (${w.open})` : ''}`;
       };
       const list = order && el('div', { class: 'req' }, el('p', { dir: 'auto' }, kinds().filter((k) => picked.get(k.id)).map((k) => `${picked.get(k.id)} × ${k.full}${k.per}: ${k.price === null ? w.noPrice : money(k.price * picked.get(k.id))}`).join('\n')), sumLine, sumAll, el('button', { type: 'button', onclick: () => goods() }, w.change));
       const can = kinds().filter((k) => k.stock), book = !order && menu.book ? menu.book[mode] : null, rooms = mode === 'stay' && book ? can.filter((k) => book.indexOf(k.id) >= 0) : null;
@@ -126,7 +126,7 @@
           picked.clear(); delete typed.note; fresh(); leave(); sent(r);
         } catch (x) {
           if (x.chat) keep(x.chat);
-          err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : cfg.text.error; err.hidden = false; send.disabled = false; busy.textContent = '';
+          err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : x.status ? cfg.text.error : menu.says.lost; err.hidden = false; send.disabled = false; busy.textContent = '';
           const bad = all.find((f) => f.name === (x.field || BAD[x.what])); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.setAttribute('aria-describedby', [...ids(bad.input), 'f-err'].join(' ')); bad.input.focus(); }
           if (x.what === 'taken') { await look(); by('day').focus(); }
           // The shop changed something while this customer was choosing. They see it before they send it again.

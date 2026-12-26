@@ -108,7 +108,7 @@ export function botOrders(app, { say, call }) {
         return true;
       }
       // A second tap on Stop is no question for the shop.
-      if (!c && isStop(text)) { await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
+      if (!c && isStop(text)) { const o = app.orders.lately(row); await say(b, row.tg_chat, o ? fill(pw(lang, o.kind).still, o.number) : W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
       if (!c) return false;
       if (isStop(text)) { forget(row); await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
       if (!['name', 'phone', 'place', 'check'].includes(c.step) && !(c.step === 'goes' && text && !/[?？፧؟]/.test(text) && text.length <= 40)) {
@@ -134,7 +134,7 @@ export function botOrders(app, { say, call }) {
       const had = cartOf(row), W = ow(lang, had?.mode), [, what, value = ''] = /^c:(\w+)(?::(.+))?$/.exec(q.data) || [], chat = row.tg_chat, change = (text, keyboard) => call(b, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text, reply_markup: { inline_keyboard: keyboard || [] } }).catch(() => {});
       // Takes the buttons away and leaves the words, whatever they say by now.
       const quiet = () => call(b, 'editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
-      if (what === 'back') { const o = /^\d{1,15}$/.test(value) && app.orders.takeBack(row, Number(value), lang); if (o) await say(b, chat, fill(ow(lang, o.kind).tookBack, o.number)); return quiet(); }
+      if (what === 'back') { const o = /^\d{1,15}$/.test(value) && app.orders.takeBack(row, Number(value), lang); if (o) await say(b, chat, fill(ow(lang, o.kind).tookBack, o.number)); else { const now = /^\d{1,15}$/.test(value) && db.get('SELECT * FROM orders WHERE id=? AND chat_id=?', Number(value), row.id); if (now && !now.by_customer) await say(b, chat, ['new', 'confirmed'].includes(now.status) ? fill(pw(lang, now.kind).still, now.number) : `${now.number}: ${ow(lang, now.kind)[now.status]}`); } return quiet(); }
       const c = had;
       // A second tap, or a button from before. The request may be with the shop already, so nothing is said about it here.
       if (!c) return quiet();

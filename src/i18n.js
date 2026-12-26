@@ -15,6 +15,8 @@ export const inBox = (fn) => now.run({ lang: 'en' }, fn);
 // chosen: this person picked it themselves, with the menu or a link.
 export const setLang = (lang, chosen = false) => { const s = now.getStore(); if (s) { s.lang = isUi(lang) ? lang : 'en'; s.chosen = chosen; } };
 export const wasChosen = () => !!now.getStore()?.chosen;
+// A sentence that is put together ends as its language does.
+export const dot = () => (lang() === 'am' ? '።' : '.');
 // A test can put every page into one language, whoever asks.
 export const forTests = { lang: '' };
 export const lang = () => forTests.lang || now.getStore()?.lang || 'en';

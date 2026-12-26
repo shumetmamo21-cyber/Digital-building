@@ -11,7 +11,8 @@ import { entitlement } from './plans.js';
 import { plainWhy } from './why.js';
 import { botOrders, isStop, wantsOrder } from './bot-order.js';
 import { ALONE, STATUS } from './orders.js';
-import { T, later, withLang } from './i18n.js';
+import { T, dot, later, withLang } from './i18n.js';
+import { pw } from './pay-words.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
 const REPLY_MAX = 1500;
@@ -157,6 +158,8 @@ export function bots(app) {
       if (!shop.chat_on) { await say(b, chat, C.off); return; }
       const tongue = shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' && ['am', 'om'].find((l) => STRINGS[l].name === text);
       if (tongue) db.run('UPDATE chats SET language=? WHERE id=?', tongue, chatRow(shop, chat, isOwner).id);
+      // Whoever starts again begins with nothing half done.
+      if (/^\/start\b/.test(text)) db.run('DELETE FROM carts WHERE chat_id IN (SELECT id FROM chats WHERE shop_id=? AND tg_chat=?)', shopId, chat);
       if (tongue || /^\/(start|help)\b/.test(text)) {
         const l = tongue || lang, S = STRINGS[l], tips = [...asking.buttons(shop, l), ...JSON.parse(shop.suggestions).map((x) => [{ text: x }])];
         // Many phones in Ethiopia are in English, whatever their owner speaks.
@@ -165,13 +168,15 @@ export function bots(app) {
         return;
       }
       if ((wantsOrder(text) || isStop(text) || db.get('SELECT 1 FROM carts k JOIN chats c ON c.id=k.chat_id WHERE c.shop_id=? AND c.tg_chat=?', shopId, chat)) && (await asking.message(b, shop, chatRow(shop, chat, isOwner), m, text, lang))) return;
+      // A picture of the payment helps nobody, because nobody sees it here.
+      if (!text && (m.photo || m.document)) { const o = app.orders.lately(chatRow(shop, chat, isOwner)); if (o?.pay && !o.paid_at) { await say(b, chat, `${pw(lang).noPhoto}\n${app.getpaid.link(o)}`); return; } }
       if (!text || text.startsWith('/')) { await say(b, chat, C.placeholder); return; }
       if ([...text].length > 500) { await say(b, chat, C.long); return; }
       if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, C.slow); return; }
       app.telegram.call(tokenOf(b), 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
       const row = chatRow(shop, chat, isOwner);
       const r = await ask(app, shop, row, text, lang);
-      await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(${T('Only you see this.')} ${plainWhy(r.reason, r.why) || `${T(REASONS[r.reason])}.`} ${T("A customer's question would now come to you.")})` : ''), { keep: true });
+      await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(${T('Only you see this.')} ${plainWhy(r.reason, r.why) || `${T(REASONS[r.reason])}${dot()}`} ${T("A customer's question would now come to you.")})` : ''), { keep: true });
     },
 
     async ownerReply(shop, b, m, text) {
@@ -197,11 +202,13 @@ export function bots(app) {
         return;
       }
       if (b.owner_chat !== chat) return;
-      const [, to, orderId] = /^o:([xcdyp]):(\d{1,15})$/.exec(q.data || '') || [];
+      const [, to, orderId] = /^o:([xcdypqn]):(\d{1,15})$/.exec(q.data || '') || [];
       if (to) {
         // Each button belongs to the state that the message showed. An older one changes nothing, and the message shows how it stands now.
-        const o = app.orders.get(shopId, Number(orderId)), [from, want] = { c: ['new', 'confirmed'], x: ['new', 'cancelled'], d: ['confirmed', 'done'], y: ['confirmed', 'cancelled'], p: [] }[to];
+        const o = app.orders.get(shopId, Number(orderId)), [from, want] = { c: ['new', 'confirmed'], x: ['new', 'cancelled'], d: ['confirmed', 'done'], y: ['confirmed', 'cancelled'], p: [], q: ['confirmed', 'cancelled'], n: [] }[to];
         if (!o) { await done(T('That request is no longer here.')); return; }
+        // The customer hears of it at once, so with money in it one tap by mistake is not enough.
+        if (to === 'y' && (o.paid_at || o.ref) && o.status === 'confirmed') { await self.orderNote(o.id, q.message.message_id, true); return; }
         if (to === 'p') app.orders.setPaid(shop, o, true); else if (o.status === from) app.orders.setStatus(shop, o, want);
         await self.orderNote(o.id, q.message.message_id);
         return;
@@ -233,18 +240,19 @@ export function bots(app) {
       inOrder(`${shopId}:${b.owner_chat}`, () => withLang(langOf(shopId), async () => {
         const q = db.get("SELECT * FROM questions WHERE id=? AND status='open'", questionId);
         if (!q) return;
-        const sent = await say(b, b.owner_chat, `${T('New question:')}\n\n${q.body}\n\n${T(REASONS[q.reason] || q.reason)}.${q.wrong_answer ? ` ${T`The chat said: "${q.wrong_answer.slice(0, 600)}"`}` : ''}\n\n${T('Reply to this message to answer.')}`, { reply_markup: { force_reply: true, input_field_placeholder: T('Your answer') } });
+        const sent = await say(b, b.owner_chat, `${T('New question:')}\n\n${q.body}\n\n${T(REASONS[q.reason] || q.reason)}${dot()}${q.wrong_answer ? ` ${T`The chat said: "${q.wrong_answer.slice(0, 600)}"`}` : ''}\n\n${T('Reply to this message to answer.')}`, { reply_markup: { force_reply: true, input_field_placeholder: T('Your answer') } });
         if (sent && db.get('SELECT 1 FROM questions WHERE id=?', questionId) && get(shopId)) db.run('INSERT OR REPLACE INTO bot_notes(shop_id,message_id,question_id) VALUES(?,?,?)', shopId, sent.message_id, questionId);
       }));
     },
     // A request in the owner's Telegram, with buttons to answer it. The same message changes when its state does.
-    orderNote(id, messageId = 0) {
+    orderNote(id, messageId = 0, sure = false) {
       const o = db.get('SELECT * FROM orders WHERE id=?', id), b = o && get(o.shop_id);
       if (!b?.owner_chat || app.closing || (!messageId && !app.limiter.ok(`tg-order:${o.shop_id}`, 200, HOUR))) return null;
       const work = () => withLang(langOf(o.shop_id), async () => {
         const press = (text, to) => ({ text, callback_data: `o:${to}:${o.id}` });
-        const keys = o.status === 'new' ? [[press(T('Confirm'), 'c'), press(T("I can't"), 'x')]] : o.status === 'confirmed' ? [...(o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : []), [press(T('It is done'), 'd'), press(T('Cancel it'), 'y')]] : o.status === 'done' && o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : [];
-        const text = o.by_customer ? T`The customer took back request ${o.number}.` : o.ref && !o.paid_at && !messageId ? `${T`The customer says that request ${o.number} is paid. Look for the number in your own account first.`}\n\n${app.orders.forOwner(o)}` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : o.auto && o.status === 'confirmed' && !messageId ? T('New booking. It is confirmed already, as you set it.') : `${T(STATUS[o.status])}. ${o.chat_id ? T('The customer was told.') : T(ALONE)}`}${o.status === 'confirmed' && !o.pay && !o.paid_at && anyWay(app.getpaid.ways(o.shop_id)) ? `\n\n${T('They don\'t know yet what to pay. Write the amount here, and they read how to pay you:')}\n${config.baseUrl}/app/s/${o.shop_id}/requests?show=confirmed#r${o.id}` : ''}\n\n${app.orders.forOwner(o)}`;
+        const keys = sure ? [[press(T('Cancel it'), 'q'), press(T('No'), 'n')]] : o.status === 'new' ? [[press(T('Confirm'), 'c'), press(T("I can't"), 'x')]] : o.status === 'confirmed' ? [...(o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : []), [press(T('It is done'), 'd'), press(T('Cancel it'), 'y')]] : o.status === 'done' && o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : [];
+        const money = o.status === 'cancelled' && !o.by_customer ? (o.paid_at ? T('This request was paid, and then cancelled. Did you give the money back?') : o.ref ? T('Look in your own account. If the money came, give it back.') : '') : '';
+        const text = sure ? `${T`Request ${o.number}`}: ${T('Cancel this request? The customer is told at once.')}\n\n${app.orders.forOwner(o)}` : o.by_customer ? T`The customer took back request ${o.number}.` : o.ref && !o.paid_at && !messageId ? `${T`The customer says that request ${o.number} is paid. Look for the number in your own account first.`}\n\n${app.orders.forOwner(o)}` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : o.auto && o.status === 'confirmed' && !messageId ? T('New booking. It is confirmed already, as you set it.') : `${T(STATUS[o.status])}${dot()} ${o.chat_id ? T('The customer was told.') : T(ALONE)}`}${money && ` ${money}`}${o.status === 'confirmed' && !o.pay && !o.paid_at && anyWay(app.getpaid.ways(o.shop_id)) ? `\n\n${T('They don\'t know yet what to pay. Write the amount here, and they read how to pay you:')}\n${config.baseUrl}/app/s/${o.shop_id}/requests?show=confirmed#r${o.id}` : ''}\n\n${app.orders.forOwner(o)}`;
         if (!messageId) return say(b, b.owner_chat, text, o.by_customer ? {} : { reply_markup: { inline_keyboard: keys } });
         return app.telegram.call(tokenOf(b), 'editMessageText', { chat_id: b.owner_chat, message_id: messageId, text: text.slice(0, 4000), reply_markup: { inline_keyboard: keys } }).catch(() => {});
       });

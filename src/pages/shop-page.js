@@ -9,7 +9,7 @@ import { coverage } from '../ready.js';
 import { PARTS, EMPTY, card, hasHours, isDate, isTime, hasBreak, openNow, readTime, week } from '../shop-page.js';
 import { localParts, shortDay } from '../time.js';
 import { inkFor, rimFor } from '../widget-api.js';
-import { N, T, isUi, later, pageLang, setLang, wasChosen } from '../i18n.js';
+import { N, T, UI, isUi, later, pageLang, setLang, wasChosen } from '../i18n.js';
 import { csrf, note, tongues } from './layout.js';
 import { truth } from '../truth.js';
 import { truthBox } from './truth.js';
@@ -34,10 +34,10 @@ const state = (shop, now) => {
 };
 const hoursList = (shop, p, today) => html`<dl class="hours">${week(p).map(([a, b, h]) => {
   const day = dayName, now = a <= b ? today >= a && today <= b : today >= a || today <= b;
-  return html`<div${now && raw(' class="now"')}><dt>${a === b ? day(a) : T`${day(a)} to ${day(b)}`}</dt><dd>${!h ? T('Closed') : h[0] === h[1] ? T('Open day and night') : html`<span>${clock(shop, h[0])}</span> – <span>${clock(shop, h[1])}</span>`}</dd></div>`;
+  return html`<div${now && raw(' class="now" aria-current="date"')}><dt>${a === b ? day(a) : T`${day(a)} to ${day(b)}`}</dt><dd>${!h ? T('Closed') : h[0] === h[1] ? T('Open day and night') : html`<span>${clock(shop, h[0])}</span> – <span>${clock(shop, h[1])}</span>`}</dd></div>`;
 })}</dl>${p.break_from && html`<p class="soft">${T`Break: ${clock(shop, p.break_from)} – ${clock(shop, p.break_to)}`}</p>`}`;
 
-const kindLine = (shop, p, k) => html`<li${!k.stock && raw(' class="none"')}>${k.name && html`<span dir="auto">${k.name}</span> `}${k.price === null ? (k.stock ? html`<span class="soft">${T('Ask for the price')}</span>` : '') : html`<b>${withUnit(showPrice(k.price, currencyOf(shop), pageLang()), p.unit)}</b>`}${!k.stock && html` <em>Sold out</em>`}</li>`;
+const kindLine = (shop, p, k) => html`<li${!k.stock && raw(' class="none"')}>${k.name && html`<span dir="auto"${tongue(k.name)}>${k.name}</span> `}${k.price === null ? (k.stock ? html`<span class="soft">${T('Ask for the price')}</span>` : '') : html`<b>${withUnit(showPrice(k.price, currencyOf(shop), pageLang()), p.unit)}</b>`}${!k.stock && html` <em>Sold out</em>`}</li>`;
 const product = (shop, p, pic, order, low) => {
   const long = p.kinds.length > SHOWN_KINDS, most = long ? SHOWN_KINDS - 1 : p.kinds.length;
   // Of a long list, what somebody searched for and what is there comes first. The rest opens with a press.
@@ -61,7 +61,7 @@ export function shopPage(app, ctx, shop, p, { preview = false } = {}) {
   const shared = p.cover || p.logo || null, own = shared ? `${config.baseUrl}${me}/pic/${shared}` : list.find((x) => x.photo) ? `${config.baseUrl}/w/v1/${shop.key}/photo/${list.find((x) => x.photo).photo}` : `${config.baseUrl}${me}/card.png?c=${shop.color.slice(1)}`;
   const chat = (label, cls = '') => shop.chat_on && html`<a class="btn ${cls}" href="${me}/chat" data-open-chat="">${icon('questions')}${label}</a>`;
   const body = html`${preview && html`<div class="mine"><p><b>${p.is_on ? T('This is your page. Customers see it like this.') : T('Only you see this. Your page is not on yet.')}</b></p><div><form method="post" action="/app/s/${shop.id}/page/turn">${csrf(ctx)}<input type="hidden" name="on" value="${p.is_on ? 'no' : 'yes'}"><button${!p.is_on && raw(' class="go"')}>${p.is_on ? T('Turn the page off') : T('Turn the page on')}</button></form><a class="btn" href="/app/s/${shop.id}/page">Change it</a></div>${hide.size > 0 && html`<p>Something is left out here, because your facts say it differently. <a href="/app/s/${shop.id}/page">Choose what is right</a></p>`}</div>`}
-<header class="hero">${p.cover ? html`<img class="cover" src="${pic(p.cover)}" alt="" width="1200" height="514" fetchpriority="high">` : raw('<div class="weave"></div>')}<div class="wrap">${p.logo ? html`<img class="logo" src="${pic(p.logo)}" alt="" width="96" height="96">` : html`<span class="logo" aria-hidden="true">${[...shop.name.trim()][0].toUpperCase()}</span>`}
+${!preview && pageLang() === 'en' && !wasChosen() && !isUi(ctx.query.get('lang')) && shop.timezone === 'Africa/Addis_Ababa' && html`<nav class="wrap" aria-label="${T('Pick a language')}"><p class="langs"><a href="?lang=am" lang="am" hreflang="am">${UI.am}</a><a href="?lang=om" lang="om" hreflang="om">${UI.om}</a></p></nav>`}<header class="hero">${p.cover ? html`<img class="cover" src="${pic(p.cover)}" alt="" width="1200" height="514" fetchpriority="high">` : raw('<div class="weave"></div>')}<div class="wrap">${p.logo ? html`<img class="logo" src="${pic(p.logo)}" alt="" width="96" height="96">` : html`<span class="logo" aria-hidden="true">${[...shop.name.trim()][0].toUpperCase()}</span>`}
 <h1 dir="auto"${tongue(shop.name)}>${shop.name}</h1>${p.line && html`<p class="line" dir="auto"${tongue(p.line)}>${p.line}</p>`}${(hours || away) && state(shop, now)}
 <div class="acts">${first && html`<a class="btn go" href="${me}/chat" data-open-chat="${first}">${T(WANT[first])}</a>`}${chat(T('Ask a question'), first ? 'wide' : 'go wide')}${phone && html`<a class="btn" href="tel:${dial(phone)}">${icon('phone')}<span>${T('Call')}</span></a>`}</div></div></header>
 <main id="main" class="wrap">${goods.length > 0 && html`<section aria-labelledby="goods"><h2 id="goods">What we offer</h2>

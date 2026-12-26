@@ -2,11 +2,12 @@
 // Plain code checks everything and works out the total from the prices of that moment. The AI has no part in it.
 import { randomToken } from './crypto.js';
 import { isDemo, isPaused } from './answer.js';
+import { guessLang } from './lang.js';
 import { ethiopian } from './clock.js';
 import { AM_SHOW, OM_SHOW, ethiopianDate, readDate } from './calendar.js';
 import { plainDigits } from './digits.js';
 import { asked, fill, ow } from './order-words.js';
-import { pw } from './pay-words.js';
+import { pw, refund } from './pay-words.js';
 import { anyWay } from './getpaid.js';
 import { bw } from './book-words.js';
 import { AHEAD, MOST_NIGHTS } from './bookings.js';
@@ -81,8 +82,8 @@ export function orders(app) {
     menu(shop, lang) {
       const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date, modes = self.open(shop);
       return {
-        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup, says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }))(pw(lang)) } : {}), book: { visit: modes.includes('visit') && app.bookings.picks(shop, 'visit'), stay: modes.includes('stay') && app.bookings.picks(shop, 'stay') ? app.bookings.rooms(shop.id).map((s) => s.id) : null }, ...(modes.some((m) => m !== 'order') ? { ask: (({ room, looking, none, email, atOnce }) => ({ room, looking, none, email, atOnce: app.bookings.get(shop.id)?.auto ? atOnce : '' }))(bw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
-        products: (modes.length ? productsOf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
+        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup } : {}), ...(modes.length ? { says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask, lost }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask, lost }))(pw(lang, modes.includes('order') ? 'order' : 'visit')) } : {}), book: { visit: modes.includes('visit') && app.bookings.picks(shop, 'visit'), stay: modes.includes('stay') && app.bookings.picks(shop, 'stay') ? app.bookings.rooms(shop.id).map((s) => s.id) : null }, ...(modes.some((m) => m !== 'order') ? { ask: (({ room, looking, none, email, atOnce }) => ({ room, looking, none, email, atOnce: app.bookings.get(shop.id)?.auto ? atOnce : '' }))(bw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
+        products: (modes.length ? productsOf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, lang: guessLang(p.name) || undefined, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
       };
     },
     // The picked things with today's names and prices. gone is true when one of them is sold out or no longer there.
@@ -168,14 +169,18 @@ export function orders(app) {
     // What was asked for, in a few lines, without the customer's own details.
     // The shop itself reads what it still has to say, and not that the shop will say it.
     sums(o, lang, own = false) {
-      const words = ow(lang, o.kind), W = own ? { ...words, noPrice: T('you say the price'), open: T('and what you still have to say') } : words, money = (x) => showPrice(x, o.currency, lang), lines = linesOf(o.id), long = lines.length > 12;
+      const named = o.due !== null, words = named ? { ...ow(lang, o.kind), noPrice: pw(lang).inAll } : ow(lang, o.kind), W = own && !named ? { ...words, noPrice: T('you say the price'), open: T('and what you still have to say') } : words, money = (x) => showPrice(x, o.currency, lang), lines = linesOf(o.id), long = lines.length > 12;
       return [
         ...lines.map((l) => (o.kind === 'order' ? `${l.count} × ${long ? short(l.name) : l.name}${unitOf(l.unit) && ` (${l.unit})`}${l.price === null ? ` (${W.noPrice})` : `: ${money(l.price * l.count)}`}` : l.name)),
         o.day && `${o.kind === 'stay' ? W.arrive : W.day}: ${localDay(o.day, lang)}`, o.time && `${W.time}: ${localTime(o.time, lang)}`, o.nights && `${W.nights}: ${o.nights}`, o.people && `${W.people} ${o.people}`,
         o.goes === 'pickup' ? pw(lang).pickedUp : o.goes === 'area' && `${pw(lang).delivery}, ${o.area}: ${o.fee === null ? W.noPrice : o.fee ? money(o.fee) : pw(lang).free}`,
-        o.total !== null && `${W.total}: ${money(o.total)}${o.open_price ? ` (${W.open})` : ''}`,
+        o.total !== null && !(named && o.open_price) && `${W.total}: ${money(o.total)}${o.open_price ? ` (${W.open})` : ''}`,
+        // What the shop asked for in the end is what counts.
+        !own && named && (o.open_price > 0 || o.due !== o.total) && `${o.paid_at ? pw(lang).paid : pw(lang).toPay}: ${money(o.due)}`,
       ].filter(Boolean).join('\n');
     },
+    // The newest request of a customer that is not over yet.
+    lately: (chat) => db.get("SELECT * FROM orders WHERE chat_id=? AND status IN ('new','confirmed') AND wiped_at IS NULL ORDER BY id DESC LIMIT 1", chat.id),
     // A line in the customer's own chat about their request. The AI never reads these.
     tell(o, text) {
       if (!o.chat_id) return;
@@ -196,6 +201,7 @@ export function orders(app) {
         let text = fill(W[{ new: 'saidNew', confirmed: 'saidConfirmed', done: 'saidDone', cancelled: 'saidCancelled' }[status]], o.number);
         // With the answer comes how to pay, when the shop wrote that down and the amount is certain.
         if (status === 'confirmed') { const pay = self.askPay(shop, self.get(shop.id, o.id), amountToPay ?? self.certain(o)); if (pay) text += `\n\n${pay}`; }
+        if (status === 'cancelled' && (o.paid_at || o.ref)) text += `\n\n${refund(o.lang)}`;
         self.tell(o, text);
         const chat = o.chat_id && db.get('SELECT tg_chat FROM chats WHERE id=?', o.chat_id);
         if (chat?.tg_chat) app.bots.queue(shop.id, chat.tg_chat, text, 'order', T`Request ${o.number}`);

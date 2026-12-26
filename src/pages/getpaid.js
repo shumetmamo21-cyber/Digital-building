@@ -2,13 +2,13 @@
 import { html, raw } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
 import { csrf, note, notes, slipPage } from './layout.js';
-import { icon, wrong } from './parts.js';
+import { icon, tongue, wrong } from './parts.js';
 import { isPaused } from '../answer.js';
 import { MOST_AREAS, MOST_BANKS, anyWay, onAccount, oneLine, readRef, readWays, wayLines } from '../getpaid.js';
 import { LANGS } from '../lang.js';
 import { fill, ow } from '../order-words.js';
 import { pw } from '../pay-words.js';
-import { localDay } from '../orders.js';
+import { localDay, localTime } from '../orders.js';
 import { amount, currencyOf, readPrice, showPrice, unitOf } from '../products.js';
 import { localParts } from '../time.js';
 import { N, T, later } from '../i18n.js';
@@ -98,15 +98,15 @@ ${others.length > 0 && html`<p>${T('These facts of yours speak of delivery too. 
   const HEAD = { 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex, nofollow' };
   const langFor = (ctx, o) => { const l = ctx.query.get('lang'); return LANGS.includes(l) ? l : LANGS.includes(o.lang) ? o.lang : 'en'; };
   const summary = (ctx, o, { error = '', typed = '', good = '' } = {}, status = 200) => {
-    const lang = langFor(ctx, o), W = ow(lang, o.kind), P = pw(lang), shop = db.get('SELECT * FROM shops WHERE id=?', o.shop_id), money = (x) => showPrice(x, o.currency, lang), lines = db.all('SELECT * FROM order_lines WHERE order_id=? ORDER BY rowid', o.id), shut = isPaused(db, shop), w = shut ? null : app.getpaid.snapshot(o), open = !!w && !o.paid_at && ['confirmed', 'done'].includes(o.status), self = `/r/${o.token}?lang=${lang}`, sum = o.status === 'cancelled' && !o.paid_at ? o.total : o.due ?? o.total;
-    const row = (a, b) => html`<div><dt dir="auto">${a}</dt><dd dir="auto">${b}</dd></div>`;
+    const lang = langFor(ctx, o), W = o.due === null ? ow(lang, o.kind) : { ...ow(lang, o.kind), noPrice: pw(lang).inAll }, P = pw(lang, o.kind), shop = db.get('SELECT * FROM shops WHERE id=?', o.shop_id), money = (x) => showPrice(x, o.currency, lang), lines = db.all('SELECT * FROM order_lines WHERE order_id=? ORDER BY rowid', o.id), shut = isPaused(db, shop), w = shut ? null : app.getpaid.snapshot(o), open = !!w && !o.paid_at && ['confirmed', 'done'].includes(o.status), self = `/r/${o.token}?lang=${lang}`, sum = o.status === 'cancelled' && !o.paid_at ? o.total : o.due ?? o.total;
+    const row = (a, b, of = '') => html`<div><dt dir="auto"${of && tongue(of)}>${a}</dt><dd dir="auto">${b}</dd></div>`;
     return page(slipPage(app, { title: fill(P.summary, o.number), tongue: lang, look: shop.look, body: html`<main class="slip"${lang === 'ar' && raw(' dir="rtl"')}><p class="by" dir="auto">${shop.name}</p><h1>${fill(P.summary, o.number)}</h1>
 <p class="state"><span class="tag ${{ new: 'planned', confirmed: 'sent', done: 'sent', cancelled: 'draft' }[o.status]}">${W[o.status]}</span>${(o.paid_at || (w && o.status !== 'cancelled')) && html` <span class="tag ${o.paid_at ? 'sent' : 'planned'}">${o.paid_at ? P.paid : P.unpaid}</span>`}</p>
-<dl class="lines">${lines.map((l) => row(`${o.kind === 'order' ? `${l.count} × ` : ''}${l.name}${unitOf(l.unit) && ` (${l.unit})`}`, o.kind !== 'order' ? '' : l.price === null ? W.noPrice : money(l.price * l.count)))}${o.day && row(o.kind === 'stay' ? W.arrive : W.day, localDay(o.day, lang))}${o.time && row(W.time, o.time)}${o.nights && row(W.nights, o.nights)}${o.people && row(W.people, o.people)}${o.goes === 'area' ? row(`${P.delivery}, ${o.area}`, o.fee === null ? W.noPrice : o.fee ? money(o.fee) : P.free) : o.goes === 'pickup' && row(P.pickedUp, '')}</dl>
+<dl class="lines">${lines.map((l) => row(`${o.kind === 'order' ? `${l.count} × ` : ''}${l.name}${unitOf(l.unit) && ` (${l.unit})`}`, o.kind !== 'order' ? '' : l.price === null ? W.noPrice : money(l.price * l.count), l.name))}${o.day && row(o.kind === 'stay' ? W.arrive : W.day, localDay(o.day, lang))}${o.time && row(W.time, localTime(o.time, lang))}${o.nights && row(W.nights, o.nights)}${o.people && row(W.people, o.people)}${o.goes === 'area' ? row(`${P.delivery}, ${o.area}`, o.fee === null ? W.noPrice : o.fee ? money(o.fee) : P.free) : o.goes === 'pickup' && row(P.pickedUp, '')}</dl>
 ${sum !== null && html`<p class="all"><span>${o.paid_at ? P.paid : o.due !== null && o.status !== 'cancelled' && !shut ? P.toPay : W.total}</span><b dir="auto">${money(sum)}</b></p>`}${o.due === null && o.open_price > 0 && html`<p class="soft">${W.open}</p>`}
 ${shut && html`<p class="note">${P.shut}</p>`}${o.status === 'cancelled' && (w || o.paid_at) && html`<p class="note">${P.over}</p>`}${open && html`<section aria-labelledby="how"><h2 id="how">${P.how}</h2><p>${wayLines(w, lang).length > 1 ? P.ways : P.way}</p><ul>${wayLines(w, lang).map((l) => html`<li dir="auto">${l}</li>`)}</ul>${onAccount(w) && html`<p><b>${fill(P.mark, o.number)}</b></p>`}<p class="soft">${P.direct}</p>
 ${!o.wiped_at && onAccount(w) && html`<form method="post" action="${self}">${error && html`<p class="note bad" role="alert" id="bad" data-said>${error}</p>`}${(good || o.ref) && html`<p class="note good" role="status"${!error && raw(' data-said')}>${fill(P.sent, o.ref)}</p>`}<div class="field"><label for="ref">${o.ref ? P.other : P.ref}</label><span class="hint" id="ref-h">${P.refHint} ${P.never}</span><input id="ref" name="ref" maxlength="40" autocomplete="off" required dir="ltr" value="${typed}" aria-describedby="ref-h${error ? ' bad' : ''}"${error && raw(' aria-invalid="true"')}></div><button class="${o.ref ? '' : 'go'}">${P.send}</button></form>`}</section>`}
-<p class="soft small">${P.made} ${localDay(localParts(o.created_at, shop.timezone).date, lang)}. ${P.noTax}</p><div class="row tools"><button type="button" class="btn" data-print>${P.print}</button><button type="button" class="btn" data-copy="#self" data-said-copy="${P.copied}">${P.share}</button><span id="self" hidden>${config.baseUrl}/r/${o.token}</span></div></main>` }), status, HEAD);
+<p class="soft small">${P.made} ${localDay(localParts(o.created_at, shop.timezone).date, lang)}${lang === 'am' ? '።' : '.'} ${P.noTax}</p><div class="row tools"><button type="button" class="btn" data-print>${P.print}</button><button type="button" class="btn" data-copy="#self" data-said-copy="${P.copied}">${P.share}</button><span id="self" hidden>${config.baseUrl}/r/${o.token}</span></div></main>` }), status, HEAD);
   };
   const lost = (ctx) => { const lang = LANGS.includes(ctx.query.get('lang')) ? ctx.query.get('lang') : 'en'; return page(slipPage(app, { title: pw(lang).gone, tongue: lang, body: html`<main class="slip"${lang === 'ar' && raw(' dir="rtl"')}><h1>${pw(lang).gone}</h1></main>` }), 404, HEAD); };
   const found = (ctx) => { if (!app.limiter.ok(`slip:${ctx.ip}`, 120, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.'); return app.getpaid.byToken(ctx.params.token); };
