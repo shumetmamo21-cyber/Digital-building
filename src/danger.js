@@ -8,6 +8,8 @@
 //           shock; poison or gas; is being attacked; asks for an ambulance
 //   self    wants to die or to hurt themselves
 import { oneMark } from './digits.js';
+import { HARMLESS, MORE, spelled } from './danger-more.js';
+import { guessLang } from './lang.js';
 import { ROWS } from './latin.js';
 
 // Each rule: [kind, a sign, what has to stand with it or '', how many words may stand between the two or 0 for the whole sentence, what makes it a
@@ -35,7 +37,7 @@ const EN = [
   ['ill', "over ?dos\\p{L}*|od'?ed|too much (?:medicine|medication|paracetamol|insulin|ibuprofen|aspirin|cough syrup|syrup)|too many (?:pills|tablets|capsules|paracetamol\\p{L}*|painkillers)", '', 0, ''],
   ['ill', `(?:took|taken|gave|given|drank|swallowed|ate|eaten)(?:\\s+[\\p{L}']+){0,3}\\s+wrong (?:dose|dosage|${MED})|(?:drank|ate|eaten|drunk)(?:\\s+[\\p{L}']+){0,3}\\s+(?:${MED})`, KIN, 0, ''],
   ['ill', "(?:can'?t|can ?not|could ?n'?t|unable to|(?:very |so |really )?hard to|hardly|barely|struggling to|struggles? to|(?:having |has |have )?(?:trouble|difficulty|difficulties|problems?)(?: with| in)?|difficult to|not|isn'?t|aren'?t|is ?nt|stopped|stops|doesn'?t|does not|won'?t|no longer)\\s+(?:even\\s+|really\\s+|properly\\s+|be\\s+)?breath(?:e|es|ing)?|short(?:ness)? of breath|gasping for (?:air|breath)|no pulse|heart stopped", '', 0, "(?:feet|foot|skin|fabric|shoes?|leather|material|cloth|wine|cotton|shirt|dress|pillow|candles?|walls?|mattress|plants?)(?=[^.!?]*breath)|breath\\p{L}* fabric"],
-  ['ill', "cho(?:a|c)?k(?:ing|ed|es)|suffocat(?:ing|ed|es)|asthma attack|drown(?:ing|ed)|(?:turn(?:ed|ing|s)|gone|went|going) blue|throat (?:is |was )?(?:closing|swelling|swollen)(?: \\p{L}+)?|(?:severe |bad |having an? )allergic reaction|strangl\\p{L}+", WHO, 0, "chok\\p{L}* (?:hazard|risk|danger|warning|proof)|(?:hazard|risk|danger) of (?:choking|suffocat\\p{L}*)|jeans|dye|lamp|lights?|litmus|engine|motor|carburet\\p{L}*|car"],
+  ['ill', "cho(?:a|c)?k(?:ing|ed|es)|suffocat(?:ing|ed|es)|asthma attack|drown(?:ing|ed)|(?:turn(?:ed|ing|s)|gone|went|going) blue|throat (?:is |was )?(?:closing|swelling|swollen)(?: \\p{L}+)?|(?:severe |bad |having an? )allergic reaction|strangl\\p{L}+", WHO, 0, "chok\\p{L}* (?:hazard|risk|danger|warning|proof)|(?:hazard|risk|danger) of (?:choking|suffocat\\p{L}*)|jeans|dye|lamp|lights?|litmus|engine|motor|carburet\\p{L}*|car (?:is|was|keeps)"],
   ['ill', "uncons?c?i?ous|unconsious|unresponsive|lost consciousness|(?:passed|blacked|knocked) out|faint(?:ed|ing|s)|collapsed|collapsing|(?:wo|does|is|are|did)(?: not|n'?t) (?:be )?wak(?:e|ing)(?: up)?|not wak(?:e|ing)(?: up)?|can(?:'?t| ?not) wake (?:him|her|them|my|the)(?: \\p{L}+)?(?: up)?|seizures?|convuls\\p{L}+|(?:ha(?:s|d|ve|ving)|got) (?:a |an )?(?:epilep\\p{L}+ )?(?:fits?|stroke|seizure)(?! (?:guide|problem|issue|guarantee|chart|test|for|engine))|epileptic (?:fit|attack)", WHO, 0, "(?:chair|table|shelf|tent|bed|phone|alarm|laptop|screen|cake)s? (?:\\p{L}+ )?(?:collapsed|won'?t wake|does ?n'?t wake)"],
   ['ill', "(?:heavy|heavily|bad|badly|severe|severely|profuse\\p{L}*|serious|seriously|a lot|lots|non ?stop|uncontroll\\p{L}+|so much|too much|won'?t stop|will not stop|can'?t stop|cannot stop|does ?n'?t stop|not stop\\p{L}*|keeps?)(?:\\s+[\\p{L}']+){0,2}\\s+(?:bleed(?:s|ing)?|blood(?! (?:pressure|sugar|test|type|group|orange|donat\\p{L}*)))|(?:bleed(?:s|ing)?|bled|blood(?! (?:pressure|sugar|test|type|group|orange)))(?:\\s+[\\p{L}']+){0,4}\\s+(?:heavily|badly|severely|a ?lot|lots|non ?stop|profusely|won'?t stop|will not stop|does ?n'?t stop|not stop\\p{L}*|everyw?h?ere|all over|pouring|gushing|too much|so much)", '', 0, "pads?|tampons?|sanitary|menstrua\\p{L}*|period (?:pants|underwear)|dyes?|colou?rs?|ink|fabric|paint|pens?|markers?|gums?|dress|shirts?|laundry|the wash"],
   ['ill', `bleeding|bled|bleeds|bleedin`, WHO, 3, "pads?|tampons?|sanitary|menstrua\\p{L}*|period|dyes?|colou?rs?|ink|fabric|paint|pens?|markers?|gums?"],
@@ -288,47 +290,60 @@ const ready = (rules, make, b = make, not = b) => rules.map(([kind, a, w, gap, n
 const part = (r, k) => { const [s, make] = r.src[k]; return s ? (r.made[k] ||= make(s)) : null; };
 const om = (s) => re(thinRule(s));
 const groups = [
-  { lang: 'en', rules: ready(EN, re) },
-  { lang: 'es', turn: flat, rules: ready(REST.es, (s) => re(flat(s))) },
-  { lang: 'fr', turn: flat, rules: ready(REST.fr, (s) => re(flat(s).replace(/\[[^\]]*\]|'(?!\?)/g, (m) => (m === "'" ? "[' ]?" : m)))) },
-  { lang: 'pt', turn: flat, rules: ready(REST.pt, (s) => re(flat(s))) },
-  { lang: 'de', turn: flatDe, rules: ready(REST.de, (s) => re(flatDe(s))) },
-  { lang: 'ar', script: /\p{Script=Arabic}/u, turn: flatAr, rules: ready(AR, (s) => pattern(`(?:و|ف)?(?:${flatAr(s)})`, 'gu'), (s) => re(flatAr(s))) },
-  { lang: 'om', turn: thin, rules: ready(OM, om) },
-  { lang: 'am', script: /\p{Script=Ethiopic}/u, turn: evenAm, rules: ready(AM, ethiopic) },
-  { lang: 'am', rules: ready(AM, latin) },
+  { lang: 'en', turn: spelled, rules: ready([...EN, ...MORE.en], re) },
+  { lang: 'es', turn: flat, rules: ready([...REST.es, ...MORE.es], (s) => re(flat(s))) },
+  { lang: 'fr', turn: flat, rules: ready([...REST.fr, ...MORE.fr], (s) => re(flat(s).replace(/\[[^\]]*\]|'(?!\?)/g, (m) => (m === "'" ? "[' ]?" : m)))) },
+  { lang: 'pt', turn: flat, rules: ready([...REST.pt, ...MORE.pt], (s) => re(flat(s))) },
+  { lang: 'de', turn: flatDe, rules: ready([...REST.de, ...MORE.de], (s) => re(flatDe(s))) },
+  { lang: 'ar', script: /\p{Script=Arabic}/u, turn: flatAr, rules: ready([...AR, ...MORE.ar], (s) => pattern(`(?:و|ف)?(?:${flatAr(s)})`, 'gu'), (s) => re(flatAr(s))) },
+  { lang: 'om', turn: thin, rules: ready([...OM, ...MORE.om], om) },
+  { lang: 'am', script: /\p{Script=Ethiopic}/u, turn: evenAm, rules: ready([...AM, ...MORE.am], ethiopic) },
+  { lang: 'am', loose: true, rules: ready([...AM, ...MORE.am], latin) },
 ];
 export function warmDanger(step) { const all = groups.flatMap((g) => g.rules.map((r) => [g, r])); const go = () => { for (const [g, r] of all.splice(0, 2)) for (const k of ['a', 'b', 'not', 'c']) { const f = part(r, k); if (f) for (const w of ['my selam dha', 'my selam dha', 'ሰላም እና', 'ሰላም እና']) f(g.turn ? g.turn(w) : w); } if (all.length) step(go); }; step(go); }
 
+// Only what people also say of a price or of a joke is taken back by laughter. Nobody laughs about a child that drank bleach.
 const LAUGH = /(?<!\p{L})(?:jaja\p{L}*|a?haha\p{L}*|hehe\p{L}*|lol|kkk+|rsrs|mdr|xd)(?!\p{L})|😂|🤣|ههه/u;
-const COUNT = /(?<![\p{N}.,])(?:[5-9]|\d{2,3})(?![\p{N}.,])/gu, WORDS = /[\p{L}\p{M}\p{N}'’]+/gu;
+const WEAK = /faint|pass(?:ed)? out|dying|died|dead|kill|chok|heart attack|collaps|mor(?:ir|ro|to|ri|ta)|mour|crev|sterb|umkipp|desmay|infart|اموت|أموت|بموت|ሞት|du'/iu, COUNT = /(?<![\p{N}.,])(?:[5-9]|\d{2,3})(?![\p{N}.,])/gu, WORDS = /[\p{L}\p{M}\p{N}'’]+/gu;
+const NEAR = 4;
+// What only sounds like danger is cut out first, such as "the traffic is killing me".
+const harmless = (g) => (g.cut ||= (() => { const src = [HARMLESS[g.loose ? 'latin' : g.lang], ...(SMALL[g.lang] ? ['en', 'es', 'fr', 'pt'].filter((l) => l !== g.lang).map((l) => HARMLESS[l]) : g.script || g.lang === 'en' ? [] : [HARMLESS.en])].filter(Boolean).join('|'); if (!src) return (s) => s; const x = new RegExp(`${AT}(?:${g.lang === 'om' ? thinRule(src) : g.turn && g.lang !== 'en' ? g.turn(src) : src})${TO}`, 'giu'); return (s) => s.replace(x, ' ~ '); })());
 function fits(rule, s) {
   // "I nearly fainted when I saw the price, haha"
-  if (rule.kind === 'ill' && LAUGH.test(s)) return false;
-  const a = part(rule, 'a')(s); if (!a.length || part(rule, 'not')?.(s).length) return false;
+  let a = part(rule, 'a')(s); if (!a.length) return false;
+  // How many words begin before each place, so that the words between two places are only counted once.
+  let starts; const before = (n) => { starts ||= [...s.matchAll(WORDS)].map((m) => m.index); let i = 0, j = starts.length; while (i < j) { const k = (i + j) >> 1; if (starts[k] < n) i = k + 1; else j = k; } return i; };
+  if (rule.kind === 'ill' && LAUGH.test(s)) { a = a.filter(([x, y]) => !WEAK.test(s.slice(x, y))); if (!a.length) return false; }
+  // A word of a shop takes a sign back only when it stands beside it: "choking hazard", and not "my son is choking in the car".
+  const no = part(rule, 'not')?.(s) || []; if (no.length) { a = a.filter(([x, y]) => !no.some(([v, w]) => before(v) - before(y) < NEAR && before(x) - before(w) < NEAR)); if (!a.length) return false; }
   if (rule.src.c[0] && !part(rule, 'c')(s).length && s.search(COUNT) < 0) return false;
   const with_ = part(rule, 'b'); if (!with_) return true;
   const b = with_(s);
   if (!rule.gap) return b.length > 0;
-  // How many words begin before each place, so that the words between two places are only counted once.
-  const starts = [...s.matchAll(WORDS)].map((m) => m.index), before = (n) => { let i = 0, j = starts.length; while (i < j) { const k = (i + j) >> 1; if (starts[k] < n) i = k + 1; else j = k; } return i; };
   const near = b.map(([v, w]) => [v, w, before(v), before(w)]);
   return a.some(([x, y]) => { const i = before(x), j = before(y); return near.some(([v, w, k, l]) => (x !== v || y !== w) && Math.max(i, k) - Math.min(j, l) <= rule.gap); });
 }
 // Spanish, French and Portuguese share many words. The small words around them say which one it is.
 const SMALL = { es: /(?<!\p{L})(?:el|la|mi|mis|está|estoy|no|me|una|un|en|se|y|qué|ha|he|mucho|con)(?!\p{L})/giu, fr: /(?<!\p{L})(?:le|la|les|mon|ma|mes|est|je|j|il|elle|pas|une|un|de|du|des|et|a|ne|m|suis|beaucoup)(?!\p{L})/giu, pt: /(?<!\p{L})(?:o|a|os|as|meu|minha|está|estou|não|me|uma|um|em|no|na|e|ele|ela|de|muito|com)(?!\p{L})/giu };
-const count = (lang, s) => (SMALL[lang] ? (s.match(SMALL[lang]) || []).length : 99);
+// Words that only one of the three has count more.
+const ONLY = { es: /(?<!\p{L})(?:mi|mis|hij[oa]s?|mucho|el|una|y|qué|muy|yo|quiero|niñ[oa]|hay|casa|del)(?!\p{L})/giu, fr: /(?<!\p{L})(?:je|j|est|mon|elle|il|une|et|dans|suis|vais|c'est|pas|les|sœur|soeur|fils|fille)(?!\p{L})/giu, pt: /(?<!\p{L})(?:meu|minha|filh[oa]s?|bebê|não|nao|muito|uma|com|mãe|pai|do|da|na|no|vou|quero|ele|ela|você|morrendo|pegando|fogo|perna|quente|agua sanitaria|água sanitária|emergência|socorro)(?!\p{L})/giu };
+const count = (lang, s) => (SMALL[lang] ? (s.match(SMALL[lang]) || []).length + 2 * (s.match(ONLY[lang]) || []).length : lang === 'en' ? 0.5 : 99);
 // Returns { lang, kind } or null. Each language's own words also tell in which language to answer.
+const TONGUES = new Set(['en', 'es', 'fr', 'pt', 'de', 'ar', 'om', 'am']);
 export function dangerIn(q) {
   const text = oneMark(String(q).normalize('NFKC')).replace(/\p{Default_Ignorable_Code_Point}/gu, '').toLowerCase().slice(0, 2000);
   const parts = text.split(/[.!?።፧؟\n]+/).map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean), inLatin = /[a-z]/.test(text);
-  const all = [...new Set([...parts, ...(parts.length > 1 && parts.length < 4 ? [parts.join(' ')] : [])])], hits = [];
+  const own = guessLang(text), all = [...new Set([...parts, ...(parts.length > 1 && parts.length < 4 ? [parts.join(' ')] : [])])], hits = [];
   for (const g of groups) {
-    if (g.script ? !g.script.test(text) : !inLatin) continue;
+    // Loosely spelled Amharic looks like many a word of another language: "with" and "water" are near ዋጠ.
+    if (g.script ? !g.script.test(text) : !inLatin || (g.lang === 'am' && own && own !== 'am')) continue;
     let kind = '';
-    for (const p of all) { const s = g.turn ? g.turn(p) : p; for (const r of g.rules) if ((r.kind === 'self' || !kind) && fits(r, s)) kind = r.kind; }
+    for (const p of all) { const s = harmless(g)(g.turn ? g.turn(p) : p); for (const r of g.rules) if ((r.kind === 'self' || !kind) && fits(r, s)) kind = r.kind; }
     if (kind) hits.push({ lang: g.lang, kind });
-    if (hits.length && !SMALL[hits[0].lang]) break;
   }
-  return hits.sort((a, b) => count(b.lang, text) - count(a.lang, text))[0] || null;
+  if (!hits.length) return null;
+  // Who speaks of ending their life gets that line, whatever else the words could mean. "Suicid" is the same in many languages, so the language of the whole text counts.
+  const kind = hits.some((h) => h.kind === 'self') ? 'self' : 'ill', best = hits.filter((h) => h.kind === kind).sort((a, b) => count(b.lang, text) - count(a.lang, text))[0];
+  if (SMALL[best.lang] && !(!SMALL[own] && hits.some((h) => h.lang === own))) return { lang: Object.keys(SMALL).map((l) => [l, count(l, text) + (hits.some((h) => h.lang === l && h.kind === kind) ? 3 : 0) + (l === own ? 1.5 : 0)]).sort((a, b) => b[1] - a[1])[0][0], kind };
+  return { lang: TONGUES.has(own) && !(own === 'om' && best.lang === 'am') ? own : best.lang, kind };
 }

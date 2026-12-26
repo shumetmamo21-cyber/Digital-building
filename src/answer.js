@@ -19,7 +19,7 @@ import { entitlement } from './plans.js';
 import { T, isUi, later, withLang } from './i18n.js';
 
 export const REASONS = later({
-  unknown: 'Not in your facts', health: 'About someone\'s health, so it always goes to you', disagree: 'Two of your facts say different things about it', checked: 'An answer was written, but it failed the accuracy check', no_facts: 'You have no facts yet', allowance: "This month's answers are used up",
+  danger: 'Somebody may be in danger. The chat told them to call for help', unknown: 'Not in your facts', health: 'About someone\'s health, so it always goes to you', disagree: 'Two of your facts say different things about it', checked: 'An answer was written, but it failed the accuracy check', no_facts: 'You have no facts yet', allowance: "This month's answers are used up",
   ended: 'Your trial or plan has ended', unverified: 'Your email address is not confirmed', ai_down: 'The AI did not respond', budget: 'The daily AI limit was reached', day: 'Your account reached its limit for one day', kept: 'The AI was nearly used up for today, so the rest was kept for shops that had asked less', too_long: 'Your facts are too long for the AI to read in one go. Shorten a few', wrong: 'A visitor said the answer was wrong', partial: 'Only part of the question was in your facts', busy: 'Too many questions at once',
 });
 const norm = (s) => oneMark(s).toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 300);
@@ -35,7 +35,8 @@ export function passToOwner(app, shop, chat, text, reason, { wrongAnswer = null 
     // "And for two?" means something different in each chat. Only a full first question can be the same one somebody else asked.
     const words = norm(text), whole = words.split(' ').length >= 3 || words.length >= 10;
     const first = whole && db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor'", chat.id).n <= 1;
-    const same = reason === 'wrong' || !whole ? null : db.get("SELECT id FROM questions q WHERE shop_id=? AND norm=? AND status='open' AND reason!='wrong' AND ((? AND alone=1) OR EXISTS(SELECT 1 FROM askers WHERE question_id=q.id AND chat_id=?))", shop.id, words, first ? 1 : 0, chat.id);
+    // Two people in danger are two, whatever words they use.
+    const same = reason === 'wrong' || reason === 'danger' || !whole ? null : db.get("SELECT id FROM questions q WHERE shop_id=? AND norm=? AND status='open' AND reason!='wrong' AND ((? AND alone=1) OR EXISTS(SELECT 1 FROM askers WHERE question_id=q.id AND chat_id=?))", shop.id, words, first ? 1 : 0, chat.id);
     let id = same?.id;
     isNew = !id;
     if (id) db.run('UPDATE questions SET times=times+1 WHERE id=?', id);
@@ -154,7 +155,8 @@ export async function decide(app, shop, question, history, uiLang, before = '') 
   const topic = soldOut(question, clearAll(app.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), shop), app.now());
   return topic ? { ...r, sold: topic, text: `${t(r.lang, 'soldOut').replace('{1}', () => topic)}\n\n${t(r.lang, 'partial')}` } : r;
 }
-export const inDanger = (q) => { const d = dangerIn(q); return d && { lang: d.lang, text: t(d.lang, d.kind === 'self' ? 'danger' : 'dangerIll') }; };
+// `alone` is for a chat whose shop doesn't get the message: it is paused, closed or made up, or somebody wrote too much at once.
+export const inDanger = (q) => { const d = dangerIn(q); if (!d) return null; const alone = t(d.lang, d.kind === 'self' ? 'danger' : 'dangerIll'); return { lang: d.lang, alone, text: `${alone} ${t(d.lang, 'dangerTold')}` }; };
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
 async function work(app, shop, question, history, uiLang, before) {
   const { db, config, ai } = app, now = app.now();
@@ -164,8 +166,8 @@ async function work(app, shop, question, history, uiLang, before) {
   // Somebody in danger reads to call for help before anything else happens.
   const danger = inDanger(question);
   // A paused account's chat says politely that it is closed. No question is collected.
-  if (account.paused_at) return { status: 'closed', text: danger ? danger.text : t(guess, 'off'), lang: danger ? danger.lang : guess, factIds: [], used: [] };
-  if (danger) return { ...pass('health', danger.lang), text: danger.text, danger: true };
+  if (account.paused_at) return { status: 'closed', text: danger ? danger.alone : t(guess, 'off'), lang: danger ? danger.lang : guess, factIds: [], used: [] };
+  if (danger) return { ...pass('danger', danger.lang), text: isDemo(db, shop) ? danger.alone : danger.text, danger: true };
   if (!account.verified_at) return pass('unverified');
   if (!entitlement(account, now).active) return pass('ended');
   const own = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id);
@@ -277,7 +279,7 @@ async function work(app, shop, question, history, uiLang, before) {
 // Saves the question and what came of it.
 export async function ask(app, shop, chat, question, uiLang) {
   const { db } = app;
-  if (isPaused(db, shop)) { const danger = inDanger(question), lang = danger?.lang || pickLang(guessLang(question), uiLang); return { status: 'closed', text: danger?.text || t(lang, 'off'), lang, factIds: [], used: [], messageId: 0 }; }
+  if (isPaused(db, shop)) { const danger = inDanger(question), lang = danger?.lang || pickLang(guessLang(question), uiLang); return { status: 'closed', text: danger?.alone || t(lang, 'off'), lang, factIds: [], used: [], messageId: 0 }; }
   const history = db.all("SELECT role, body FROM messages WHERE chat_id=? AND role!='order' ORDER BY id DESC LIMIT 6", chat.id).reverse().map((m) => ({ role: m.role, body: m.body.slice(0, 600) }));
   db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)", chat.id, question, app.now());
   const r = await decide(app, shop, question, history, uiLang, chat.language);

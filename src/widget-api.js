@@ -109,15 +109,19 @@ export function widgetRoutes(app, router) {
   const spoken = (list, chat) => list.map((m) => ({ ...m, lang: guessLang(m.body) || (['bot', 'order'].includes(m.role) && chat.language) || undefined }));
   router.post('/w/v1/:key/ask', async (ctx) => {
     const shop = open(ctx);
-    if (!shop.chat_on) throw new HttpError(403, 'This chat is closed right now.');
-    limited(ctx, shop, 'ask', 12, MINUTE);
-    limited(ctx, shop, 'ask-hour', 80, HOUR);
-    if (!limiter.ok(`shop:${shop.id}`, 240, MINUTE)) throw new HttpError(429, 'Please wait a minute, then try again.');
     const b = await body(ctx);
     const q = typeof b.question === 'string' ? b.question.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
-    if (!q) throw new HttpError(400, 'Please type a question.');
-    if ([...q].length > 500) throw new HttpError(413, 'Please make your question shorter.');
-    if (isPaused(db, shop)) { const danger = inDanger(q), lang = danger?.lang || pickLang(b.lang); return json({ chat: chatOf(shop, b.chat) ? b.chat : null, id: 0, status: 'closed', answer: danger?.text || STRINGS[lang].off, lang, rtl: lang === 'ar', canEmail: false }); }
+    // Whatever keeps a question from being taken, somebody in danger still reads to call for help.
+    const calm = (lang, answer) => json({ chat: chatOf(shop, b.chat) ? b.chat : null, id: 0, status: 'closed', answer, lang, rtl: lang === 'ar', canEmail: false });
+    try {
+      if (!shop.chat_on) throw new HttpError(403, 'This chat is closed right now.');
+      limited(ctx, shop, 'ask', 12, MINUTE);
+      limited(ctx, shop, 'ask-hour', 80, HOUR);
+      if (!limiter.ok(`shop:${shop.id}`, 240, MINUTE)) throw new HttpError(429, 'Please wait a minute, then try again.');
+      if (!q) throw new HttpError(400, 'Please type a question.');
+      if ([...q].length > 500) throw new HttpError(413, 'Please make your question shorter.');
+    } catch (e) { const danger = e instanceof HttpError && limiter.ok(`danger:${shop.id}`, 600, MINUTE) && inDanger(q); if (danger) return calm(danger.lang, danger.alone); throw e; }
+    if (isPaused(db, shop)) { const danger = inDanger(q), lang = danger?.lang || pickLang(b.lang); return calm(lang, danger?.alone || STRINGS[lang].off); }
     const { chat, token } = chatFor(shop, b.chat);
     const r = await ask(app, shop, chat, q, pickLang(b.lang));
     return json({ chat: token, asked: guessLang(q) || undefined, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', ...ways(shop, r.lang, b.lang), canEmail: !r.danger && (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });

@@ -139,7 +139,11 @@ export function bots(app) {
       const chat = String(m.chat.id), isOwner = b.owner_chat === chat, lang = langIn(shop, chat, isOwner, m.from), C = STRINGS[lang];
       const text = typeof m.text === 'string' ? m.text.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
       if (!app.limiter.ok(`tg-any:${shopId}:${chat}`, 30, MINUTE)) return;
-      if (isPaused(db, shop)) { await say(b, chat, inDanger(text.slice(0, 500))?.text || C.off); return; }
+      // Danger goes before everything else, also in the middle of an order, below a photo, and in a long message.
+      const said = text || (typeof m.caption === 'string' ? m.caption.normalize('NFC') : ''), danger = said && !(isOwner && m.reply_to_message) && inDanger(said);
+      if (danger && (isPaused(db, shop) || !shop.chat_on || [...said].length > 500)) { await say(b, chat, danger.alone); return; }
+      if (isPaused(db, shop)) { await say(b, chat, C.off); return; }
+      if (danger) { const r = await ask(app, shop, chatRow(shop, chat, isOwner), said, lang); await say(b, chat, r.text, { keep: true }); return; }
       const link = /^\/start owner_([\w-]{8,40})$/.exec(text);
       if (link) {
         if (!safeEqual(link[1], b.link_code)) { await say(b, chat, T('This link was already used or is out of date. Open the Telegram page of your shop and use the newest one.')); return; }
@@ -149,7 +153,7 @@ export function bots(app) {
         return;
       }
       if (isOwner && m.reply_to_message) { await self.ownerReply(shop, b, m, text); return; }
-      if (!shop.chat_on) { await say(b, chat, inDanger(text.slice(0, 500))?.text || C.off); return; }
+      if (!shop.chat_on) { await say(b, chat, C.off); return; }
       const tongue = shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' && ['am', 'om'].find((l) => STRINGS[l].name === text);
       if (tongue) db.run('UPDATE chats SET language=? WHERE id=?', tongue, chatRow(shop, chat, isOwner).id);
       if (tongue || /^\/(start|help)\b/.test(text)) {
