@@ -37,7 +37,7 @@ export function shoppingRoutes(app, router, { own, row, show, back, text, plan, 
   const box = (name, value, on, label, hint = '') => html`<label class="check"><input type="checkbox" name="${name}" value="${value}"${on ? raw(' checked') : ''}><span>${label}${hint && html`<br><span class="soft small">${hint}</span>`}</span></label>`;
   // Returns the problem when these facts have no room, without the facts of the kinds that they replace.
   const noRoom = async (ctx, shop, facts, productId = 0) => {
-    const p = plan(ctx), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=? AND (kind_id IS NULL OR kind_id NOT IN (SELECT id FROM kinds WHERE product_id=?))', shop.id, productId), size = facts.reduce((a, f) => a + f.topic.length + f.body.length, 0);
+    const p = app.prepared.room(shop, plan(ctx)), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=? AND (kind_id IS NULL OR kind_id NOT IN (SELECT id FROM kinds WHERE product_id=?))', shop.id, productId), size = facts.reduce((a, f) => a + f.topic.length + f.body.length, 0);
     const was = productId ? db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE kind_id IN (SELECT id FROM kinds WHERE product_id=?)', productId) : { n: 0, c: 0 };
     // On a smaller plan, a product can always be corrected or made shorter.
     if (facts.length <= was.n && size <= Math.max(200, was.c)) return '';

@@ -1,7 +1,7 @@
 // The guided path of a new shop: its name, what the chat should know, trying it, sharing it. Each step is saved at once,
 // so it can be left in the middle and continued later, on any device.
 import { html, raw } from '../html.js';
-import { HttpError } from '../http.js';
+import { HttpError, redirect } from '../http.js';
 import { sha256, randomToken } from '../crypto.js';
 import { ask } from '../answer.js';
 import { pickLang } from '../lang.js';
@@ -53,10 +53,13 @@ ${r && answerPart(shop, r, q)}<div class="row after">${go(ctx, shop, 'share', r 
   const open = (ctx, shop, at, body, status) => show(ctx, { title: T(LABELS[at]), shop, tab: '', body }, status);
   router.get('/app/s/:shop/start', (ctx) => {
     const shop = own(ctx), want = ctx.query.get('at'), at = Object.hasOwn(PAGES, want) ? want : shop.step || 'facts';
+    if (at === 'share' && app.prepared.is(shop.id)) return redirect('/admin/prepared');
     return open(ctx, shop, at, PAGES[at](ctx, shop));
   });
   router.post('/app/s/:shop/start', async (ctx) => {
     const shop = own(ctx), step = (await ctx.form()).get('go');
+    // Showing it to customers is for its owner.
+    if (['share', 'done'].includes(step) && app.prepared.is(shop.id)) return redirect('/admin/prepared');
     // A chat that knows almost nothing is not ready, and the way back to the facts stays open.
     if (step === 'done' && known(shop) < 3) { db.run("UPDATE shops SET step='facts' WHERE id=?", shop.id); return back(shop, '', 'nearly'); }
     if (step === 'done') { goTo(db, shop, ''); return back(shop, '', 'ready'); }

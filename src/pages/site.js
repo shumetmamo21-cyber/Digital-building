@@ -142,13 +142,14 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   const slow = (ctx, what, max, ms = HOUR, extra = '') => { if (!limiter.ok(`${what}:${ctx.ip}:${extra}`, max, ms)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.'); };
   const emailOf = (f) => String(f.get('email') || '').trim().toLowerCase();
 
-  const signupForm = (ctx, { email = '', error = '', bad = '', invite = '', from = '', ready = '' } = {}, status) => send(ctx, sheet(ready ? 'Make this shop yours' : 'Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}${from && html`<div class="note" role="status"><p>You come with the link of another shop. It gets a free month when you have had a paid plan for ${WAIT_DAYS} days. For you, the price stays the same.</p></div>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}${from && html`<input type="hidden" name="from" value="${from}">`}${ready && html`<input type="hidden" name="ready" value="${ready}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"${wrong(bad === 'email')}></div>
+  const signupForm = (ctx, v, status, head) => { const r = signupPage(ctx, v, status); if (head) Object.assign(r.headers, head); return r; };
+  const signupPage = (ctx, { email = '', error = '', bad = '', invite = '', from = '', ready = '' } = {}, status) => send(ctx, sheet(ready ? 'Make this shop yours' : 'Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}${from && html`<div class="note" role="status"><p>You come with the link of another shop. It gets a free month when you have had a paid plan for ${WAIT_DAYS} days. For you, the price stays the same.</p></div>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}${from && html`<input type="hidden" name="from" value="${from}">`}${ready && html`<input type="hidden" name="ready" value="${ready}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"${wrong(bad === 'email')}></div>
 <div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"${wrong(bad === 'password')}></div>
 <label class="check"><input type="checkbox" name="agree" value="yes" required${wrong(bad === 'agree')}><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
 <button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? T('This private link was already used, or it has ended. Ask for a new one.') : T('New accounts are not open right now. Please come back soon.')}</p>`), status);
   // Somebody comes from the page of a shop that was prepared for them. The shop is theirs when they have confirmed their address.
   const readyOf = (v) => (app.setup.canSignUp() && app.prepared.find(String(v || ''))?.shop ? String(v) : '');
-  router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : app.numbers.visit(ctx) || signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100), from: fromOf(ctx.query.get('from')), ready: readyOf(ctx.query.get('ready')) })));
+  router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : app.numbers.visit(ctx) || signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100), from: fromOf(ctx.query.get('from')), ready: readyOf(ctx.query.get('ready')) }, undefined, ctx.query.get('ready') && isUi(ctx.query.get('lang')) ? { 'set-cookie': langCookie(config, ctx.query.get('lang')) } : null)));
   router.post('/signup', async (ctx) => {
     slow(ctx, 'signup-try', 60);
     const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '', token = String(f.get('invite') || '').slice(0, 100), open = app.setup.canSignUp(), invite = open ? null : app.testers.find(token);
@@ -163,7 +164,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     // Mail to one address is limited from everywhere together, so this form can't be used to flood a stranger.
     if (!limiter.ok(`signup-mail:${email}`, 10, 24 * HOUR)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.');
     await auth.signUp(email, password, invite, String(f.get('from') || ''), mine);
-    return send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup">Try again</a> and check the address.</p>`));
+    return send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup${ready && `?ready=${ready}`}">Try again</a> and check the address.</p>${ready && html`<p class="small">${T('The shop is yours as soon as you confirm. If you had an account already, sign in and open the private link again.')}</p>`}`));
   });
 
   const confirmForm = (ctx, token, error, status) => send(ctx, sheet('Confirm your email', html`${note('bad', error)}<form method="post" action="/confirm"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">The password you chose</label><input id="password" name="password" type="password" autocomplete="current-password" required${wrong(error)}></div><button class="go">Confirm and sign in</button></form><p class="small">Forgot it? <a href="/signup">Sign up again</a> with the same address, and choose a new one.</p>`), status);
@@ -178,7 +179,8 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     const f = await ctx.form(), token = f.get('token') || '';
     const session = await auth.confirm(token, f.get('password') || '');
     if (!session) return confirmForm(ctx, token, T('That is not the password you chose when you signed up.'), 422);
-    return redirect('/app?ok=welcome', { 'set-cookie': auth.cookie(session) });
+    const late = app.prepared.late.delete(auth.read(session)?.id);
+    return redirect(`/app?ok=${late ? 'readygone' : 'welcome'}`, { 'set-cookie': auth.cookie(session) });
   });
 
   // Only our own owner and admin pages, so a link can't send anyone elsewhere.

@@ -3,7 +3,7 @@
 import { PAID, dayKey, entitlement, monthlyOf } from './plans.js';
 
 const DAY = 24 * 3600000;
-const ROBOT = /(?<!cu)bot\b|(?<!cu)bot[/;_-]|crawl|spider|slurp|preview|externalhit|curl|wget|python|java\/|go-http|headless|lighthouse|monitor|uptime|scan|fetch|axios|okhttp/i;
+export const ROBOT = /(?<!cu)bot\b|(?<!cu)bot[/;_-]|crawl|spider|slurp|preview|externalhit|curl|wget|python|java\/|go-http|headless|lighthouse|monitor|uptime|scan|fetch|axios|okhttp/i;
 export const GROUPS = { front: 'Front page', kinds: 'Pages for each kind of shop', prices: 'Prices', help: 'Help', other: 'Other pages' };
 const groupOf = (p) => (p === '/' ? 'front' : p.startsWith('/for') ? 'kinds' : p === '/pricing' ? 'prices' : p.startsWith('/guides') ? 'help' : 'other');
 export function numbers(app) {

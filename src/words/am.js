@@ -2338,4 +2338,11 @@ export default {
   "In Amharic, Afaan Oromo and English, on Telegram and on your own page.": "በአማርኛ፣ በአፋን ኦሮሞና በእንግሊዝኛ፣ በTelegram ላይና በራስዎ ገጽ ላይ።",
   "What it does not know comes to you, and so do orders.": "የማያውቀው ወደ እርስዎ ይመጣል፤ ትዕዛዞችም እንዲሁ።",
   "Scan it and try the chat. {1} days free, no card needed.": "ስካን ያድርጉና ውይይቱን ይሞክሩ። {1} ቀናት ነጻ፣ ካርድ አያስፈልግም።",
+  "The shop is yours as soon as you confirm. If you had an account already, sign in and open the private link again.": "እንዳረጋገጡ ሱቁ የእርስዎ ይሆናል። አስቀድሞ መለያ ከነበረዎት ይግቡና የግል ሊንኩን እንደገና ይክፈቱ።",
+  "This part waits for the owner of the shop. You can fill in the facts and products, and try the chat.": "ይህ ክፍል የሱቁን ባለቤት ይጠብቃል። መረጃዎቹንና ዕቃዎቹን መሙላትና ውይይቱን መሞከር ይችላሉ።",
+  "Your account is ready. But the shop that was prepared could not be added: somebody else took it, or the link is over. Ask the person who sent it to you, or begin with your own.": "መለያዎ ዝግጁ ነው። ግን የተዘጋጀውን ሱቅ መጨመር አልተቻለም: ሌላ ሰው ወስዶታል ወይም ሊንኩ አብቅቷል። የላከልዎትን ሰው ይጠይቁ፣ ወይም በራስዎ ሱቅ ይጀምሩ።",
+  "Fill it": "ይሙሉት",
+  "You prepared this shop. Its owner sees a button here that makes it theirs.": "ይህን ሱቅ ያዘጋጁት እርስዎ ነዎት። ባለቤቱ የራሳቸው የሚያደርጉበት ቁልፍ እዚህ ያያሉ።",
+  "It goes into your account, with the plan that you have now. Everything above goes along. Before that, no customer can see it.": "አሁን ባለዎት ጥቅል ወደ መለያዎ ይገባል። ከላይ ያለው ሁሉ አብሮ ይሄዳል። ከዚያ በፊት ማንም ደንበኛ ሊያየው አይችልም።",
+  "You have no plan right now, so the chat would pass every question to you.": "አሁን ጥቅል የለዎትም፤ ስለዚህ ውይይቱ እያንዳንዱን ጥያቄ ወደ እርስዎ ያስተላልፋል።",
 };

@@ -113,6 +113,8 @@ export function undo(app) {
       const heavy = k.pic && !app.posts.readPhoto(k.shop, k.photo) && app.posts.photoBytes(k.shop) + k.pic.length > k.most;
       // It is still there after that. The owner can make room, and try again within the minute.
       if (heavy || await k.room?.()) return { to: k.list, ok: `undofull&undo=${key}` };
+      // A prepared shop may have gone over to its owner in this minute. Nobody changes anything in the shop of somebody else.
+      if (db.get('SELECT account_id a FROM shops WHERE id=?', k.shop)?.a !== k.account) { kept.delete(key); return { to: '/app', ok: 'undolate' }; }
       // A second press in the same moment finds nothing.
       if (!kept.delete(key)) return { to: k.list, ok: 'undolate' };
       try { db.tx(() => { k.back(k.at); rejoin(); if (k.pic) app.posts.putBack(k.shop, k.photo, k.pic); }); return { to: k.to, ok: 'undone' }; } catch (e) { app.log('undo_failed', { why: String(e.code || e.message).slice(0, 60) }); return { to: k.list, ok: 'undolate' }; }

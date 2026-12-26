@@ -28,8 +28,10 @@ export function prepared(app) {
         return shop;
       });
     },
-    // A new link ends the old one at once, and gives 14 days again.
-    renew(p) { const token = randomToken(); return db.run('UPDATE prepared SET hash=?, token=?, ends_at=? WHERE id=? AND taken_at IS NULL AND gone_at IS NULL', sha256(token), encrypt(config.secret, token), app.now() + READY_DAYS * DAY, p.id).changes > 0; },
+    // A new link ends the old one at once, also for somebody who signed up with it and has not confirmed yet, and gives 14 days again.
+    renew: (p) => db.tx(() => { const token = randomToken(); self.forget(p); return db.run('UPDATE prepared SET hash=?, token=?, ends_at=? WHERE id=? AND taken_at IS NULL AND gone_at IS NULL', sha256(token), encrypt(config.secret, token), app.now() + READY_DAYS * DAY, p.id).changes > 0; }),
+    // The pages that are open while a shop is prepared. Whatever would show it to customers, or connect it to somebody, waits for its owner.
+    open: (rest) => /^\/(?:facts|products|start|try|photos|delivery)(?:\/|$)/.test(rest),
     // Returns { p, shop }, or nothing for a link that is wrong or over. A link of a shop that has its owner returns { p }.
     find(token) {
       if (!/^[\w-]{20,100}$/.test(token || '')) return null;
@@ -38,22 +40,27 @@ export function prepared(app) {
       const shop = p.ends_at > app.now() && db.get('SELECT * FROM shops WHERE id=?', p.shop_id); return shop ? { p, shop } : null;
     },
     opened: (p) => db.run('UPDATE prepared SET opened_at=? WHERE id=? AND opened_at IS NULL', app.now(), p.id),
+    // Accounts whose wish came too late. The page after the sign-up tells them.
+    late: new Set(),
+    forget(p) { for (const w of db.all('SELECT account_id id FROM prepared_wish WHERE prepared_id=?', p.id)) self.late.add(w.id); db.run('DELETE FROM prepared_wish WHERE prepared_id=?', p.id); },
     may: (p, email) => !p.email || p.email === email,
     // Somebody signs up with the link. The shop is theirs only when they have confirmed their email address, so the wish is kept until then.
     wish: (p, accountId) => db.run('INSERT INTO prepared_wish(account_id,prepared_id) VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET prepared_id=excluded.prepared_id', accountId, p.id),
     // Runs when an address was confirmed. Returns the shop, or 0 when there is none any more.
     confirmed(a) {
       const w = db.get('SELECT prepared_id id FROM prepared_wish WHERE account_id=?', a.id); if (!w) return 0;
-      db.run('DELETE FROM prepared_wish WHERE account_id=?', a.id); return self.take(self.get(w.id), a);
+      db.run('DELETE FROM prepared_wish WHERE account_id=?', a.id); const id = self.take(self.get(w.id), a); if (!id) self.late.add(a.id); return id;
     },
     room4: (a) => db.get('SELECT count(*) n FROM shops WHERE account_id=? AND id NOT IN (SELECT shop_id FROM prepared WHERE shop_id IS NOT NULL AND taken_at IS NULL)', a.id).n < entitlement(a, app.now()).shops,
     // The shop goes over to its owner as a new one: what the app's owner tried in it is not theirs, and doesn't stay.
     take(p, a) {
-      if (!p || !a?.verified_at || !self.may(p, a.email) || !self.room4(a)) return 0;
+      if (!p || !a?.verified_at || a.paused_at || !self.may(p, a.email) || !self.room4(a)) return 0;
       return db.tx(() => {
+        // The one who prepared it is not the one it is for.
+        if (db.get('SELECT 1 FROM shops WHERE id=? AND account_id=?', p.shop_id, a.id)) return 0;
         const now = app.now(); if (!db.run("UPDATE prepared SET taken_at=?, account_id=?, token='', email='' WHERE id=? AND taken_at IS NULL AND gone_at IS NULL AND ends_at>? AND shop_id IS NOT NULL", now, a.id, p.id, now).changes) return 0;
         db.run('DELETE FROM questions WHERE shop_id=?', p.shop_id); db.run('DELETE FROM chats WHERE shop_id=?', p.shop_id);
-        db.run('UPDATE shops SET account_id=?, chat_on=1, mail_questions=1, mail_report=1, tried_at=NULL, created_at=?, notified_at=? WHERE id=?', a.id, now, now, p.shop_id);
+        db.run("UPDATE shops SET account_id=?, chat_on=1, mail_questions=1, mail_report=1, step='facts', tried_at=NULL, created_at=?, notified_at=? WHERE id=?", a.id, now, now, p.shop_id);
         const name = db.get('SELECT name FROM shops WHERE id=?', p.shop_id).name;
         for (const to of config.adminEmails) app.mail({ to, subject: `${config.appName}: ${name} has its owner now`, body: `${a.email} took the shop that you prepared, ${name}. Is this not the right person? Then pause the account at once, and write to the real owner:\n${config.baseUrl}/admin/account/${a.id}` });
         return p.shop_id;
@@ -63,7 +70,7 @@ export function prepared(app) {
     async drop(p) {
       if (p.taken_at || p.gone_at) return false;
       const shop = p.shop_id; if (shop) await app.bots.disconnect({ id: shop });
-      const gone = db.tx(() => { if (!db.run("UPDATE prepared SET gone_at=?, email='', token='', hash='gone-'||id, shop_id=NULL WHERE id=? AND taken_at IS NULL AND gone_at IS NULL", app.now(), p.id).changes) return false; db.run('DELETE FROM prepared_wish WHERE prepared_id=?', p.id); if (shop) db.run('DELETE FROM shops WHERE id=?', shop); return true; });
+      const gone = db.tx(() => { if (!db.run("UPDATE prepared SET gone_at=?, email='', token='', hash='gone-'||id, shop_id=NULL WHERE id=? AND taken_at IS NULL AND gone_at IS NULL", app.now(), p.id).changes) return false; self.forget(p); if (shop) db.run('DELETE FROM shops WHERE id=?', shop); return true; });
       if (gone && shop) app.posts.dropShopPhotos(shop); return gone;
     },
     async work() {

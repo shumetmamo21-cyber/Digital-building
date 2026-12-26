@@ -2338,4 +2338,11 @@ export default {
   "In Amharic, Afaan Oromo and English, on Telegram and on your own page.": "Afaan Amaaraa, Afaan Oromoo fi Afaan Ingiliziitiin, Telegram fi fuula mataa keessanii irratti.",
   "What it does not know comes to you, and so do orders.": "Wanti inni hin beekne gara keessan dhufa, ajajawwanis akkasuma.",
   "Scan it and try the chat. {1} days free, no card needed.": "Iskaan godhaatii haasaa yaalaa. Guyyoota {1} bilisa, kaardiin hin barbaachisu.",
+  "The shop is yours as soon as you confirm. If you had an account already, sign in and open the private link again.": "Akkuma mirkaneessitaniin suuqiin kan keessan ta'a. Duraan herrega yoo qabaattan, seenaatii liinkii dhuunfaa irra deebi'aa banaa.",
+  "This part waits for the owner of the shop. You can fill in the facts and products, and try the chat.": "Kutaan kun abbaa suuqii eega. Odeeffannoo fi meeshaalee guutuu, haasaas yaaluu dandeessu.",
+  "Your account is ready. But the shop that was prepared could not be added: somebody else took it, or the link is over. Ask the person who sent it to you, or begin with your own.": "Herregni keessan qophaa'eera. Garuu suuqii qophaa'e dabaluun hin danda'amne: namni biraa fudhateera yookaan liinkiin xumurameera. Nama isiniif erge gaafadhaa, yookaan kan mataa keessaniitiin jalqabaa.",
+  "Fill it": "Guutaa",
+  "You prepared this shop. Its owner sees a button here that makes it theirs.": "Suuqii kana isintu qopheesse. Abbaan isaa qabduu kan isaanii godhu asitti argu.",
+  "It goes into your account, with the plan that you have now. Everything above goes along. Before that, no customer can see it.": "Paakeejii amma qabdan wajjin herrega keessan keessa gala. Wanti armaan olii hundi waliin deema. Sana dura maamilli kamiyyuu arguu hin danda'u.",
+  "You have no plan right now, so the chat would pass every question to you.": "Amma paakeejii hin qabdan, kanaaf haasaan gaaffii hunda gara keessanitti dabarsa.",
 };

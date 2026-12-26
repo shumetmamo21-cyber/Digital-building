@@ -52,6 +52,7 @@ export function ownerRoutes(app, router) {
     const account = ctx.need();
     const shop = /^\d{1,15}$/.test(ctx.params.shop) ? db.get('SELECT * FROM shops WHERE id=? AND account_id=?', Number(ctx.params.shop), account.id) : null;
     if (!shop) throw new HttpError(404, 'There is no such shop in your account.');
+    if (app.prepared.is(shop.id) && !app.prepared.open(ctx.path.slice(`/app/s/${ctx.params.shop}`.length))) throw new HttpError(403, 'This part waits for the owner of the shop. You can fill in the facts and products, and try the chat.', '/admin/prepared');
     return shop;
   };
   const row = (table, id, shopId) => {

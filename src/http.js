@@ -118,7 +118,7 @@ export function serve({ config, router, before, once = (ctx, run) => run(), erro
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
       // The log keeps the path and the error, never what a visitor wrote.
-      if (status === 500) log('error', { path: url?.pathname, error: e.stack || String(e) });
+      if (status === 500) log('error', { path: url?.pathname.replace(/^\/(ready|r)\/.*/, '/$1/…'), error: e.stack || String(e) });
       const message = status === 500 ? 'Something went wrong on our side. Please try again.' : e.message;
       out = url?.pathname.startsWith('/w/') || /json/.test(req.headers.accept || '') ? json({ error: T(message) }, status) : errorPage(status, message, ctx, e.to);
       Object.assign(out.headers, ctx?.extraHeaders);
