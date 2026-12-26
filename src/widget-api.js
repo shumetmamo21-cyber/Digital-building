@@ -6,6 +6,7 @@ import { STRINGS, pickLang, guessLang } from './lang.js';
 import { dayKey, entitlement } from './plans.js';
 import { validEmail } from './auth.js';
 import { ow } from './order-words.js';
+import { pw } from './pay-words.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
 const hostOf = (origin) => { try { const u = new URL(origin); return /^https?:$/.test(u.protocol) ? u.hostname.toLowerCase() : ''; } catch { return ''; } };
@@ -158,7 +159,7 @@ export function widgetRoutes(app, router) {
     // A chat that was only made for this and holds nothing is not kept.
     if (r.error && !found) db.run('DELETE FROM chats WHERE id=?', chat.id);
     // The new secret of a chat that was found again goes back in every case, or its owner would lose it.
-    if (r.error) return json({ error: ow(lang, b.kind)[r.error] || STRINGS[lang].slow, what: r.error, field: r.field, ...(lost ? { chat: token } : {}) }, { changed: 409, slow: 429, shut: 403 }[r.error] || 422);
+    if (r.error) return json({ error: ow(lang, b.kind)[r.error] || pw(lang)[r.error] || STRINGS[lang].slow, what: r.error, field: r.field, ...(lost ? { chat: token } : {}) }, { changed: 409, slow: 429, shut: 403 }[r.error] || 422);
     // The words that it arrived come with this answer, so they show even when the next look-up fails.
     return json({ chat: token, message: db.get("SELECT id, role, body FROM messages WHERE chat_id=? AND role='order' ORDER BY id DESC LIMIT 1", chat.id), requests: app.orders.mine(chat, lang) });
   });

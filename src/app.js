@@ -29,6 +29,7 @@ import { push } from './push.js';
 import { undo } from './undo.js';
 import { afterRestore, forgetKey, isHeld } from './restore.js';
 import { bots } from './bot.js';
+import { getPaid } from './getpaid.js';
 import { orders } from './orders.js';
 import { alerts } from './alerts.js';
 import { places } from './answer.js';
@@ -79,6 +80,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.numbers = numbers(app);
   app.invites = invites(app);
   app.billing = billing(app);
+  app.getpaid = getPaid(app);
   app.orders = orders(app);
   app.pages = pages(db);
   app.push = push(app);

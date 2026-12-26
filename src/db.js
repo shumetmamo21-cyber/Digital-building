@@ -234,6 +234,23 @@ CREATE INDEX phones_account ON phones(account_id);
 `,
 // 19: what the owner said about the page and the facts, such as "they say the same", with a mark of both texts.
 `ALTER TABLE pages ADD COLUMN agreed TEXT NOT NULL DEFAULT '{}';
+`,
+// 20: how a shop is paid, where it delivers, and what became of the payment of a request. `pay` holds what the customer was told, so that a later change of the
+// shop's details changes nothing for them. `token` is the secret link of the summary. An older version of the app leaves all of it alone.
+`CREATE TABLE pay(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, data TEXT NOT NULL, changed_at INTEGER NOT NULL);
+CREATE TABLE areas(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, name TEXT NOT NULL, fee INTEGER, free_from INTEGER, no INTEGER NOT NULL DEFAULT 0, place INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX areas_shop ON areas(shop_id, place);
+ALTER TABLE shops ADD COLUMN pickup INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE orders ADD COLUMN goes TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN area TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN fee INTEGER;
+ALTER TABLE orders ADD COLUMN due INTEGER;
+ALTER TABLE orders ADD COLUMN pay TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN ref TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN ref_at INTEGER;
+ALTER TABLE orders ADD COLUMN paid_at INTEGER;
+ALTER TABLE orders ADD COLUMN token TEXT;
+CREATE UNIQUE INDEX orders_token ON orders(token) WHERE token IS NOT NULL;
 `];
 
 export const VERSION = MIGRATIONS.length;
