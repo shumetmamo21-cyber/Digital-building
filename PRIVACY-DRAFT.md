@@ -33,3 +33,11 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 **For shop owners, under "If you have an account"**
 
 > We keep what you write about how customers pay you, so that we can show it to them after you confirm a request. We never use it for anything else. It goes when you empty it or delete the shop.
+
+**For bookings (26 December 2026), under "What a customer leaves with a shop"**
+
+> When you ask for a day and time or a stay, you can leave your email for a reminder. We send one the day before, or a message in Telegram if you asked there. We use the address for nothing else, and delete it together with your name and phone number.
+
+> A shop can write down a booking that you made by phone. It is kept like one that you made here.
+
+*For the owner to decide:* names and phone numbers are deleted 90 days after they came. So nobody can book more than 80 days ahead. A guesthouse may want longer. Then this sentence of the privacy page has to change first: "or, for a booking, 30 days after its last day".
