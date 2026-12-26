@@ -120,7 +120,7 @@
       const form = el('form', { class: 'pan', style: null, novalidate: true, onsubmit: async (e) => {
         e.preventDefault(); if (send.disabled) return;
         send.disabled = true; err.hidden = true; busy.textContent = w.sending; for (const f of all) right(f.input);
-        const v = Object.fromEntries(all.map((f) => [f.name, f.input.value.trim()])), num = (x) => (x ? Number(x) : undefined);
+        const v = {}; for (const f of all) v[f.name] = f.input.value.trim(); const num = (x) => (x ? Number(x) : undefined);
         try {
           const r = await api('order', { chat: chat(), lang: cfg.lang, idem, kind: mode, name: v.name, phone: v.phone, place: v.place, note: v.note, day: v.day, time: v.time, nights: num(v.nights), people: num(v.people), email: v.email, total: order ? whole() : undefined, goes: order && many() ? v.goes : undefined, currency: menu.currency, lines: order ? [...picked].map(([kind, count]) => ({ kind, count })) : v.what ? [{ kind: Number(v.what), count: 1 }] : [] });
           picked.clear(); delete typed.note; fresh(); leave(); sent(r);

@@ -37,7 +37,7 @@ ${now && (old.length ? html`<div class="note"><p>${N(old.length, 'One request th
   // After the details changed, whoever has not paid yet gets the new ones. Only on a press, because each of them gets a message.
   router.post('/app/s/:shop/pay/again', async (ctx) => {
     const shop = own(ctx); await ctx.form(); if (!app.limiter.ok(`again:${shop.id}`, 5, 3600000)) throw new HttpError(429, 'Please wait a minute, then try again.');
-    let n = 0; for (const o of app.getpaid.older(shop)) if (app.orders.sendPay(shop, o, o.due)) n++;
+    let n = 0; for (const o of app.getpaid.older(shop).slice(0, 200)) if (app.orders.sendPay(shop, o, o.due)) n++;
     return back(shop, 'pay', n ? 'payagain' : 'moved');
   });
   router.post('/app/s/:shop/pay', async (ctx) => {
@@ -117,7 +117,7 @@ ${!o.wiped_at && onAccount(w) && html`<form method="post" action="${self}">${err
     const lang = langFor(ctx, o), P = pw(lang), typed = String((await ctx.form()).get('ref') || '').slice(0, 60);
     // Many customers of one phone company can share an address, so that limit is wide.
     if (!app.limiter.ok(`refip:${ctx.ip}`, 300, 3600000)) return summary(ctx, o, { error: P.wait, typed }, 429);
-    const r = readRef(typed); if (r.error) return summary(ctx, o, { error: P[r.error], typed: r.error === 'secret' ? '' : typed }, 422);
+    const r = readRef(typed, [o.phone, app.getpaid.snapshot(o)?.telebirr?.number]); if (r.error) return summary(ctx, o, { error: P[r.error], typed: r.error === 'secret' ? '' : typed }, 422);
     if (r.ref !== o.ref && !app.limiter.ok(`ref:${o.id}`, 10, 3600000)) return summary(ctx, o, { error: P.wait, typed }, 429);
     app.orders.setRef(o, r.ref);
     return redirect(`/r/${o.token}?lang=${lang}`, HEAD);

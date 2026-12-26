@@ -112,7 +112,7 @@ export function orders(app) {
       const same = db.get('SELECT * FROM orders WHERE shop_id=? AND idem=?', shop.id, idem);
       if (same) {
         if (same.chat_id !== chat.id) return { error: 'badNumber' };
-        if (same.status !== 'new' || same.wiped_at || (same.name === name && same.phone === phone && same.place === place && same.note === note)) return { order: same, again: true };
+        if (!(same.status === 'new' || (same.auto && same.status === 'confirmed')) || same.wiped_at || (same.name === name && same.phone === phone && same.place === place && same.note === note)) return { order: same, again: true };
         if (!name) return { error: 'badName' };
         if (!phone) return { error: 'badPhone' };
         if (kind === 'order' && !place && same.goes !== 'pickup') return { error: 'badPlace' };
@@ -136,6 +136,8 @@ export function orders(app) {
         if (!day || day < today || Date.parse(day) - Date.parse(today) > (app.bookings.picks(shop, kind) ? AHEAD[kind] : 366) * DAY) return { error: 'badDay' };
         if (kind === 'visit' && (!time || (day === today && time <= localParts(now, shop.timezone).time))) return { error: 'badTime' };
         if (kind === 'stay' && !(nights = whole(v.nights, 1, 60))) return { error: 'badNumber' };
+        // The name and the phone number go after 90 days, so nobody still stays then.
+        if (kind === 'stay' && app.bookings.picks(shop, kind) && Date.parse(day) - Date.parse(today) + nights * DAY > (AHEAD.stay + 11) * DAY) return { error: 'badDay' };
         if (v.people !== undefined && v.people !== null && !(people = whole(v.people, 1, 99))) return { error: 'badNumber', field: 'people' };
       }
       // Only what is free. Nothing below waits for anything, so nobody can come in between this look and the saving.
@@ -148,10 +150,10 @@ export function orders(app) {
       // The shop can let free times be confirmed by themselves. Only for what customers could pick from.
       const auto = kind !== 'order' && app.bookings.picks(shop, kind) && !!app.bookings.get(shop.id)?.auto;
       // The same person is known by the chat or by the phone number.
-      const mine = db.all("SELECT status FROM orders WHERE shop_id=? AND (chat_id=? OR phone=?) AND (status='new' OR created_at>?) LIMIT 50", shop.id, chat.id, phone, now - DAY);
+      const SAME = "(chat_id=? OR substr(replace(replace(replace(phone,' ',''),'-',''),'+',''),-9)=?)", tail = phone.replace(/\D/g, '').slice(-9), mine = db.all(`SELECT status FROM orders WHERE shop_id=? AND ${SAME} AND (status='new' OR created_at>?) LIMIT 50`, shop.id, chat.id, tail, now - DAY);
       if (mine.filter((o) => o.status === 'new').length >= WAITING || mine.length >= IN_A_DAY) return { error: 'many' };
       // One guest can't keep all the rooms for months with requests that nobody answered yet.
-      if (kind === 'stay' && nights + db.get("SELECT coalesce(sum(nights),0) n FROM orders WHERE shop_id=? AND (chat_id=? OR phone=?) AND status='new' AND kind='stay'", shop.id, chat.id, phone).n > MOST_NIGHTS) return { error: 'many' };
+      if (kind === 'stay' && nights + db.get(`SELECT coalesce(sum(nights),0) n FROM orders WHERE shop_id=? AND ${SAME} AND (status='new' OR (auto=1 AND status='confirmed')) AND kind='stay' AND day>=?`, shop.id, chat.id, tail, today).n > MOST_NIGHTS) return { error: 'many' };
       if (db.get('SELECT count(*) n FROM orders WHERE shop_id=? AND created_at>?', shop.id, now - HOUR).n >= SHOP_HOUR) return { error: 'slow' };
       const order = db.tx(() => {
         const number = (db.get('SELECT max(number) n FROM orders WHERE shop_id=?', shop.id).n || 100) + 1, asked = db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='visitor' AND created_at>?", chat.id, now - DAY).n;
@@ -176,10 +178,11 @@ export function orders(app) {
         o.goes === 'pickup' ? pw(lang).pickedUp : o.goes === 'area' && `${pw(lang).delivery}, ${o.area}: ${o.fee === null ? W.noPrice : o.fee ? money(o.fee) : pw(lang).free}`,
         o.total !== null && !(named && o.open_price) && `${W.total}: ${money(o.total)}${o.open_price ? ` (${W.open})` : ''}`,
         // What the shop asked for in the end is what counts.
-        !own && named && (o.open_price > 0 || o.due !== o.total) && `${o.paid_at ? pw(lang).paid : pw(lang).toPay}: ${money(o.due)}`,
+        !own && named && (o.status !== 'cancelled' || o.paid_at) && (o.open_price > 0 || o.due !== o.total) && `${o.paid_at ? pw(lang).paid : pw(lang).toPay}: ${money(o.due)}`,
       ].filter(Boolean).join('\n');
     },
     // The newest request of a customer that is not over yet.
+    toPay: (chat) => db.get("SELECT * FROM orders WHERE chat_id=? AND status IN ('confirmed','done') AND pay!='' AND paid_at IS NULL AND wiped_at IS NULL ORDER BY id DESC LIMIT 1", chat.id),
     lately: (chat) => db.get("SELECT * FROM orders WHERE chat_id=? AND status IN ('new','confirmed') AND wiped_at IS NULL ORDER BY id DESC LIMIT 1", chat.id),
     // A line in the customer's own chat about their request. The AI never reads these.
     tell(o, text) {
@@ -230,7 +233,7 @@ export function orders(app) {
     certain: (o) => (o.due !== null ? o.due : o.kind === 'order' && !o.open_price && o.total > 0 ? o.total : null),
     // Keeps what is to be paid and how, as it is right now, and returns the words for the customer. Without an amount or a way, only the link of the request.
     askPay(shop, o, amount) {
-      const P = pw(o.lang), w = app.getpaid.ways(shop.id), link = app.getpaid.link(o); // A shop that never wrote down how it is paid says no more than before. The summary is in the list of requests.
+      const P = pw(o.lang, o.kind), w = app.getpaid.ways(shop.id), link = app.getpaid.link(o); // A shop that never wrote down how it is paid says no more than before. The summary is in the list of requests.
       if (!anyWay(w) && !o.paid_at) { db.run("UPDATE orders SET due=?, pay='' WHERE id=?", amount > 0 ? amount : null, o.id); return ''; }
       if (o.paid_at) return `${P.see} ${link}`;
       if (!(amount > 0)) { db.run("UPDATE orders SET due=NULL, pay='' WHERE id=?", o.id); return `${P.see} ${link}`; }
@@ -246,17 +249,17 @@ export function orders(app) {
     // The shop names an amount later, or sends the ways to pay once more after it changed them.
     sendPay(shop, o, amount) {
       if (!['confirmed', 'done'].includes(o.status) || o.paid_at || o.wiped_at || !(amount > 0) || !anyWay(app.getpaid.ways(shop.id))) return '';
-      return db.tx(() => { const text = self.askPay(shop, o, amount); return self.say(shop, o, `${fill(pw(o.lang).saidPay, o.number)}\n\n${text}`); });
+      return db.tx(() => { const text = self.askPay(shop, o, amount); return self.say(shop, o, `${fill(pw(o.lang, o.kind).saidPay, o.number)}\n\n${text}`); });
     },
     // Only the shop can say that it was paid, after it looked into its own account. A second press changes nothing.
     setPaid(shop, o, yes) {
       return db.tx(() => {
         const now = app.now(), did = yes ? db.run("UPDATE orders SET paid_at=? WHERE id=? AND shop_id=? AND paid_at IS NULL AND status IN ('confirmed','done')", now, o.id, shop.id).changes : db.run('UPDATE orders SET paid_at=NULL WHERE id=? AND shop_id=? AND paid_at IS NOT NULL', o.id, shop.id).changes;
-        return did ? self.say(shop, o, fill(pw(o.lang)[yes ? 'saidPaid' : 'saidUnpaid'], o.number)) : '';
+        return did ? self.say(shop, o, fill(pw(o.lang, o.kind)[yes ? 'saidPaid' : 'saidUnpaid'], o.number)) : '';
       });
     },
     // A reminder that still waits for the mail service must not go out for something that is over.
-    quiet: (o) => { if (o.email && o.token) db.run("DELETE FROM outbox WHERE status='waiting' AND to_addr=? AND instr(coalesce(body,''),?)>0", o.email, o.token); },
+    quiet: (o) => { if (o.email && o.token && db.run("DELETE FROM outbox WHERE status='waiting' AND to_addr=? AND instr(coalesce(body,''),?)>0", o.email, o.token).changes) db.run('UPDATE orders SET reminded_at=NULL WHERE id=?', o.id); },
     // The customer wrote the number of their payment. It proves nothing, and is only a help for the shop to find it.
     setRef(o, ref) {
       if (!['confirmed', 'done'].includes(o.status) || o.paid_at || o.wiped_at || !o.pay || isPaused(db, db.get('SELECT * FROM shops WHERE id=?', o.shop_id))) return false;
@@ -297,12 +300,12 @@ export function orders(app) {
     // Everything the shop needs to know about a request, in the owner's language.
     forOwner(o, lang) {
       const mine = lang || pageLang();
-      return [`${T`Request ${o.number}`}`, self.sums(o, mine, true), !o.wiped_at && [`${T('Name')}: ${o.name}`, `${T('Phone')}: ${o.phone}`, o.place && `${T('Place')}: ${o.place}`, o.note && `${T('Note')}: ${o.note}`, o.paid_at ? T('Paid') : o.pay && T`To pay: ${showPrice(o.due, o.currency, mine)}`, o.ref && `${T('Number of the payment')}: ${o.ref}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
+      return [`${T`Request ${o.number}`}`, self.sums(o, mine, true), !o.wiped_at && [`${T('Name')}: ${o.name}`, `${T('Phone')}: ${o.phone}`, o.place && `${T('Place')}: ${o.place}`, o.note && `${T('Note')}: ${o.note}`, o.paid_at ? T('Paid') : o.pay && o.status !== 'cancelled' && T`To pay: ${showPrice(o.due, o.currency, mine)}`, o.ref && `${T('Number of the payment')}: ${o.ref}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
     },
     // Personal details go after a clear time. What was asked for and its value stay, for the report.
     forget(sql, ...values) {
       // The list of sent emails holds the address too.
-      for (const o of db.all(`SELECT email, token FROM orders WHERE email!='' AND wiped_at IS NULL AND (${sql})`, ...values)) { self.quiet(o); db.run("UPDATE outbox SET to_addr='' WHERE to_addr=? AND status!='waiting' AND to_addr NOT IN (SELECT email FROM accounts)", o.email); }
+      for (const o of db.all(`SELECT id, email, token FROM orders WHERE email!='' AND wiped_at IS NULL AND (${sql})`, ...values)) { self.quiet(o); db.run("UPDATE outbox SET to_addr='' WHERE to_addr=? AND status!='waiting' AND to_addr NOT IN (SELECT email FROM accounts)", o.email); }
       return db.run(`UPDATE orders SET name='', phone='', place='', note='', ref='', email='', wiped_at=? WHERE wiped_at IS NULL AND (${sql})`, app.now(), ...values).changes;
     },
     wipe() {

@@ -160,7 +160,7 @@ export function botOrders(app, { say, call }) {
         if (c.mode === 'order' && ['badGoes', 'notThere', 'badPlace'].includes(r.error)) return show(b, shop, row, { ...c, idem: randomToken(12), step: 'check' }, lang, W.changed);
         if (r.error) { forget(row); return say(b, chat, W[r.error] || pw(lang)[r.error] || bw(lang)[r.error]); }
         // The words that it arrived go out first. A stop in between then says it twice, and never not at all.
-        if (r.order.status === 'confirmed') { await say(b, chat, `${fill(W.saidConfirmed, r.order.number)}\n\n${pw(lang).see} ${app.getpaid.link(r.order)}`, { keep: true, reply_markup: { remove_keyboard: true } }); return forget(row); }
+        if (r.order.status === 'confirmed') { await say(b, chat, `${fill(W.saidConfirmed, r.order.number)}\n\n${pw(lang, r.order.kind).see} ${app.getpaid.link(r.order)}`, { keep: true, reply_markup: { remove_keyboard: true } }); return forget(row); }
         await say(b, chat, fill(W.sent, r.order.number), { keep: true, reply_markup: { inline_keyboard: [[btn(W.takeBack, `c:back:${r.order.id}`)]] } });
         return forget(row);
       }

@@ -51,7 +51,7 @@ export function transfers(app) {
       const at = parseInt(m[5], 36), now = app.now(); return at > now - QUOTE_DAYS * DAY && at <= now + 60000 ? { plan: m[2], months: Number(m[3]), sum: Number(m[4]) } : null;
     },
     // The number as telebirr and the banks write it: letters a to z and digits.
-    readRef(v) { const r = readRef(v); return r.error || /^[a-z\d][a-z\d /_-]*$/i.test(r.ref) ? r : { error: 'badRef' }; },
+    readRef(v) { const r = readRef(v, [self.get().ways?.telebirr?.number]); return r.error || /^[a-z\d][a-z\d /_-]*$/i.test(r.ref) ? r : { error: 'badRef' }; },
     // Returns the new row, or { error }.
     send(a, { quote, ref }) {
       const q = self.readQuote(a, quote); if (!q) return { error: 'old' };

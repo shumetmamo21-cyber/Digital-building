@@ -2379,4 +2379,6 @@ export default {
   "Your page does not know these days off.": "ገጽዎ እነዚህን የዕረፍት ቀናት አያውቅም።",
   "Write them there too": "እዚያም ይጻፏቸው",
   "This is a phone number. We need the number of the payment, from the message that you got after paying.": "ይህ ስልክ ቁጥር ነው። የምንፈልገው ከከፈሉ በኋላ በመጣልዎት መልእክት ውስጥ ያለውን የክፍያ ቁጥር ነው።",
+  "A price is still open": "ገና ያልተነገረ ዋጋ አለ",
+  "I did not pay yet": "ገና አልከፈልኩም",
 };

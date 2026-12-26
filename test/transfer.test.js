@@ -130,8 +130,11 @@ test('a button that starts or drops something asks first, also in an older brows
   }
 });
 
-test('a payment that was not found comes back as the same plan and amount, and nobody is asked to pay twice', async (t) => {
-  const { boss, o, rows } = await start(t); await pay(o, { plan: 'growth', months: 3 }); const sent = rows()[0]; assert.equal(sent.plan, 'growth'); assert.equal(sent.months, 3); await decide(boss, sent, 'refused');
-  const p = (await o.get(at)).html; assert.match(p, /value="growth" selected/); assert.match(p, /value="3" selected/); assert.match(p, /What you told us you paid/); assert.match(p, /don(&#39;|')t pay again/); assert.doesNotMatch(p, /Pay this amount/); assert.match((await o.get(`${at}?plan=starter&months=1`)).html, /Pay this amount/);
-  await pay(o); assert.match((await o.post(`${at}/back`, {})).headers.get('location'), /ok=takenback/);
+test('a payment that was not found comes back as the same plan and amount, whatever the prices are by now, and nobody is asked to pay twice', async (t) => {
+  const { s, boss, o, rows } = await start(t); await pay(o, { plan: 'growth', months: 3 }); const sent = { ...rows()[0] }; assert.equal(sent.plan, 'growth'); await decide(boss, sent, 'refused');
+  const look = async () => { const p = (await o.get(at)).html; assert.match(p, /What you told us you paid/); assert.match(p, /don(&#39;|')t pay again/); assert.doesNotMatch(p, /Pay this amount/); return p; }; await look(); assert.match((await o.get(`${at}?plan=starter&months=1`)).html, /Pay this amount/);
+  // The price changes, and then this way is switched off.
+  await boss.post('/admin/transfers', { ...SET, price_growth: '9900' }); await look(); await boss.post('/admin/transfers', { ...SET, on: '' }); const p = await look(); assert.match((await o.get('/app/billing')).html, /We could not find the payment[^]*Send the right number/);
+  assert.equal((await o.post(at, { quote: /name="quote" value="([^"]+)"/.exec(p)[1], ref: 'RIGHT12345' })).status, 303); const now = rows().at(-1).ref === 'RIGHT12345' ? rows().at(-1) : rows()[0]; assert.deepEqual([now.ref, now.plan, now.months, now.amount, now.status], ['RIGHT12345', 'growth', 3, sent.amount, 'waiting']); void s;
+  assert.match((await o.post(`${at}/back`, {})).headers.get('location'), /ok=takenback/);
 });

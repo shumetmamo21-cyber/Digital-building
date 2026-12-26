@@ -5,6 +5,7 @@ import { bot as withBot, keys, shop as withShop, two } from './shop.js';
 import { openOrders } from './page.js';
 import { ow } from '../src/order-words.js';
 import { pw } from '../src/pay-words.js';
+import { readRef } from '../src/getpaid.js';
 import { removeAccount } from '../src/remove.js';
 
 const DAY = 86400000, TUE = '2026-12-22', PW = 'correct horse battery', WEEK = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].flatMap((d) => [[`from${d}`, '09:00'], [`to${d}`, '12:00']]));
@@ -94,4 +95,20 @@ test('the order box says it when a price is still open, speaks the total, and do
   // The order arrives, and only the answer gets lost. A second press makes no second order.
   const real = p.window.fetch; let drop = true; p.window.fetch = async (u, v) => { const r = await real(u, v); if (drop && /\/order$/.test(String(u))) { drop = false; throw new TypeError('lost'); } return r; };
   p.type('name', 'Hana'); p.type('phone', '0911234599'); p.type('place', 'Red gate'); p.submit(p.$('.pan form')); await p.until(() => p.$('#f-err') && !p.$('#f-err').hidden, 'the message'); assert.equal(p.$('#f-err').textContent, pw('en').lost); p.submit(p.$('.pan form')); await p.until(() => p.$('.m.order'), 'sent'); assert.equal(x.db.get('SELECT count(*) n FROM orders').n, 1);
+});
+test('new payment details go only to those who still have to pay, and to all of them', async (t) => {
+  const x = await withShop(t); await two(x); await x.on('order'); await x.o.post(x.o.at('/pay'), paying); const k = x.kind('Clay pot, small').id, make = async (i) => { await x.order({ lines: [{ kind: k, count: 1 }], total: 45000, phone: `09445${String(i).padStart(5, '0')}` }); const o = last(x); await x.o.post(x.o.at(`/requests/${o.id}`), { from: 'new', to: 'confirmed' }); return last(x); };
+  const a = await make(1), b = await make(2), c = await make(3); await x.s.browser().raw(`/r/${b.token}`, { ref: 'FT25361ABCD9' }); await x.o.post(x.o.at(`/requests/${c.id}`), { from: 'confirmed', to: 'done' }); await x.o.post(x.o.at('/pay'), { ...paying, telebirr: '0922334455' });
+  const n = (o) => x.db.get("SELECT count(*) n FROM messages WHERE chat_id=? AND role='order'", o.chat_id).n, was = [a, b, c].map(n); assert.match((await x.o.get(x.o.at('/pay'))).html, /One request that waits for its money/); await x.o.post(x.o.at('/pay/again')); assert.deepEqual([a, b, c].map(n), [was[0] + 1, was[1], was[2]]);
+});
+test('numbers of payments that hold only digits are taken, and the number to pay to is not', () => {
+  const phones = ['0911223344', '+251 922 33 44 55']; for (const v of ['0911 22 33 44', '0911/223344', '+251911223344', '911223344', 'Tel 0911223344', '0922-334455']) assert.equal(readRef(v, phones).error, 'phoneRef', v); for (const v of ['0933445566', 'DAB1XY9Z2K', 'FT25361ABCD9', '10002345678901', '1000 2345 6789 012', 'A0911223344']) assert.equal(readRef(v, phones).error, undefined, v);
+  for (const v of ['4111 1111 1111 1111', 'card 4111111111111111', '123456', 'PIN 99887766']) assert.equal(readRef(v, phones).error, 'secret', v);
+});
+test('fake bookings don\'t use up the reminders, one phone written in many ways is one guest, and a corrected phone is kept', async (t) => {
+  const x = await salon(t, { places: '99', auto: 'yes' }); x.db.run("UPDATE accounts SET free=0, trial_ends_at=? WHERE email='owner@example.com'", x.s.clock.t + 14 * DAY); for (let i = 0; i < 12; i++) await ask(x, { email: 'fake@example.com' }); for (let i = 0; i < 3; i++) await ask(x, { email: `real${i}@example.com` });
+  x.s.clock.t = Date.parse('2026-12-21T09:30:00Z'); x.db.run('UPDATE orders SET created_at=created_at-?', DAY); await x.s.mails(); x.s.world.calls.length = 0; x.s.app.bookings.remind(); assert.deepEqual((await others(x)).map((m) => m.to[0]).sort(), ['fake@example.com', 'fake@example.com', 'real0@example.com', 'real1@example.com', 'real2@example.com']);
+  const idem = 'c'.repeat(24), v = { idem, day: '2026-12-26', time: '10:00', phone: '0911000001' }, r = await ask(x, v); assert.equal(last(x).status, 'confirmed'); assert.equal((await ask(x, { ...v, phone: '0911000002', chat: r.data.chat })).status, 200); assert.match(last(x).phone, /911000002/);
+  const y = await withShop(t, { app: { env: { TRUST_PROXY_HOPS: '1' } } }); await y.add({ name: 'Room', kprice: '900' }); const k = y.kind('Room').id; await y.o.post(y.o.at('/bookings/setup'), { minutes: '60', places: '1', auto: 'yes', [`q${k}`]: '20' }); const stay = async (tel, more = {}) => (await ask(y, { kind: 'stay', time: undefined, nights: 30, phone: tel, lines: [{ kind: k, count: 1 }], ...more })).status;
+  assert.deepEqual([await stay('0911777777'), await stay('+251911777777'), await stay('251 911 777 777'), await stay('0911-777-777')].map((c) => c === 200), [true, true, false, false]); assert.equal(await stay('0911888888', { day: '2027-03-11', nights: 60 }), 422, 'names are gone by then'); assert.equal(await stay('0911888888', { day: '2027-03-11', nights: 5 }), 200);
 });

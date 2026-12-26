@@ -36,11 +36,13 @@ const read = (s) => { try { const w = JSON.parse(s); return w && Array.isArray(w
 export const wayLines = (w, lang) => { const P = pw(lang); return [w.telebirr && `telebirr: ${w.telebirr.number} (${w.telebirr.name})`, ...w.banks.map((b) => `${b.bank}: ${P.account} ${b.number} (${b.name})`), w.cash && P.cash].filter(Boolean); };
 
 // The number of a payment, as telebirr and the banks write it. A card, a PIN and a code that came by message are turned away.
-export function readRef(v) {
+// phones: the numbers that stand on the same page, which are easily taken for the number of the payment.
+export function readRef(v, phones = []) {
   const s = plainDigits(oneLine(v, 60)), tight = s.replace(/[^\p{L}\d]/gu, ''), digits = s.replace(/\D/g, '');
-  if (hasCard(s) || (digits.length > 13 && isCard(digits)) || /(?:^|[^a-z])(?:pin|otp|cvv|cvc|password|passcode|code)(?![a-z])|ፒን|ሚስ[ጢጥ]ር|ምስ[ጢጥ]ር|ኮድ|(?<!\p{L})koodii|iccii?tii/iu.test(s) || /^\d{1,6}$/.test(tight)) return { error: 'secret' };
-  // The number to pay to stands on the same page, and is easily taken for the number of the payment.
-  if (/^\+?[\d\s().-]+$/.test(s) && /^(?:00251|251|0)[79]\d{8}$/.test(digits)) return { error: 'phoneRef' };
+  const run = /^\d{14,18}$/.test(s);
+  // The numbers of some banks hold nothing but digits. Then only the whole number can be a card, and not a part of it.
+  if ((run ? isCard(digits) : hasCard(s) || (digits.length > 13 && isCard(digits))) || /(?:^|[^a-z])(?:pin|otp|cvv|cvc|password|passcode|code)(?![a-z])|ፒን|ሚስ[ጢጥ]ር|ምስ[ጢጥ]ር|ኮድ|(?<!\p{L})koodii|iccii?tii/iu.test(s) || /^\d{1,6}$/.test(tight)) return { error: 'secret' };
+  if (digits.length >= 9 && digits.length <= 14 && !/\p{L}\d|\d\p{L}/u.test(s) && phones.some((p) => String(p || '').replace(/\D/g, '').slice(-9) === digits.slice(-9))) return { error: 'phoneRef' };
   return /^[\p{L}\d][\p{L}\d\s/_-]*$/u.test(s) && tight.length >= 6 && s.length <= 40 && /\d/.test(s) ? { ref: s } : { error: 'badRef' };
 }
 
@@ -102,7 +104,8 @@ export function getPaid(app) {
     byToken: (t) => (/^[\w-]{20,40}$/.test(String(t)) ? db.get('SELECT * FROM orders WHERE token=?', t) : null),
     snapshot: (o) => read(o.pay || ''),
     // Confirmed requests without their money that still show details from before the last change.
-    older(shop) { const now = self.ways(shop.id), is = JSON.stringify(now); return now ? db.all("SELECT * FROM orders WHERE shop_id=? AND status IN ('confirmed','done') AND paid_at IS NULL AND wiped_at IS NULL AND pay!='' AND due>0 ORDER BY id DESC LIMIT 200", shop.id).filter((o) => JSON.stringify(self.snapshot(o)) !== is) : []; },
+    // Whoever sent a number of a payment already is left alone, or they would pay a second time.
+    older(shop) { const now = self.ways(shop.id); return now ? db.all("SELECT * FROM orders WHERE shop_id=? AND status='confirmed' AND paid_at IS NULL AND wiped_at IS NULL AND ref='' AND pay NOT IN ('',?) AND due>0 ORDER BY id DESC", shop.id, JSON.stringify(now)).filter((o) => JSON.stringify(self.snapshot(o)) !== JSON.stringify(now)) : []; },
     // What the customer is told when there is something to pay.
     how(o, w, lang) { const P = pw(lang), lines = wayLines(w, lang); return `${P.toPay}: ${showPrice(o.due, o.currency, lang)}\n${onAccount(w) ? `${fill(P.mark, o.number)}\n` : ''}\n${lines.length > 1 ? P.ways : P.way}\n${lines.map((l) => `• ${l}`).join('\n')}\n\n${P.direct}`; },
   };

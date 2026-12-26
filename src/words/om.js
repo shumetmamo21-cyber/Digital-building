@@ -2379,4 +2379,6 @@ export default {
   "Your page does not know these days off.": "Fuulli keessan guyyoota boqonnaa kana hin beeku.",
   "Write them there too": "Achittis isaan barreessaa",
   "This is a phone number. We need the number of the payment, from the message that you got after paying.": "Kun lakkoofsa bilbilaati. Kan nuti barbaannu lakkoofsa kaffaltii ergaa erga kaffaltanii booda dhufe keessa jirudha.",
+  "A price is still open": "Gatiin hin himamne jira",
+  "I did not pay yet": "Ani ammallee hin kaffalle",
 };
