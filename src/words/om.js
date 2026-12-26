@@ -2182,7 +2182,7 @@ export default {
   "What for?": "Tajaajila kamiif?",
   "Nothing special": "Wanti addaa hin jiru",
   "For a room": "Kutaadhaaf",
-  "Write it down anyway": "Akkasumatti barreessi",
+  "Write it down anyway": "Akkasumatti haa barreeffamu",
   "Save the booking": "Beellamicha olkaa'i",
   "When can people come?": "Namoonni yoom dhufuu danda'u?",
   "For services at a day and time. Leave a day empty when you are closed. If you only rent out rooms, leave all of them empty.": "Tajaajila guyyaa fi sa'aatiidhaan kennamuuf. Guyyaa cufaa taatan duwwaa dhiisaa. Yoo kutaalee qofa kireessitan hunda duwwaa dhiisaa.",
