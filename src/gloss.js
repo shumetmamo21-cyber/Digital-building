@@ -216,7 +216,7 @@ const found = (text, most = 600) => {
   for (const e of FIND) {
     const m = e.re.exec(s);
     if (!m) continue;
-    if (m[0].toLowerCase() !== e.en) out.push({ at: m.index, w: m[0], en: e.en });
+    if (m[0].toLowerCase() !== e.en && Math.max(...m[0].split(' ').map((x) => x.length)) <= 25 && (m[0].match(/'/g) || []).length < 2) out.push({ at: m.index, w: m[0], en: e.en });
     s = `${s.slice(0, m.index)}${'¦'.repeat(m[0].length)}${s.slice(m.index + m[0].length)}`;
   }
   return out.sort((a, b) => a.at - b.at);
@@ -248,7 +248,7 @@ export function wordsInFacts(facts) {
 }
 // Whether a word is an everyday one of Afaan Oromo. Numbers and words that are also English are left out.
 const EVERYDAY = ENTRIES.filter((e) => !e.w.includes(' ') && e.w.length > 2).map((e) => ({ own: e.own, re: new RegExp(`^${e.re}$`, 'iu') }));
-const English = new Set('hammer shop total banana mara torban fida bora order lamp cream kilo litre pack bank jebena jabana injera teff'.split(' '));
+const English = new Set('hammer shop total buna banana mara torban fida bora order lamp cream kilo litre pack bank jebena jabana injera teff'.split(' '));
 const isIt = new Map();
 // Returns 'small' for a word such as "bira", 'goods' for the name of a thing such as "kireemii", or ''.
 export function oromoWord(w) { const k = w.toLowerCase(); if (!isIt.has(k)) { if (isIt.size > 5000) isIt.clear(); const hit = English.has(k) ? null : EVERYDAY.find((e) => e.re.test(k)); isIt.set(k, hit ? (hit.own ? 'small' : 'goods') : ''); } return isIt.get(k); }
