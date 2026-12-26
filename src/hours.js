@@ -101,3 +101,40 @@ export function wrongHours(text, facts, asked = '') {
   }
   return '';
 }
+
+// ---- The week of a shop as its facts tell it, to hold it against the hours on the shop's own page.
+const NIGHT_DAY = /(?<!\d)24\s?(?:hours|h\b|\/\s?7|ሰዓት)|day and night|around the clock|halkanii? fi guyyaa|guyyaa fi halkan|ቀንና ሌሊት|ቀን ከሌሊት|sa'aatii 24/iu, SENTENCE = /(?<![AP]\.?M)[.](?=\s|$)|(?<=[AP]M)\.(?=\s|$)|[!?።;፤\n]/iu;
+// Cuts a text at the same places as above, with what stands between.
+export const sentences = (text) => text.split(SENTENCE).map((x) => x.trim()).filter(Boolean);
+export const aboutHours = (s) => timesIn(s).length > 0 || daysIn(s).some((d) => d.days.some((x) => typeof x === 'number')) || NIGHT_DAY.test(s);
+// days: for Sunday to Saturday [from, to] in minutes, null when closed, undefined when nothing is said. rest: the hours that are said without a day.
+const PART = /(?:(ከ)|(?<![\p{L}\p{M}]))(?:ሌሊቱ?|ጠዋቱ?|ጧቱ?|ንጋቱ?|ረፋዱ?|ቀኑ|ከሰዓት(?: በኋላ)?|ከቀኑ|አመሻሹ?|ምሽቱ?|ማታው?|halkan|ganamaa?|guyyaa|waaree(?: booda| dura)?|galgalaa?|barii)\s+(?:sa'aatii\s+)?(?=\d{1,2}(?::\d\d)? ?[AP]M)/giu;
+export function weekIn(told) {
+  const text = told.replace(PART, '$1 ');
+  const days = Array(7).fill(undefined), size = Array(7).fill(9), out = { days, rest: null, pause: null, odd: false }, mid = (m) => m % 1440;
+  const set = (list, span) => { if (!list) { if (out.rest && String(out.rest) !== String(span)) out.odd = true; out.rest ??= span; return; } const week = list.filter((d) => typeof d === 'number'); for (const d of week) if (week.length < size[d]) { days[d] = span; size[d] = week.length; } else if (week.length === size[d] && String(days[d]) !== String(span)) out.odd = true; };
+  const spans = [], lone = [], shut = [], late = [];
+  for (const s of sentences(text)) {
+    for (const part of s.split(/[,፣;(]|\s(?:and|but|እና|ግን|fi|garuu)\s/iu)) if (SHUT.test(part) && !timesIn(part).length) shut.push(...daysIn(part).flatMap((d) => d.days));
+    const D = daysIn(s); if (NIGHT_DAY.test(s) && !timesIn(s).length) spans.push({ days: D[0]?.days || null, from: 0, to: 0 });
+    // "Every day except Sunday" and "Monday to Friday": a day that is left out beside others is not named, and stays open here.
+  }
+  for (const x of hours(text)) {
+    const list = x.rest || x.days ? x.days : null;
+    if (x.to !== undefined) spans.push({ days: list, from: mid(x.m), to: mid(x.to), role: x.role, shut: !x.role });
+    else if (x.single && x.role) lone.push({ ...x, days: list });
+    else if (x.single) out.odd = true;
+  }
+  const o = lone.filter((x) => x.role === 'o'), c = lone.filter((x) => x.role === 'c');
+  if (o.length === 1 && c.length === 1 && (!o[0].days || !c[0].days || String(o[0].days) === String(c[0].days))) spans.push({ days: o[0].days || c[0].days, from: o[0].m, to: c[0].m }); else late.push(...lone);
+  const long = (x) => (x.to > x.from ? x.to - x.from : x.to + 1440 - x.from), inside = (a, b) => a !== b && a.from > b.from && a.from + long(a) < b.from + long(b), alike = (a, b) => !a.days || !b.days || a.days.some((d) => b.days.includes(d));
+  // A break lies inside the hours. "8 AM to 12 PM and 2 PM to 6 PM" is one day with a break.
+  const breaks = spans.filter((a) => spans.some((b) => inside(a, b) && alike(a, b) && a.shut)), open = spans.filter((x) => !breaks.includes(x));
+  for (let i = 0; i + 1 < open.length; i++) { const a = open[i], b = open[i + 1]; if (String(a.days) === String(b.days) && a.from < a.to && b.from > a.to && (b.to > b.from || b.to < a.from)) { breaks.push({ from: a.to, to: b.from }); open.splice(i, 2, { days: a.days, from: a.from, to: b.to }); } }
+  for (const x of open) set(x.days, [x.from, x.to]);
+  for (const b of breaks) { const v = [b.from, b.to]; if (out.pause && String(out.pause) !== String(v)) out.odd = true; out.pause ??= v; }
+  // "On Sunday we close at 1 PM": the beginning is that of the other days.
+  for (const x of late) { const end = x.role === 'c' ? 1 : 0, own = (x.days || []).filter((d) => typeof d === 'number'); out.lone = true; if (!own.length) { if (!open.some((s) => [s.from, s.to][end] === mid(x.m))) out.odd = true; continue; } for (const d of own) { const base = days[d] || out.rest; if (!base) out.odd = true; else days[d] = end ? [base[0], mid(x.m)] : [mid(x.m), base[1]]; } }
+  for (const d of shut) if (typeof d === 'number' && days[d] === undefined) days[d] = null;
+  return out;
+}

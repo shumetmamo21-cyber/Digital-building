@@ -33,6 +33,7 @@ export function pages(db) {
         closed_from=excluded.closed_from, closed_to=excluded.closed_to, logo=excluded.logo, cover=excluded.cover, shown=excluded.shown, changed_at=excluded.changed_at`,
       shopId, v.listed ? 1 : 0, v.line, v.phone, v.place, JSON.stringify(v.hours), v.break_from, v.break_to, v.closed_from, v.closed_to, v.logo || null, v.cover || null, v.shown.join(','), now);
     },
+    agree: (shopId, what, key) => { let all = {}; try { all = JSON.parse(db.get('SELECT agreed a FROM pages WHERE shop_id=?', shopId)?.a || '{}') || {}; } catch { /* begins anew */ } db.run('UPDATE pages SET agreed=? WHERE shop_id=?', JSON.stringify({ ...all, [what]: key }), shopId); },
     turn: (shopId, on, now) => db.run('UPDATE pages SET is_on=?, changed_at=? WHERE shop_id=?', on ? 1 : 0, now, shopId).changes > 0,
     // Pages that search engines may list. The page of a paused account is not one of them.
     listed: () => db.all('SELECT s.key FROM pages p JOIN shops s ON s.id=p.shop_id JOIN accounts a ON a.id=s.account_id WHERE p.is_on=1 AND p.listed=1 AND a.paused_at IS NULL AND a.is_system=0 ORDER BY s.id LIMIT 20000'),

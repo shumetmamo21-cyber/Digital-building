@@ -27,7 +27,8 @@ test('open or closed goes by the clock of the shop, also after midnight, with a 
   assert.deepEqual(week(H(WEEK)), [[1, 5, ['08:30', '18:00']], [6, 6, ['09:00', '13:00']], [0, 0, null]]);
 });
 const FORM = { line: 'Handmade pots & baskets', phone: '0911 23 45 67', place: 'Bole Road <2nd floor>', shown: ['products', 'hours', 'place', 'phone'], from1: '08:30', to1: '18:00', from6: '09:00', to6: '13:00', do: 'save' };
-const setup = async (t, o) => { const x = await shop(t, o), send = (v = {}) => x.o.post(x.o.at('/page'), { ...FORM, ...v }), turn = (on) => x.o.post(x.o.at('/page/turn'), { on: on ? 'yes' : 'no' }), url = `/c/${x.o.shop().key}`; return { ...x, send, turn, url, view: async (q = '', b = x.s.browser()) => (await b.get(url + q)) }; };
+// The facts of this shop say nothing about its hours, so that nothing stands against the form. What happens when they do is in truth.test.js.
+const setup = async (t, o) => { const x = await shop(t, o); x.db.run("DELETE FROM facts WHERE topic='Opening hours' AND shop_id=?", x.o.shop().id); const send = (v = {}) => x.o.post(x.o.at('/page'), { ...FORM, ...v }), turn = (on) => x.o.post(x.o.at('/page/turn'), { on: on ? 'yes' : 'no' }), url = `/c/${x.o.shop().key}`; return { ...x, send, turn, url, view: async (q = '', b = x.s.browser()) => (await b.get(url + q)) }; };
 
 test('the page is off until its owner has seen it and turned it on, and shows only what they entered', async (t) => {
   const x = await setup(t), { s, o } = x; await two(x); s.clock.t = at('2026-12-21T10:00');

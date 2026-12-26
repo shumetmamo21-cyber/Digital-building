@@ -4,6 +4,9 @@ import { choices, clearFact, keep, withClock } from './clear.js';
 import { dayNumber, readDate, readDates } from './calendar.js';
 import { even, readTimes } from './clock.js';
 import { amounts } from './meaning.js';
+import { weekIn } from './hours.js';
+import { placesIn } from './places.js';
+import { everyQuestion } from './ready.js';
 import { localParts } from './time.js';
 
 const DAY = 86400000;
@@ -38,8 +41,8 @@ export function chooseReading(db, shop, f, picked, again = false) {
 export const clearAll = (facts, shop) => facts.map((f) => clearFact(f, shop));
 
 // ---- Two facts that disagree
-const SMALL = new Set('the a an is are was we our you your it its in on at to of for and or with from by be can this that per each costs cost price prices only now just also takes take there have has will do does ነው ነን ናቸው ብር እና ወይም በ ከ እስከ ዋጋ ዋጋው birr br etb usd dollars qarshii fi kan dha irraa hanga gatii el la los las de en un una es son le les des du et est der die das und ist sind am pm'.split(' '));
-const LASTS = /(?<![\d.,:])(\d{1,3})(?:\s*(?:-|–|to|እስከ|hanga|bis|à|a)\s*(\d{1,3}))?\s*(?:(?:working|business)\s+)?(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|ደቂቃ|ሰዓታት|ቀናት|ቀን|ሳምንት|ወር|ዓመት|daqiiqaa|guyyaa|torban|ji'a|tage?|wochen?|jours?|días?|dias?)(?![\p{L}])/giu, TEL = /(?<![\d.,:])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){6,}(?!\d)/g;
+export const SMALL = new Set('the a an is are was we our you your it its in on at to of for and or with from by be can this that per each costs cost price prices only now just also takes take there have has will do does ነው ነን ናቸው ብር እና ወይም በ ከ እስከ ዋጋ ዋጋው birr br etb usd dollars qarshii fi kan dha irraa hanga gatii el la los las de en un una es son le les des du et est der die das und ist sind am pm'.split(' '));
+const LASTS = /(?<![\d.,:])(\d{1,3})(?:\s*(?:-|–|to|እስከ|hanga|bis|à|a)\s*(\d{1,3}))?\s*(?:(?:working|business)\s+)?(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|ደቂቃ|ሰዓታት|ቀናት|ቀን|ሳምንት|ወር|ዓመት|daqiiqaa|guyyaa|torban|ji'a|tage?|wochen?|jours?|días?|dias?)(?![\p{L}])/giu; export const TEL = /(?<![\d.,:])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){6,}(?!\d)/g;
 const DAYS = /sunday|monday|tuesday|wednesday|thursday|friday|saturday|እሁድ|እሑድ|ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ዓርብ|አርብ|ቅዳሜ|dilbata|wiixata|kibxata|roobii|kamisa|jimaata|sanbata/giu, OPEN = /\bopen\b|ክፍት|banaa|abiert|ouvert|abert|geöffnet|مفتوح/iu, SHUT = /\bclosed\b|ዝግ|cufaa|cerrad|fermé|fechad|geschlossen|مغلق/iu, ALL_DAYS = /every day|7 days|seven days|daily|በየቀኑ|ሁሌም|guyyaa hunda|todos los días|tous les jours|täglich/iu;
 const FREE = /(?<![\p{L}-])free(?![\p{L}-])|no charge|ነፃ|ነጻ|bilisa|gratis|gratuit|kostenlos|مجان/iu, ONLY = /\b(?:over|above|from|more than|orders? of|minimum)\b|በላይ|ol\b|más de|plus de|ab \d/iu;
 // What a fact is about, and what it says about it. "A small pot costs 450 birr" is about "small pot" and says 450.
@@ -78,6 +81,24 @@ export function disagree(f, g, onlySure = false) {
   const topical = [...a.about].filter((w) => b.about.has(w)).length > 0 || norm(f.topic) === norm(g.topic);
   return topical && [[f, g], [g, f]].some(([x, y]) => opens(x) && shuts(y) && (day || (ALL_DAYS.test(x.body) && y.dayNames.size > 0 && !y.parts.said.d.size))) ? 'maybe' : '';
 }
+// Two facts about one matter in other words, such as "Delivery costs 150 birr" and "We bring it to your door for 200 birr". Plain code can't be
+// sure that both mean the same, so this is only ever a question to the owner.
+const MATTERS = new Map(), matters = () => { if (!MATTERS.size) for (const q of everyQuestion()) if (!q.only && !['q3', 'q4', 'q5'].includes(q.key)) MATTERS.set(q.key, q.re); return MATTERS; };
+const BRINGS = /\bbring|(?:to|at) your (?:door|home|place|house|address)|\bsend\b|\bcourier\b|motorbike|እናመጣ|እናደርስ|ቤትዎ ድረስ|ቤት ድረስ|mana keessan(?:itti)?|isiniif (?:fidna|geessina)|a domicilio|à domicile|nach hause|em casa/iu;
+const APART = [/outside|other (?:cit|town|region)|countryside|abroad|ከ(?:ተማ|አዲስ አበባ) ውጭ|ክልል|magaalaa(?:n)? ala|naannoo/iu, /express|same.day|urgent|\bfast\b|ፈጣን|በዕለቱ|ariifach|guyyuma/iu, /\bweekend|sunday|saturday|holiday|\bnight/iu, /\b(?:small|large|big|heavy|extra)\b|ትንሽ|ትልቅ|xiqq|guddaa/iu, /\bper (?:km|kilo|item|piece)|በኪሎ/iu, /children|students?|adults?|\bmen|women|ልጆች|ተማሪ|ሴት|ወንድ/iu];
+// Hours of the summer and of the winter are two things.
+const SEASON = /summer|winter|ramad[ah]n|\bseason|\bfrom (?:january|february|march|april|may|june|july|august|september|october|november|december)\b|fasting|\blent\b|holiday|festival|ክረምት|በጋ|ጾም|ረመዳን|በዓል|ganna\b|bona\b|ayyaan|sooma/iu;
+function matterOf(f, c) {
+  const say = `${f.topic}\n${c.body}`, hit = (s) => [...matters()].filter(([, re]) => re.test(s)).map(([k]) => k), top = hit(f.topic), keys = new Set(top.length ? top : hit(c.body).filter((k) => /^q\d$/.test(k))); if (BRINGS.test(say)) keys.add('q1');
+  return { keys, season: SEASON.exec(say)?.[0].toLowerCase() || '', places: placesIn(say), apart: APART.map((re) => re.test(say)), week: keys.has('q0') ? weekIn(say.replace('\n', '. ')) : null };
+}
+function otherWords(f, g) {
+  const a = f.matter, b = g.matter, both = [...a.keys].filter((k) => b.keys.has(k)); if (!both.length || a.season !== b.season) return false;
+  if (both.includes('q0') && a.week && b.week && !a.week.odd && !b.week.odd) { const of = (w, d) => (w.days[d] === undefined ? (w.days.some(Boolean) ? undefined : w.rest || undefined) : w.days[d]); for (let d = 0; d < 7; d++) { const x = of(a.week, d), y = of(b.week, d); if (x !== undefined && y !== undefined && String(x) !== String(y)) return true; } }
+  if (!both.some((k) => k !== 'q0') || (a.places.size && b.places.size && ![...a.places].some((p) => b.places.has(p))) || a.apart.some((x, i) => x !== b.apart[i])) return false;
+  const p = f.parts, q = g.parts; if (p.only || q.only) return false;
+  return ['m', 'p', 'l'].some((k) => p.said[k].size === 1 && q.said[k].size === 1 && !equal(p.said[k], q.said[k]) && (k !== 'l' || [...p.said.l][0].replace(/^[\d-]+/, '') === [...q.said.l][0].replace(/^[\d-]+/, '')));
+}
 const norm = (s) => oneMark(s).toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 const NOW_ONLY = [[/\b(?:today|tonight|tomorrow)\b|ዛሬ|ነገ |har'a|\bboru\b|\bhoy\b|aujourd'hui|\bhoje\b|\bheute\b|اليوم/iu, 2], [/\bthis (?:week|weekend)\b|በዚህ ሳምንት|torban kana|esta semana|cette semaine|diese woche|هذا الأسبوع/iu, 7], [/\bthis month\b|በዚህ ወር|ji'a kana|este mes|ce mois|este mês|diesen monat|هذا الشهر/iu, 31]];
 
@@ -87,6 +108,7 @@ function readOnce(f, c) {
   if (!seenFacts.has(c)) { const p = f.kind_id ? parts(...ofProduct(f, c)) : parts(f, c, amounts(c.body)); seenFacts.set(c, { parts: p, key: [...p.about].sort().join(' '), dayNames: new Set(c.body.toLowerCase().match(DAYS) || []) }); }
   return seenFacts.get(c);
 }
+const matterFor = (f, c) => { const kept = readOnce(f, c); return (kept.matter ??= matterOf(f, c)); };
 // Everything the owner should look at. `today` is a day on the shop's own clock.
 export function lookAt(db, shop, now) {
   const rows = db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), out = { unclear: [], pairs: [], old: [] };
@@ -109,6 +131,9 @@ export function lookAt(db, shop, now) {
   // Only facts that share a word of their subject are held against each other, so many facts take no long time.
   for (const f of all) for (const w of new Set(norm(f.topic).split(' ').filter((x) => x.length > 1))) put(index, w, f);
   for (const list of index.values()) if (list.length > 1 && list.length <= 60) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (once(list[i], list[j]) && disagree(list[i], list[j])) add(list[i], list[j], 'maybe');
+  // One matter in other words. Each pair is looked at once, and many facts on one matter are more than a slip.
+  const own = all.filter((f) => !f.kind_id), byMatter = new Map(); for (const f of own) for (const k of (f.matter = matterFor(f, clearFact(f, shop))).keys) put(byMatter, k, f);
+  for (const list of byMatter.values()) if (list.length > 1 && list.length <= 30) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (otherWords(list[i], list[j])) add(list[i], list[j], 'maybe');
   for (const p of said.values()) if (p.by_ai && p.at >= Math.max(byId.get(p.a)?.updated_at ?? Infinity, byId.get(p.b)?.updated_at ?? Infinity) - 1 && byId.has(p.b)) add(byId.get(p.a), byId.get(p.b), 'ai');
   out.pairs = out.pairs.slice(0, 20);
   return { ...out, fresh, n: out.unclear.length + out.pairs.length + out.old.length };

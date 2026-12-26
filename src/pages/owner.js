@@ -29,6 +29,7 @@ import { TRADES, coverage, isTrade } from '../ready.js';
 import { cleanDomain, isShared } from '../webpage.js';
 import { phoneRoutes } from './phone.js';
 import { shopPageRoutes } from './shop-page.js';
+import { truthBox, truthItems, truthRoutes } from './truth.js';
 import { pathRoutes, tryOnce, way } from './path.js';
 import { N, T, UI, later, listed, pageLang } from '../i18n.js';
 
@@ -113,7 +114,7 @@ export function ownerRoutes(app, router) {
     const shop = own(ctx), now = app.now(), week = numbersFor(db, shop.id, now - 7 * 86400000, now);
     const facts = db.get('SELECT count(*) n FROM facts WHERE shop_id=?', shop.id).n, open = db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", shop.id).n;
     const asked = app.orders.waiting(shop.id), tried = shop.tried_at, u = usageOf(db, ctx.account.id, now), p = plan(ctx);
-    const phones = app.push.all(ctx.account.id).length > 0, live = shop.live_at, eye = lookAt(db, shop, now).n;
+    const phones = app.push.all(ctx.account.id).length > 0, live = shop.live_at, eye = lookAt(db, shop, now).n, split = app.pages.isOn(shop.id) ? truthItems(app, shop).length : 0;
     const step = (ok, label, body) => html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><b>${T(label)}</b>${ok ? html`<span class="soft"> Done</span>` : html`<br>${body}`}</div></li>`;
     const shared = shop.seen_at || live || app.bots.get(shop.id), setup = facts >= 3 && tried && shared, at = `/app/s/${shop.id}`;
     const stuck = db.get("SELECT count(DISTINCT p.id) n FROM posts p JOIN targets t ON t.post_id=p.id WHERE p.shop_id=? AND t.status IN ('failed','unsure','missed') AND t.done_at>?", shop.id, now - 14 * 86400000).n;
@@ -123,6 +124,7 @@ export function ownerRoutes(app, router) {
       open > 0 && { pic: 'questions', kind: 'first', title: N(open, '{1} question is waiting for you.', '{1} questions are waiting for you.'), about: T('Reply once, and the chat can know it next time.'), href: `${at}/questions`, button: T('Reply') },
       asked > 0 && { pic: 'bag', kind: 'first', title: N(asked, '{1} request waits for your answer.', '{1} requests wait for your answer.'), about: T('The customer waits until you confirm it.'), href: `${at}/requests`, button: T('Open requests') },
       eye > 0 && { pic: 'warn', kind: 'wait', title: N(eye, 'One of your facts needs a look from you.', '{1} of your facts need a look from you.'), about: T('A time that is not clear, two facts that disagree, or a date that has passed.'), href: `${at}/facts`, button: T('Open facts') },
+      split > 0 && { pic: 'warn', kind: 'wait', title: T('Your page and your facts say different things.'), about: T('Choose which one is right, and both are changed.'), href: `${at}/page`, button: T('Look at it') },
       stuck > 0 && { pic: 'posts', kind: 'bad', title: N(stuck, '{1} post did not go out everywhere.', '{1} posts did not go out everywhere.'), about: T('See what happened, and try again.'), href: `${at}/posts`, button: T('Open posts') },
     ].filter(Boolean);
     // One good next step for a shop that is already running.
@@ -177,7 +179,7 @@ ${look.old.map(({ fact: f, why }) => html`<li><h3>${why === 'date' ? T('The date
     const picks = [['used', T('Used by the chat in the last 30 days')], ['unused', T('Not used in the last 30 days')]], s = sought(ctx, picks), words = wordsOf(s.q), at = `/app/s/${shop.id}/facts`, usedNow = s.only && new Set(db.all("SELECT DISTINCT j.value id FROM messages m JOIN chats c ON c.id=m.chat_id, json_each(m.fact_ids) j WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.fact_ids IS NOT NULL AND m.created_at>?", shop.id, app.now() - 30 * 86400000).map((x) => x.id));
     const all = s.on ? mine.filter((f) => has(words, f.topic, f.body) && (!s.only || usedNow.has(f.id) === (s.only === 'used'))) : mine;
     const look = lookAt(db, shop, app.now()), { missing } = coverage(db, shop), ideas = missing.slice(0, 7).map((q) => q.topic.toLowerCase());
-    return show(ctx, { title: T('Facts'), shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Ready questions${missing.length > 0 && html` <span class="n">${missing.length}</span>`}</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${!s.on && lookBox(ctx, shop, look)}<div class="two"><div>
+    return show(ctx, { title: T('Facts'), shop, tab: 'facts', body: html`${head('Facts', 'The chat answers only from these. Anything here can be told to a customer.')}${note('bad', error)}<div class="row gap"><a class="btn" href="/app/s/${shop.id}/facts/start">${icon('spark')}Ready questions${missing.length > 0 && html` <span class="n">${missing.length}</span>`}</a><a class="btn" href="/app/s/${shop.id}/facts/find">${icon('search')}Find facts in my text or website</a></div>${!s.on && truthBox(app, ctx, shop, 'facts')}${!s.on && lookBox(ctx, shop, look)}<div class="two"><div>
 ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), all.length)}${goods > 0 && !s.on && html`<p class="card small">${N(goods, 'The chat also knows one price from your products.', 'The chat also knows {1} prices from your products.')} <a href="/app/s/${shop.id}/products">Open products</a></p>`}${all.length ? html`<h2 class="sr">Your facts</h2><ul class="items">${all.map((f) => html`<li id="f${f.id}"><h3>${f.topic}</h3><p class="body">${f.body}</p>${reads(shop, f)}<div class="row"><a class="btn plain" href="/app/s/${shop.id}/facts/${f.id}"${named('Change', f.topic)}>Change</a><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/post">${csrf(ctx)}<button class="plain"${named('Make a post', f.topic)}>Make a post</button></form><form class="inline" method="post" action="/app/s/${shop.id}/facts/${f.id}/delete${queryOf({ q: s.q, only: s.only })}" data-confirm="${T`${f.topic}: ${T('Delete this fact? The chat stops using it at once.')}`}">${csrf(ctx)}<button class="plain danger"${named('Delete', f.topic)}>Delete</button></form></div></li>`)}</ul>` : !goods && !s.on && html`${empty('facts', 'No facts yet', "So the chat can't answer anything. The ready questions are the easiest way to begin.", html`<a class="btn go" href="/app/s/${shop.id}/facts/start">Answer them now</a>`)}`}
 <p class="soft small">${N(mine.length, '{1} fact.', '{1} facts.')}${goods > 0 && html` ${N(goods, 'And one price from your products.', 'And {1} prices from your products.')}`} ${T`${n(used)} of ${n(plan(ctx).factChars)} characters used.`}</p></div>
 <div><div class="panel"><h2>Add a fact</h2>${ideas.length > 0 && html`<p class="small">Customers may ask about: ${listed(ideas)}.</p>`}${factForm(ctx, shop, draft, `/app/s/${shop.id}/facts`, T('Add fact'), bulk ? '' : error)}</div>
@@ -285,6 +287,7 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
   });
   phoneRoutes(app, router, { show, text });
   shopPageRoutes(app, router, { own, show, back, text });
+  truthRoutes(app, router, { own });
   shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, inTurn, n });
 
   // ---- Try it

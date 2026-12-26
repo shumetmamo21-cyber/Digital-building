@@ -6,7 +6,7 @@ import { script } from './lang.js';
 import { SAME } from './whose.js';
 
 // Everyday English that nobody leaves standing in an answer in another language. Words that people borrow, such as "delivery" and "size", are not here.
-const ENGLISH = {
+const ENGLISH = { en: [],
   all: 'the and is are was were we you our your with without from until every each only near behind opposite floor closed because please have has can not this that these those which when where days hours weeks months'.split(' '),
   // Words that mean something in the language of the answer.
   es: ['has'], fr: [], pt: ['has'], de: ['was', 'floor'], om: [], am: [], ar: [],

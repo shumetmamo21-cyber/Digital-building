@@ -231,6 +231,9 @@ ALTER TABLE products ADD COLUMN on_page INTEGER NOT NULL DEFAULT 1;
   told_question INTEGER NOT NULL DEFAULT 0, told_request INTEGER NOT NULL DEFAULT 0, told_payment INTEGER NOT NULL DEFAULT 0, question_at INTEGER NOT NULL DEFAULT 0, request_at INTEGER NOT NULL DEFAULT 0, payment_at INTEGER NOT NULL DEFAULT 0,
   fails INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, sent_at INTEGER, created_at INTEGER NOT NULL);
 CREATE INDEX phones_account ON phones(account_id);
+`,
+// 19: what the owner said about the page and the facts, such as "they say the same", with a mark of both texts.
+`ALTER TABLE pages ADD COLUMN agreed TEXT NOT NULL DEFAULT '{}';
 `];
 
 export const VERSION = MIGRATIONS.length;
