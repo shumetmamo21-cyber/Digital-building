@@ -37,14 +37,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.project == 'phone-safari' && 'webkit' || 'chromium' }}
       - run: npm run test:browser -- --project=${{ matrix.project }}
-      - uses: actions/upload-artifact@v4
+      # The pictures go to the next job through the cache, which cleans itself up. Stored files would fill the free space of the account.
+      - uses: actions/cache/save@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.project }}
-          path: |
-            screenshots
-            playwright-report
-          retention-days: 14
+          path: screenshots
+          key: pictures-${{ matrix.project }}-${{ github.run_id }}-${{ github.run_attempt }}
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -76,16 +74,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: code
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          pattern: screenshots-*
-          merge-multiple: true
-          path: got
+          path: screenshots
+          key: pictures-desktop-chrome-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pictures-desktop-chrome-${{ github.run_id }}-
+      - uses: actions/cache/restore@v4
+        with:
+          path: screenshots
+          key: pictures-phone-chrome-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pictures-phone-chrome-${{ github.run_id }}-
+      - uses: actions/cache/restore@v4
+        with:
+          path: screenshots
+          key: pictures-phone-safari-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pictures-phone-safari-${{ github.run_id }}-
       - working-directory: code
         run: |
           git checkout --orphan pictures
           git rm -rfq .
-          cp ../got/screenshots/*.png .
+          cp ../screenshots/*.png .
           git config user.name "Tests"
           git config user.email "tests@users.noreply.github.com"
           git add -- *.png
