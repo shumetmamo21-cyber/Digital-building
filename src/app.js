@@ -41,6 +41,7 @@ import { testers } from './testers.js';
 import { letters } from './letters.js';
 import { tips } from './tips.js';
 import { hands } from './hand.js';
+import { transfers } from './transfer.js';
 import { numbers } from './numbers.js';
 import { invites } from './invites.js';
 import { twoStep } from './totp.js';
@@ -78,6 +79,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.posts = planner(app);
   app.payers = payers(app);
   app.hands = hands(app);
+  app.transfers = transfers(app);
   app.numbers = numbers(app);
   app.invites = invites(app);
   app.billing = billing(app);

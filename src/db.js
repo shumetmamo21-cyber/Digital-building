@@ -262,6 +262,14 @@ ALTER TABLE orders ADD COLUMN auto INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE orders ADD COLUMN reminded_at INTEGER;
 CREATE INDEX orders_day ON orders(shop_id, day) WHERE day IS NOT NULL;
 CREATE INDEX orders_remind ON orders(day) WHERE status='confirmed' AND reminded_at IS NULL AND day IS NOT NULL;
+`,
+// 22: payments for this app itself, by telebirr or bank transfer. When an account is deleted, what it sent stays for the books, without the number.
+`CREATE TABLE transfers(id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, plan TEXT NOT NULL, months INTEGER NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL,
+  ref TEXT NOT NULL DEFAULT '', ref_key TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'waiting', made_at INTEGER NOT NULL, done_at INTEGER, nudged_at INTEGER);
+CREATE UNIQUE INDEX transfers_one ON transfers(account_id) WHERE status='waiting' AND account_id IS NOT NULL;
+CREATE INDEX transfers_account ON transfers(account_id, id);
+CREATE INDEX transfers_ref ON transfers(ref_key) WHERE ref_key!='';
+CREATE TRIGGER transfers_forget BEFORE DELETE ON accounts BEGIN UPDATE transfers SET ref='', ref_key='' WHERE account_id=OLD.id; END;
 `];
 
 export const VERSION = MIGRATIONS.length;

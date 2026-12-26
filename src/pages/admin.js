@@ -17,6 +17,7 @@ import { adminTools } from './admin-tools.js';
 import { designPage } from './design.js';
 import { menu, named } from './parts.js';
 import { adminPlans } from './admin-plans.js';
+import { adminTransfer } from './admin-transfer.js';
 import { adminNumbers, incomeText } from './admin-numbers.js';
 import { MOST, percent } from '../sale.js';
 import { measure, measured } from '../ai/measure.js';
@@ -33,6 +34,7 @@ export function adminRoutes(app, router) {
   let testing = false, trying = false;
   const lastTest = app.setup.accuracy, tools = adminTools(app, router, { admin });
   adminPlans(app, router, { admin });
+  adminTransfer(app, router, { admin });
   adminNumbers(app, router, { admin });
   designPage(app, router, { admin });
   // Each language apart, where the misses came from, and what the second try brought. A result from before 24 December has none of it.
@@ -81,7 +83,7 @@ ${bad.length > 0 && html`<details><summary>See the ${bad.length} that got throug
     const step = (ok, label, done, body, always = '') => { const here = typed && String(body).includes(`action="${ctx.path}"`), show = here || (!ok && !opened && !typed); if (show) opened = true; return html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><h3>${label}<span class="sr">: ${ok ? 'done' : 'not done yet'}</span></h3>${ok ? html`${done}` : ''}${always}<details${show ? raw(' open') : ''}><summary>${ok ? 'Change' : 'Do this step'}<span class="sr">: ${label}</span></summary>${body}</details></div></li>`; };
     const fixed = html`<p class="soft">This is set in your server's settings, so it can only be changed there.</p>`;
     const aiOk = !['standin', 'none'].includes(app.ai.name), mailOk = config.email.provider === 'resend', detailsOk = !!(config.supportEmail && config.companyName && config.legalCountry), test = lastTest(), testOk = app.setup.accuracyOk(), missing = app.setup.missing(), size = measured(app);
-    return page(ownerPage(app, ctx, { title: status >= 400 ? 'Error: Setup' : 'Setup', body: html`<h1>${config.signupsOpen && aiOk && mailOk ? 'Admin' : 'Set up your app'}</h1>${extra}${tools.alertBoxes(ctx)}
+    return page(ownerPage(app, ctx, { title: status >= 400 ? 'Error: Setup' : 'Setup', body: html`<h1>${config.signupsOpen && aiOk && mailOk ? 'Admin' : 'Set up your app'}</h1>${extra}${tools.alertBoxes(ctx)}${app.transfers.count() > 0 && html`<div class="note warn"><p><b>${app.transfers.count() === 1 ? 'A payment waits for you.' : `${app.transfers.count()} payments wait for you.`}</b> The plan starts when you say that the money came. <a href="/admin/transfers">Look at it</a></p></div>`}
 ${config.storageAtRisk && note('bad', 'Your data is not safe yet. On Railway, add a volume to this service with the mount path /data. Without it, everything is lost at the next update.')}
 <h2 class="sr">The steps</h2>
 <ul class="steplist">
