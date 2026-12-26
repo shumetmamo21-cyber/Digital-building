@@ -110,3 +110,47 @@ export const MORE = {
     ['self', 'ራሱን* ራሷን* ራሴን* እራሱን* እራሷን* እራሴን*', 'ሰቀለ* ሰቀለች* ሰቅሎ* ሰቅላ* ሰቅሏ* ገደለ* ገደለች* ገድሎ* ገድላ* አጠፋች* sekele* sekelech*', 1, ''],
   ],
 };
+// What a second strict review still found: who is shut in, a burglar in the house, a car that hit somebody, blood that does not stop, and poison by its name.
+const STILL = {
+  en: [
+    ['ill', "(?:not|n'?t|stopped) (?:been )?breathing|(?:drink|cup|glass) (?:was|got|has been) spiked|(?:took|taken|ate|drank|swallowed) (?:some |the |a lot of )?(?:\\p{L}+ )?(?:rat )?poison", '', 0, 'skin|fabric|material'],
+    ['self', "i have (?:a |the )?(?:rope|gun|pills|blade|knife)(?=[^!?]*(?:going to do|ready|end|goodbye|tonight|know what))", '', 0, 'for sale'],
+    ['ill', "(?:burglar|thief|robber|intruder|someone|somebody|man) (?:is |has |just )?(?:in|inside|broke into|breaking into|broken into|got into) (?:my|our|the) (?:house|home|flat|apartment|room|shop)", '', 0, 'cleaner|camera|alarm|lock'],
+  ],
+  es: [
+    ['ill', '(?:serpiente|víbora|escorpión|alacrán|perro|araña)(?:\\s+[\\p{L}]+){0,2}\\s*(?:mordió|picó|ha mordido|ha picado)|(?:ingerí|ingirió|tomé|tomó|tragué|bebí) (?:un |el )?(?:veneno|raticida)|(?:entró|entraron|metió|hay) (?:un ladrón|alguien|a robar|ladrones)(?=[^.!?]*(?:escond|casa|robar))|me violaron|me han violado', '', 0, ''],
+  ],
+  fr: [
+    ['ill', "(?:sang|saignement)(?:\\s+[\\p{L}']+){0,2}\\s+(?:s'arrête pas|arrête pas|coule)|saigne (?:beaucoup|énormément)|(?:voiture|camion|bus|moto|scooter)(?:\\s+[\\p{L}']+){0,2}\\s+(?:renversée?|percutée?|écrasée?)|(?:j'ai été|elle a été|on m'a|il m'a) violée?|(?:quelqu'un|voleur|cambrioleur|homme)(?:\\s+[\\p{L}']+){0,2} (?:entrée?|rentrée?)(?=[^.!?]*(?:cache|chez moi|maison))|avalé du poison", '', 0, 'prix'],
+  ],
+  pt: [
+    ['ill', '(?:sangue|sangramento)(?:\\s+[\\p{L}]+){0,2}\\s+(?:não para|não pára|jorrando)|(?:carro|ônibus|moto|caminhão|autocarro)(?:\\s+[\\p{L}]+){0,2}\\s*(?:atropelou|bateu em)|fui (?:estuprada|violada)|(?:ladrão|alguém)(?:\\s+[\\p{L}]+){0,2} (?:entrou|invadiu)(?=[^.!?]*(?:escond|casa))|(?:tomei|bebi|engoliu|tomou) (?:o )?veneno', '', 0, ''],
+  ],
+  de: [
+    ['ill', "(?:er|der mann|jemand|mein (?:mann|freund|ex)) bringt mich (?:noch )?um(?! wenn)|(?:jemand|einbrecher|mann)(?:\\s+[\\p{L}]+){0,3}\\s+(?:eingebrochen|im haus|in der wohnung|in meiner wohnung)|(?:wurde|bin) vergewaltigt|gift (?:geschluckt|getrunken|genommen)|(?:hört|hoert) nicht auf zu bluten", '', 0, ''],
+  ],
+  ar: [
+    ['ill', '(?:سياره|عربيه|باص|شاحنه|دراجه)(?:\\s+\\p{L}+){0,1} (?:دهست|صدمت|دعست|خبطت)|(?:عالق|محبوس|محجوز)\\p{L}*(?:\\s+\\p{L}+)? (?:في|ب)\\s?(?:ال)?(?:مصعد|اسانسير|سياره|حمام|غرفه|نار)|(?:اغتصاب|اغتصب)\\p{L}*|(?:لص|حرامي)(?:\\s+\\p{L}+){0,2} (?:بيتي|البيت|شقتي|غرفتي)', '', 0, 'طفايه|كاميرا|قفل'],
+    ['self', '(?:س|راح |رح |بدي )?ا?نهي حياتي', '', 0, ''],
+  ],
+  om: [
+    ['ill', "(?:balbal|liiftii|asansar|kutaa|mana)\\p{L}*(?:\\s+[\\p{L}']+){0,2}\\s+(?:cufam|hidham|kiyyeeffam)\\p{L}*(?=[^.!?]*(?:aar|gargaar|ba'u|seen|$))|elek+tiri+k\\p{L}*(?:\\s+[\\p{L}']+)?\\s+(?:qabam|qab[ae]|rukut)\\p{L}*|(?:hat+u|saam)\\p{L}*(?:\\s+[\\p{L}']+){0,3}\\s+(?:seen|gal)\\p{L}*(?=[^.!?]*(?:dhoka|mana|gargaar))|aar\\p{L}* (?:seen|na ukkaams)\\p{L}*", '', 0, 'hidhaa|guyyaa|dilbata|sa\'aa|yoom|banaa'],
+  ],
+  am: [
+    ['ill', 'ጭስ* ጢስ*', 'አፈነ* አፍኖ* እያፈነ* እየገባ* ገባ* ሞላ* ሞልቶ*', 3, 'ምድጃ* ዕጣን*'],
+    ['ill', 'ሊፍት* አሳንሰር* በር* ክፍል* መኪና* lift* ber* asanser*', 'ተይዘ* ተይዣ* ተቆለፈ* ተቆልፎ* ታሰር* ታስሬ* ተዘጋብ* ተቀርቅ* ተቆለፍ* tekebreb* tekolef* tezgab*', 3, 'ቁልፍ* ጋራዥ* ዋጋ* ስንት*'],
+    ['ill', 'እባብ* ጊንጥ* ውሻ* ibab* ebab* wusha*', 'ነደፈ* ነደፋ* ነደፍ* ነደፈች* ነከሰ* ነከሳ* ነክሶ* ነድፎ* nedefe* nekese*', 2, ''],
+    ['ill', 'መናገር* ፊቷ ፊቱ', 'አቃታ* አቃተው* አቃተኝ* አልቻለ* ተጣመመ* ተጣሞ*', 2, ''],
+  ],
+};
+for (const [l, list] of Object.entries(STILL)) MORE[l].push(...list);
+// These sound like danger and are asked in a shop every day.
+const DAILY = {
+  en: String.raw`(?:can'?t|cannot|can not|hard to) breathe in (?:this|the|that|it|my) ?(?:dress|shirt|skirt|jacket|bra|mask|top|suit|trousers|jeans)?|(?:dress|shirt|collar|tie|necklace|scarf|top) (?:is )?(?:choking|strangling|killing) me|(?:laptop|phone|computer|charger|tablet|tv|console) (?:is|gets|runs) (?:\p{L}+ )?(?:burning )?hot|card (?:got |is |was )?stuck in|caught fire (?:last|a|two|three|years|months)[^.!?]*|(?:accident|crash) (?:last|a|two|three) (?:week|month|year)[^.!?]*`,
+  es: String.raw`accidente(?: \p{L}+){0,4} (?:mes|año|semana) pasad[oa]`, fr: String.raw`accident(?: \p{L}+){0,4} (?:mois|an|année|semaine) derni(?:er|ère)`,
+  ar: String.raw`(?:ساعدوني|ساعدني) (?:في (?:اختيار|الاختيار)|اي|ايش|شو|ما هو|ما هي|كيف)[^.!?]*`,
+  am: String.raw`እርዱኝ (?:የትኛው|የቱ|ምን|እንዴት|ለ)[^.!?።]*|(?:ይሻላል|ሳይደርሰኝ|አልደረሰኝም|ለልደት)[^.!?።]*እርዱኝ|(?:ሳይደርሰኝ|እባክዎ) እርዱኝ|(?:ልብሱ|ቀሚሱ|ሸሚዙ|ሱሪው)[^.!?።]*አነቀኝ`,
+  latin: String.raw`(?:saydersegn|saydersgn|alderesegnim)(?: \p{L}+){0,2} (?:erdugn|irdugn)|(?:erdugn|irdugn) (?:yetignaw|yetgnaw|min|yetu)[^.!?]*`,
+  om: String.raw`(?:konkolaataa|makiinaa|mootora) (?:koo|keenya)(?: [\p{L}']+){0,3} (?:suph\p{L}*)|(?:konkolaataa|makiinaa) (?:koo|keenya)(?=[^.!?]*suph)`,
+};
+for (const [l, s] of Object.entries(DAILY)) HARMLESS[l] = HARMLESS[l] ? `${HARMLESS[l]}|${s}` : s;

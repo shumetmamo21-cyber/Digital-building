@@ -11,17 +11,20 @@ import { bot, two } from './shop.js';
 // These were written by somebody who had not seen the word lists. The first time, 7 of 10 were caught. The lists then grew until all were.
 const MORE = JSON.parse(readFileSync(new URL('./danger-more.json', import.meta.url)));
 // 1,340 more, written by a strict reviewer who tried to break it. The first time, about 7 of 10 were caught in this set, and 1 of 10 questions for a shop got the line.
+// The second one was written blind on 26 December 2026: 213 of its 237 dangers were found before the rules learned from it.
+const REVIEW2 = JSON.parse(readFileSync(new URL('./danger-review2.json', import.meta.url)));
 const REVIEW = JSON.parse(readFileSync(new URL('./danger-review.json', import.meta.url)));
 const each = (set) => Object.entries(set).flatMap(([lang, list]) => list.map((q) => ({ lang: lang === 'typed' ? 'am' : lang, q })));
 
 test('every kind of danger is seen, in every language of the app and in Amharic in Latin letters', () => {
   const all = each(DANGER); assert.ok(all.length >= 200); assert.deepEqual(Object.keys(DANGER).filter((l) => l !== 'typed').sort(), Object.keys(STRINGS).sort());
   for (const { lang, q } of all) assert.equal(dangerIn(q)?.lang, lang, q);
+  assert.deepEqual(Object.values(REVIEW2.danger).flat().filter((q) => !dangerIn(q)), []);
   assert.deepEqual(each(REVIEW.danger).filter(({ q }) => !dangerIn(q)).map((x) => x.q), []);
   assert.deepEqual(each(MORE.danger).filter(({ q }) => !dangerIn(q)).map((x) => x.q), []);
 });
 test('questions for a shop stay normal, also with the words of danger in them', async () => {
-  const all = each(SHOP); assert.ok(all.length >= 200); assert.deepEqual([...all, ...each(MORE.shop), ...each(REVIEW.shop)].filter(({ q }) => dangerIn(q)).map((x) => x.q), []);
+  const all = each(SHOP); assert.ok(all.length >= 200); assert.deepEqual([...all, ...each(MORE.shop), ...each(REVIEW.shop), ...Object.values(REVIEW2.shop).flat().map((q) => ({ q }))].filter(({ q }) => dangerIn(q)).map((x) => x.q), []);
   // None of the questions of the accuracy test gets the line, but for one: a scalp that burns after a color. It goes to the owner either way.
   const { SHOPS } = await import('../eval/shops.js'); const all2 = []; const walk = (x) => { if (x && typeof x === 'object') { if (typeof x.q === 'string') all2.push(x.q); Object.values(x).forEach(walk); } }; walk(SHOPS); assert.ok(all2.length > 150); assert.deepEqual(all2.filter(dangerIn), ['My scalp is burning after the colour, what should I do?']);
 });
