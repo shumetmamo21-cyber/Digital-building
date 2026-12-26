@@ -188,7 +188,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
       if (!/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'That form could not be read.');
       const f = new URLSearchParams((await readBody(req, 400000)).toString('utf8'));
       // These pages also work for people who are not signed in, so they carry no code. The check above still holds.
-      if (ctx.account && !['/login', '/login/code', '/setup/outside', '/signup', '/confirm', '/forgot', '/reset', '/language', '/wording'].includes(p)) ctx.checkCsrf(f.get('_csrf'));
+      if (ctx.account && !['/login', '/login/code', '/setup/outside', '/signup', '/confirm', '/forgot', '/reset', '/language', '/wording'].includes(p) && !p.startsWith('/r/')) ctx.checkCsrf(f.get('_csrf'));
       return f;
     };
     // A paused account can still look, download, cancel and delete. It can change nothing else.

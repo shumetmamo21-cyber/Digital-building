@@ -28,7 +28,7 @@ export const modesOf = (shop) => shop.asks.split(',').filter((m) => MODES.includ
 // Numbers of bank cards have a check digit and begin with certain numbers. Nothing that could be one is ever kept.
 const luhn = (s) => [...s].reverse().reduce((n, d, i) => n + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][d] : Number(d)), 0) % 10 === 0;
 const CARD = /^(?:4(?:\d{12}|\d{15}|\d{18})|(?:5[1-5]|2[2-7])\d{14}|3[47]\d{13}|3[0689]\d{12}|35\d{14}|6[0-9]\d{14,17}|5[06-9]\d{14,17})$/;
-const isCard = (s) => CARD.test(s) && luhn(s);
+export const isCard = (s) => CARD.test(s) && luhn(s);
 // A card can stand between other numbers, such as its end date or a phone number, and people write it in many ways.
 export function hasCard(s) {
   for (const [run] of plainDigits(String(s)).matchAll(/\d+(?:[\s.,:;*_/|()\-–]{1,4}\d+)*/g)) {

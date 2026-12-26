@@ -8,7 +8,7 @@
   const said = $('[data-said]'); if (said) { said.tabIndex = -1; said.focus({ preventScroll: !!location.hash }); }
   for (const b of $$('[data-copy]')) b.addEventListener('click', async () => {
     const from = $(b.dataset.copy), text = 'value' in from ? from.value : from.textContent, old = b.textContent;
-    try { await navigator.clipboard.writeText(text); b.textContent = w('Copied'); say(w('Copied')); } catch {
+    try { await navigator.clipboard.writeText(text); b.textContent = b.dataset.saidCopy || w('Copied'); say(b.textContent); } catch {
       const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = w('Selected. Now copy it'); say(w('Selected. Now copy it'));
     }
     setTimeout(() => { b.textContent = old; }, 2500);

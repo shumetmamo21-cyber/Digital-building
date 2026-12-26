@@ -22,6 +22,7 @@ import { has, sift, wordsOf } from '../find.js';
 import { planCards } from './site.js';
 import { passwordProblem } from '../auth.js';
 import { extraRoutes } from './extras.js';
+import { getPaidRoutes } from './getpaid.js';
 import { shoppingRoutes } from './shopping.js';
 import { showPrice } from '../products.js';
 import { modesOf } from '../orders.js';
@@ -288,6 +289,7 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
   phoneRoutes(app, router, { show, text });
   shopPageRoutes(app, router, { own, show, back, text });
   truthRoutes(app, router, { own });
+  getPaidRoutes(app, router, { own, show, back });
   shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, inTurn, n });
 
   // ---- Try it

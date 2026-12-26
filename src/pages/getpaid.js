@@ -1,0 +1,110 @@
+// The owner's pages for how customers pay and where the shop delivers, and the summary of a request that both sides can open.
+import { html, raw } from '../html.js';
+import { HttpError, page, redirect } from '../http.js';
+import { csrf, note, slipPage } from './layout.js';
+import { icon, wrong } from './parts.js';
+import { MOST_AREAS, MOST_BANKS, anyWay, oneLine, readRef, readWays, wayLines } from '../getpaid.js';
+import { LANGS } from '../lang.js';
+import { fill, ow } from '../order-words.js';
+import { pw } from '../pay-words.js';
+import { localDay } from '../orders.js';
+import { amount, currencyOf, readPrice, showPrice, unitOf } from '../products.js';
+import { localParts } from '../time.js';
+import { T, later } from '../i18n.js';
+
+const BAD = later({
+  card: 'This looks like the number of a bank card. Customers never need that, and nobody should see it. Write the number of your account.', telebirr: 'Please check the telebirr number.', telebirrName: 'Write the name that telebirr shows for this number, so that customers know it is you.',
+  bank: 'Write the name of the bank.', number: 'Please check the account number.', name: 'Write the name on the bank account.',
+});
+export function getPaidRoutes(app, router, { own, show, back }) {
+  const { db, config } = app;
+  // ---- How customers pay
+  const blank = { telebirr: '', telebirrName: '', banks: [], cash: false };
+  const typedOf = (w) => (w ? { telebirr: w.telebirr?.number || '', telebirrName: w.telebirr?.name || '', banks: w.banks, cash: w.cash } : blank);
+  const payPage = (ctx, shop, v, { errors = [], bad = [] } = {}, status) => {
+    const at = `/app/s/${shop.id}`, now = app.getpaid.ways(shop.id), rows = [...v.banks]; while (rows.length < Math.min(MOST_BANKS, Math.max(1, v.banks.length + 1))) rows.push({ bank: '', number: '', name: '' });
+    const field = (id, label, value, hint = '', more = '') => html`<div class="field"><label for="${id}">${label}${hint && html` <span class="hint">${hint}</span>`}</label><input id="${id}" name="${id}" value="${value}" maxlength="60" autocomplete="off"${raw(more)}${wrong(bad.includes(id))}></div>`;
+    return show(ctx, { title: T('How customers pay you'), shop, tab: 'products', body: html`<h1>How customers pay you</h1><p class="lead">Customers see this only after you confirmed their request, with the exact amount and the number of the request.</p>${errors.map((e) => note('bad', e))}
+<div class="note"><p><b>${T`${config.appName} takes no money from your customers and can't check a payment.`}</b> They pay you directly. Look into your own account first, and then mark the request as paid.</p></div>
+<form class="mid" method="post" action="${at}/pay">${csrf(ctx)}<div class="card"><h2>telebirr</h2>${field('telebirr', T('Your telebirr number'), v.telebirr, '', ' inputmode="tel" dir="ltr"')}${field('telebirrName', T('The name on it'), v.telebirrName, T('As telebirr shows it'))}</div>
+<div class="card"><h2>${T('Bank transfer')}</h2>${rows.map((b, i) => html`<fieldset class="bankrow"><legend class="${rows.length > 1 ? '' : 'sr'}">${T`Bank ${i + 1}`}</legend>${field(`bank${i}`, T('Bank'), b.bank, T('Such as Commercial Bank of Ethiopia'))}${field(`number${i}`, T('Account number'), b.number, T('Never the number of a card'), ' inputmode="numeric" dir="ltr"')}${field(`name${i}`, T('The name on the account'), b.name)}</fieldset>`)}<p class="soft small">${T`Up to ${MOST_BANKS} accounts. Leave one empty to remove it.`}</p></div>
+<div class="card"><label class="check"><input type="checkbox" name="cash" value="yes"${v.cash && raw(' checked')}><span>${T('Cash when they get it')}</span></label></div>
+<div class="card"><h2>${icon('lock')} ${T('Is it really you?')}</h2><p>Nobody but you may change where the money goes. So your password is asked each time, and you get an email about the change.</p><div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button class="go">${T('Save')}</button></div></form>
+${now && html`<p class="soft small">${T('A request that you confirmed before keeps the details that the customer already got.')}</p>`}<p><a href="${at}/delivery">${T('Where do you deliver?')}</a> · <a href="${at}/requests">${T('See the requests')}</a></p>` }, status);
+  };
+  router.get('/app/s/:shop/pay', (ctx) => { const shop = own(ctx); return payPage(ctx, shop, typedOf(app.getpaid.ways(shop.id))); });
+  router.post('/app/s/:shop/pay', async (ctx) => {
+    const shop = own(ctx), f = await ctx.form(), a = ctx.account, get = (k) => String(f.get(k) || '');
+    const v = { telebirr: get('telebirr'), telebirrName: get('telebirrName'), banks: Array.from({ length: MOST_BANKS }, (_, i) => ({ bank: get(`bank${i}`), number: get(`number${i}`), name: get(`name${i}`) })).filter((b) => b.bank.trim() || b.number.trim() || b.name.trim()), cash: f.get('cash') === 'yes' };
+    if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
+    const { ways, bad } = readWays(v, shop.timezone);
+    if (bad.length) return payPage(ctx, shop, v, { bad, errors: [...new Set(bad.map((b) => T(BAD[b.replace(/\d$/, '')])))] }, 422);
+    if (!(await app.auth.checkPassword(a, get('password')))) return payPage(ctx, shop, v, { errors: [T('That password is not right. Nothing was changed.')] }, 422);
+    const old = app.getpaid.ways(shop.id); if (JSON.stringify(old) === JSON.stringify(anyWay(ways) ? ways : null)) return back(shop, 'pay', 'saved');
+    app.getpaid.save(shop.id, ways);
+    // The email names no whole number. An email can be read by somebody else.
+    const tail = (n) => `…${n.replace(/\D/g, '').slice(-4)}`, lines = [ways.telebirr && `telebirr ${tail(ways.telebirr.number)} (${ways.telebirr.name})`, ...ways.banks.map((b) => `${b.bank} ${tail(b.number)} (${b.name})`), ways.cash && T('Cash when they get it')].filter(Boolean);
+    app.mail({ to: a.email, subject: T`${shop.name}: how customers pay you was changed`, body: `${lines.length ? `${T('Customers now read this after you confirm a request:')}\n\n${lines.map((l) => `- ${l}`).join('\n')}` : T('Customers now read nothing about how to pay.')}\n\n${T('Was it not you? Then somebody knows your password. Change it at once, and look at this page:')}\n${config.baseUrl}/app/account\n${config.baseUrl}/app/s/${shop.id}/pay` });
+    app.log('pay_changed', { shop: shop.id });
+    return back(shop, 'pay', 'paysaved');
+  });
+
+  // ---- Where the shop delivers
+  const areaPage = (ctx, shop, list, pickup, errors = [], status) => {
+    const cur = currencyOf(shop), at = `/app/s/${shop.id}`, rows = [...list]; for (let i = 0; i < (list.length ? 2 : 3) && rows.length < MOST_AREAS; i++) rows.push({ id: '', name: '', fee: '', from: '', no: false });
+    return show(ctx, { title: T('Where do you deliver?'), shop, tab: 'products', body: html`<h1>${T('Where do you deliver?')}</h1><p class="lead">Customers pick one of these places when they order, and what the delivery costs is in the total before they send it.</p>${errors.map((e) => note('bad', e))}
+<form class="mid" method="post" action="${at}/delivery">${csrf(ctx)}<ul class="items areas">${rows.map((a, i) => html`<li><input type="hidden" name="id" value="${a.id}"><div class="field wide"><label for="a${i}">${T('Place')}<span class="sr"> ${i + 1}</span>${i === 0 && html` <span class="hint">${T('Such as: Bole, or Addis Ababa')}</span>`}</label><input id="a${i}" name="name" maxlength="60" value="${a.name}"></div><div class="field"><label for="f${i}">${T`It costs, in ${cur}`}<span class="sr"> ${i + 1}</span></label><input id="f${i}" name="fee" inputmode="decimal" maxlength="20" value="${a.fee}"${wrong(a.badFee)}></div><div class="field"><label for="r${i}">${T('Free from')}<span class="sr"> ${i + 1}</span></label><input id="r${i}" name="from" inputmode="decimal" maxlength="20" value="${a.from}"${wrong(a.badFrom)}></div><label class="check"><input type="checkbox" name="no" value="${i}"${a.no && raw(' checked')}><span>${T("We don't deliver there")}<span class="sr"> ${i + 1}</span></span></label></li>`)}</ul>
+<p class="soft small">${T('Write 0 when it is free for everybody. Leave the price empty when you tell it later. Leave a place empty to remove it. Without any place, customers write where it should go, and the total holds no delivery.')}</p>
+<label class="check"><input type="checkbox" name="pickup" value="yes"${pickup && raw(' checked')}><span>${T('Customers can also pick it up at my shop')}</span></label><button class="go">${T('Save')}</button></form>${tells(ctx, shop, at)}<p><a href="${at}/pay">${T('How customers pay you')}</a> · <a href="${at}/products">${T('Back to products')}</a></p>` }, status);
+  };
+  const tells = (ctx, shop, at) => {
+    const f = app.getpaid.fact(shop); if (!f) return app.getpaid.areas(shop.id).length > 0 && html`<p class="note good">${T('The chat answers questions about delivery with these prices.')}</p>`;
+    return html`<section class="card mid" aria-labelledby="tells"><h2 id="tells">${T('Does the chat know this too?')}</h2>${f.long ? html`<p>${T('The list is too long for one fact. Please write the most important places as facts yourself.')}</p>` : html`<p>${f.old ? T('A fact in the chat still says something older. This is right now:') : T('A customer who asks what delivery costs gets an answer only from your facts. This fact is missing:')}</p><p class="body" dir="auto"><b>${f.topic}</b><br>${f.body}</p><form method="post" action="${at}/delivery/fact">${csrf(ctx)}<button>${f.old ? T('Change the fact') : T('Add this fact')}</button></form>`}</section>`;
+  };
+  router.post('/app/s/:shop/delivery/fact', (ctx) => app.inTurn(Number(ctx.params.shop), async () => { const shop = own(ctx); await ctx.form(); return back(shop, 'delivery', app.getpaid.tellChat(shop) ? 'saved' : 'moved'); }));
+  const typedAreas = (shop) => app.getpaid.areas(shop.id).map((a) => ({ id: a.id, name: a.name, fee: a.fee === null ? '' : a.fee === 0 ? '0' : amount(a.fee), from: a.free_from === null ? '' : amount(a.free_from), no: !!a.no }));
+  router.get('/app/s/:shop/delivery', (ctx) => { const shop = own(ctx); return areaPage(ctx, shop, typedAreas(shop), !!shop.pickup); });
+  router.post('/app/s/:shop/delivery', async (ctx) => {
+    const shop = own(ctx), f = await ctx.form(), cur = currencyOf(shop), [ids, names, fees, froms] = ['id', 'name', 'fee', 'from'].map((k) => f.getAll(k)), no = new Set(f.getAll('no')), pickup = f.get('pickup') === 'yes', errors = [];
+    const zero = (s) => /^\D*0+(?:[.,]0+)?\D*$/.test(s), list = names.slice(0, MOST_AREAS).map((x, i) => {
+      const a = { id: /^\d{1,15}$/.test(ids[i]) ? Number(ids[i]) : 0, name: oneLine(x, 60), fee: oneLine(fees[i], 20), from: oneLine(froms[i], 20), no: no.has(String(i)) }, fee = a.no || !a.fee ? null : zero(a.fee) ? 0 : readPrice(a.fee, cur), from = a.no || !a.from ? null : readPrice(a.from, cur);
+      return { ...a, minor: fee, free: from, badFee: Number.isNaN(fee), badFrom: Number.isNaN(from) || (from !== null && fee === null && !a.no) };
+    }).filter((a) => a.name || a.fee || a.from);
+    if (list.some((a) => !a.name)) errors.push(T('Each line needs the name of the place.'));
+    if (list.some((a) => a.badFee || Number.isNaN(a.free))) errors.push(T('One of the prices is not one clear number. Write only the number, such as 150.'));
+    else if (list.some((a) => a.badFrom)) errors.push(T('"Free from" needs a price for the delivery beside it.'));
+    if (new Set(list.map((a) => a.name.toLowerCase())).size < list.length) errors.push(T('Two of the places have the same name.'));
+    if (list.length && !pickup && list.every((a) => a.no)) errors.push(T('With these, nobody could order. Add a place where you deliver, or let customers pick it up.'));
+    if (errors.length) return areaPage(ctx, shop, list, pickup, errors, 422);
+    if (!shop.currency) db.run('UPDATE shops SET currency=? WHERE id=?', cur, shop.id);
+    app.getpaid.saveAreas(shop.id, list.map((a) => ({ id: a.id, name: a.name, fee: a.minor, free_from: a.free, no: a.no })), pickup);
+    return back(shop, 'delivery', 'saved');
+  });
+
+  // ---- The summary of a request. Whoever has the link can open it, so it holds no name, phone number or address of the customer.
+  const HEAD = { 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow' };
+  const langFor = (ctx, o) => { const l = ctx.query.get('lang'); return LANGS.includes(l) ? l : LANGS.includes(o.lang) ? o.lang : 'en'; };
+  const summary = (ctx, o, { error = '', typed = '', good = '' } = {}, status = 200) => {
+    const lang = langFor(ctx, o), W = ow(lang, o.kind), P = pw(lang), shop = db.get('SELECT * FROM shops WHERE id=?', o.shop_id), money = (x) => showPrice(x, o.currency, lang), lines = db.all('SELECT * FROM order_lines WHERE order_id=? ORDER BY rowid', o.id), w = app.getpaid.snapshot(o), open = !!w && !o.paid_at && ['confirmed', 'done'].includes(o.status), self = `/r/${o.token}?lang=${lang}`;
+    const row = (a, b) => html`<div><dt dir="auto">${a}</dt><dd>${b}</dd></div>`;
+    return page(slipPage(app, { title: fill(P.summary, o.number), tongue: lang, look: shop.look, body: html`<main class="slip"${lang === 'ar' && raw(' dir="rtl"')}><p class="by" dir="auto">${shop.name}</p><h1>${fill(P.summary, o.number)}</h1>
+<p class="state"><span class="tag ${o.status}">${W[o.status]}</span>${o.status !== 'cancelled' && (o.paid_at || w) && html` <span class="tag ${o.paid_at ? 'done' : ''}">${o.paid_at ? P.paid : P.unpaid}</span>`}</p>
+<dl class="lines">${lines.map((l) => row(`${o.kind === 'order' ? `${l.count} × ` : ''}${l.name}${unitOf(l.unit) && ` (${l.unit})`}`, o.kind !== 'order' ? '' : l.price === null ? W.noPrice : money(l.price * l.count)))}${o.day && row(o.kind === 'stay' ? W.arrive : W.day, localDay(o.day, lang))}${o.time && row(W.time, o.time)}${o.nights && row(W.nights, o.nights)}${o.people && row(W.people, o.people)}${o.goes === 'area' ? row(`${P.delivery}, ${o.area}`, o.fee === null ? W.noPrice : o.fee ? money(o.fee) : P.free) : o.goes === 'pickup' && row(P.pickedUp, '')}</dl>
+${(o.due ?? o.total) !== null && html`<p class="all"><span>${o.due !== null ? (o.paid_at ? P.paid : P.toPay) : W.total}</span><b>${money(o.due ?? o.total)}</b></p>`}${o.due === null && o.open_price > 0 && html`<p class="soft">${W.open}</p>`}
+${open && html`<section aria-labelledby="how"><h2 id="how">${P.how}</h2><p>${wayLines(w, lang).length > 1 ? P.ways : P.way}</p><ul>${wayLines(w, lang).map((l) => html`<li dir="auto">${l}</li>`)}</ul><p><b>${fill(P.mark, o.number)}</b></p><p class="soft">${P.direct}</p>
+${!o.wiped_at && html`<form method="post" action="${self}">${error && html`<p class="note bad" role="alert" id="bad">${error}</p>`}${(good || o.ref) && html`<p class="note good" role="status">${fill(P.sent, o.ref)}</p>`}<div class="field"><label for="ref">${P.ref}</label><span class="hint" id="ref-h">${P.refHint} ${P.never}</span><input id="ref" name="ref" maxlength="40" autocomplete="off" required dir="ltr" value="${typed}" aria-describedby="ref-h${error ? ' bad' : ''}"${error && raw(' aria-invalid="true"')}></div><button class="go">${P.send}</button></form>`}</section>`}
+<p class="soft small">${P.made} ${localDay(localParts(o.created_at, shop.timezone).date, lang)}. ${P.noTax}</p><div class="row tools"><button type="button" class="btn" data-print>${P.print}</button><button type="button" class="btn" data-copy="#self" data-said-copy="${P.copied}">${P.share}</button><span id="self" hidden>${config.baseUrl}/r/${o.token}</span></div></main>` }), status, HEAD);
+  };
+  const lost = (ctx) => { const lang = LANGS.includes(ctx.query.get('lang')) ? ctx.query.get('lang') : 'en'; return page(slipPage(app, { title: pw(lang).gone, tongue: lang, body: html`<main class="slip"><h1>${pw(lang).gone}</h1></main>` }), 404, HEAD); };
+  const found = (ctx) => { if (!app.limiter.ok(`slip:${ctx.ip}`, 120, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.'); return app.getpaid.byToken(ctx.params.token); };
+  router.get('/r/:token', (ctx) => { const o = found(ctx); return o ? summary(ctx, o) : lost(ctx); });
+  // The link is the only key, so this form needs no other. All it can do is leave a number for the shop to look for.
+  router.post('/r/:token', async (ctx) => {
+    const o = found(ctx); if (!o) return lost(ctx);
+    const lang = langFor(ctx, o), P = pw(lang), typed = String((await ctx.form()).get('ref') || '').slice(0, 60);
+    if (!app.limiter.ok(`ref:${o.id}`, 10, 3600000) || !app.limiter.ok(`refip:${ctx.ip}`, 40, 3600000)) return summary(ctx, o, { error: P.wait, typed }, 429);
+    const r = readRef(typed); if (r.error) return summary(ctx, o, { error: P[r.error], typed: r.error === 'secret' ? '' : typed }, 422);
+    app.orders.setRef(o, r.ref);
+    return redirect(`/r/${o.token}?lang=${lang}`, HEAD);
+  });
+}
