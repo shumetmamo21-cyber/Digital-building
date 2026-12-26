@@ -59,7 +59,7 @@ export function siteRoutes(app, router) {
   }));
 
   // ---- How answers are checked, and safety
-  router.get('/how', (ctx) => open(ctx, { title: T('How answers are checked'), description: T('What happens between a question and its answer, and what can still go wrong.'), body: howPage({ start: ctx.account ? '/app' : '/signup', twice: config.ai.doubleCheck }) }));
+  router.get('/how', (ctx) => open(ctx, { title: T('How answers are checked'), description: T('What happens between a question and its answer, and what can still go wrong.'), body: howPage({ start: ctx.account ? '/app' : '/signup', twice: config.ai.doubleCheck, third: config.ai.thirdLook }) }));
   router.get('/safety', (ctx) => open(ctx, { title: config.supportEmail ? T('Safety and contact') : T('Safety'), description: T('What the app does to keep your shop and your customers safe.'), body: safetyPage({ config, card: config.supportEmail && html`<div class="card" id="write"><h2>${icon('mail')} Write to us</h2><p>Say what you wanted to do, and what you saw instead.</p><p><a class="btn go" href="mailto:${config.supportEmail}">Write an email</a></p><p class="soft small">${config.supportEmail}</p></div>` }) }));
 
   // ---- For each kind of shop

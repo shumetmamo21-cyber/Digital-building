@@ -3,12 +3,13 @@ import { html } from '../html.js';
 import { icon } from './parts.js';
 import { T } from '../i18n.js';
 
-export const howPage = ({ start, twice }) => html`<div class="wrap prose"><h1>How answers are checked</h1><p class="lead">A wrong price costs you more than a slow reply. So an answer goes through these steps before a customer sees it. It can still be wrong, and this page says how.</p>
+export const howPage = ({ start, twice, third }) => html`<div class="wrap prose"><h1>How answers are checked</h1><p class="lead">A wrong price costs you more than a slow reply. So an answer goes through these steps before a customer sees it. It can still be wrong, and this page says how.</p>
 <ol class="steps one">
 <li><b>Some questions go straight to you</b>Questions that look like they are about somebody's health do. For some clear signs of danger, the chat says at once to call for help. It doesn't know every sign, so it is no emergency service.</li>
 <li><b>The AI gets only this</b>It gets the question, the last messages of that chat, your facts and your products. It is told to use nothing else, and to say so when the answer isn't there.</li>
 <li><b>Plain code checks the details</b>Every price, time, date, phone number and link has to stand in the facts that were used. When the app notices that two facts disagree, or that a time can be read in two ways, the answer stops.</li>
 ${twice && html`<li><b>The AI looks a second time</b>In a step of its own, it compares the finished answer with your facts. When it finds something that isn't there, the answer isn't sent.</li>`}
+${third && html`<li><b>And a third time, in another way</b>At the same moment, it writes down what was asked, which fact decides that, and what the answer says. When these don't match, the answer isn't sent.</li>`}
 <li><b>When a check fails, the question comes to you</b>The AI may try once more, with the same checks. If that fails too, the customer reads that the question went to the shop, and you see why it came to you.</li></ol>
 <h2>What can still go wrong</h2><ul>
 <li>A fact that is old or wrong gives a wrong answer. The checks compare with your facts, not with the world.</li>

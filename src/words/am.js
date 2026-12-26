@@ -1999,4 +1999,5 @@ export default {
   "You can't pay by card here yet.": "እዚህ በካርድ መክፈል ገና አይቻልም።",
   "Show my place on the page": "ቦታዬ በገጹ ላይ ይታይ",
   "Show my phone number, with a button to call": "ስልክ ቁጥሬ ከመደወያ ቁልፍ ጋር ይታይ",
+  "<1>And a third time, in another way</1>At the same moment, it writes down what was asked, which fact decides that, and what the answer says. When these don't match, the answer isn't sent.": "<1>እንዲሁም ለሦስተኛ ጊዜ፣ በሌላ መንገድ</1>በዚያው ቅጽበት ምን እንደተጠየቀ፣ ያንን የሚወስነው መረጃ የትኛው እንደሆነ እና መልሱ ምን እንደሚል ይጽፋል። እነዚህ ካልተዛመዱ መልሱ አይላክም።",
 };

@@ -26,8 +26,8 @@ export function sale(app) {
     // What one account may buy. Testers try every plan, since practice payments move no money.
     offered: (account) => (account?.tester === 1 && app.billing.status().scope === 'sandbox' ? PAID : self.list()),
 
-    // The last cost test, if it was made with the AI and the prices in use now.
-    test: () => { const t = get('cost_test'); return t && t.model === model() && t.priceIn === config.ai.priceIn && t.priceOut === config.ai.priceOut ? t : null; },
+    // The last cost test, if it was made with the AI, the looks at each answer and the prices in use now.
+    test: () => { const t = get('cost_test'); return t && t.model === model() && !!t.third === config.ai.thirdLook && t.priceIn === config.ai.priceIn && t.priceOut === config.ai.priceOut ? t : null; },
     lastTest: () => get('cost_test'),
     // How many of 100 answers need a second try: as many as in the last accuracy test with this AI. Before that, it is counted high.
     again: () => { const t = app.setup?.accuracy(); return t?.again && t.total > 0 && t.model === model() ? t.again.total / t.total : AGAIN; },
@@ -44,7 +44,7 @@ export function sale(app) {
     async run() {
       if (self.running) return;
       self.running = true;
-      const which = { model: model(), priceIn: config.ai.priceIn, priceOut: config.ai.priceOut };
+      const which = { model: model(), third: config.ai.thirdLook, priceIn: config.ai.priceIn, priceOut: config.ai.priceOut };
       try {
         const { sizes, cost } = await measurePrices(app.ai, config.ai);
         if (!app.closed) put('cost_test', { at: app.now(), ...which, sizes, cost });

@@ -60,7 +60,7 @@ export function places() {
     held,
     hold(id, micro, free) { held.all += micro; if (free) held.free += micro; return (real) => { held.all -= micro; if (free) held.free -= micro; if (real > 0) { if (last.size > 5000) last.clear(); last.set(id, real); } }; },
     // The shop's last answer says best what the next one costs. Before that, its facts do, counted high.
-    guess: (id, facts, ai) => last.get(id) ?? Math.ceil(facts.reduce((n, f) => n + f.topic.length + f.body.length, 2000) * ai.priceIn * 1.5 + 1000 * ai.priceOut),
+    guess: (id, facts, ai) => last.get(id) ?? Math.ceil(facts.reduce((n, f) => n + f.topic.length + f.body.length, 2000) * ai.priceIn * 1.5 + (ai.thirdLook ? 1300 : 1000) * ai.priceOut),
     // True once it is this question's turn, or false when it waited too long.
     turn(id) {
       if (closed) return false;
@@ -83,15 +83,25 @@ export function places() {
     close() { closed = true; for (const x of [...line]) x.go(false); },
   };
 }
-// The chat box waits 70 seconds. The AI's two steps together get less, so the visitor always sees what really happened.
+// The chat box waits 70 seconds. The AI's steps together get less, so the visitor always sees what really happened.
 const TOTAL_MS = 55000;
 // The AI service was busy or dropped the line. That is worth one more call after a short wait. A wrong key or an empty credit is not.
 const BUSY = new Set([408, 409, 425, 429]), WAIT_MS = 1500;
 export const isBusy = (e) => (e.status ? BUSY.has(e.status) || e.status >= 500 : !e.byQuestion && !e.tooLong && /connection|network|socket|fetch failed|terminated|timed? ?out|ECONN|EPIPE|overloaded/i.test(`${e.name} ${e.message} ${e.cause?.code || ''}`));
-// A second try only starts while enough of that time is left for both steps.
+// A second try only starts while enough of that time is left for all steps.
 const AGAIN_MS = 8000;
 // The second check stopped an answer because of someone's health. Then a person answers, and the AI is not asked again.
 const HEALTH = /\b(?:health|medical|medicine|medication|dos(?:e|es|age|ing)|pregnan\p{L}*|symptoms?|illness|disease|treatment)\b/iu;
+// Both looks at one answer. Returns { cost, no, error, ran }: `no` says which look stopped it, or 'check' when both did. One no is enough, also when the other
+// look got no reply. Without a no, every look that is switched on has to have said yes.
+export async function looks(ai, cfg, input, call = (fn) => fn()) {
+  const jobs = [cfg.doubleCheck && ['check', () => ai.check(input), (d) => d.supported === true, (d) => String(d.reason || 'the second check did not agree')], cfg.thirdLook && ['look', () => ai.look(input), (d) => d.match === true, (d) => `asked: ${d.wants || '?'}; the fact: ${d.decides || '?'}; the answer: ${d.says || '?'}`]].filter(Boolean);
+  const all = await Promise.all(jobs.map(async ([by, run, yes, why]) => { try { const r = await call(run); return { by, cost: r.cost, ok: yes(r.data), why: why(r.data).slice(0, 300) }; } catch (error) { return { by, cost: 0, error }; } }));
+  const no = all.filter((x) => !x.error && !x.ok), failed = all.filter((x) => x.error);
+  // The cost of a failed look comes with its error. The caller adds that one, so only the others are counted here.
+  const first = no.length ? null : failed[0]?.error || null, rest = failed.reduce((n, x) => n + (x.error === first ? 0 : x.error.cost || 0), 0);
+  return { cost: all.reduce((n, x) => n + x.cost, 0) + rest, no: no.length ? { by: no[0].by, why: no[0].why.slice(0, no[0].by === 'check' ? 200 : 300), all: no.map((x) => x.by) } : null, error: first, ran: all.length > 0 };
+}
 const within = (ms, work, late) => new Promise((resolve, reject) => {
   let over = false;
   const timer = setTimeout(() => { over = true; reject(new Error('The AI took too long')); }, Math.max(0, ms));
@@ -140,7 +150,7 @@ const CARE = /(?<!\p{L})(?:safe|safely|healthy|allerg\p{L}*|bab(?:y|ies)|pregnan
 // A question that goes to the owner, about one product that is sold out: the visitor hears that much, and the owner gets the whole question.
 export async function decide(app, shop, question, history, uiLang, before = '') {
   const r = await work(app, shop, question, history, uiLang, before);
-  if (r.status !== 'passed' || !['unknown', 'checked'].includes(r.reason) || HEALTH.test(r.why || '') || aboutHealth(question) || CARE.test(question)) return r;
+  if (r.status !== 'passed' || !['unknown', 'checked'].includes(r.reason) || (r.by !== 'look' && HEALTH.test(r.why || '')) || aboutHealth(question) || CARE.test(question)) return r;
   const topic = soldOut(question, clearAll(app.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), shop), app.now());
   return topic ? { ...r, sold: topic, text: `${t(r.lang, 'soldOut').replace('{1}', () => topic)}\n\n${t(r.lang, 'partial')}` } : r;
 }
@@ -199,7 +209,7 @@ async function work(app, shop, question, history, uiLang, before) {
         return within(until - Date.now(), fn(), late);
       }
     };
-    // One round of both steps and all checks. A stopped answer comes back with `stop`: what was wrong, which step said so, and the answer itself.
+    // One round of all steps and checks. A stopped answer comes back with `stop`: what was wrong, which step said so, and the answer itself.
     const round = async (again) => {
       let reply;
       try {
@@ -233,14 +243,12 @@ async function work(app, shop, question, history, uiLang, before) {
       const missing = clean(reply.missing).slice(0, 500);
       // The part that goes to the owner is the whole question: then the answer only says something beside it, and the owner gets all of it.
       if (missing && (allLeft(question, missing) || nothingAnswered(question, result.text, missing, result.used.map((f) => f.body)))) return pass('unknown', lang);
-      if (config.ai.doubleCheck) {
-        try {
-          const c = await call(() => ai.check({ ...input, answer: result.text, missing }));
-          cost += c.cost;
-          app.alerts?.ai(null, 'check');
-          if (c.data.supported !== true) return stop('check', String(c.data.reason || 'the second check did not agree').slice(0, 200), result.text);
-        } catch (e) { return again ? { late: e } : fault(e, lang, 'check', 'the second check did not run'); }
-      }
+      // Two looks at the finished answer, at the same time, each with a task of its own. It goes out only when both say yes.
+      const seen2 = await looks(ai, config.ai, { ...input, answer: result.text, missing }, call);
+      cost += seen2.cost;
+      if (seen2.no) return stop(seen2.no.by, seen2.no.why, result.text);
+      if (seen2.error) return again ? { late: seen2.error } : fault(seen2.error, lang, 'check', 'a check of the answer did not run');
+      if (seen2.ran) app.alerts?.ai(null, 'check');
       const shown = result.shown + gone(db, shop, result, byId, lang);
       return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
     };

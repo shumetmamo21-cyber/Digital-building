@@ -55,6 +55,7 @@ export function loadConfig(env = process.env) {
       compatibleKey: env.AI_COMPATIBLE_KEY || '',
       effort: env.AI_EFFORT || 'medium',
       doubleCheck: bool(env.AI_DOUBLE_CHECK, true),
+      thirdLook: bool(env.AI_THIRD_LOOK, true),
       timeoutMs: num(env.AI_TIMEOUT_MS, 25000),
       standinMs: num(env.AI_STANDIN_MS, 0), // makes the stand-in as slow as a real AI, for the test with many people
       priceIn: num(env.AI_PRICE_IN, 0.1), // US dollars per million tokens

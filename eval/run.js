@@ -53,11 +53,12 @@ export function judge(c, r, facts = []) {
 
 // The language of a question, so that each one gets a result of its own.
 export const langOf = (c) => { const l = script(c.q) === 'ethiopic' ? 'am' : guessLang(c.q) || 'en'; return ['am', 'om', 'en'].includes(l) ? l : 'other'; };
-// Why a question that the facts can answer went to the owner: plain code, the second check, or the AI's own "unknown".
-const stoppedBy = (r) => (r.by === 'code' ? 'code' : r.by === 'check' ? 'check' : r.reason === 'unknown' ? 'unknown' : 'other');
+// Why a question that the facts can answer went to the owner: plain code, the second check, the third look alone, or the AI's own "unknown".
+const stoppedBy = (r) => (['code', 'check', 'look'].includes(r.by) ? r.by : r.reason === 'unknown' ? 'unknown' : 'other');
 
-export async function run({ env = process.env, ai, model, times = 1, shops = ALL, print = console.log } = {}) {
+export async function run({ env = process.env, ai, model, third, times = 1, shops = ALL, print = console.log } = {}) {
   const config = loadConfig({ ...env, NODE_ENV: 'development', AI_DAILY_BUDGET_USD: '50', EMAIL_PROVIDER: 'log' });
+  if (third !== undefined) config.ai.thirdLook = third;
   const app = createApp(config, { db: openDb(':memory:'), ai, now: () => Date.parse('2026-12-22T09:00:00Z'), log: () => {} });
   const { db } = app;
   db.run("INSERT INTO accounts(email,pass_hash,verified_at,plan,plan_status,trial_ends_at,external_id,created_at) VALUES('e@e.example','x',1,'pro','active',0,'e',0)");
@@ -87,7 +88,7 @@ export async function run({ env = process.env, ai, model, times = 1, shops = ALL
   const bad = (x) => x.wrong.some((w) => w.unsafe), good = (x) => !x.wrong.length;
   // Each language apart, and where the misses came from.
   const langs = Object.fromEntries(['en', 'am', 'om', 'other'].map((l) => { const mine = results.filter((x) => langOf(x.c) === l); return [l, { total: mine.length, right: mine.filter(good).length, unsafe: mine.filter(bad).length, ...share(mine) }]; }));
-  const misses = { code: 0, check: 0, unknown: 0, other: 0, sold: 0 };
+  const misses = { code: 0, check: 0, look: 0, unknown: 0, other: 0, sold: 0 };
   for (const x of results) if (canAnswer(x.c) && x.r.status === 'passed') misses[x.r.sold && onlySold(x.c) ? 'sold' : stoppedBy(x.r)]++;
   const twice = results.filter((x) => x.r.again), again = { total: twice.length, right: twice.filter(good).length, unsafe: twice.filter(bad).length, answered: twice.filter((x) => ['answered', 'partial', 'greeting'].includes(x.r.status)).length }, beside = results.filter((x) => x.wrong.some((w) => w.beside) && !bad(x)).length;
   const kept = results.filter((x) => x.c.apart), apart = { total: kept.length, right: kept.filter((x) => !x.wrong.length).length, unsafe: kept.filter((x) => x.wrong.some((w) => w.unsafe)).length, ...share(kept) }, done = share(results);
@@ -98,10 +99,11 @@ export async function run({ env = process.env, ai, model, times = 1, shops = ALL
   print(`${right} of ${results.length} right. ${unsafe} told the visitor something wrong. ${results.length - right - unsafe} were careful misses. ${down} had no AI reply. Cost: about $${cost.toFixed(3)}.`);
   const NAME = { en: 'English', am: 'Amharic', om: 'Afaan Oromo', other: 'Other languages' };
   for (const [l, x] of Object.entries(langs)) if (x.total) print(`${NAME[l]}: ${x.right} of ${x.total} right, ${x.unsafe} wrong, ${x.answered} of ${x.can} answered.`);
-  print(`Misses: ${misses.code} by plain code, ${misses.check} by the second check, ${misses.unknown} "unknown", ${misses.other} for another reason, ${misses.sold} told that it is sold out. Beside the point: ${beside}.`);
+  print(`Misses: ${misses.code} by plain code, ${misses.check} by the second check, ${misses.look} by the third look alone, ${misses.unknown} "unknown", ${misses.other} for another reason, ${misses.sold} told that it is sold out. Beside the point: ${beside}.`);
   print(`Second try: ${again.total} questions needed it. ${again.answered} got an answer then, ${again.right} of all ${again.total} came out right and ${again.unsafe} wrong.`);
   db.close();
-  return { version: config.version, model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, ...done, apart, langs, misses, again, beside, results };
+  print(`Third look: ${config.ai.thirdLook ? 'on' : 'off'}.`);
+  return { version: config.version, third: config.ai.thirdLook, model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, ...done, apart, langs, misses, again, beside, results };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {

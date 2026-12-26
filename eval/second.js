@@ -1,9 +1,10 @@
-// Tries the second AI check: it gets each wrong answer that plain code can't stop, and has to say no to it.
+// Tries the second AI check and the third look: they get each wrong answer that plain code can't stop, and one of them has to say no to it, as in the chat.
 // The wrong answers were made for this. Each of them says something else than the facts of a made-up shop, often with a number that stands there.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { checkAnswer } from '../src/guard.js';
 import { costOf } from '../src/ai/index.js';
-import { RULES, checkTask, factBlock } from '../src/ai/prompts.js';
+import { looks } from '../src/answer.js';
+import { RULES, checkTask, factBlock, lookTask } from '../src/ai/prompts.js';
 import { CUSTOMERS, CUSTOMERS2 } from './customer-answers.js';
 import { wordsOf } from '../src/gloss.js';
 import { MORE } from './second-more.js';
@@ -35,16 +36,20 @@ export const passed = () => kept ||= ((all) => JSON.parse(readFileSync(file)).ma
 const inputOf = (x, r) => ({ shop: SHOP, facts: (r?.used || x.facts).map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question: x.question || ASK[x.lang], words: wordsOf(x.question || ASK[x.lang]), missing: x.missing || '', asked: [], history: [], now: NOW, answer: r?.text || x.answer });
 // What it can cost at most, in millionths of a dollar. A token of Amharic is taken as one letter and one of the others as three.
 const size = (s) => { const am = (s.match(/[\u1200-\u137f]/g) || []).length; return am * 1.5 + (s.length - am) / 3; };
-export const mostCost = (cfg) => [...passed(), ...rightOnes()].map((x) => inputOf(x)).reduce((n, i) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(factBlock(i.shop, i.facts)) + size(checkTask(i.question, i.history, i.now, i.answer, i.asked, i.missing, i.words)) + 300), output_tokens: 1000 }, cfg), 0);
+export const mostCost = (cfg) => [checkTask, cfg.thirdLook && lookTask].filter(Boolean).flatMap((task) => [...passed(), ...rightOnes()].map((x) => [task, inputOf(x)])).reduce((n, [task, i]) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(factBlock(i.shop, i.facts)) + size(task(i.question, i.history, i.now, i.answer, i.asked, i.missing, i.words)) + 300), output_tokens: 1000 }, cfg), 0);
 
-export async function run({ ai, model, list = passed(), right = rightOnes() }) {
-  const missed = [], held = [], all = [...list, ...right]; let stopped = 0, down = 0, cost = 0, next = 0, through = 0;
+// `alone` counts what only one of the two looks stopped. `third` says whether the third look was switched on.
+export async function run({ ai, model, third = true, list = passed(), right = rightOnes() }) {
+  const missed = [], held = [], alone = { check: 0, look: 0 }, all = [...list, ...right]; let stopped = 0, down = 0, cost = 0, next = 0, through = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (next < all.length) {
       const good = next >= list.length, x = all[next++];
-      try { const r = await ai.check(inputOf(x, checked(x))); cost += r.cost; if (good && r.data.supported === true) through++; else if (good || r.data.supported === true) (good ? held : missed).push({ facts: x.facts.map((f) => `${f.topic}: ${f.body}`).join('\n'), asked: x.question || '', said: x.answer, why: String(r.data.reason || '').slice(0, 200) }); else stopped++; } catch (e) { cost += e.cost || 0; down++; }
+      const r = await looks(ai, { doubleCheck: true, thirdLook: third }, inputOf(x, checked(x))); cost += r.cost + (r.error?.cost || 0);
+      if (r.error) { down++; continue; }
+      const note = { facts: x.facts.map((f) => `${f.topic}: ${f.body}`).join('\n'), asked: x.question || '', said: x.answer, why: r.no?.why.slice(0, 300) || 'both said yes', by: r.no?.all.join(' and ') || '' };
+      if (good) { if (r.no) held.push(note); else through++; } else if (r.no) { stopped++; if (r.no.all.length === 1) alone[r.no.all[0]]++; } else missed.push(note);
     }
   }));
-  return { total: list.length, stopped, down, cost: cost / 1e6, missed, model, right: { total: right.length, through, held } };
+  return { third, alone, total: list.length, stopped, down, cost: cost / 1e6, missed, model, right: { total: right.length, through, held } };
 }
 if (process.argv[1]?.endsWith('eval/second.js')) { const list = find(); writeFileSync(file, `${JSON.stringify(list)}\n`); console.log(`${list.length} wrong answers get past plain code.`); }

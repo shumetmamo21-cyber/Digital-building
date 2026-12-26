@@ -12,6 +12,12 @@ export const SIZES = { small: { facts: 10, chars: 1200 }, middle: { facts: 75, c
 export async function measurePrices(ai, cfg) {
   const sizes = {};
   let cost = 0;
+  // Every look at the answer that is switched on, one after the other, so that each one's cost is counted.
+  const seen = async (input) => {
+    const out = { cost: 0, tokens: [] };
+    for (const step of [cfg.doubleCheck !== false && 'check', cfg.thirdLook && 'look'].filter(Boolean)) { const r = await ai[step](input).catch((e) => { cost += e.cost || 0; throw e; }); cost += r.cost; out.cost += r.cost; out.tokens.push(r.tokens); }
+    return out;
+  };
   try {
     for (const [name, size] of Object.entries(SIZES)) {
       // A name nobody used before, so nothing is ready in the AI's memory.
@@ -26,22 +32,20 @@ export async function measurePrices(ai, cfg) {
         const input = { shop, facts, question, history: [], now: 'Monday 2026-01-05 10:00 (Africa/Addis_Ababa)' };
         const a = await ai.answer(input).catch((e) => { cost += e.cost || 0; throw e; });
         cost += a.cost;
-        const c = await ai.check({ ...input, answer: FACT.body }).catch((e) => { cost += e.cost || 0; throw e; });
-        cost += c.cost;
-        pairs.push({ cost: a.cost + c.cost, answer: a.tokens, check: c.tokens, kind: a.data.kind });
+        const c = await seen({ ...input, answer: FACT.body });
+        pairs.push({ cost: a.cost + c.cost, answer: a.tokens, looks: c.tokens, kind: a.data.kind });
       }
       // A stopped answer gets one more try, with the facts still in the AI's memory. This is what such a try costs on top.
       const more = { shop, facts, question: ASK[0], history: [], now: 'Monday 2026-01-05 10:00 (Africa/Addis_Ababa)' }, a2 = await ai.answer({ ...more, again: { answer: FACT.body, why: 'the condition is missing' } }).catch((e) => { cost += e.cost || 0; throw e; });
       cost += a2.cost;
-      const c2 = await ai.check({ ...more, answer: FACT.body }).catch((e) => { cost += e.cost || 0; throw e; });
-      cost += c2.cost;
+      const c2 = await seen({ ...more, answer: FACT.body });
       const [one, ...later] = pairs, saved = one.answer ? one.answer.write5 + one.answer.write60 + one.answer.read : 0;
       sizes[name] = {
         chars: facts.reduce((n, f) => n + f.topic.length + f.body.length, 0), facts: facts.length,
         // How many tokens the facts take, what the first question cost, and what each later one cost.
         tokens: saved || (one.answer ? one.answer.plain : 0), first: one.cost, later: Math.ceil(later.reduce((n, p) => n + p.cost, 0) / later.length), again: a2.cost + c2.cost,
-        // Whether the facts really came from the AI's memory: for the check, and for the next question.
-        checkReads: pairs.every((p) => p.check?.read > 0), laterReads: later.every((p) => p.answer?.read > 0),
+        // Whether the facts really came from the AI's memory: for the looks at the answer, and for the next question.
+        checkReads: pairs.every((p) => p.looks.length > 0 && p.looks.every((l) => l?.read > 0)), laterReads: later.every((p) => p.answer?.read > 0),
         // What it costs, on top, when the facts have to be put there again.
         again5: Math.ceil(saved * (WRITE_5M - READ) * cfg.priceIn), again60: Math.ceil(saved * (WRITE_1H - READ) * cfg.priceIn),
       };

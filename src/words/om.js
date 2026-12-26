@@ -1999,4 +1999,5 @@ export default {
   "You can't pay by card here yet.": "Asitti kaardiin kaffaluun ammaaf hin danda'amu.",
   "Show my place on the page": "Bakki koo fuula irratti haa mul'atu",
   "Show my phone number, with a button to call": "Lakkoofsi bilbilaa koo furtuu bilbiluu waliin haa mul'atu",
+  "<1>And a third time, in another way</1>At the same moment, it writes down what was asked, which fact decides that, and what the answer says. When these don't match, the answer isn't sent.": "<1>Akkasumas yeroo sadaffaa, karaa biraatiin</1>Yeruma sana, maal akka gaafatame, odeeffannoo kamtu akka murteessuu fi deebiin sun maal akka jedhu ni barreessa. Yoo kunneen wal hin simanne, deebiin sun hin ergamu.",
 };

@@ -1,7 +1,7 @@
 // One small interface over the AI: answer, check, post. Each returns { data, cost } with the cost in millionths of a dollar.
 import Anthropic from '@anthropic-ai/sdk';
 import { READ, WRITE_1H, WRITE_5M } from './cache.js';
-import { HELPER, RULES, SCHEMAS, SHARED, wrongShape, answerTask, checkTask, factBlock, factsTask, postTask, writeTask } from './prompts.js';
+import { HELPER, RULES, SCHEMAS, SHARED, wrongShape, answerTask, checkTask, factBlock, factsTask, lookTask, postTask, writeTask } from './prompts.js';
 import { standin } from './standin.js';
 import { sha256 } from '../crypto.js';
 
@@ -91,10 +91,10 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
   if (cfg.provider === 'standin') return standin(cfg.standinMs);
   if (cfg.provider === 'none') {
     const no = () => Promise.reject(new AiError('No AI is connected yet'));
-    return { name: 'none', answer: no, check: no, post: no, facts: no, write: no };
+    return { name: 'none', answer: no, check: no, look: no, post: no, facts: no, write: no };
   }
   const send = cfg.provider === 'anthropic' ? anthropic(cfg, { fetch: fetchFn, ...anthropicOptions }) : compatible(cfg, fetchFn);
-  // Only Claude gets the shared shape. Other services may not know "one of two shapes", so they get one shape for each call.
+  // Only Claude gets the shared shape. Other services may not know "one of three shapes", so they get one shape for each call.
   const both = cfg.provider === 'anthropic';
   const ask = async (system, user, schema, { long = false, shared = false, keep = '' } = {}) => {
     const { text, cost, tokens } = await send({ system, user, schema, long, shared: shared && both, keep });
@@ -104,8 +104,8 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
       // The AI may write a choice with a capital letter.
       if (typeof data?.kind === 'string') data.kind = data.kind.toLowerCase();
       const bad = wrongShape(schema, data);
-      // The other shape of the two is allowed for the AI, but never right here. Only a question that asks for it brings it about.
-      if (bad) throw Object.assign(new Error(bad), shared && both && [SCHEMAS.answer, SCHEMAS.check].some((s) => s !== schema && !wrongShape(s, data)) ? { byQuestion: true, odd: true } : {});
+      // Another shape of the three is allowed for the AI, but never right here. Only a question that asks for it brings it about.
+      if (bad) throw Object.assign(new Error(bad), shared && both && [SCHEMAS.answer, SCHEMAS.check, SCHEMAS.look].some((s) => s !== schema && !wrongShape(s, data)) ? { byQuestion: true, odd: true } : {});
       return { data, cost, tokens };
     } catch (e) {
       throw Object.assign(new AiError(`The AI reply could not be read: ${e.message}`), { cost, byQuestion: e.byQuestion, odd: e.odd });
@@ -119,6 +119,7 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
     largest: async (facts) => (send.count ? send.count(`${RULES}\n\n${factBlock({ name: 'ሱቅ' }, facts)}`) : null),
     answer: ({ shop, facts, question, history, now, hour, asked, again, words }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, answerTask(question, history, now, asked, again, words), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
     check: ({ shop, facts, question, history, now, answer, hour, asked, missing, words }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, checkTask(question, history, now, answer, asked, missing, words), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m' }),
+    look: ({ shop, facts, question, history, now, answer, hour, asked, missing, words }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, lookTask(question, history, now, answer, asked, missing, words), SCHEMAS.look, { shared: true, keep: hour ? '1h' : '5m' }),
     post: ({ shop, fact, language, note }) => ask(`${RULES}\n\n${factBlock(shop, [fact])}`, postTask(fact, language, note), SCHEMAS.post),
     // Longer work for the owner, who waits for it on their own page.
     facts: ({ text }) => ask(HELPER, factsTask(text), SCHEMAS.facts, { long: true }),
