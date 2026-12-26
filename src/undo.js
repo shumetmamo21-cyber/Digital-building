@@ -37,7 +37,7 @@ export function undo(app) {
     fact(shop, f) { const fact = take('facts', 'id=?', f.id), pairs = pairsOf(String(Number(f.id))); return () => { put(fact); join(pairs); }; },
     product(shop, p) {
       const ids = `SELECT id FROM kinds WHERE product_id=${Number(p.id)}`, facts = take('facts', `kind_id IN (${ids})`);
-      const all = [take('products', 'id=?', p.id), take('kinds', 'product_id=?', p.id), facts], pairs = pairsOf(facts.rows.map((f) => f.id).join(',') || '0'), lines = db.all(`SELECT rowid id, kind_id kind FROM order_lines WHERE kind_id IN (${ids})`);
+      const all = [take('products', 'id=?', p.id), take('kinds', 'product_id=?', p.id), facts, take('services', `kind_id IN (${ids})`)], pairs = pairsOf(facts.rows.map((f) => f.id).join(',') || '0'), lines = db.all(`SELECT rowid id, kind_id kind FROM order_lines WHERE kind_id IN (${ids})`);
       return () => {
         all.forEach(put); join(pairs);
         for (const l of lines) db.run('UPDATE order_lines SET kind_id=? WHERE rowid=? AND kind_id IS NULL', l.kind, l.id);

@@ -1,7 +1,7 @@
 // Bookings: only what is free can be picked, nobody gets a place twice, and the reminder of the day before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { IDEM, bot, keys, shop } from './shop.js';
+import { IDEM, bot as withBot, keys, shop as withShop } from './shop.js';
 import { openOrders } from './page.js';
 import { START } from './helpers.js';
 import { STRINGS } from '../src/lang.js';
@@ -12,14 +12,16 @@ import { plusDays } from '../src/bookings.js';
 const DAY = 86400000, HOUR = 3600000, TUE = '2026-12-22', WEEK = Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap((d) => [[`from${d}`, '09:00'], [`to${d}`, '12:00']]));
 const setup = (x, more = {}) => x.o.post(x.o.at('/bookings/setup'), { ...WEEK, minutes: '60', places: '1', ...more });
 const last = (x) => x.db.get('SELECT * FROM orders ORDER BY id DESC LIMIT 1'), n = (x) => x.db.get('SELECT count(*) n FROM orders').n;
-let phone = 0; const ask = (x, v = {}) => x.order({ kind: 'visit', currency: undefined, day: TUE, time: '09:00', lines: [], phone: `09110${String(++phone).padStart(5, '0')}`, place: '', ...v });
+// Each customer of these tests has a phone and a network of their own.
+const ENV = { app: { env: { TRUST_PROXY_HOPS: '1' } } }, shop = (t) => withShop(t, ENV), bot = (t) => withBot(t, ENV);
+let phone = 0; const ask = (x, v = {}, more = {}) => x.order({ kind: 'visit', currency: undefined, day: TUE, time: '09:00', lines: [], phone: `09110${String(++phone).padStart(5, '0')}`, place: '', ...v }, { ip: `10.${phone >> 8}.${phone & 255}.7`, ...more });
 const free = async (x, q = 'mode=visit') => (await x.s.widget(x.o.shop(), `free?${q}`)).data.days;
 const said = (x, o) => x.db.all("SELECT body FROM messages WHERE chat_id=? AND role='order' ORDER BY id", o.chat_id).map((m) => m.body);
 const salon = async (t, more) => { const x = await shop(t); await x.add({ name: 'Haircut', kprice: '300' }); await x.add({ name: 'Braids', kprice: '900' }); const r = await setup(x, more?.(x)); assert.equal(r.status, 303, r.html.match(/role="alert"[^]*?<\/div>/)?.[0]); return x; };
 
 test('customers see only free times: hours, breaks, length, days off, and what is past', async (t) => {
   const x = await salon(t, (y) => ({ [`m${y.kind('Braids').id}`]: '120', break_from: '10:00', break_to: '10:30' })); assert.match(x.o.shop().asks, /visit/, 'customers can ask for a time from now on');
-  let days = await free(x); assert.equal(days[0].day, TUE, 'today is over: the shop closed at 12:00'); assert.equal(days.length, 30); assert.ok(!days.some((d) => new Date(d.day).getUTCDay() === 0), 'never on a Sunday');
+  let days = await free(x); assert.equal(days[0].day, TUE, 'today is over: the shop closed at 12:00'); assert.equal(days.length, 52, 'sixty days ahead, without Sundays'); assert.ok(!days.some((d) => new Date(d.day).getUTCDay() === 0), 'never on a Sunday');
   assert.deepEqual(days[0].times.map((y) => y[0]), ['09:00', '10:30', '11:00']); assert.match(days[0].times[0][1], /9:00 AM/); assert.deepEqual(await free(x, `mode=visit&kind=${x.kind('Braids').id}`), [], 'two hours fit nowhere beside the break');
   await setup(x, { [`m${x.kind('Braids').id}`]: '120', off_from: [TUE, '2026-12-24'], off_to: ['', '2026-12-26'] }); days = await free(x); assert.deepEqual(days.slice(0, 2).map((d) => d.day), ['2026-12-23', '2026-12-28']); assert.deepEqual((await free(x, `mode=visit&kind=${x.kind('Braids').id}`))[0].times.map((y) => y[0]), ['09:00', '09:30', '10:00']);
   // The server refuses what is not free, whatever a page sends.
@@ -38,6 +40,35 @@ test('two people never get the same last place, also when both press at once', a
   const first = x.db.get('SELECT * FROM orders ORDER BY id LIMIT 1'); await x.o.post(x.o.at(`/requests/${first.id}`), { from: 'new', to: 'cancelled' }); assert.equal((await ask(x, { time: '09:00' })).status, 200);
   const again = await x.o.post(x.o.at(`/requests/${first.id}`), { from: 'cancelled', to: 'confirmed' }); assert.match(again.headers.get('location'), /bookfull/); assert.equal(x.db.get('SELECT status FROM orders WHERE id=?', first.id).status, 'cancelled'); assert.match((await x.o.get(again.headers.get('location'))).html, /Somebody else has this time or room by now/);
   await setup(x, { places: '4' }); await x.o.post(x.o.at(`/requests/${first.id}`), { from: 'cancelled', to: 'confirmed' }); assert.equal(x.db.get('SELECT status FROM orders WHERE id=?', first.id).status, 'confirmed');
+});
+
+test('what is done and opened again, a stay that began, and an undone delete never sell a place twice', async (t) => {
+  const x = await salon(t), move = (o, from, to) => x.o.post(x.o.at(`/requests/${o.id}`), { from, to }), state = (o) => x.db.get('SELECT status FROM orders WHERE id=?', o.id).status; await ask(x); const a = last(x); await move(a, 'new', 'confirmed'); await move(a, 'confirmed', 'done'); assert.equal((await ask(x)).status, 200, 'who is done has left the chair'); await move(a, 'done', 'confirmed'); assert.equal(state(a), 'done');
+  // Cancelled by mistake at five past, and opened again: nobody has it, so it works, though the time began.
+  await ask(x, { time: '11:00' }); const b = last(x); await move(b, 'new', 'confirmed'); x.s.clock.t = Date.parse('2026-12-22T08:05:00Z'); await move(b, 'confirmed', 'cancelled'); await move(b, 'cancelled', 'confirmed'); assert.equal(state(b), 'confirmed');
+  await x.add({ name: 'Single room', kprice: '800' }); const k = x.kind('Single room').id; await setup(x, { [`q${k}`]: '1' }); const stay = (v) => ask(x, { kind: 'stay', time: undefined, nights: 6, day: '2026-12-22', lines: [{ kind: k, count: 1 }], ...v });
+  assert.equal((await stay()).status, 200); const c = last(x); await move(c, 'new', 'confirmed'); await move(c, 'confirmed', 'done'); assert.equal((await stay({ day: '2026-12-24', nights: 1 })).status, 409, 'a guest who is marked as done still sleeps there'); await move(c, 'done', 'confirmed'); assert.equal(state(c), 'confirmed');
+  x.s.clock.t = Date.parse('2026-12-24T08:00:00Z'); await move(c, 'confirmed', 'cancelled'); assert.equal((await stay({ day: '2026-12-25', nights: 2 })).status, 200); await move(c, 'cancelled', 'confirmed'); assert.equal(state(c), 'cancelled', 'the rest of the stay is somebody else’s now');
+  const pid = x.kind('Single room').product_id, gone = await x.o.post(x.o.at(`/products/${pid}/delete`)); const undo = new URL(gone.headers.get('location'), x.s.base).searchParams.get('undo'); assert.deepEqual((await x.s.widget(x.o.shop(), 'menu?lang=en')).data.modes, ['visit'], 'without a room, no stay is offered'); await x.o.post(x.o.at('/undo'), { id: undo }); assert.equal(x.db.get('SELECT rooms FROM services WHERE kind_id=?', k)?.rooms, 1); assert.equal((await stay({ day: '2026-12-26', nights: 1 })).status, 409);
+});
+
+test('no way to spam or to block: reminders to one address, a whole calendar from one computer, and a slow look', async (t) => {
+  const x = await salon(t, () => ({ auto: 'yes', places: '20' })); for (let i = 0; i < 30; i++) await ask(x, { day: '2026-12-23', time: '09:30', email: 'victim@example.com' }, { ip: '10.9.9.9' }); assert.equal(n(x), 12, 'one computer gets twelve'); for (let i = 0; i < 6; i++) assert.equal((await ask(x, { day: '2026-12-23', email: 'Victim@example.com' })).status, 200);
+  x.s.clock.t = Date.parse('2026-12-22T07:00:00Z'); await x.s.mails(); x.s.world.calls.length = 0; x.s.app.bookings.remind(); assert.equal((await x.s.mails()).filter((m) => /victim/i.test(m.to[0])).length, 2);
+  // Six hundred bookings without any contact stand in front of the one that wants a reminder.
+  x.db.tx(() => { for (let i = 0; i < 600; i++) x.db.run("INSERT INTO orders(shop_id,number,idem,kind,name,phone,day,time,minutes,status,created_at,changed_at) VALUES(2,?,?,'visit','a','1','2026-12-24','09:00',60,'confirmed',1,1)", 5000 + i, `z${i}`); for (let i = 0; i < 4000; i++) { const id = Number(x.db.run("INSERT INTO orders(shop_id,number,idem,kind,name,phone,day,nights,status,created_at,changed_at) VALUES(2,?,?,'stay','a','1',?,3,'done',1,1)", 9000 + i, `y${i}`, plusDays('2026-12-01', -(i % 900))).lastInsertRowid); x.db.run('INSERT INTO order_lines(order_id,kind_id,name,count) VALUES(?,?,?,1)', id, x.kind('Haircut').id, 'r'); } });
+  await setup(x, { places: '99', [`q${x.kind('Haircut').id}`]: '3', auto: 'yes' }); assert.equal((await ask(x, { day: '2026-12-24', time: '11:00', email: 'late@example.com' })).status, 200); x.s.clock.t += DAY; x.s.app.bookings.remind(); assert.ok((await x.s.mails()).some((m) => m.to[0] === 'late@example.com'));
+  const at = performance.now(); for (let i = 0; i < 20; i++) x.s.app.bookings.free(x.o.shop(), 'stay', x.kind('Haircut').id); const each = (performance.now() - at) / 20; assert.ok(each < 60, `${each} ms for one look`);
+});
+
+test('the owner can stop it, sees what does not fit, and writes down what is sold out', async (t) => {
+  const x = await salon(t, (y) => ({ [`m${y.kind('Braids').id}`]: '240' })), page = async (p = '/bookings/setup') => (await x.o.get(x.o.at(p))).html; assert.match(await page(), /nobody can pick a time for it: Braids|longer than you are open[^]*Braids/); await ask(x); await setup(x, { off_from: [TUE], off_to: [''] }); assert.match(await page('/bookings'), /on your days off[^]*Request 101/);
+  await setup(x, { [`m${x.kind('Braids').id}`]: '120' }); await x.o.post(x.o.at(`/products/stock/${x.kind('Braids').id}`), { stock: 'no' }); const r = await x.o.post(x.o.at('/bookings/add'), { kind: 'visit', name: 'Abebe', day: '2026-12-23', time: '09:00', service: String(x.kind('Braids').id) }); assert.match(r.headers.get('location'), /booked/); assert.equal(last(x).minutes, 120); assert.match(await page('/bookings?day=2026-12-23'), /Abebe, Braids/);
+  const none = Object.fromEntries(Object.keys(WEEK).map((k) => [k, ''])); assert.match((await setup(x, none)).headers.get('location'), /bookoff/); assert.doesNotMatch(x.o.shop().asks, /visit/); assert.equal((await ask(x, { day: '2026-12-27', time: '03:00' })).status, 403);
+  // A stay from before the rooms were written down has none, and the owner hears of it.
+  await x.on('stay'); await ask(x, { kind: 'stay', time: undefined, nights: 2 }); await setup(x, { ...none, [`q${x.kind('Haircut').id}`]: '1' }); assert.match(await page('/bookings'), /before you wrote down your rooms/); assert.equal(x.o.shop().asks, 'stay');
+  // Right after another booking is a time too: 45 minutes leave no hole.
+  await setup(x, { minutes: '45' }); await ask(x, { day: '2026-12-24' }); assert.deepEqual((await free(x)).find((d) => d.day === '2026-12-24').times.map((y) => y[0]), ['09:45', '10:00', '10:30', '11:00']); for (const day of ['9999-12-31', '0000-01-01', '2026-13-45']) assert.match(await page(`/bookings?day=${day}&view=week`), /21 Dec/); assert.equal((await ask(x, { lines: { slice: 1 } })).status, 200);
 });
 
 test('the same request sent twice is one booking', async (t) => {
@@ -85,8 +116,8 @@ test('who asks today for tomorrow gets no reminder a minute later', async (t) =>
 test('the owner: day, week, a booking by phone, and only their own shop', async (t) => {
   const x = await salon(t); await ask(x, { name: 'Hana <i>', note: 'Long hair' }); let r = await x.o.get(x.o.at(`/bookings?day=${TUE}`)); assert.match(r.html, /Hana &lt;i&gt;/); assert.match(r.html, /Waits for your answer/); assert.match(r.html, /9:00 AM/); assert.match(r.html, /Long hair/); r = await x.o.get(x.o.at(`/bookings?day=${TUE}&view=week`)); assert.equal(r.html.match(/<section class="/g).length, 7); assert.match(r.html, /Hana/); assert.match((await x.o.get(x.o.at('/bookings?day=nonsense'))).html, /Nothing on this day/);
   const add = (v) => x.o.post(x.o.at('/bookings/add'), { kind: 'visit', name: 'Abebe', phone: '0911 555 777', day: TUE, time: '10:00', back: TUE, ...v }); assert.match((await add({})).headers.get('location'), /booked/); assert.equal(last(x).status, 'confirmed'); assert.equal(last(x).chat_id, null); assert.equal((await ask(x, { time: '10:00' })).status, 409, 'a customer can’t get it any more');
-  r = await add({ name: 'Second' }); assert.equal(r.status, 422); assert.match(r.html, /somebody has it already/); assert.match(r.html, /value="Second"/); assert.match(r.html, /Write it down anyway/); assert.match((await add({ name: 'Second', sure: 'yes' })).headers.get('location'), /booked/); assert.equal((await free(x))[0].times.map((y) => y[0]).join(), '11:00');
-  for (const [v, says] of [[{ name: '' }, /write the name/], [{ phone: '12' }, /check the phone/], [{ day: '2026-12-01' }, /from today on/], [{ time: '' }, /pick a time/], [{ kind: 'stay', nights: '2' }, /pick a room/], [{ kind: 'stay' }, /how many nights/]]) { r = await add(v); assert.equal(r.status, 422, JSON.stringify(v)); assert.match(r.html, says); }
+  r = await add({ name: 'Second' }); assert.equal(r.status, 422); assert.match(r.html, /Somebody has it already/); assert.match(r.html, /value="Second"/); assert.match(r.html, /Write it down anyway/); assert.match((await add({ name: 'Second', sure: 'yes' })).headers.get('location'), /booked/); assert.equal((await free(x))[0].times.map((y) => y[0]).join(), '11:00');
+  for (const [v, says] of [[{ name: '' }, /write the name/], [{ phone: '12' }, /check the phone/], [{ day: '2026-12-01' }, /from today on/], [{ day: '2027-05-01' }, /next 80 days/], [{ time: '20:00' }, /outside your hours/], [{ time: '' }, /pick a time/], [{ kind: 'stay', nights: '2' }, /pick a room/], [{ kind: 'stay' }, /how many nights/]]) { r = await add(v); assert.equal(r.status, 422, JSON.stringify(v)); assert.match(r.html, says); }
   const b = await x.s.owner('b@example.com', { shop: 'B', website: 'b.example' }), k = x.kind('Haircut').id; await b.post(b.at('/bookings/setup'), { ...WEEK, minutes: '30', places: '2', [`m${k}`]: '15', [`q${k}`]: '9' }); assert.equal(x.db.get('SELECT count(*) n FROM services').n, 0, 'nobody can set the services of another shop'); await b.post(b.at('/bookings/add'), { kind: 'visit', name: 'X', day: TUE, time: '09:00', service: String(k) }); assert.equal(x.db.get('SELECT count(*) n FROM order_lines WHERE kind_id=?', k).n, 0); assert.doesNotMatch((await b.get(b.at(`/bookings?day=${TUE}`))).html, /Hana|Abebe/);
   // A wiped booking still holds its day, without a name.
   x.s.app.orders.forget('id=1'); assert.doesNotMatch((await x.o.get(x.o.at(`/bookings?day=${TUE}`))).html, /Hana/);

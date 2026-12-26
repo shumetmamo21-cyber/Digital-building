@@ -9,6 +9,7 @@ import { asked, fill, ow } from './order-words.js';
 import { pw } from './pay-words.js';
 import { anyWay } from './getpaid.js';
 import { bw } from './book-words.js';
+import { AHEAD } from './bookings.js';
 import { validEmail } from './auth.js';
 import { entitlement } from './plans.js';
 import { WAY, amount, currencyOf, nameOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
@@ -72,13 +73,14 @@ export function orders(app) {
       const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id);
       if (!account.verified_at || !entitlement(account, app.now()).active) return [];
       const modes = modesOf(shop);
-      return modes.filter((m) => m !== 'order' || db.get('SELECT 1 FROM products WHERE shop_id=?', shop.id));
+      // With rooms written down, a stay needs one that can be had at all.
+      return modes.filter((m) => (m === 'order' ? db.get('SELECT 1 FROM products WHERE shop_id=?', shop.id) : m !== 'stay' || !app.bookings.picks(shop, 'stay') || app.bookings.rooms(shop.id).length > 0));
     },
     // What the part for ordering in the chat box needs. It is asked for only when somebody opens it.
     menu(shop, lang) {
       const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date, modes = self.open(shop);
       return {
-        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup, says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }))(pw(lang)) } : {}), book: { visit: modes.includes('visit') && app.bookings.picks(shop, 'visit'), stay: modes.includes('stay') && app.bookings.picks(shop, 'stay') ? app.bookings.services(shop.id).filter((s) => s.rooms && s.stock).map((s) => s.id) : null }, ...(modes.some((m) => m !== 'order') ? { ask: (({ room, looking, none, email }) => ({ room, looking, none, email }))(bw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
+        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup, says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask }))(pw(lang)) } : {}), book: { visit: modes.includes('visit') && app.bookings.picks(shop, 'visit'), stay: modes.includes('stay') && app.bookings.picks(shop, 'stay') ? app.bookings.rooms(shop.id).map((s) => s.id) : null }, ...(modes.some((m) => m !== 'order') ? { ask: (({ room, looking, none, email, atOnce }) => ({ room, looking, none, email, atOnce: app.bookings.get(shop.id)?.auto ? atOnce : '' }))(bw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
         products: (modes.length ? productsOf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
       };
     },
@@ -113,10 +115,11 @@ export function orders(app) {
         if (!phone) return { error: 'badPhone' };
         if (kind === 'order' && !place && same.goes !== 'pickup') return { error: 'badPlace' };
         db.run('UPDATE orders SET name=?, phone=?, place=?, note=?, mailed_at=NULL WHERE id=?', name, phone, place, note, same.id);
+        if (kind !== 'order' && (!v.email || validEmail(line(v.email, 200)))) db.run('UPDATE orders SET email=? WHERE id=?', line(v.email, 200), same.id);
         app.bots?.orderNote(same.id);
         return { order: self.get(shop.id, same.id), again: true };
       }
-      const picked = self.priced(shop, kind === 'order' ? v.lines : v.lines?.slice?.(0, 1));
+      const picked = self.priced(shop, kind === 'order' ? v.lines : Array.isArray(v.lines) ? v.lines.slice(0, 1) : []);
       if (picked.many) return { error: 'tooMany' };
       if (picked.bad) return { error: 'badNumber' };
       if (kind === 'order' && !picked.lines.length && !picked.gone) return { error: 'badPick' };
@@ -181,7 +184,7 @@ export function orders(app) {
     // 'full' when a cancelled booking is opened again and its time or room is taken by now.
     setStatus(shop, o, status, amountToPay = null) {
       if (!NEXT[o.status]?.includes(status) || (status === 'confirmed' && (o.by_customer || o.wiped_at))) return '';
-      if (status === 'confirmed' && o.status === 'cancelled' && o.kind !== 'order' && self.full(shop, o)) return 'full';
+      if (status === 'confirmed' && o.status !== 'new' && o.kind !== 'order' && app.bookings.clash(shop, o.kind, o, linesOf(o.id)[0]?.kind_id || 0, o.id)) return 'full';
       const W = ow(o.lang, o.kind), changed = db.tx(() => {
         // Only the state that was on the page can be changed, so two devices don't undo each other's work.
         if (!db.run('UPDATE orders SET status=?, changed_at=?, by_customer=0 WHERE id=? AND shop_id=? AND status=?', status, app.now(), o.id, shop.id, o.status).changes) return '';
@@ -195,21 +198,20 @@ export function orders(app) {
       });
       return changed;
     },
-    // Whether somebody else has the time or the room of this request by now. A day that has passed is nobody's concern.
-    full: (shop, o) => o.day >= localParts(app.now(), shop.timezone).date && (o.kind === 'visit' ? !!o.minutes : true) && app.bookings.problem(shop, o.kind, o, linesOf(o.id)[0]?.kind_id || 0, o.id) === 'taken',
     // A booking that came by phone. The owner writes it down, so that nobody else gets the same time. Returns { order } or { error }.
     write(shop, v) {
       const now = app.now(), kind = v.kind === 'stay' ? 'stay' : 'visit', name = line(v.name, 80), phone = v.phone ? cleanPhone(v.phone, shop.timezone) : '', note = line(v.note, 300), today = localParts(now, shop.timezone).date;
-      const picked = v.service ? self.priced(shop, [{ kind: v.service, count: 1 }]) : { lines: [] }, day = /^\d{4}-\d\d-\d\d$/.test(v.day || '') && !Number.isNaN(Date.parse(`${v.day}T00:00:00Z`)) ? v.day : '', time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time || '') ? v.time : '', nights = kind === 'stay' ? whole(v.nights, 1, 60) : null;
-      if (!name) return { error: 'name' }; if (v.phone && !phone) return { error: 'phone' }; if (!day || day < today || Date.parse(day) - Date.parse(today) > 366 * DAY) return { error: 'day' };
-      if (kind === 'visit' ? !time : !nights) return { error: kind === 'visit' ? 'time' : 'nights' }; if (kind === 'stay' && !picked.lines.length) return { error: 'room' };
-      const book = app.bookings.get(shop.id), minutes = kind === 'visit' ? app.bookings.minutesOf(book || { minutes: 60 }, picked.lines[0]?.kind_id || 0) : null;
-      // The owner may put somebody in between, after they saw that it is full.
-      if (!v.sure && app.bookings.problem(shop, kind, { day, time, nights, minutes }, picked.lines[0]?.kind_id || 0)) return { error: 'full' };
+      const k = v.service ? db.get('SELECT k.*, p.name product, p.unit FROM kinds k JOIN products p ON p.id=k.product_id WHERE k.id=? AND p.shop_id=?', v.service, shop.id) : null, day = /^\d{4}-\d\d-\d\d$/.test(v.day || '') && !Number.isNaN(Date.parse(`${v.day}T00:00:00Z`)) ? v.day : '', time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time || '') ? v.time : '', nights = kind === 'stay' ? whole(v.nights, 1, 60) : null;
+      if (!name) return { error: 'name' }; if (v.phone && !phone) return { error: 'phone' }; if (!day || day < today || Date.parse(day) - Date.parse(today) > AHEAD.owner * DAY) return { error: day > today ? 'far' : 'day' };
+      if (kind === 'visit' ? !time : !nights) return { error: kind === 'visit' ? 'time' : 'nights' }; if (kind === 'stay' && app.bookings.picks(shop, 'stay') && !(k && db.get('SELECT 1 n FROM services WHERE kind_id=? AND rooms>0', k.id))) return { error: 'room' };
+      const book = app.bookings.get(shop.id), minutes = kind === 'visit' ? app.bookings.minutesOf(book || { minutes: 60 }, k?.id || 0) : null, want = { day, time, nights, minutes };
+      // The owner may put somebody in between, or outside the hours, after they saw what is the matter.
+      if (!v.sure && app.bookings.clash(shop, kind, want, k?.id || 0)) return { error: 'full' };
+      if (!v.sure && app.bookings.problem(shop, kind, want, k?.id || 0)) return { error: 'outside' };
       return db.tx(() => {
         const number = (db.get('SELECT max(number) n FROM orders WHERE shop_id=?', shop.id).n || 100) + 1;
         const id = Number(db.run("INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,day,time,nights,people,total,open_price,currency,lang,asked,created_at,changed_at,minutes,status,mailed_at) VALUES(?,NULL,?,?,?,?,?,'',?,?,?,?,NULL,NULL,0,?,?,0,?,?,?,'confirmed',?)", shop.id, number, `by-hand-${randomToken(12)}`, kind, name, phone, note, day, kind === 'visit' ? time : null, nights, currencyOf(shop), ['am', 'om'].includes(shop.language) ? shop.language : 'en', now, now, minutes, now).lastInsertRowid);
-        for (const l of picked.lines) db.run('INSERT INTO order_lines(order_id,kind_id,name,unit,price,count) VALUES(?,?,?,?,?,?)', id, l.kind_id, l.name, l.unit, l.price, 1);
+        if (k) db.run('INSERT INTO order_lines(order_id,kind_id,name,unit,price,count) VALUES(?,?,?,?,?,?)', id, k.id, nameOf({ name: k.product }, k), k.unit, k.price, 1);
         return { order: self.get(shop.id, id) };
       });
     },

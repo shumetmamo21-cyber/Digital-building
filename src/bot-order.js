@@ -49,8 +49,8 @@ export function botOrders(app, { say, call }) {
   // What is asked next, in this order.
   const STEPS = { order: ['pick', 'goes', 'name', 'phone', 'place', 'check'], visit: ['what', 'day', 'time', 'name', 'phone', 'check'], stay: ['what', 'day', 'nights', 'people', 'name', 'phone', 'check'] };
   // What can be picked for a day or a stay: everything the shop has, or only its rooms once it wrote how many there are.
-  const servicesNow = (shop, mode) => (mode !== 'stay' ? kindsNow(shop) : app.bookings.picks(shop, 'stay') ? app.bookings.services(shop.id).filter((s) => s.rooms && s.stock) : []);
-  const serviceOf = (c) => Number(Object.keys(c.lines)[0] || 0), freeFor = (shop, c) => (app.bookings.picks(shop, c.mode) ? app.bookings.free(shop, c.mode, serviceOf(c), 14) : null);
+  const servicesNow = (shop, mode) => (mode !== 'stay' ? kindsNow(shop) : app.bookings.picks(shop, 'stay') ? app.bookings.rooms(shop.id) : []);
+  const serviceOf = (c) => Number(Object.keys(c.lines)[0] || 0), freeFor = (shop, c) => (app.bookings.picks(shop, c.mode) ? app.bookings.free(shop, c.mode, serviceOf(c)) : null);
   async function next(b, shop, row, c, lang) {
     // Only one part was changed. Everything else stays as it is.
     if (c.edit) return show(b, shop, row, { ...c, edit: false, step: c.step === 'goes' && c.goes !== 'pickup' && !c.place ? 'place' : 'check' }, lang);
@@ -71,7 +71,7 @@ export function botOrders(app, { say, call }) {
       if (d.error) return show(b, shop, row, { ...c, goes: '', step: 'goes', edit: true }, lang, before || P[d.error]);
       if (c.mode === 'order' && !c.place && d.goes !== 'pickup') return show(b, shop, row, { ...c, goes: d.goes ? c.goes : '', step: 'place', edit: true }, lang, before);
       c.total = r.total === null ? null : r.total + (d.fee || 0); c.currency = cur; keep(row, c);
-      const text = [W.check, [...r.lines.map((l) => (c.mode === 'order' ? lineOf(l, cur, W, lang) : l.name)), c.day && `${c.mode === 'stay' ? W.arrive : W.day}: ${localDay(c.day, lang)}`, c.time && `${W.time}: ${localTime(c.time, lang)}`, c.nights && `${W.nights}: ${c.nights}`, c.people && `${W.people} ${c.people}`, d.goes === 'pickup' ? P.pickedUp : d.goes && `${P.delivery}, ${d.area}: ${d.fee === null ? W.noPrice : d.fee ? showPrice(d.fee, cur, lang) : P.free}`, c.mode === 'order' && c.total !== null && `${W.total}: ${showPrice(c.total, cur, lang)}${r.open || d.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n'), [`${W.name}: ${c.name}`, `${W.phone}: ${c.phone}`, c.place && c.goes !== 'pickup' && `${d.goes ? P.street : W.place} ${c.place}`].filter(Boolean).join('\n'), W.notice, W.keep].join('\n\n');
+      const text = [W.check, [...r.lines.map((l) => (c.mode === 'order' ? lineOf(l, cur, W, lang) : l.name)), c.day && `${c.mode === 'stay' ? W.arrive : W.day}: ${localDay(c.day, lang)}`, c.time && `${W.time}: ${localTime(c.time, lang)}`, c.nights && `${W.nights}: ${c.nights}`, c.people && `${W.people} ${c.people}`, d.goes === 'pickup' ? P.pickedUp : d.goes && `${P.delivery}, ${d.area}: ${d.fee === null ? W.noPrice : d.fee ? showPrice(d.fee, cur, lang) : P.free}`, c.mode === 'order' && c.total !== null && `${W.total}: ${showPrice(c.total, cur, lang)}${r.open || d.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n'), [`${W.name}: ${c.name}`, `${W.phone}: ${c.phone}`, c.place && c.goes !== 'pickup' && `${d.goes ? P.street : W.place} ${c.place}`].filter(Boolean).join('\n'), c.mode !== 'order' && app.bookings.picks(shop, c.mode) && app.bookings.get(shop.id)?.auto ? bw(lang).atOnce : W.notice, W.keep].join('\n\n');
       // Each part can be changed on its own. What was picked, and the rest, stays.
       const parts = STEPS[c.mode].filter((k) => k !== 'check' && (k !== 'goes' || d.goes) && (k !== 'place' || d.goes !== 'pickup') && (k !== 'what' || servicesNow(shop, c.mode).length)).map((k) => btn(`✎ ${k === 'pick' ? W.change : k === 'what' ? W.what : k === 'goes' ? P.goes : k === 'place' && d.goes ? P.street : W[k]}`, `c:edit:${k}`));
       return send(text, [[btn(W.send, 'c:send')], ...rows(parts, 2), stop(W)]);
@@ -85,9 +85,9 @@ export function botOrders(app, { say, call }) {
     if (c.step === 'what') return send(c.mode === 'stay' ? B.room : W.what, [...rows(servicesNow(shop, c.mode).slice(0, 40).map((k) => btn(k.name, `c:what:${k.id}`)), 2), ...(c.mode === 'stay' ? [] : [[btn(W.nothing, 'c:what:0')]]), stop(W)]);
     if (c.step === 'goes') { const P = pw(lang), all = app.getpaid.choices(shop, currencyOf(shop), lang); return send(P.goes, [...all.filter((a) => !a.no).map((a) => [priceBtn(a.name, a.shown.slice(a.name.length), `c:goes:${a.id}`)]), ...(shop.pickup ? [[btn(P.pickup, 'c:goes:pickup')]] : []), stop(W)], {}); }
     if (c.step === 'day') {
-      const days = free ? free.map((f) => f.day) : Array.from({ length: 14 }, (_, i) => new Date(Date.parse(`${today.date}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10)).filter((d) => c.mode !== 'visit' || d !== today.date || today.time < '21:00');
+      const pages = free ? Math.ceil(free.length / 14) : 1, at = Math.min(c.dayPage || 0, pages - 1), days = free ? free.slice(at * 14, at * 14 + 14).map((f) => f.day) : Array.from({ length: 14 }, (_, i) => new Date(Date.parse(`${today.date}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10)).filter((d) => c.mode !== 'visit' || d !== today.date || today.time < '21:00');
       const label = (d) => (WEEK[lang] ? `${WEEK[lang][new Date(`${d}T00:00:00Z`).getUTCDay()]} ${ethiopianDate(readDate(d), lang).replace(/,? \d{4}.*$/, '')} (${Number(d.slice(8))}/${Number(d.slice(5, 7))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(Date.parse(`${d}T00:00:00Z`)));
-      return send(W.askDay, [...rows(days.map((d) => btn(label(d), `c:day:${d}`)), 2), stop(W)]);
+      return send(W.askDay, [...rows(days.map((d) => btn(label(d), `c:day:${d}`)), 2), ...(pages > 1 ? [[...(at ? [btn(W.earlier, `c:days:${at - 1}`)] : []), ...(at < pages - 1 ? [btn(W.later, `c:days:${at + 1}`)] : [])]] : []), stop(W)]);
     }
     if (c.step === 'time') return send(W.askTime, [...rows(times.map((t) => btn(localTime(t, lang), `c:time:${t}`)), 2), stop(W)]);
     if (c.step === 'nights' || c.step === 'people') return send(c.step === 'nights' ? W.askNights : W.people, [...rows(Array.from({ length: c.step === 'nights' ? Math.min(14, ofDay?.most || 14) : 10 }, (_, i) => btn(i + 1, `c:${c.step}:${i + 1}`)), 5), stop(W)]);
@@ -164,6 +164,7 @@ export function botOrders(app, { say, call }) {
         await say(b, chat, fill(W.sent, r.order.number), { keep: true, reply_markup: { inline_keyboard: [[btn(W.takeBack, `c:back:${r.order.id}`)]] } });
         return forget(row);
       }
+      if (c.step === 'day' && what === 'days' && /^\d{1,2}$/.test(value)) { await quiet(); return show(b, shop, row, { ...c, dayPage: Number(value) }, lang); }
       if (c.step === 'pick' && ['add', 'sub', 'page'].includes(what) && /^\d{1,15}$/.test(value)) {
         if (what === 'add' && !c.lines[value] && Object.keys(c.lines).length >= MOST_THINGS) { const l = list(shop, c, lang); return change(`${W.tooMany}\n\n${l.text}`, l.keyboard); }
         if (what === 'page') c.page = Number(value); else { const n = (c.lines[value] || 0) + (what === 'add' ? 1 : -1); if (n > 0 && n < 100 && (c.lines[value] || Object.keys(c.lines).length < 30)) c.lines[value] = n; else if (n < 1) delete c.lines[value]; }

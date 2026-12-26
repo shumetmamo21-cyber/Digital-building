@@ -156,6 +156,8 @@ export function widgetRoutes(app, router) {
     const shop = open(ctx);
     limited(ctx, shop, 'order', 60, HOUR);
     const b = await body(ctx), lang = pickLang(b.lang);
+    // A booking holds a place until the shop answers, so one computer can't take a whole calendar.
+    if (b.kind === 'visit' || b.kind === 'stay') limited(ctx, shop, 'book', 12, 6 * HOUR);
     if (!app.orders.open(shop).length) return json({ error: ow(lang, b.kind).shut, what: 'shut' }, 403);
     const had = chatOf(shop, b.chat);
     // The first answer got lost on the way, so this phone doesn't know its chat yet. The long secret of the request brings it back:
