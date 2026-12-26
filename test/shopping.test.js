@@ -159,3 +159,11 @@ test('in Telegram a day and time is picked with buttons that show both clocks, a
   // The owner tries it. Nothing is saved, and it is said in the owner's language.
   await o.post('/language', { lang: 'om', back: '/app' }); const code = (await o.get(o.at('/telegram'))).html.match(/start=(owner_[\w-]+)/)[1]; await x.write(999, `/start ${code}`); await x.write(999, ow('en').visit); await x.press(999, `c:day:${day}`); await x.press(999, 'c:time:15:00'); await x.write(999, 'Me'); await x.write(999, '0911234567'); await x.press(999, 'c:send'); assert.equal(db.get('SELECT count(*) n FROM orders').n, 1); assert.equal(g.edits.at(-1).text, OM['This was only a try, so no request was saved. A customer sends it here, and it comes to you.']); assert.ok(s);
 });
+test('a phone number, a year and the number of a model are never taken for a price without a word', () => {
+  const one = (...l) => readList(l.join('\n'), () => [], 'ETB').map((x) => [x.name, x.price === null ? null : x.price / 100, !!x.off]);
+  assert.deepEqual(one('Shiro 80 birr', 'Call 0911 23 45 67', '+251 911 234 567', 'Menu 2027', 'Prices from 10/12/2026', 'Open 24/7'), [['Shiro', 80, false], ['Call 0911 23 45 67', null, true], ['+251 911 234 567', null, true], ['Menu 2027', null, false], ['Prices from 10/12/2026', null, false], ['Open 24/7', null, false]]);
+  assert.deepEqual(one('Shiro 80 birr, call 0911234567')[0][2], false);
+  // The name keeps the number, so nothing is lost when it was a model.
+  assert.deepEqual(one('Candy 5 birr', 'iPhone 13', 'Shoes 42').map((x) => x[0]), ['Candy', 'iPhone 13', 'Shoes 42']); assert.deepEqual(one('Mouse 1500 birr', 'Toyota Vitz 2008', 'Dell 7490').map((x) => x[0]), ['Mouse', 'Toyota Vitz 2008', 'Dell 7490']);
+  assert.deepEqual(one('Shiro 80 birr', 'Tibs 250 per kg', 'Beef 420 / kg', 'Lamb 700 each', 'Eggs 65/piece', 'Nails - 150/=', 'Wash 150/-', 'Cut 90 only', 'ቁርጥ 90 ብቻ', 'Tibs 250 sold out').map((x) => x.slice(0, 2)), [['Shiro', 80], ['Tibs', 250], ['Beef', 420], ['Lamb', 700], ['Eggs', 65], ['Nails', 150], ['Wash', 150], ['Cut', 90], ['ቁርጥ', 90], ['Tibs', 250]]);
+});

@@ -2,6 +2,7 @@
 // checks treat them like every other fact, and a new price counts with the next question.
 import { addFact, changeFact } from './facts.js';
 import { oneMark, plainDigits } from './digits.js';
+import { AM_SHOW, MONTHS, OM_SHOW } from './calendar.js';
 import { CURRENCY, strangeMoney } from './money.js';
 
 // How a price is written in each currency. # is the number.
@@ -165,16 +166,36 @@ export function readList(text, table, currency = '') {
   const isTable = lines.some((l) => l.includes('\t')) || (/[,;]/.test(lines[0]) && lines[0].split(/[,;]/).filter((c) => Object.values(HEADS).some((re) => re.test(c.trim()))).length > 1);
   return sameName(isTable ? readRows(table(text), currency) : byHand(lines, currency));
 }
-// Where other lines name the money, a bare number at the end is a price in the shop's own currency when it stands apart ("Shiro - 80") or is about as
-// high as the others. A small one is a part of the name: "iPhone 13". The owner looks at each such line either way.
-const STANDS_APART = /(?:\s[-–—]|[:=|,፦፡]|\t|\.{2,}|\s[-–—]{2,})\s*\d[\d ,.']*(?:\s*\/=)?[\s.*_)]*$/u, AT_END = /\d[\s.*_)]*$/u;
+// Where other lines name the money, a bare number is a price in the shop's own currency when it stands apart ("Shiro - 80", "Tibs 250 per kg") or is
+// about as high as the others. A small one is a part of the name: "iPhone 13". The owner looks at each such line either way. When it is not sure
+// whether the number is the price or the name of a model, it stays in the name too, so nothing is lost.
+const AFTER = /^\s*(?:\/[=-]|=|birr|only|each|ብቻ|qofa|\/\s*[\p{L}]+|per\s+[\p{L}]+|a\s+[\p{L}]+|በኪሎ|\([^()]{1,30}\)|sold ?out|አልቋል|dhumateera)?[\s.*_)]*$/iu, APART = /(?:\s[-–—]{1,2}|[:=|,፦፡]|\t|\.{2,})\s*$/u;
+// A phone number, a year and a date are no price.
+const NO_PRICE = (s, text, before, after) => /(?<![\d.,])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){6,}/.test(s) || /^0\d/.test(text) || /\d\s*[/.-]\s*\d{1,2}\s*[/.-]\s*$/.test(before) || /^\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d/.test(after) || (/^(?:19|20)\d\d$/.test(text) && !APART.test(before))
+  || new RegExp(`(?:since|until|till|from|menu|year|valid|እስከ|ከ|hanga|irraa|${MONTHS.join('|')}|${[...AM_SHOW, ...OM_SHOW].join('|')})\\s*$`, 'iu').test(before);
+const HAS_TEL = /(?<![\d.,])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){6,}/;
 function byHand(lines, currency) {
-  const all = lines.map((l) => [l.slice(0, MOST_LINE), readLine(l, currency)]).filter(([, x]) => x.name || x.bare), money = all.some(([, x]) => x.price !== null && !x.bare);
-  // "*Dresses*" and "Shoes:" stand above the lines that belong to them. They are shown without a tick.
+  const all = lines.map((l) => [l.slice(0, MOST_LINE), readLine(l, currency)]).filter(([, x]) => x.name || x.bare), known = all.filter(([, x]) => x.price > 0 && !x.bare).map(([, x]) => x.price).sort((a, b) => a - b), money = known.length > 0 || all.some(([, x]) => x.price !== null && !x.bare);
+  // "*Dresses*" and "Shoes:" stand above the lines that belong to them, and a phone number belongs to the shop. They are shown without a tick.
   const heading = (l, x) => x.price === null && !x.bare && !x.check && money && (/^\s*[*_]{1,2}[^*_]+[*_]{1,2}:?\s*$/.test(l) || /[:፦]\s*$/.test(l));
-  for (const [l, x] of all) if (heading(l, x)) x.off = true;
-  const least = Math.min(...all.filter(([, x]) => x.price > 0 && !x.bare).map(([, x]) => x.price)), priced = (l, x) => { const s = plainDigits(l); return x.name && x.price > 0 && (STANDS_APART.test(s) || (AT_END.test(s) && x.price >= least / 5)); };
-  return all.map(([l, { bare, ...x }]) => (bare && money && priced(l, x) ? { ...x, check: true } : bare && (money || !x.name) ? { ...x, name: tidy(l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '')), price: null, unit: '', check: true } : x));
+  const middle = known[known.length >> 1] || 0;
+  return all.map(([l, { bare, ...x }]) => {
+    const s = plainDigits(l).trim(), whole = tidy(l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '')), plain = { ...x, name: whole, price: null, unit: '', check: true };
+    if (heading(l, x)) return { ...x, off: true };
+    if (HAS_TEL.test(s) && (bare || x.price === null)) return { ...plain, off: true };
+    if (!bare || (!money && x.name)) return x;
+    if (!money || !x.name) return plain;
+    // The last number of the line that is no size.
+    const n = [...s.matchAll(new RegExp(`(?<![\\d.,\\p{L}])(?:${NUM})`, 'gu'))].filter((m) => !SIZE.test(s.slice(m.index + m[0].length))).at(-1); if (!n) return plain;
+    const before = s.slice(0, n.index), after = s.slice(n.index + n[0].length), price = readPrice(n[0], currency), apart = APART.test(before), tail = AFTER.test(after), told = /^\s*(?:\/|=|per\s|a\s|each|only|ብቻ|qofa|በኪሎ)/iu.test(after);
+    if (!(price > 0) || x.price === null || NO_PRICE(s, n[0], before, after) || !tail) return plain;
+    if (apart || told) return { ...x, price, unit: EACH.test(x.unit) ? '' : x.unit, name: tidy(x.name.replace(/\s*(?:only|each|ብቻ|qofa|በኪሎ)$/iu, '').replace(/\s*\/[=-]?$/u, '')) || whole, check: true };
+    // A model can be as high as a price: "Dell 7490". The number then stands in both places.
+    if (price < middle / 5 || price > middle * 20) return plain;
+    // So can a small one that is no usual price: "iPhone 13" beside sweets for 5 birr.
+    if (price < 6000 && price % 500) return { ...x, price, name: whole, check: true };
+    return { ...x, price, name: /\p{Lu}\p{L}*\s*$/u.test(before) && n[0].length === 4 && !/[.,]/.test(n[0]) && price >= 100000 ? whole : x.name, check: true };
+  });
 }
 // "Clay pot, small" and "Clay pot, large" are two kinds of one product. "Salt, pepper" alone stays as it is.
 function sameName(items) {
