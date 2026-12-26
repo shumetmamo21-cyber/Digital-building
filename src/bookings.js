@@ -82,7 +82,7 @@ export function bookings(app) {
       for (const o of db.all("SELECT o.*, s.name shop, s.timezone, c.tg_chat FROM orders o JOIN shops s ON s.id=o.shop_id JOIN accounts a ON a.id=s.account_id LEFT JOIN chats c ON c.id=o.chat_id WHERE o.status='confirmed' AND o.kind IN ('visit','stay') AND o.reminded_at IS NULL AND o.wiped_at IS NULL AND a.paused_at IS NULL AND o.day>=? AND o.day<=? LIMIT 500", plusDays(about, -1), plusDays(about, 2))) {
         const here = localParts(now, o.timezone); if (o.day !== plusDays(here.date, 1) || here.time < '09:00' || here.time >= '20:00' || localParts(o.created_at, o.timezone).date >= here.date) continue;
         if (!o.tg_chat && !o.email) continue;
-        const B = bw(o.lang), page = app.pages.get(o.shop_id), text = `${fill(B.remind, o.shop)}\n\n${app.orders.sums(o, o.lang)}\n\n${B.cant}${page.is_on && page.phone && page.shown.includes('phone') ? `\n${fill(B.call, page.phone)}` : ''}`;
+        const B = bw(o.lang), page = app.pages.get(o.shop_id), text = `${fill(B.remind, o.shop)}\n\n${app.orders.sums(o, o.lang)}\n\n${B.cant}${page?.is_on && page.phone && page.shown.includes('phone') ? `\n${fill(B.call, page.phone)}` : ''}`;
         db.tx(() => {
           if (!db.run('UPDATE orders SET reminded_at=? WHERE id=? AND reminded_at IS NULL', now, o.id).changes) return;
           if (o.tg_chat) { app.orders.tell(o, text); app.bots.queue(o.shop_id, o.tg_chat, text, 'order', ''); } else app.mail({ to: o.email, subject: fill(B.subject, o.shop), body: `${text}\n\n${B.see}\n${app.getpaid.link(o)}` });
