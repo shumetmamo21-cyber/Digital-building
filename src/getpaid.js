@@ -9,6 +9,7 @@ import { pw } from './pay-words.js';
 import { randomToken } from './crypto.js';
 import { currencyOf, showPrice } from './products.js';
 
+const DELIVERY = /(?<!\p{L})(?:deliver|shipping|geess|geejjib)|ማድረስ|ማድረሻ|እናደርስ|እናደርሳ/iu;
 export const MOST_BANKS = 3, MOST_AREAS = 40;
 export const oneLine = (v, max) => (typeof v === 'string' ? v : '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, max);
 // A number of an account: digits with spaces or lines between them. Returns '' for anything else.
@@ -18,7 +19,7 @@ export function readWays(v, zone) {
   const bad = [], ways = { telebirr: null, banks: [], cash: !!v.cash }, raw = [v.telebirr, v.telebirrName, ...v.banks.flatMap((b) => [b.bank, b.number, b.name])];
   // A long number of an account can hold digits that would make a card by chance. So there, only the whole number counts.
   const isNumber = new Set(v.banks.map((b) => b.number)), tight = (x) => plainDigits(oneLine(x, 60)).replace(/\D/g, '');
-  if (raw.some((x) => (isNumber.has(x) ? tight(x).length > 13 && isCard(tight(x)) : hasCard(String(x || ''))))) bad.push('card');
+  if (raw.some((x) => (isNumber.has(x) ? (tight(x).length > 13 && isCard(tight(x))) || (/^\s*\d{4}(?:[ -]\d{4}){3}/.test(plainDigits(oneLine(x, 60))) && isCard(tight(x).slice(0, 16))) : hasCard(String(x || ''))))) bad.push('card');
   const t = { number: oneLine(v.telebirr, 40), name: oneLine(v.telebirrName, 60) };
   if (t.number || t.name) { const n = cleanPhone(t.number, zone); if (!n) bad.push('telebirr'); if (!t.name) bad.push('telebirrName'); ways.telebirr = { number: n || t.number, name: t.name }; }
   v.banks.slice(0, MOST_BANKS).forEach((b, i) => {
@@ -28,30 +29,34 @@ export function readWays(v, zone) {
   return { ways, bad };
 }
 export const anyWay = (w) => !!w && (!!w.telebirr || w.banks.length > 0 || w.cash);
+// Cash is paid by hand, so it has no number.
+export const onAccount = (w) => !!w && (!!w.telebirr || w.banks.length > 0);
 const read = (s) => { try { const w = JSON.parse(s); return w && Array.isArray(w.banks) ? { telebirr: w.telebirr || null, banks: w.banks, cash: !!w.cash } : null; } catch { return null; } };
 // The ways to pay, one line each, in the customer's language.
 export const wayLines = (w, lang) => { const P = pw(lang); return [w.telebirr && `telebirr: ${w.telebirr.number} (${w.telebirr.name})`, ...w.banks.map((b) => `${b.bank}: ${P.account} ${b.number} (${b.name})`), w.cash && P.cash].filter(Boolean); };
 
 // The number of a payment, as telebirr and the banks write it. A card, a PIN and a code that came by message are turned away.
 export function readRef(v) {
-  const s = plainDigits(oneLine(v, 60)), tight = s.replace(/[\s-]/g, '');
-  if (hasCard(s) || /\b(?:pin|otp|cvv|cvc|password|code)\b|ፒን|የምስጢር|ኮድ|koodii|iccitii/iu.test(s) || (/^\d{3,6}$/.test(tight) && tight.length < 7)) return { error: 'secret' };
-  return /^[\p{L}\d][\p{L}\d\s./_-]*$/u.test(s) && tight.length >= 6 && s.length <= 40 && /\d/.test(s) ? { ref: s } : { error: 'badRef' };
+  const s = plainDigits(oneLine(v, 60)), tight = s.replace(/[^\p{L}\d]/gu, ''), digits = s.replace(/\D/g, '');
+  if (hasCard(s) || (digits.length > 13 && isCard(digits)) || /(?:^|[^a-z])(?:pin|otp|cvv|cvc|password|passcode|code)(?![a-z])|ፒን|ሚስ[ጢጥ]ር|ምስ[ጢጥ]ር|ኮድ|(?<!\p{L})koodii|iccii?tii/iu.test(s) || /^\d{1,6}$/.test(tight)) return { error: 'secret' };
+  return /^[\p{L}\d][\p{L}\d\s/_-]*$/u.test(s) && tight.length >= 6 && s.length <= 40 && /\d/.test(s) ? { ref: s } : { error: 'badRef' };
 }
 
 export function getPaid(app) {
   const { db, config } = app;
+  // An older version of the app deletes what a customer left, and does not know of this number.
+  db.run("UPDATE orders SET ref='' WHERE wiped_at IS NOT NULL AND ref!=''");
   const self = {
     ways: (shopId) => { const r = db.get('SELECT data FROM pay WHERE shop_id=?', shopId); return r ? read(r.data) : null; },
     save(shopId, ways) { if (anyWay(ways)) db.run('INSERT INTO pay(shop_id,data,changed_at) VALUES(?,?,?) ON CONFLICT(shop_id) DO UPDATE SET data=excluded.data, changed_at=excluded.changed_at', shopId, JSON.stringify(ways), app.now()); else db.run('DELETE FROM pay WHERE shop_id=?', shopId); },
     areas: (shopId) => db.all('SELECT * FROM areas WHERE shop_id=? ORDER BY place, id', shopId),
     saveAreas(shopId, list, pickup) {
-      db.tx(() => {
+      self.along(shopId, () => db.tx(() => {
         const old = new Set(self.areas(shopId).map((a) => a.id)), keep = new Set();
         list.forEach((a, i) => { if (a.id && old.has(a.id)) { keep.add(a.id); db.run('UPDATE areas SET name=?, fee=?, free_from=?, no=?, place=? WHERE id=?', a.name, a.fee, a.free_from, a.no ? 1 : 0, i, a.id); } else db.run('INSERT INTO areas(shop_id,name,fee,free_from,no,place) VALUES(?,?,?,?,?,?)', shopId, a.name, a.fee, a.free_from, a.no ? 1 : 0, i); });
         for (const id of old) if (!keep.has(id)) db.run('DELETE FROM areas WHERE id=?', id);
         db.run('UPDATE shops SET pickup=? WHERE id=?', pickup ? 1 : 0, shopId);
-      });
+      }));
     },
     // What the delivery costs for things worth this much. A fee that the shop tells later is open, like a thing without a price.
     // Returns { goes, area, fee, open } or { error }.
@@ -68,22 +73,34 @@ export function getPaid(app) {
       return self.areas(shop.id).map((a) => ({ id: a.id, no: !!a.no, fee: a.fee, from: a.free_from, name: a.name, shown: a.no ? fill(P.no, a.name) : `${a.name}: ${a.fee === null ? P.later : a.fee === 0 ? P.free : a.free_from !== null ? fill(P.freeFrom, money(a.fee), money(a.free_from)) : money(a.fee)}` }));
     },
     // The same places as a fact, in the shop's own language, so that the chat can answer "How much is delivery to Bole?".
-    // Returns { topic, body, old } while no fact says it like this, or null. The facts are compared with each other as always.
-    fact(shop) {
+    asFact(shop) {
       const all = self.areas(shop.id), cur = currencyOf(shop); if (!all.length) return null;
       const lang = ['am', 'om'].includes(shop.language) ? shop.language : 'en', money = (x) => showPrice(x, cur, lang);
-      const { topic, body } = withLang(lang, () => ({ topic: T('Delivery places and prices'), body: [...all.map((a) => (a.no ? T`We don't deliver to ${a.name}.` : a.fee === null ? T`We deliver to ${a.name}. We tell you the price of the delivery later.` : a.fee === 0 ? T`Delivery to ${a.name} is free.` : a.free_from !== null ? T`Delivery to ${a.name} costs ${money(a.fee)}. From ${money(a.free_from)} on, it is free.` : T`Delivery to ${a.name} costs ${money(a.fee)}.`)), shop.pickup && T('You can also pick it up at our shop.')].filter(Boolean).join(' ') }));
-      if (body.length > 1500) return { long: true };
-      const facts = db.all('SELECT * FROM facts WHERE shop_id=? AND kind_id IS NULL', shop.id); if (facts.some((f) => f.body === body)) return null;
-      return { topic, body, old: facts.find((f) => f.topic === topic) || null };
+      return withLang(lang, () => ({ topic: T('Delivery places and prices'), body: [...all.map((a) => (a.no ? T`We don't deliver to ${a.name}.` : a.fee === null ? T`We deliver to ${a.name}. We tell you the price of the delivery later.` : a.fee === 0 ? T`Delivery to ${a.name} is free.` : a.free_from !== null ? T`Delivery to ${a.name} costs ${money(a.fee)}. From ${money(a.free_from)} on, it is free.` : T`Delivery to ${a.name} costs ${money(a.fee)}.`)), shop.pickup && T('You can also pick it up at our shop.')].filter(Boolean).join(' ') }));
     },
-    tellChat(shop) { const f = self.fact(shop); if (!f || f.long) return false; if (f.old) changeFact(db, shop, f.old, f.topic, f.body, app.now()); else addFact(db, shop, f.topic, f.body, app.now()); return true; },
+    // How that fact stands: { now, fact, same, long, others }. `others` are the facts that the owner wrote about delivery on their own.
+    facts(shop) {
+      const now = self.asFact(shop), all = db.all('SELECT * FROM facts WHERE shop_id=? AND kind_id IS NULL ORDER BY id', shop.id), fact = all.find((f) => f.id === shop.area_fact) || (now && all.find((f) => f.body === now.body)) || null;
+      return { now, fact, same: !!now && fact?.body === now.body, long: !!now && now.body.length > 1500, others: now ? all.filter((f) => f !== fact && DELIVERY.test(`${f.topic} ${f.body}`)) : [] };
+    },
+    // Adds the fact, or brings it up to date.
+    tellChat(shop) {
+      const { now, fact, same, long } = self.facts(shop); if (!now || same || long) return false;
+      const id = fact ? (changeFact(db, shop, fact, now.topic, now.body, app.now()), fact.id) : addFact(db, shop, now.topic, now.body, app.now());
+      db.run('UPDATE shops SET area_fact=? WHERE id=?', id, shop.id); return true;
+    },
+    // Does something that changes these places or how their prices are written. The fact goes along, unless the owner changed it by hand.
+    along(shopId, change) {
+      const get = () => db.get('SELECT * FROM shops WHERE id=?', shopId), was = self.facts(get()); change();
+      if (!was.same || !was.fact) return; const shop = get(), now = self.asFact(shop); db.run('UPDATE shops SET area_fact=? WHERE id=?', now ? was.fact.id : null, shopId);
+      if (!now) db.run('DELETE FROM facts WHERE id=?', was.fact.id); else if (now.body.length <= 1500 && now.body !== was.fact.body) changeFact(db, shop, was.fact, now.topic, now.body, app.now());
+    },
     // The secret link of the summary. It holds no name, phone number or address, so that it can be passed on.
     link(o) { let t = o.token; if (!t) { t = randomToken(18); db.run('UPDATE orders SET token=? WHERE id=? AND token IS NULL', t, o.id); t = db.get('SELECT token FROM orders WHERE id=?', o.id).token; } return `${config.baseUrl}/r/${t}`; },
     byToken: (t) => (/^[\w-]{20,40}$/.test(String(t)) ? db.get('SELECT * FROM orders WHERE token=?', t) : null),
     snapshot: (o) => read(o.pay || ''),
     // What the customer is told when there is something to pay.
-    how(o, w, lang) { const P = pw(lang), lines = wayLines(w, lang); return `${P.toPay}: ${showPrice(o.due, o.currency, lang)}\n${fill(P.mark, o.number)}\n\n${lines.length > 1 ? P.ways : P.way}\n${lines.map((l) => `• ${l}`).join('\n')}\n\n${P.direct}`; },
+    how(o, w, lang) { const P = pw(lang), lines = wayLines(w, lang); return `${P.toPay}: ${showPrice(o.due, o.currency, lang)}\n${onAccount(w) ? `${fill(P.mark, o.number)}\n` : ''}\n${lines.length > 1 ? P.ways : P.way}\n${lines.map((l) => `• ${l}`).join('\n')}\n\n${P.direct}`; },
   };
   return self;
 }

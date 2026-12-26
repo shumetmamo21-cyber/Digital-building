@@ -289,7 +289,7 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
   phoneRoutes(app, router, { show, text });
   shopPageRoutes(app, router, { own, show, back, text });
   truthRoutes(app, router, { own });
-  getPaidRoutes(app, router, { own, show, back });
+  getPaidRoutes(app, router, { own, show, back, roomFor, tooLong });
   shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, inTurn, n });
 
   // ---- Try it
@@ -445,7 +445,7 @@ ${(o.all > 0 || modesOf(shop).length > 0) && html`<div class="card"><h2>${T`Requ
     const error = !v.name ? T('Please give your shop a name.') : domains.includes('') ? T`"${lines.find((l) => !cleanDomain(l))}" is not a website address. It should look like example.com.` : domains.some(isShared) ? T('One of these is a website that many people share, such as Facebook. The chat can only go on a website of your own.') : domains.length > 10 ? T('You can add up to 10 addresses.') : !validZone(v.timezone) ? T('Please pick a time zone.') : v.language !== 'auto' && !LANGS.includes(v.language) ? T('Please pick a language.') : !/^#[0-9a-f]{6}$/.test(v.color) ? T('Please pick a color.') : '';
     // What was typed is shown again, so nothing has to be written twice.
     if (error) return settingsPage(ctx, { ...shop, ...v, domains: JSON.stringify(lines), suggestions: JSON.stringify(suggestions), language: LANGS.includes(v.language) ? v.language : 'auto', color: /^#[0-9a-f]{6}$/.test(v.color) ? v.color : shop.color, timezone: validZone(v.timezone) ? v.timezone : shop.timezone, ...Object.fromEntries(['chat_on', 'mail_questions', 'mail_report', 'show_badge'].map((k) => [k, on(k)])) }, error, 422);
-    db.run('UPDATE shops SET name=?, domains=?, timezone=?, language=?, trade=?, welcome=?, suggestions=?, color=?, side=?, look=?, chat_on=?, mail_questions=?, mail_report=?, show_badge=? WHERE id=?', v.name, JSON.stringify(domains), v.timezone, v.language, v.trade, v.welcome, JSON.stringify(suggestions), v.color, v.side, v.look, on('chat_on'), on('mail_questions'), on('mail_report'), plan(ctx).hideBadge ? on('show_badge') : 1, shop.id);
+    app.getpaid.along(shop.id, () => db.run('UPDATE shops SET name=?, domains=?, timezone=?, language=?, trade=?, welcome=?, suggestions=?, color=?, side=?, look=?, chat_on=?, mail_questions=?, mail_report=?, show_badge=? WHERE id=?', v.name, JSON.stringify(domains), v.timezone, v.language, v.trade, v.welcome, JSON.stringify(suggestions), v.color, v.side, v.look, on('chat_on'), on('mail_questions'), on('mail_report'), plan(ctx).hideBadge ? on('show_badge') : 1, shop.id));
     return back(shop, 'settings', 'saved');
   });
   router.post('/app/s/:shop/delete', async (ctx) => {
@@ -681,6 +681,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
       telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null,
       channels: all('SELECT id, kind, title, chat_id, bot_name, created_at FROM channels WHERE shop_id=?', s.id),
       page: app.pages.get(s.id),
+      how_customers_pay: app.getpaid.ways(s.id), delivery_places: app.getpaid.areas(s.id),
       products: all('SELECT * FROM products WHERE shop_id=?', s.id).map((p) => ({ ...p, kinds: all('SELECT id, name, price, stock FROM kinds WHERE product_id=? ORDER BY place, id', p.id) })),
       requests: all('SELECT * FROM orders WHERE shop_id=? ORDER BY id', s.id).map((o) => ({ ...o, lines: all('SELECT name, unit, price, count FROM order_lines WHERE order_id=?', o.id) })),
       posts: all('SELECT * FROM posts WHERE shop_id=?', s.id).map((p) => ({ ...p, places: all('SELECT channel_id, status, error, remote_id, done_at FROM targets WHERE post_id=?', p.id) })),

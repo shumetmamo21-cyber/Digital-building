@@ -1,5 +1,6 @@
 // A shop's own Telegram bot. Customers write to it and get the same checked answers as in the chat box.
 // The owner gets new questions in Telegram too, and answers by replying to the message.
+import { anyWay } from './getpaid.js';
 import { decrypt, encrypt, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
 import { addFact, asked } from './facts.js';
@@ -243,7 +244,7 @@ export function bots(app) {
       const work = () => withLang(langOf(o.shop_id), async () => {
         const press = (text, to) => ({ text, callback_data: `o:${to}:${o.id}` });
         const keys = o.status === 'new' ? [[press(T('Confirm'), 'c'), press(T("I can't"), 'x')]] : o.status === 'confirmed' ? [...(o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : []), [press(T('It is done'), 'd'), press(T('Cancel it'), 'y')]] : o.status === 'done' && o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : [];
-        const text = o.by_customer ? T`The customer took back request ${o.number}.` : o.ref && !o.paid_at && !messageId ? `${T`The customer says that request ${o.number} is paid. Look for the number in your own account first.`}\n\n${app.orders.forOwner(o)}` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : `${T(STATUS[o.status])}. ${o.chat_id ? T('The customer was told.') : T(ALONE)}`}\n\n${app.orders.forOwner(o)}`;
+        const text = o.by_customer ? T`The customer took back request ${o.number}.` : o.ref && !o.paid_at && !messageId ? `${T`The customer says that request ${o.number} is paid. Look for the number in your own account first.`}\n\n${app.orders.forOwner(o)}` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : `${T(STATUS[o.status])}. ${o.chat_id ? T('The customer was told.') : T(ALONE)}`}${o.status === 'confirmed' && !o.pay && !o.paid_at && anyWay(app.getpaid.ways(o.shop_id)) ? `\n\n${T('They don\'t know yet what to pay. Write the amount here, and they read how to pay you:')}\n${config.baseUrl}/app/s/${o.shop_id}/requests?show=confirmed#r${o.id}` : ''}\n\n${app.orders.forOwner(o)}`;
         if (!messageId) return say(b, b.owner_chat, text, o.by_customer ? {} : { reply_markup: { inline_keyboard: keys } });
         return app.telegram.call(tokenOf(b), 'editMessageText', { chat_id: b.owner_chat, message_id: messageId, text: text.slice(0, 4000), reply_markup: { inline_keyboard: keys } }).catch(() => {});
       });
@@ -286,7 +287,7 @@ export function bots(app) {
       }
       if (app.closed) return false;
       db.run('DELETE FROM bot_out WHERE id=?', x.id);
-      if (why && x.kind === 'order') app.mail({ to: x.email, subject: T`${x.shop_name}: a message about a request did not arrive`, body: `${T`Your customer did not get this message in Telegram: "${x.text}"`} ${why}\n\n${T('Please call them. You find the number here:')}\n${config.baseUrl}/app/s/${x.shop_id}/requests` });
+      if (why && x.kind === 'order') app.mail({ to: x.email, subject: T`${x.shop_name}: a message about a request did not arrive`, body: `${T`Your customer did not get this message in Telegram: "${x.text.split('\n\n')[0]}"`} ${why}\n\n${T('Please call them. You find the number here:')}\n${config.baseUrl}/app/s/${x.shop_id}/requests` });
       if (why && x.kind === 'reply') app.mail({ to: x.email, subject: T`${x.shop_name}: a reply may not have arrived`, body: `${maybe ? T('Your reply to a customer in Telegram may not have arrived.') : T('Your reply to a customer in Telegram could not be delivered.')} ${why}\n\n${T('They asked:')}\n${x.question.slice(0, 300)}\n\n${T('Your reply:')}\n${x.text.split('\n').slice(1).join('\n')}` });
       return true;
     },

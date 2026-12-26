@@ -217,6 +217,8 @@ export function orders(app) {
       if (!['confirmed', 'done'].includes(o.status) || o.paid_at || o.wiped_at || !o.pay) return false;
       if (o.ref === ref) return true;
       db.run('UPDATE orders SET ref=?, ref_at=? WHERE id=?', ref, app.now(), o.id);
+      // The first number, and a corrected one or two, are worth a message. More of them would only fill the owner's mailbox.
+      if (!app.limiter.ok(`refsay:${o.id}`, 3, 24 * HOUR)) return true;
       app.push?.soon(o.shop_id); app.bots?.orderNote(o.id);
       const s = db.get('SELECT s.id, s.name, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.id=? AND a.paused_at IS NULL', o.shop_id);
       if (s && app.limiter.ok(`refmail:${s.id}`, 20, HOUR)) withLang(s.lang, () => app.mail({ to: s.email, subject: T`${s.name}: a customer says that request ${o.number} is paid`, body: `${T`The number of the payment: ${ref}`}\n\n${T('Look for it in your own account first. This app can\'t check a payment. Then mark the request as paid here:')}\n${config.baseUrl}/app/s/${s.id}/requests?show=${o.status === 'done' ? 'finished' : 'confirmed'}#r${o.id}` }));

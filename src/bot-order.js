@@ -64,7 +64,8 @@ export function botOrders(app, { say, call }) {
     if (c.step === 'check') {
       const r = app.orders.priced(shop, input(c).lines); const cur = currencyOf(shop), P = pw(lang), d = c.mode === 'order' ? app.getpaid.delivery(shop, c.goes, r.total) : {};
       // The owner changed where they deliver while this customer was choosing.
-      if (d.error) return show(b, shop, row, { ...c, goes: '', step: 'goes' }, lang, before || P[d.error]);
+      if (d.error) return show(b, shop, row, { ...c, goes: '', step: 'goes', edit: true }, lang, before || P[d.error]);
+      if (c.mode === 'order' && !c.place && d.goes !== 'pickup') return show(b, shop, row, { ...c, goes: d.goes ? c.goes : '', step: 'place', edit: true }, lang, before);
       c.total = r.total === null ? null : r.total + (d.fee || 0); c.currency = cur; keep(row, c);
       const text = [W.check, [...r.lines.map((l) => (c.mode === 'order' ? lineOf(l, cur, W, lang) : l.name)), c.day && `${c.mode === 'stay' ? W.arrive : W.day}: ${localDay(c.day, lang)}`, c.time && `${W.time}: ${localTime(c.time, lang)}`, c.nights && `${W.nights}: ${c.nights}`, c.people && `${W.people} ${c.people}`, d.goes === 'pickup' ? P.pickedUp : d.goes && `${P.delivery}, ${d.area}: ${d.fee === null ? W.noPrice : d.fee ? showPrice(d.fee, cur, lang) : P.free}`, c.mode === 'order' && c.total !== null && `${W.total}: ${showPrice(c.total, cur, lang)}${r.open || d.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n'), [`${W.name}: ${c.name}`, `${W.phone}: ${c.phone}`, c.place && c.goes !== 'pickup' && `${d.goes ? P.street : W.place} ${c.place}`].filter(Boolean).join('\n'), W.notice, W.keep].join('\n\n');
       // Each part can be changed on its own. What was picked, and the rest, stays.
@@ -76,7 +77,7 @@ export function botOrders(app, { say, call }) {
     if (c.step === 'time' && !times.length) c = { ...c, edit: false, step: 'day' };
     keep(row, c);
     if (c.step === 'what') return send(W.what, [...rows(kindsNow(shop).slice(0, 40).map((k) => btn(k.name, `c:what:${k.id}`)), 2), [btn(W.nothing, 'c:what:0')], stop(W)]);
-    if (c.step === 'goes') { const P = pw(lang), all = app.getpaid.choices(shop, currencyOf(shop), lang); return send(P.goes, [...all.filter((a) => !a.no).map((a) => [btn(a.shown, `c:goes:${a.id}`)]), ...(shop.pickup ? [[btn(P.pickup, 'c:goes:pickup')]] : []), stop(W)], {}); }
+    if (c.step === 'goes') { const P = pw(lang), all = app.getpaid.choices(shop, currencyOf(shop), lang); return send(P.goes, [...all.filter((a) => !a.no).map((a) => [priceBtn(a.name, a.shown.slice(a.name.length), `c:goes:${a.id}`)]), ...(shop.pickup ? [[btn(P.pickup, 'c:goes:pickup')]] : []), stop(W)], {}); }
     if (c.step === 'day') {
       const days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(`${today.date}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10)).filter((d) => c.mode !== 'visit' || d !== today.date || today.time < '21:00');
       const label = (d) => (WEEK[lang] ? `${WEEK[lang][new Date(`${d}T00:00:00Z`).getUTCDay()]} ${ethiopianDate(readDate(d), lang).replace(/,? \d{4}.*$/, '')} (${Number(d.slice(8))}/${Number(d.slice(5, 7))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(Date.parse(`${d}T00:00:00Z`)));
@@ -147,6 +148,8 @@ export function botOrders(app, { say, call }) {
         await quiet();
         // What was picked stays when the customer only has to wait.
         if (r.error === 'slow' || r.error === 'many') return show(b, shop, row, c, lang, W[r.error] || STRINGS[lang].slow);
+        // Where they deliver changed just now. What was picked and written stays, and only the place is asked again.
+        if (c.mode === 'order' && ['badGoes', 'notThere', 'badPlace'].includes(r.error)) return show(b, shop, row, { ...c, idem: randomToken(12), step: 'check' }, lang, W.changed);
         if (r.error) { forget(row); return say(b, chat, W[r.error] || pw(lang)[r.error]); }
         // The words that it arrived go out first. A stop in between then says it twice, and never not at all.
         await say(b, chat, fill(W.sent, r.order.number), { keep: true, reply_markup: { inline_keyboard: [[btn(W.takeBack, `c:back:${r.order.id}`)]] } });

@@ -118,6 +118,7 @@
           err.textContent = x.message && x.status !== 429 && x.status ? x.message : x.status === 429 ? cfg.text.slow : cfg.text.error; err.hidden = false; send.disabled = false; busy.textContent = '';
           const bad = all.find((f) => f.name === (x.field || BAD[x.what])); if (bad) { bad.input.setAttribute('aria-invalid', 'true'); bad.input.setAttribute('aria-describedby', [...ids(bad.input), 'f-err'].join(' ')); bad.input.focus(); }
           // The shop changed something while this customer was choosing. They see it before they send it again.
+          if (['badGoes', 'notThere'].includes(x.what) && (v.goes || !many())) { const said = err.textContent; await load(); if (!goes()) delete typed.goes; fresh(); details(mode); pan.insertBefore(el('p', { class: 'err', role: 'alert' }, said), pan.children[2]); return; }
           if (x.what === 'changed') { const said = err.textContent; await load(); for (const k of kinds()) if (!k.stock) picked.delete(k.id); for (const id of picked.keys()) if (!kinds().some((k) => k.id === id)) picked.delete(id); fresh(); if (order) goods(); else details(mode); pan.insertBefore(el('p', { class: 'err', role: 'alert' }, said), pan.children[2]); }
         }
       } }, list, what, when, add('name', w.name, { autocomplete: 'name', maxlength: '80', required: true }), add('phone', w.phone, { type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '25', required: true, dir: 'ltr' }),
