@@ -22,12 +22,12 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 - [ ] B4: show owners their money: built on `stage-night2-b4` (src/worth.js, src/report.js, the report page), tested here, reviewed strictly (14 weak spots, fixed), waits for GitHub
 - [ ] B5: prepared shops, and a page to print: built on `stage-night2-b5` (src/prepared.js, src/pages/ready.js, admin-ready.js, leaflet.js, migration 23), tested here, reviewed strictly (14 ways to break it, closed), waits for GitHub
 - [ ] B6: look and feel, three rounds: done on `stage-night2-b6` as far as it goes without a browser. The chat button no longer lies over "Order". Round 1: 17 points, round 2 (all jobs from beginning to end): 16, round 3 (widths worked out with the real fonts): 11, all fixed, with tests. **Not done: a look in real browsers and at the pictures**, which only GitHub can make. The checks for that are written (test-browser/design.spec.js)
-- [ ] B7: the last check, with 0.5 GB of memory and disk
-- [ ] The report for the morning, with the proof of the freeze
+- [ ] B7: the last check: done on `stage-night2-b7`, waits for GitHub. Two attacks (30 weak spots) and six made-up people (28 points); tests in test/last-night.test.js. Measured with `node scripts/fits.js` in 512 MB: about 35 busy shops on 0.5 GB of disk. The real version before (`561e4b3`) opened the new data and took an order in it
+- [x] The report for the morning, with the proof of the freeze: REPORT-NIGHT-2.md
 
 **GitHub stopped running checks on 26 Dec at 20:44 UTC** ("recent account payments have failed or your spending limit needs to be increased"), most likely because the free minutes of the month are used up. So nothing more is merged until it runs again. The parts go on, each on its own branch on top of the one before, tested on our side. What only GitHub can run (the three browsers, the container, the pictures) is open for all of them. `stage-night2-b1` had five green checks; only the job that saves the pictures did not start.
 
-**Next step:** when GitHub runs checks again: push the branches in order (`stage-night2-b1`, `-b2`, `-b3` and so on), one at a time, look at the pictures, and merge each one when all six checks are green. Until then: go on with the first open part above, on a branch on top of the last one.
+**Next step:** when GitHub runs checks again: push the branches in order (`stage-night2-b1`, `-b2`, `-b3` and so on), one at a time, look at the pictures, and merge each one when all six checks are green. All parts are built, the last branch is `stage-night2-b7`. Nothing more is built until the owner ran the real tests.
 
 ### For the owner in the morning, second night
 
@@ -296,6 +296,8 @@ One small step at a time with the owner, with the price before each cost: B1 to 
 
 Ideas that are not in the plan. Nothing here is built until the owner says yes.
 
+- The end of a trial and of a plan also with the Ethiopian date, as bookings have it.
+- The names of kinds and services in the order box with their own language mark, for screen readers.
 - A customer can ask for a day on which the shop is closed, because the opening hours stand only on the shop's page and the list for requests doesn't look at them. A short hint would help.
 - When a customer asks for the price of a burger and the answer only says "It costs 60 birr", plain code could look at the question too. Today only the second AI check does.
 - **A paused customer can delete the account and sign up again** with the same address. They get no new trial, but can buy a plan. Stopping it means keeping a note about them after deletion, and the privacy page would have to say so. The planner decided on 23 December 2026 to leave it as it is, and to look at it again if it really happens.
