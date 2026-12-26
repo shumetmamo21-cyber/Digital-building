@@ -19,7 +19,7 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 - [ ] B1: orders that get paid: built on `stage-night2-b1`, tested, reviewed strictly (12 faults and some small ones, fixed), five of six GitHub checks green, the sixth (pictures) was not started
 - [ ] B2: bookings that work: built on `stage-night2-b2`, tested here, reviewed strictly (17 weak spots, fixed), waits for GitHub
 - [ ] B3: paying for Melsi by telebirr or bank: built on `stage-night2-b3` (src/transfer.js, src/pages/transfer.js, src/pages/admin-transfer.js, migration 22), tested here, reviewed strictly (14 problems, fixed), waits for GitHub
-- [ ] B4: show owners their money
+- [ ] B4: show owners their money: built on `stage-night2-b4` (src/worth.js, src/report.js, the report page), tested here, reviewed strictly (14 weak spots, fixed), waits for GitHub
 - [ ] B5: prepared shops, and a page to print
 - [ ] B6: look and feel, three rounds
 - [ ] B7: the last check, with 0.5 GB of memory and disk

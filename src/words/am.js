@@ -2285,8 +2285,6 @@ export default {
   "See all {1} questions": "ሁሉንም {1} ጥያቄዎች ይመልከቱ",
   "Your free trial in numbers": "የነጻ ሙከራዎ በቁጥር",
   "A customer asked:": "ደንበኛ እንዲህ ጠይቋል:",
-  "It answered one of them while you were closed.": "ከእነሱ አንዱን የመለሰው ዝግ በነበሩበት ጊዜ ነው።",
-  "It answered {1} of them while you were closed.": "ከእነሱ {1} የመለሰው ዝግ በነበሩበት ጊዜ ነው።",
   "Those with a price are worth {1}.": "ዋጋ ያላቸው በድምሩ {1} ያወጣሉ።",
   "You marked {1} as paid.": "{1} እንደተከፈለ ምልክት አድርገዋል።",
   "Customers asked for this, and it is sold out:": "ደንበኞች ይህን ጠይቀዋል፣ ግን አልቋል:",
@@ -2297,4 +2295,6 @@ export default {
   "{1} is the smallest plan that is large enough for you: you used {2} AI answers in {3} days, and it has {4} a month.": "{1} ለእርስዎ የሚበቃው ትንሹ ጥቅል ነው: በ{3} ቀናት ውስጥ {2} የAI መልሶችን ተጠቅመዋል፤ እሱም በወር {4} አለው።",
   "{1} is the smallest plan, and large enough for what you have now.": "{1} ትንሹ ጥቅል ነው፤ አሁን ላለዎትም ይበቃል።",
   "Requests in these {1} days": "በእነዚህ {1} ቀናት የመጡ ትዕዛዞች",
+  "One of them has no amount.": "ከእነሱ አንዱ መጠን የለውም።",
+  "{1} of them have no amount.": "ከእነሱ {1} መጠን የላቸውም።",
 };

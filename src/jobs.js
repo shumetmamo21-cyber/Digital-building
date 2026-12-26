@@ -53,7 +53,7 @@ export function jobs(app) {
     },
     // Monday from 8 in the morning, in each shop's own time zone.
     weeklyReports() {
-      const now = app.now();
+      const now = app.now(), began = performance.now();
       for (const s of db.all('SELECT s.* FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.mail_report=1 AND a.is_system=0 AND a.verified_at IS NOT NULL AND a.paused_at IS NULL')) {
         const week = weekKey(now, s.timezone);
         if (s.reported_week === week || weekday(now, s.timezone) !== 'Monday' || localParts(now, s.timezone).time < '08:00') continue;
@@ -62,6 +62,8 @@ export function jobs(app) {
           db.run('UPDATE shops SET reported_week=? WHERE id=?', week, s.id);
           if (now - s.created_at >= 2 * DAY && entitlement(a, now).active) withLang(a.lang, () => app.mail(reportMail(app, s, a)));
         });
+        // Customers of all shops wait while this works. The other shops get theirs a minute later.
+        if (performance.now() - began > 300) return;
       }
     },
     allowanceMail() {

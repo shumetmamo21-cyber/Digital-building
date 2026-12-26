@@ -2285,8 +2285,6 @@ export default {
   "See all {1} questions": "Gaaffiiwwan {1} hunda ilaalaa",
   "Your free trial in numbers": "Yaalii bilisaa keessan lakkoofsaan",
   "A customer asked:": "Maamilli akkas gaafate:",
-  "It answered one of them while you were closed.": "Isaan keessaa tokko yeroo isin cuftanii turtan deebise.",
-  "It answered {1} of them while you were closed.": "Isaan keessaa {1} yeroo isin cuftanii turtan deebise.",
   "Those with a price are worth {1}.": "Kanneen gatii qaban walumatti {1} baasu.",
   "You marked {1} as paid.": "{1} kaffalameera jettanii mallatteessitaniittu.",
   "Customers asked for this, and it is sold out:": "Maamiltoonni kana gaafataniiru, garuu dhumateera:",
@@ -2297,4 +2295,6 @@ export default {
   "{1} is the smallest plan that is large enough for you: you used {2} AI answers in {3} days, and it has {4} a month.": "{1} paakeejii isiniif ga'u keessaa isa xiqqaa dha: guyyaa {3} keessatti deebii AI {2} fayyadamtaniittu, inni immoo ji'atti {4} qaba.",
   "{1} is the smallest plan, and large enough for what you have now.": "{1} paakeejii isa xiqqaa dha, waan amma qabdaniifis ni ga'a.",
   "Requests in these {1} days": "Ajajawwan guyyoota {1} kana keessa dhufan",
+  "One of them has no amount.": "Isaan keessaa tokko hanga hin qabu.",
+  "{1} of them have no amount.": "Isaan keessaa {1} hanga hin qaban.",
 };

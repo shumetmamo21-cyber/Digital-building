@@ -41,13 +41,13 @@ export function reportMail(app, shop, account) {
     ? [N(n.asked, 'Visitors asked one question this week.', 'Visitors asked {1} questions this week.'), N(n.answered, 'The chat answered one from your facts.', 'The chat answered {1} from your facts.'), N(n.passed, 'It passed one to you.', 'It passed {1} to you.')].join(' ')
     : o.all ? '' : shop.domains === '[]' ? T('Nobody asked a question this week. Put the link of your chat where customers see it: in your Telegram, Instagram or Facebook profile, or on a poster in your shop.') : T('Nobody asked a question this week. Check that the chat box shows on your website.')];
   if (!lines[0]) lines.shift();
-  if (closed > 0) lines[0] += ` ${N(closed, 'It answered one of them while you were closed.', 'It answered {1} of them while you were closed.')}`;
-  if (o.all) lines.push(`${N(o.all, 'Customers sent one request.', 'Customers sent {1} requests.')}${w.asked.length ? ` ${T`Those with a price are worth ${money(w.asked)}.`}` : ''}${waits ? ` ${N(waits, 'One waits for your answer:', '{1} wait for your answer:')} ${at}/requests` : ''}`);
+  if (closed > 0 && n.asked) lines[0] += ` ${N(closed, 'One of the answers came while you were closed.', '{1} of the answers came while you were closed.')}`;
+  if (w.requests) lines.push(`${N(w.requests, 'Customers sent one request.', 'Customers sent {1} requests.')}${w.asked.length ? ` ${T`Those with a price are worth ${money(w.asked)}.`}` : ''}${waits ? ` ${N(waits, 'One waits for your answer:', '{1} wait for your answer:')} ${at}/requests` : ''}`);
   if (w.paid.length) lines.push(T`You marked ${money(w.paid)} as paid.`);
   if (miss.sold.length) lines.push(`${T('Customers asked for this, and it is sold out:')}\n${miss.sold.slice(0, 3).map((x) => `- ${x.name}: ${x.times}`).join('\n')}\n${at}/report#missed`);
   if (r.before.asked) lines.push(N(r.before.asked, 'The week before, there was one question.', 'The week before, there were {1} questions.'));
   if (n.wrong) lines.push(N(n.wrong, 'Visitors marked one answer as wrong. Please check it.', 'Visitors marked {1} answers as wrong. Please check them.'));
-  if (r.openCount) lines.push(`${N(r.openCount, 'One question is waiting for your reply:', '{1} questions are waiting for your reply:')}\n${r.open.map((q) => `- ${q.body.slice(0, 140)}`).join('\n')}`);
+  if (r.openCount) lines.push(`${N(r.openCount, 'One question is waiting for your reply:', '{1} questions are waiting for your reply:')}\n${r.open.map((q) => `- ${q.body.slice(0, 140)}`).join('\n')}\n${at}/questions`);
   if (r.top.length) lines.push(`${T('Asked about most:')}\n${r.top.map((x) => `- ${x.fact.topic}: ${x.times}`).join('\n')}\n${T('A common question can make a good post.')}`);
   if (n.posts) lines.push(N(n.posts, 'One post went out.', '{1} posts went out.'));
   lines.push(`${T('See the full report:')} ${at}/report\n${T('Turn this email off:')} ${at}/settings`);
