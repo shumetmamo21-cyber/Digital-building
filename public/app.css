@@ -32,6 +32,9 @@
  --focus:#7fd0b2;--code:#0e0b08;--code-ink:#f3ece1;--lift:none;--float:0 10px 40px -12px #000;color-scheme:dark;
 }
 
+/* Paper is white, whatever look a shop has. */
+@media print{:root.own[data-look=dark]{--ink:#211a14;--soft:#62564a;--card:#fff;--line:#e3dbce;--ok:#14603f;--ok-soft:#e2efe8;--gold-soft:#fbf0d6;--gold-ink:#6b4700}}
+
 /* 2. Text and the page */
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -62,7 +65,8 @@ ul,ol{margin:0 0 var(--s3);padding-inline-start:22px;max-width:64ch}li{margin-bo
 /* 3. Buttons */
 button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:10px 20px;border:1px solid var(--edge);border-radius:var(--r2);background:var(--card);color:var(--ink);font:inherit;font-weight:650;text-decoration:none;cursor:pointer;line-height:1.25;transition:background var(--quick),border-color var(--quick),transform var(--quick);-webkit-tap-highlight-color:transparent}
 button,.btn{overflow-wrap:anywhere;min-width:0}[aria-invalid=true]{border:2px solid var(--red)}
-.links a,.note a+a{display:inline-block;padding:11px 4px}
+.btn{text-align:center}td button,td .btn{overflow-wrap:normal;white-space:nowrap}
+.links a{display:inline-block;padding:11px 4px}.note a+a{display:inline-block;padding:11px 0}
 button:hover,.btn:hover{background:var(--sunk)}
 button:active,.btn:active{transform:translateY(1px)}
 .go{background:var(--go);border-color:var(--go);color:var(--go-ink)}.go:hover{background:var(--go-over);border-color:var(--go-over)}
@@ -88,7 +92,7 @@ input[type=color]{width:84px;padding:5px;cursor:pointer}
 input[type=file]{border-style:dashed;background:none}
 .field{margin-bottom:20px}
 .check{display:flex;gap:12px;align-items:flex-start;font-weight:500;margin-bottom:var(--s1);padding:6px 0;cursor:pointer}
-.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;align-items:end}
 form.narrow,.narrow{max-width:460px}form.mid,.mid{max-width:640px}.items form.mid{max-width:none}
 fieldset{min-inline-size:0}.bare{border:0;padding:0;margin-inline:0}
 
@@ -349,13 +353,16 @@ h2.after,.after{margin-top:34px}
 .slip section{background:var(--card);border:1px solid var(--line);border-radius:var(--r3);padding:20px;margin:var(--s3) 0;box-shadow:var(--lift)}.slip section h2{margin-top:0}.slip section li{overflow-wrap:anywhere;font-weight:650;margin-bottom:8px}
 .bankrow{border:0;border-top:1px solid var(--line);padding:16px 0 0;margin:0 0 6px;min-width:0}.bankrow:first-of-type{border-top:0;padding-top:0}.bankrow legend:not(.sr){font-weight:700;float:left;width:100%;margin-bottom:8px}.bankrow legend+*{clear:both}
 .areas>li{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:end}.areas .wide,.areas .check{grid-column:1/-1}.areas .field{min-width:0}.areas .check{margin-bottom:0}.field.amount{max-width:320px;margin-bottom:10px}
+.slip[dir=rtl] [dir=auto]{text-align:right}.slip[dir=rtl] dd[dir=auto]{text-align:left}.slip[dir=rtl] h1,.slip[dir=rtl] h2{letter-spacing:0;line-height:1.35}
 @media print{.slip .tools,.slip form,.slip section .soft{display:none}.slip section{box-shadow:none}.slip{max-width:none;padding:0}}
+/* A tag never breaks in the middle, and the buttons beside the field for an amount stand on its line. */
+.kinds .tag{flex:none}.row:has(.amount){align-items:flex-end}.card .stats{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
 /* The amount to pay stands out, and what belongs to an older choice is gone until the new amount is shown. */
 .card>.price{font-size:2rem;font-weight:750;line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
 details form+form{margin-top:var(--s3)}.lines>li>.row,.lines>li>form{margin-top:10px}#missed ul+h3{margin-top:var(--s4)}
 .slip section ul{list-style:none;padding:0}
 /* Bookings: one day, or a week that stands below each other on a phone */
-.dayline{align-items:center;flex-wrap:nowrap;margin:var(--s3) 0}.dayline h2{margin:0;font-size:1.15rem;min-width:0}.dayline .btn{min-width:46px;justify-content:center;flex:none}
+.dayline{align-items:center;flex-wrap:nowrap;margin:var(--s3) 0}.dayline h2{margin:0;font-size:1.15rem;min-width:0}.dayline>a{flex:none}.dayline>a:not(.btn){padding:11px 4px}.dayline .btn{min-width:46px;justify-content:center;flex:none}
 .booked .when{font-size:1.1rem}.booked p,.week li p{margin:0 0 4px}.booked .small a{display:inline-block;padding:11px 4px}
 .week{display:grid;gap:10px;margin-bottom:var(--s4)}.week section{background:var(--card);border:1px solid var(--line);border-radius:var(--r2);padding:12px 14px;min-width:0}.week .now{border-color:var(--go)}.week h3{margin:0 0 6px;font-size:1rem}.week h3 a{display:inline-flex;flex-wrap:wrap;gap:0 8px;min-height:32px;align-items:center}.week ul{list-style:none;margin:0;padding:0}.week li{border-top:1px solid var(--line);padding:8px 0;margin:0;font-size:.93rem;overflow-wrap:anywhere}.week .small{margin:0}
 @media(min-width:1180px){.week{grid-template-columns:repeat(7,minmax(0,1fr))}.week section{padding:10px}}
