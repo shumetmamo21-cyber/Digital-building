@@ -41,3 +41,13 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 > A shop can write down a booking that you made by phone. It is kept like one that you made here.
 
 *For the owner to decide:* names and phone numbers are deleted 90 days after they came. So nobody can book more than 80 days ahead. A guesthouse may want longer. Then this sentence of the privacy page has to change first: "or, for a booking, 30 days after its last day".
+
+**For paying Melsi by telebirr or bank (26 December 2026), under "If you have an account"**
+
+> If you pay us by telebirr or bank transfer, you send us the number of the payment. We use it only to find your payment. When you delete your account, the number is deleted too. The amount and the day stay in our books without your name, together with a mark that shows only whether the same number is sent again.
+
+**A sentence for the terms, for the same**
+
+> You can pay by telebirr or bank transfer when we offer it. Your plan starts when we have seen the money, and ends by itself. Nothing is taken from your account again.
+
+*For the owner to decide:* how a payment that came by mistake is paid back, and whether receipts for these payments are needed for your taxes. The app sends no receipt for them.

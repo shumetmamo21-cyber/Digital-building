@@ -13,7 +13,9 @@
     }
     setTimeout(() => { b.textContent = old; }, 2500);
   });
-  for (const f of $$('form[data-confirm]')) f.addEventListener('submit', (e) => { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+  // The question can stand on the form, or on the one button that was pressed.
+  let last = null; document.addEventListener('click', (e) => { last = e.target.closest ? e.target.closest('button') : null; });
+  for (const f of $$('form')) f.addEventListener('submit', (e) => { const b = e.submitter || (last && last.form === f ? last : null), ask = (b && b.dataset.confirm) || f.dataset.confirm; if (ask && !confirm(ask)) e.preventDefault(); });
   // One press, one request.
   for (const f of $$('form')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) setTimeout(() => {
     $$('button', f).forEach((b) => { b.disabled = true; });

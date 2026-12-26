@@ -16,9 +16,9 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 - [x] A5: price lists where only some lines name the currency. The owner still looks at each such line
 - [x] A6: the two expectations that the text names, and no others (eval/fair.js)
 - [x] A7: on main as `561e4b3`, all six checks green. The first runs on GitHub found that fifty people at once waited 10 to 12 seconds, so what is read from a fact is now kept until it changes (src/once.js): about 5 seconds here, 4 before Part A. `node scripts/frozen.js` compares 35 files, src/ai and eval with that commit
-- [ ] B1: orders that get paid: built, tested, reviewed strictly (12 faults and some small ones, fixed), on its way through GitHub
-- [ ] B2: bookings that work
-- [ ] B3: paying for Melsi by telebirr or bank
+- [ ] B1: orders that get paid: built on `stage-night2-b1`, tested, reviewed strictly (12 faults and some small ones, fixed), five of six GitHub checks green, the sixth (pictures) was not started
+- [ ] B2: bookings that work: built on `stage-night2-b2`, tested here, reviewed strictly (17 weak spots, fixed), waits for GitHub
+- [ ] B3: paying for Melsi by telebirr or bank: built on `stage-night2-b3` (src/transfer.js, src/pages/transfer.js, src/pages/admin-transfer.js, migration 22), tested here, reviewed strictly (14 problems, fixed), waits for GitHub
 - [ ] B4: show owners their money
 - [ ] B5: prepared shops, and a page to print
 - [ ] B6: look and feel, three rounds

@@ -59,9 +59,9 @@ export function hands(app) {
         db.run('INSERT INTO hand_plans(account_id,once,plan,months,amount,currency,note,reason,day,starts_at,ends_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', a.id, once, plan, months, amount, currency, note, reason, day, start, addMonths(start, months, day), now);
         self.settle(a.id);
         if (amount > 0) app.payers.paid(a.id);
-        const fresh = db.get('SELECT * FROM accounts WHERE id=?', a.id), end = open(a.id, now).at(-1);
-        withLang(a.lang, () => app.mail({ to: a.email, subject: T`Your ${PLANS[plan].name} plan is active`, replyTo: config.supportEmail || null,
-          body: [reason === 'invite' ? T('Thank you for bringing another shop. You get one free month.') : T('Thank you. We have your payment.'), T`Your ${PLANS[end.plan].name} plan works until ${showDay(end.ends_at, 'UTC')}. It ends by itself, and nothing is charged.`, `${T('See your plan:')} ${config.baseUrl}/app/billing`].join('\n\n') }));
+        const fresh = db.get('SELECT * FROM accounts WHERE id=?', a.id), end = open(a.id, now).at(-1), other = last && self.running(a.id)?.plan !== plan;
+        withLang(a.lang, () => app.mail({ to: a.email, subject: other ? T`Your ${PLANS[plan].name} plan begins on ${showDay(end.starts_at, 'UTC')}` : T`Your ${PLANS[plan].name} plan is active`, replyTo: config.supportEmail || null,
+          body: [reason === 'invite' ? T('Thank you for bringing another shop. You get one free month.') : T('Thank you. We have your payment.'), other ? T`Your plan of now runs until ${showDay(end.starts_at, 'UTC')}. After that, your new one begins.` : '', T`Your ${PLANS[end.plan].name} plan works until ${showDay(end.ends_at, 'UTC')}. It ends by itself, and nothing is charged.`, `${T('See your plan:')} ${config.baseUrl}/app/billing`].filter(Boolean).join('\n\n') }));
         return fresh;
       });
     },
@@ -101,7 +101,8 @@ export function hands(app) {
       for (const { id } of db.all('SELECT id FROM accounts WHERE hand_plan IS NOT NULL AND hand_told<3 AND hand_until<=?', now + SOON * DAY)) db.tx(() => {
         self.settle(id);
         const a = db.get('SELECT * FROM accounts WHERE id=?', id), left = a.hand_until - now, level = left <= 0 ? 3 : left <= DAY ? 2 : left <= SOON * DAY ? 1 : 0;
-        if (!level || a.hand_told >= level || self.then(id)) return;
+        // Somebody who has sent a payment for more time hears of that one first.
+        if (!level || a.hand_told >= level || self.then(id) || app.transfers.waiting(id)) return;
         db.run('UPDATE accounts SET hand_told=? WHERE id=?', level, id);
         if (a.plan_status !== 'none' || a.free || a.is_system || now - a.hand_until > SOON * DAY) return;
         const day = showDay(a.hand_until, 'UTC'), name = PLANS[a.hand_plan].name, free = self.free(id);

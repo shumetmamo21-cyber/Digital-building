@@ -6,8 +6,9 @@ import { onAccount, readRef } from './getpaid.js';
 import { T, withLang } from './i18n.js';
 import { showPrice } from './products.js';
 import { showDay } from './time.js';
+import { hmac, safeEqual } from './crypto.js';
 
-const DAY = 24 * 3600000;
+const DAY = 24 * 3600000, QUOTE_DAYS = 30, MOST_A_DAY = 5;
 export const TERMS = [1, 3, 6, 12];
 export const CURRENCY = 'ETB';
 const EMPTY = { on: false, ways: null, price: {}, rate: 0 };
@@ -38,64 +39,80 @@ export function transfers(app) {
     last: (id) => db.get('SELECT * FROM transfers WHERE account_id=? ORDER BY id DESC', id),
     data: (id) => db.all('SELECT * FROM transfers WHERE account_id=? ORDER BY id', id).map((r) => ({ plan: r.plan, months: r.months, amount: r.amount / 100, currency: r.currency, number: r.ref, state: r.status, sent: r.made_at })),
     count: () => db.get("SELECT count(*) n FROM transfers WHERE status='waiting'").n,
-    list: (status) => db.all(`SELECT t.*, a.email FROM transfers t LEFT JOIN accounts a ON a.id=t.account_id WHERE t.status${status === 'waiting' ? "='waiting' ORDER BY t.id" : "!='waiting' ORDER BY t.done_at DESC, t.id DESC"} LIMIT 60`),
+    list: (status) => db.all(`SELECT t.*, a.email, a.tester, a.plan_status, a.free FROM transfers t LEFT JOIN accounts a ON a.id=t.account_id WHERE t.status${status === 'waiting' ? "='waiting' ORDER BY t.id" : "!='waiting' ORDER BY t.done_at DESC, t.id DESC"} LIMIT 60`),
     row,
-    // The other payments that were sent with the same number. A payment counts once.
-    same: (t) => (t.ref_key ? db.all('SELECT t.*, a.email FROM transfers t LEFT JOIN accounts a ON a.id=t.account_id WHERE t.ref_key=? AND t.id!=? ORDER BY t.id', t.ref_key, t.id) : []),
-    // `seen` is the amount that stood on the page. Returns the new row, or { error }.
-    send(a, { plan, months, ref, seen }) {
-      const v = self.get(), no = self.closed(a); if (no) return { error: no };
-      if (!self.plans(v).includes(plan) || !TERMS.includes(months)) return { error: 'pick' };
-      const sum = v.price[plan] * months; if (Number(seen) !== sum) return { error: 'price' };
-      const r = readRef(ref); if (r.error) return { error: r.error };
+    // The other payments that were sent with the same number, or with one that holds it. A payment counts once.
+    same: (t) => (t.ref_key ? db.all("SELECT t.*, a.email FROM transfers t LEFT JOIN accounts a ON a.id=t.account_id WHERE t.id!=? AND (t.ref_mark=? OR (t.ref_key!='' AND (instr(t.ref_key,?)>0 OR instr(?,t.ref_key)>0))) ORDER BY t.id", t.id, t.ref_mark, t.ref_key, t.ref_key) : []),
+    // What stood on the page when somebody paid: the plan, the months and the amount. It holds for a month, also when the price has changed or
+    // this way was switched off meanwhile. Nobody who paid what they were told is turned away.
+    quote(a, plan, months, sum) { const v = `${plan}.${months}.${sum}.${app.now().toString(36)}`; return `${v}.${hmac(config.secret, 'transfer', `${a.id}.${v}`)}`; },
+    readQuote(a, text) {
+      const m = /^(([a-z]+)\.(\d{1,2})\.(\d{1,15})\.([a-z\d]{1,12}))\.([\w-]{20,80})$/.exec(String(text || '')); if (!m || !safeEqual(m[6], hmac(config.secret, 'transfer', `${a.id}.${m[1]}`)) || !PAID.includes(m[2])) return null;
+      const at = parseInt(m[5], 36), now = app.now(); return at > now - QUOTE_DAYS * DAY && at <= now + 60000 ? { plan: m[2], months: Number(m[3]), sum: Number(m[4]) } : null;
+    },
+    // The number as telebirr and the banks write it: letters a to z and digits.
+    readRef(v) { const r = readRef(v); return r.error || /^[a-z\d][a-z\d /_-]*$/i.test(r.ref) ? r : { error: 'badRef' }; },
+    // Returns the new row, or { error }.
+    send(a, { quote, ref }) {
+      const q = self.readQuote(a, quote); if (!q) return { error: 'old' };
+      const r = self.readRef(ref); if (r.error) return { error: r.error };
       return db.tx(() => {
         if (self.waiting(a.id)) return { error: 'waits' };
-        if (self.tooFar(a)) return { error: 'far' };
-        const id = db.run("INSERT INTO transfers(account_id,plan,months,amount,currency,ref,ref_key,status,made_at) VALUES(?,?,?,?,?,?,?,'waiting',?)", a.id, plan, months, sum, CURRENCY, r.ref, self.key(r.ref), app.now()).lastInsertRowid;
-        self.tell(row(Number(id)));
-        return row(Number(id));
+        // Said out loud, so that no payment gets lost in silence.
+        if (db.get("SELECT count(*) n FROM transfers WHERE account_id=? AND status IN ('back','refused') AND made_at>?", a.id, app.now() - DAY).n >= MOST_A_DAY) return { error: 'often' };
+        const k = self.key(r.ref), id = Number(db.run("INSERT INTO transfers(account_id,plan,months,amount,currency,ref,ref_key,ref_mark,status,made_at) VALUES(?,?,?,?,?,?,?,?,'waiting',?)", a.id, q.plan, q.months, q.sum, CURRENCY, r.ref, k, self.mark(k), app.now()).lastInsertRowid);
+        self.tell(row(id));
+        return row(id);
       });
     },
+    mark: (key) => hmac(config.secret, 'transfer-ref', key),
     // Two people write the same number in different ways: small letters, spaces, lines.
-    key: (ref) => ref.toUpperCase().replace(/[^\p{L}\d]/gu, ''),
+    key: (ref) => ref.toUpperCase().replace(/[^A-Z\d]/g, ''),
     // A number with a mistake in it can be put right while the payment waits.
     correct(a, ref) {
-      const t = self.waiting(a.id), r = readRef(ref); if (!t) return { error: 'gone' };
+      const t = self.waiting(a.id), r = self.readRef(ref); if (!t) return { error: 'gone' };
       if (r.error) return { error: r.error };
-      if (r.ref !== t.ref) db.tx(() => { db.run("UPDATE transfers SET ref=?, ref_key=? WHERE id=? AND status='waiting'", r.ref, self.key(r.ref), t.id); self.tell(row(t.id), true); });
+      if (r.ref !== t.ref) db.tx(() => { db.run("UPDATE transfers SET ref=?, ref_key=?, ref_mark=? WHERE id=? AND status='waiting'", r.ref, self.key(r.ref), self.mark(self.key(r.ref)), t.id); self.tell(row(t.id), true); });
       return row(t.id);
     },
     back: (a) => db.run("UPDATE transfers SET status='back', done_at=? WHERE account_id=? AND status='waiting'", app.now(), a.id).changes > 0,
-    // The app's owner hears of each one, by email and in their own Telegram. Not more than a few times a day for one account.
+    // The app's owner hears of each payment, by email and in their own Telegram, and of a few corrections a day. The page always shows the newest number.
     tell(t, changed) {
-      if (!app.limiter.ok(`transfer:${t.account_id}`, 6, DAY)) return;
+      if (changed && !app.limiter.ok(`transfer:${t.account_id}`, MOST_A_DAY, DAY)) return;
       const title = changed ? `${t.email} corrected the number of a payment` : `${t.email} says they paid ${showPrice(t.amount, t.currency)}`, link = `${config.baseUrl}/admin/transfers`;
       const text = `${PLANS[t.plan].name}, ${t.months} ${t.months === 1 ? 'month' : 'months'}, ${showPrice(t.amount, t.currency)}.\nThe number of the payment: ${t.ref}\n\nLook into your telebirr or bank account first. When the money is there, press "Received". The plan starts then, and not before.`;
       for (const to of config.adminEmails) app.mail({ to, subject: `${config.appName}: ${title}`, body: `${text}\n\n${link}` });
       const bot = app.setup.get().alertBot; if (bot?.chat && !app.held()) app.alerts.send(bot, `${title}\n\n${text}\n\n${link}`);
     },
     // "Received". The plan starts, and what was paid is written down like every plan that is paid another way.
-    async received(id) {
+    // `ref` is the number that stood on the page. When the customer has corrected it since, nothing is decided about the new one.
+    async received(id, ref) {
       let t = row(id); if (!t || t.status !== 'waiting') return { error: 'gone' };
+      if (t.ref !== ref) return { error: 'changed' };
       let a = t.account_id && db.get('SELECT * FROM accounts WHERE id=?', t.account_id); if (!a) return { error: 'left' };
       // A payment by card may be on its way here right now.
-      a = await app.billing.catchUp(a);
+      await app.billing.catchUp(a);
+      a = db.get('SELECT * FROM accounts WHERE id=?', t.account_id); if (!a) return { error: 'left' };
       if (a.plan_status !== 'none') return { error: 'card' };
       if (a.free) return { error: 'free' };
       return db.tx(() => {
         t = row(id); if (t.status !== 'waiting') return { error: 'gone' };
+        if (t.ref !== ref) return { error: 'changed' };
         app.hands.give(a, { plan: t.plan, months: t.months, amount: t.amount, currency: t.currency, note: `Payment ${t.ref}`, once: `transfer-${t.id}` });
         db.run("UPDATE transfers SET status='received', done_at=? WHERE id=?", app.now(), t.id);
         return row(id);
       });
     },
-    // "Not there". The customer gets an email, and can send the right number.
-    refuse(id) {
+    // "Not there": the customer gets an email, and can send the right number. "No plan": the money came, but the customer has a plan already.
+    close(id, ref, status) {
       const t = row(id); if (!t || t.status !== 'waiting') return { error: 'gone' };
+      if (t.ref !== ref) return { error: 'changed' };
       db.tx(() => {
-        db.run("UPDATE transfers SET status='refused', done_at=? WHERE id=?", app.now(), t.id);
-        const a = t.account_id && db.get('SELECT * FROM accounts WHERE id=?', t.account_id);
-        if (a) withLang(a.lang, () => app.mail({ to: a.email, replyTo: config.supportEmail || null, subject: T('We could not find your payment'), body: [T`You sent us the number ${t.ref} for a payment of ${showPrice(t.amount, t.currency, a.lang)}. We looked, and we could not find it.`, T('Please compare the number with the message from telebirr or your bank, and send it again:'), `${config.baseUrl}/app/billing/transfer`, config.supportEmail ? T`If the money left your account, write to ${config.supportEmail}, and we look together.` : ''].filter(Boolean).join('\n\n') }));
+        db.run('UPDATE transfers SET status=?, done_at=? WHERE id=?', status, app.now(), t.id);
+        const a = t.account_id && db.get('SELECT * FROM accounts WHERE id=?', t.account_id), help = config.supportEmail;
+        if (a) withLang(a.lang, () => app.mail({ to: a.email, replyTo: help || null, subject: status === 'refused' ? T('We could not find your payment') : T('We have your payment'), body: (status === 'refused'
+          ? [T`You sent us the number ${t.ref} for a payment of ${showPrice(t.amount, t.currency, a.lang)}. We looked, and we could not find it.`, T('Please compare the number with the message from telebirr or your bank, and send it again:'), `${config.baseUrl}/app/billing/transfer`, help ? T`If the money left your account, write to ${help}, and we look together.` : '']
+          : [T`We have your payment of ${showPrice(t.amount, t.currency, a.lang)} with the number ${t.ref}. No plan was added for it, because you have another plan already.`, help ? T`Write to ${help}, and we settle it together.` : T('We will write to you about it.')]).filter(Boolean).join('\n\n') }));
       });
       return row(id);
     },
@@ -105,8 +122,13 @@ export function transfers(app) {
       if (old.length) { for (const t of old) db.run('UPDATE transfers SET nudged_at=? WHERE id=?', now, t.id); app.alerts.raise('transfer', `${self.count()} waiting, the oldest since ${showDay(Math.min(...old.map((t) => t.made_at)), 'UTC')}`); }
       if (!db.get("SELECT 1 FROM transfers WHERE status='waiting' AND nudged_at IS NOT NULL")) app.alerts.close('transfer');
     },
-    // What the page of an account says: the state of the payment that was sent last, if it still matters.
-    state(a) { const t = self.last(a.id); return !t ? null : t.status === 'waiting' ? t : t.status === 'refused' && app.now() - t.done_at < 30 * DAY ? t : null; },
+    // What the page of an account says: the state of the payment that was sent last, as long as it matters.
+    state(a) {
+      const t = self.last(a.id); if (!t || t.status === 'waiting') return t || null;
+      return t.status === 'refused' && app.now() - t.done_at < 30 * DAY && !db.get('SELECT 1 FROM hand_plans WHERE account_id=? AND created_at>? AND removed_at IS NULL', a.id, t.done_at) ? t : null;
+    },
+    // When a payment of now would begin to count: at once, or after the plan that runs.
+    begins: (a) => Math.max(0, ...app.hands.all(a.id).filter((r) => !r.ended_at && !r.removed_at && r.ends_at > app.now()).map((r) => r.ends_at)),
   };
   return self;
 }

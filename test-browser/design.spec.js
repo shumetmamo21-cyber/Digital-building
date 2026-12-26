@@ -5,7 +5,7 @@ import http from 'node:http';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base } from '@playwright/test';
 import { card } from '../src/shop-page.js';
-import { startApp } from '../test/helpers.js';
+import { costTest, startApp } from '../test/helpers.js';
 
 const test = base.extend({ s: async ({}, use) => { const s = await startApp(); await use(s); await s.stop(); } });
 test.beforeEach(({}, info) => { test.skip(info.project.name !== 'desktop-chrome', 'once is enough'); });
@@ -181,6 +181,15 @@ for (const lang of ['en', 'am', 'om']) test(`bookings at four sizes, in ${lang}`
   await page.emulateMedia({ colorScheme: 'dark' }); for (const [what, p] of all) { await page.goto(s.base + o.at(p)); await axe(page, `${lang} ${what} in dark`); await save(page, `${lang}-book-${what}-dark`); }
   // What a customer sees
   await page.emulateMedia({ colorScheme: 'light' }); const w = await site(s, o.shop()); await page.goto(w.url); await page.locator('[data-shop-chat] .fab').click(); const box = page.locator('[data-shop-chat] .box'); await box.locator('.acts button').first().click(); await expect(box.locator('#f-day option')).not.toHaveCount(1); await box.locator('#f-day').selectOption({ index: 1 }); await expect(box.locator('#f-time option')).not.toHaveCount(1); await box.locator('#f-time').selectOption({ index: 1 }); await axe(page, `${lang} picking a time`); await save(page, `${lang}-book-pick-390`, false); await w.close();
+});
+// Paying for the app itself by telebirr or bank. The numbers and names are made up.
+for (const lang of ['en', 'am', 'om']) test(`paying by telebirr or bank at four sizes, in ${lang}`, async ({ page, s }) => {
+  test.setTimeout(120000); s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s, 0.1);
+  const boss = await s.owner('boss@example.com', { shop: null }), o = await s.owner('o@example.com', { zone: 'Africa/Addis_Ababa' }); if (lang !== 'en') await o.post('/language', { lang, back: '/app' });
+  expect((await boss.post('/admin/transfers', { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Example Name', bank0: 'Commercial Bank of Ethiopia', number0: '1000123456789', name0: 'Example Name Trading', rate: '150', price_starter: '2900', price_growth: '5900', price_pro: '14900', password: PW })).status).toBe(303);
+  await enter(page, s, o); const look = async (what, p) => { for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await page.goto(s.base + p); await good(page, `${lang} ${what} at ${width}`); if (width === 390) await axe(page, `${lang} ${what}`); await save(page, `${lang}-transfer-${what}-${width}`); } await page.emulateMedia({ colorScheme: 'dark' }); await page.goto(s.base + p); await axe(page, `${lang} ${what} in dark`); await save(page, `${lang}-transfer-${what}-dark`); await page.emulateMedia({ colorScheme: 'light' }); };
+  await look('plan', '/app/billing'); await look('pay', '/app/billing/transfer?plan=growth&months=3'); await page.setViewportSize({ width: 390, height: 844 }); await page.goto(s.base + '/app/billing/transfer?plan=growth&months=3'); await page.locator('#ref').fill('DAB1XY9Z2K'); await page.locator('form button.go').click(); await expect(page.locator('main')).toContainText('DAB1XY9Z2K'); await look('waits', '/app/billing/transfer');
+  if (lang === 'en') { await page.context().clearCookies(); await enter(page, s, boss); await look('admin', '/admin/transfers'); page.once('dialog', (d) => { expect(d.message()).toContain('17,700 birr'); d.accept(); }); await page.getByRole('button', { name: 'Received' }).click(); await expect(page.locator('main')).toContainText('No payment waits'); }
 });
 test('ordering in the chat box: four sizes, dark, Amharic, and from right to left', async ({ page, s }) => {
   test.setTimeout(120000);
