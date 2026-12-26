@@ -42,14 +42,20 @@ const LINK = /\S+@\S+|(?:https?:\/\/|www\.)\S+|(?<![\p{L}\d])@\w+|(?:[\w-]+\.)+[
 const CAP = /^\p{Lu}/u, NAME = "\\p{Lu}[\\p{L}\\p{M}\\d'’-]{0,40}", THING = "[\\p{L}\\d][\\p{L}\\p{M}\\d'’-]{1,24}";
 // A name of several words may hold small ones: "Head and Shoulders", "The Alchemist", "fish and chips". Such names are taken out in one piece, when they
 // stand the same way in the facts. Only then: "The black one and the red one" is no name.
-const LONG = new RegExp(`${NAME}(?:\\s+(?:and|of|the|for|by|&|to)(?:\\s+the)?\\s+${NAME}){1,6}|(?<![\\p{L}\\d])The(?:\\s+(?:i|e)?${NAME}){1,4}|(?<![\\p{L}\\d])${THING} (?:and|&|of) ${THING}(?![\\p{L}\\d])`, 'gu');
-const plainPair = (s) => { const [a, , b] = s.toLowerCase().split(' '); return /^\p{Ll}/u.test(s) || /^\S+ (?:and|&|of) \p{Ll}/u.test(s) ? ![a, b].some((w) => ENGLISH.all.includes(w) && !['black', 'white'].includes(w)) && !CALENDAR.has(a) && !CALENDAR.has(b) && !oromoWord(b) : true; };
+const LONG = new RegExp(`${NAME}(?:[ \\t]+(?:and|of|the|for|by|&|to)(?:[ \\t]+the)?[ \\t]+${NAME}){1,6}|(?<![\\p{L}\\d])The(?:[ \\t]+(?:i|e)?${NAME}){1,4}|(?<![\\p{L}\\d])${THING} (?:and|&|of)(?: the)? ${THING}(?![\\p{L}\\d])`, 'gu');
+const plainPair = (s) => { const w = s.toLowerCase().split(/\s+/), a = w[0], b = w.at(-1); return /^\p{Ll}/u.test(s) || /^\S+ (?:and|&|of)(?: the)? \p{Ll}/u.test(s) ? ![a, b].some((w) => ENGLISH.all.includes(w) && !['black', 'white'].includes(w)) && !CALENDAR.has(a) && !CALENDAR.has(b) && !oromoWord(b) : true; };
+const PLAIN = new Set([...ENGLISH.all, ...SMALL, 'hours'].filter((w) => !['black', 'white'].includes(w)));
+const DAY_NAME = new RegExp(`(?<=[\\p{L},] |^)(\\p{Lu}\\p{L}+) (?:${DAYS.map((d) => d[0].toUpperCase() + d.slice(1)).join('|')})(?!\\p{L})|(?:${DAYS.map((d) => d[0].toUpperCase() + d.slice(1)).join('|')}) (\\p{Lu}\\p{L}+)`, 'gmu');
 const DAYED = (s) => s.toLowerCase().split(/\s+/).some((w) => CALENDAR.has(w));
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function longNames(facts) {
   const out = new Set(); for (const m of facts.matchAll(LONG)) if (!DAYED(m[0]) && plainPair(m[0])) out.add(m[0]);
   // "The Alchemist" where the facts have "the alchemist 500 birr" at the start of a line.
   for (const m of facts.matchAll(/(?:^|\n)(the [\p{L}\p{M}'’-]{2,30})/gu)) out.add(m[1]);
+  // "Black Friday", "Sunday Special" and "Friday Market" are names, and "Open Monday" is none.
+  for (const m of facts.matchAll(DAY_NAME)) if (!PLAIN.has((m[1] || m[2]).toLowerCase())) out.add(m[0]);
+  // A short line is the name of a thing, and stays in one piece: "2 in 1 shampoo", "Black Forest Cake", "ጥቁር አንበሳ ቡና".
+  for (const l of facts.split('\n')) { const w = l.trim().split(/\s+/); if (w.length > 1 && w.length < 7 && l.length < 60 && !/[.!?።:፦]/u.test(l) && !w.every((x) => PLAIN.has(x.toLowerCase()) || CALENDAR.has(x.toLowerCase()) || AMHARIC.test(x) || oromoWord(x) === 'small')) out.add(l.trim()); }
   return [...out].sort((a, b) => b.length - a.length).slice(0, 400);
 }
 // The words that the facts write with a capital letter although no sentence begins there.
@@ -62,19 +68,23 @@ function namesOf(facts) {
 export function otherTongue(text, lang, facts, asked = '') {
   const known = oneMark(facts), names = namesOf(known), mine = new Set((oneMark(asked).toLowerCase().match(WORD) || [])), low0 = known.toLowerCase();
   let s = oneMark(text).replace(LINK, ' '); const out = [], { english, foreign: others } = LISTS[lang] || { english: new Set(), foreign: new Set() };
-  if (lang !== 'en' && /(?<![\p{L}])(?:and|of|the|for|by|to|&)(?![\p{L}])/iu.test(s)) for (const n of longNames(known)) s = s.replace(new RegExp(`(?<![\\p{L}\\d])${escape(n)}(?![\\p{L}\\d])`, 'giu'), ' ');
+  // What stands in brackets, the way the facts write it, is a name beside its translation: "Selam Building (ሰላም ሕንፃ)".
+  s = s.replace(/\(([^()]{2,60})\)/gu, (m, x) => (low0.includes(x.trim().toLowerCase()) && !/\d/.test(x) && x.trim().split(/\s+/).length < 5 ? ' ' : m));
+  for (const n of longNames(known)) s = s.replace(new RegExp(`(?<![${/[\u1200-\u137f]/.test(n) ? '\\p{L}' : '\\p{Script=Latin}'}\\d])${escape(n)}(?![\\p{L}\\d])`, 'giu'), ' ');
   // A shop whose English or Amharic fact uses such a word means it as the name of something: "Buna qalaa costs 60 birr".
   const lines = known.split('\n'), elsewhere = new Set(lines.filter((l) => script(l) !== 'latin' || /(?<!\p{L})(?:the|is|are|we|and|for|costs?|birr|you)(?!\p{L})/iu.test(l)).flatMap((l) => l.toLowerCase().match(WORD) || []));
   const short = lines.filter((l) => l.trim().split(/\s+/).length <= 4), titles = new Set(short.flatMap((l) => l.toLowerCase().match(WORD) || [])), all = [...s.matchAll(WORD)];
   // "Kireemii Nivea": a word beside a name, the way a short line of the facts writes both.
   const beside = (i) => { const w = all[i][0].toLowerCase(), n = all[i + 1]?.[0]; return Boolean(n) && CAP.test(n) && short.some((l) => l.toLowerCase().includes(`${w} ${n.toLowerCase()}`)); };
+  // When most of the answer is in the other language, it is written in that one, and the language that was named is wrong. Another check looks at that.
+  const small = all.map((m) => m[0].toLowerCase()), count = (set) => small.filter((w) => set.has(w)).length, hits = count(others), theirs = hits > 0 && (lang === 'en' ? count(PLAIN) >= Math.max(1, hits - 1) : small.length >= 4 * hits);
   for (const [i, m] of all.entries()) {
     const w = m[0].replace(/[-'’]+$/, ''), low = w.toLowerCase();
     if (UNIT.test(w) || mine.has(low) || PLACES.has(low)) continue;
     if (/[\u1200-\u135a]/.test(w)) {
       // Letters of two alphabets in one word: "ከWiixata".
       const latin = /^[\u1200-\u135a]{1,3}([a-z][a-z'’-]+)$/iu.exec(w)?.[1];
-      if (latin && lang === 'am') { const l = latin.toLowerCase(); if (CALENDAR.has(l) || OM_DAY.test(l) || (!names.has(l) && english.has(l)) || (!names.has(l) && !elsewhere.has(l) && oromoWord(l) === 'small')) out.push(latin); continue; }
+      if (latin && lang === 'am') { const l = latin.toLowerCase(); if (DAYS.includes(l) || OM_DAY.test(l) || (!names.has(l) && english.has(l)) || (!names.has(l) && !elsewhere.has(l) && oromoWord(l) === 'small')) out.push(latin); continue; }
       if (lang !== 'am' && lang !== 'ar' && KNOWN.includes(lang || 'en') && /^[\u1200-\u135a]+$/u.test(w) && (AMHARIC.test(w) || good(w) || VERB.test(w) || !low0.includes(w))) out.push(w);
       continue;
     }
@@ -83,9 +93,10 @@ export function otherTongue(text, lang, facts, asked = '') {
     // A capital letter that the facts write too, in the middle of a sentence, makes it a name.
     if (CAP.test(w) && (names.has(low) || person(w, known))) continue;
     if (lang !== 'en' && english.has(low) && !(low === 'open' && CAP.test(w) && lang !== 'am' && lang !== 'om')) { out.push(w); continue; }
+    if (lang && lang !== 'en' && ['free', 'included', 'sold', 'guests', 'rooms'].includes(low) && !CAP.test(w) && !titles.has(low)) { out.push(w); continue; }
     if (['am', 'ar'].includes(lang) && low === 'birr') { out.push(w); continue; }
     // "La Livraison" may be a name, and so may a street.
-    if (others.has(low) && !CAP.test(w) && !titles.has(low)) { out.push(w); continue; }
+    if (others.has(low) && !CAP.test(w) && !titles.has(low) && theirs) { out.push(w); continue; }
     if (lang === 'om' || (elsewhere.has(low) && !OM_DAY.test(low))) continue;
     if (['es', 'pt', 'fr', 'de'].includes(lang) && ['lama', 'mana', 'bona', 'cina', 'mara', 'tola', 'fida', 'bara'].includes(low)) continue;
     // The name of a product may be Oromo: "Buna qalaa". It stands in a short line of the facts, and is left alone.

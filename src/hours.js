@@ -19,7 +19,7 @@ function daysIn(s) {
   for (const m of s.matchAll(DATE)) if (/\d/.test(m[0])) { const n = MONTHS.findIndex((x) => m[0].includes(x)) + 1, d = /(?<!\d)\d{1,2}(?!\d)/.exec(m[0]); if (d) found.push({ at: m.index, end: m.index + m[0].length, days: [`${n}/${d[0]}`], whole: true }); }
   DAYS.forEach((re, i) => { put(re, [i]); put(SHORT[i], [i]); });
   // "Jimaataatti" and "Kibxataa" are the days with an ending.
-  for (const x of found) if (!x.whole) x.end += /^[a-z]{0,6}/.exec(s.slice(x.end))[0].length;
+  for (const x of found) if (!x.whole) x.end += /^(?:[a-z]{0,6}|[ንም](?![\p{L}\p{M}]))/u.exec(s.slice(x.end))[0].length;
   found.sort((a, b) => a.at - b.at || b.end - a.end);
   const out = [];
   for (const x of found) {
@@ -105,15 +105,22 @@ export function wrongHours(text, facts, asked = '') {
 // ---- The week of a shop as its facts tell it, to hold it against the hours on the shop's own page.
 const NIGHT_DAY = /(?<!\d)24\s?(?:hours|h\b|\/\s?7|ሰዓት)|day and night|around the clock|halkanii? fi guyyaa|guyyaa fi halkan|ቀንና ሌሊት|ቀን ከሌሊት|sa'aatii 24/iu, SENTENCE = /(?<![AP]\.?M)[.](?=\s|$)|(?<=[AP]M)\.(?=\s|$)|[!?።;፤\n]/iu;
 // A day on which nobody works, in other words than "closed". Another "not" beside a day is not understood, and then the owner is asked.
-const OFF = /\bnot open\b|\b(?:do|does)(?: not|n't) (?:work|open)|\bno service\b|\bdays? off\b|\brest day\b|አን[ሠሰ]ራም|አንከፍትም|አይከፈትም|አገልግሎት የለም|hin (?:hojjenn|bann|banam)\p{L}*/iu, NOT = /\b(?:no|not|never)\b|n't\b|(?<!\p{L})hin\s|አ[ንይልት][\p{L}\p{M}]+ም(?![\p{L}\p{M}])/iu;
+const OFF = /\bnot open\b|^\W*(?:but )?not on\b|\bnot available\b|\b(?:do|does)(?: not|n't) (?:work|open)|\bno service\b|\bdays? off\b|\brest day\b|አን[ሠሰ]ራም|አንከፍትም|አይከፈትም|አገልግሎት የለም|hin (?:hojjenn|bann|banam)\p{L}*/iu, NOT = /\b(?:no|not|never)\b|n't\b|(?<!\p{L})hin\s|አ[ንይልት][\p{L}\p{M}]+ም(?![\p{L}\p{M}])/iu;
+// The words that tell hours and nothing else. A sentence with another word in it speaks of something more: a doctor, a concert, who may come, a bell at the door.
+const ONLY_HOURS = new RegExp(`(?<![\\p{L}\\p{M}])(?:${[
+  "we'?re|we|our|the|its?|is|are|shop|store|salon|clinic|cafe|restaurant|pharmacy|business|opening|working|work|works|hours?|times?|open|opens|opened|closed?|closes|closing|from|to|until|till|through|and|or|but|on|at|in|every|each|all|both|day|days|daily|week|weekdays?|weekends?|except|also|always|usually|regular|normal|not|no|do|don't|a\\.?m|p\\.?m|morning|evening|afternoon|noon|night|midnight|lunch|break|between|other|rest|of|off|as|well|o'clock|around|clock|round|with|for|you|then|only|too|service|available|there",
+  '(?:ከ|በ|የ|ለ|እስከ)?(?:ክፍት|ዝግ|ነን|ነው|ናቸው|ሱቃችን|ሱቁ|ቤታችን|ሥራ|ስራ|ሰዓት|ሰዓታችን|ሰዓታት|ጠዋቱ?|ጧቱ?|ቀኑ?|ቀናት|ምሽቱ?|ማታው?|ሌሊቱ?|ንጋቱ?|ረፋዱ?|አመሻሹ?|ሰዓት በኋላ|በኋላ|ዕለት|እና|ና|ግን|ነገር|ወይም|እስከ|ጀምሮ|ድረስ|ሁልጊዜ|ሁሌም|ሁሉም|በየቀኑ|እንሠራለን|እንሰራለን|እንከፍታለን|እንዘጋለን|አንሠራም|አንሰራም|አንከፍትም|ምሳ|እረፍት|በስተቀር|ሳይጨምር|ሌላ|ሌሎች|ቀን|ብቻ|ሳምንቱ?|መጨረሻ|የለም|አገልግሎት|እንሆናለን)(?:ም|ን|ና)?',
+  "banaa|cufaa|dha|ta'a|jira|jirra|nuti|nu|ni|hin|hojjenna|hojjennu|hojii|hojiin|hojjetna|hanga|irraa|sa'aatii?|sa'aatiin|ganamaa?|galgalaa?|guyyaa?|guyyoota|waaree|booda|dura|halkan|hunda|hundaa|fi|garuu|malee|suuqiin|suuqii|keenya|eegal\\p{L}*|jalqab\\p{L}*|boqonnaa|laaqanaa?|torban|torbanii?|banna|bannu|cufna|cufnu|qofa|kan|yeroo|kaan|biraa|xiqqaa|guddaa",
+].join('|')})(?![\\p{L}\\p{M}])`, 'giu');
+export function moreThanHours(s) { let x = s.replace(TIME, ' ').replace(DATE, ' '); for (const re of [REST, END, WORK, ALL_WEEK, FEAST, ...DAYS, ...SHORT]) x = x.replace(new RegExp(`(?:[በከየለእስ]{0,3})(?:${re.source})[\\p{L}\\p{M}]*`, re.flags.includes('i') ? 'giu' : 'gu'), ' '); return /[\p{L}]{2}/u.test(x.replace(ONLY_HOURS, ' ')); }
 // Cuts a text at the same places as above.
 export const sentences = (text) => text.split(SENTENCE).map((x) => x.trim()).filter(Boolean);
 export const tellsHours = (s) => timesIn(s).length > 0 || NIGHT_DAY.test(s) || ((SHUT.test(s) || OFF.test(s) || OPEN.test(s)) && daysIn(s).some((d) => d.days.some((x) => typeof x === 'number')));
 export const aboutHours = (s) => timesIn(s).length > 0 || daysIn(s).some((d) => d.days.some((x) => typeof x === 'number')) || NIGHT_DAY.test(s);
 // The same said in the order that is read above: "Wiixata irraa hanga Jimaataa", "ከሰኞ ጀምሮ እስከ ዓርብ", "ከእሁድ በስተቀር በየቀኑ", "until midnight".
 const PART = /(?:(ከ)|(?<![\p{L}\p{M}]))(?:ሌሊቱ?|ጠዋቱ?|ጧቱ?|ንጋቱ?|ረፋዱ?|ቀኑ|ከሰዓት(?: በኋላ)?|ከቀኑ|አመሻሹ?|ምሽቱ?|ማታው?|halkan|ganamaa?|guyyaa|waaree(?: booda| dura)?|galgalaa?|barii)\s+(?:sa'aatii\s+)?(?=\d{1,2}(?::\d\d)? ?[AP]M)/giu;
-const inOrder = (s) => s.replace(PART, '$1 ').replace(/\s+irraa(?:\s+(?:eegal|jalqab|kaas|ka')\p{L}*)?\s+(?=hanga\b)/giu, ' ').replace(/\s+ጀምሮ\s+(?=እስከ)/gu, ' ')
-  .replace(/([\p{L}\p{M}]+(?:\s?(?:እና|ና)\s[\p{L}\p{M}]+)?)\s+(በስተቀር)[፣,]?\s+(በየቀኑ|ሁሌም|ሁልጊዜ)/gu, '$3 $1 $2').replace(/(በየቀኑ|ሁሌም|ሁልጊዜ)[፣,]?\s+ከ(?=[\p{L}\p{M}\s]{2,20}በስተቀር)/gu, '$1 ').replace(/((?:sanbata\s+)?[\p{L}']+)\s+(malee)[,]?\s+(guyyaa (?:hunda|hundaa))/giu, '$3 $1 $2').replace(/\bexcept(?: on| for)? (\p{L}+days?),? (?:we (?:are |work )?(?:open )?)?(every ?day|daily|all week)/giu, '$2 except $1')
+const inOrder = (s) => s.replace(/(\d) ?([ap])\.m\.(?=\s+\p{Lu})/gu, (_, n, l) => `${n} ${l.toUpperCase()}M.`).replace(/(\d) ?([ap])\.m\.?/giu, (_, n, l) => `${n} ${l.toUpperCase()}M`).replace(PART, '$1 ').replace(/\s+irraa(?:\s+(?:eegal|jalqab|kaas|ka')\p{L}*)?\s+(?=hanga\b)/giu, ' ').replace(/\s+ጀምሮ\s+(?=እስከ)/gu, ' ')
+  .replace(/([\p{L}\p{M}]+(?:\s?(?:እና|ና)\s[\p{L}\p{M}]+)?)\s+(በስተቀር|ሳይጨምር)[፣,]?\s+(በየቀኑ|ሁሌም|ሁልጊዜ)/gu, '$3 $1 $2').replace(/(በየቀኑ|ሁሌም|ሁልጊዜ)[፣,]?\s+ከ(?=[\p{L}\p{M}\s]{2,20}(?:በስተቀር|ሳይጨምር))/gu, '$1 ').replace(/((?:sanbata\s+)?[\p{L}']+)\s+(malee)[,]?\s+(guyyaa (?:hunda|hundaa))/giu, '$3 $1 $2').replace(/\bexcept(?: on| for)? (\p{L}+days?),? (?:we (?:are |work )?(?:open )?)?(every ?day|daily|all week)/giu, '$2 except $1')
   .replace(/(24\s?hours|day and night|around the clock)(?=\s*,?\s*(?:except|but not)\b)/giu, '$1 every day').replace(/\bmidnight\b/giu, '12:00 AM').replace(/\b(?:noon|midday)\b/giu, '12:00 PM');
 // days: for Sunday to Saturday [from, to] in minutes, null when closed, undefined when nothing is said. rest: the hours that are said without a day.
 // odd: something was not understood, or two things don't fit together.

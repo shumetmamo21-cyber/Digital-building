@@ -114,6 +114,8 @@ const tidy = (s) => s.replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').repl
 // Longer lines are not a product, and reading them would take long.
 const MOST_LINE = 300, MOST_LINES = 1000;
 // One line that somebody wrote by hand, such as "Clay pot (small) - 450 birr". A price that is not one clear number is left empty and marked.
+// "3 million birr" and "2 ሺህ ብር" are written with a word, and are left to the owner.
+const TIMES = /^\s*(?:k|thousand|millions?|mln|ሺህ|ሺ|ሚሊዮን|miliyoona|kuma)(?!\p{L})/iu, TIMES_BEFORE = /(?:kuma|miliyoona)\s*$/iu;
 export function readLine(all0, currency = '') {
   const line = all0.slice(0, MOST_LINE), foreign = !!currency && otherMoney(line, currency);
   let s = plainDigits(line).replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, '').trim(), stock = 1, unit = '', price = null, check = false;
@@ -121,20 +123,23 @@ export function readLine(all0, currency = '') {
   const near = new RegExp(`(?:${CURRENCY})\\s*$`, 'iu'), next = new RegExp(`^\\s*(?:-|/=)?\\s*(?:${CURRENCY})`, 'iu');
   const all = [...s.matchAll(new RegExp(`(?<![\\d.,\\p{L}])(?:${NUM})`, 'gu'))].map((m) => ({ text: m[0], at: m.index, end: m.index + m[0].length })).map((x) => ({ ...x, money: near.test(s.slice(0, x.at)) || next.test(s.slice(x.end)), size: SIZE.test(s.slice(x.end)) }));
   // "350 birr (was 400)": two prices, even when only one says the money.
-  const was = /(?:^|[\s(,])(?:was|before|old price|instead of|ነበር|በፊት|ቀድሞ|dura|duraan|antes|avant|statt)(?![\p{L}])/iu.test(s) && all.filter((x) => !x.size).length > 1;
+  const was = /(?:^|[\s(,])(?:was|now|before|old price|instead of|አሁን|amma|ነበር|በፊት|ቀድሞ|dura|duraan|antes|avant|statt)(?![\p{L}])/iu.test(s) && all.filter((x) => !x.size).length > 1;
   const money = all.filter((x) => x.money), pick = money.length ? money.at(-1) : all.filter((x) => !x.size).at(-1);
   if (pick) {
     const before = s.slice(0, pick.at).replace(near, ''), after = s.slice(pick.end).replace(next, ''), other = all[all.indexOf(pick) - 1];
     // "400-600 birr", "from 300 birr" and "was 500, now 400" need the owner's eye.
     // In "iPhone 13 450 birr" the space may stand between two numbers. "3 for 100 birr" is not the price of one.
     // "iPhone 13 - 45,000": the first number is far too small to be the other end of a price.
-    const far = (a, b) => { const [x, y] = [readPrice(a.text), readPrice(b.text)]; return x > 0 && y >= x * 20; };
+    const far = (a, b) => { const [x, y] = [readPrice(a.text), readPrice(b.text)]; return x > 0 && x < 10000 && y >= 100000 && y >= x * 100; };
+    const apart = other && /^\s*(?:-|–|—|to|እስከ|hanga)\s*$/iu.test(s.slice(other.end, pick.at)), wide = apart && far(other, pick);
     const joined = /\d \d/.test(pick.text) && !(/[-–—:=|,(\t]\s*$/.test(before) || !before.trim());
-    check = foreign || joined || was || /\d\s*(?:for|pcs|pieces|x|በ|ለ|gatii)\s*$/iu.test(before) || /^\s*(?:for|\/|per)\s*\d/iu.test(after) || money.length > 1 || FROM.test(before) || FROM_AFTER.test(after) || !!(other && /^\s*(?:-|–|—|to|እስከ|hanga)\s*$/iu.test(s.slice(other.end, pick.at)) && !far(other, pick));
+    check = foreign || joined || was || /\d\s*(?:for|pcs|pieces|x|በ|ለ|gatii)\s*$/iu.test(before) || /^\s*(?:for|\/|per)\s*\d/iu.test(after) || money.length > 1 || FROM.test(before) || FROM_AFTER.test(after) || (apart && !wide) || TIMES.test(after) || TIMES_BEFORE.test(before) || /\d\s*(?:to|እስከ|hanga)\s*$/iu.test(before) || /\d\s*\/\s*(?:\p{L}+\s*)?$/u.test(before);
     if (!check) {
       price = readPrice(pick.text, currency); if (Number.isNaN(price)) { price = null; check = true; }
       const per = PER.exec(after); if (per) unit = (per[1] || per[2]).trim();
       s = `${before} ${per ? after.slice(per[0].length) : after}`;
+      // "iPhone 13 - 45,000 birr" is read as a model with a price, and the owner looks at it, because it may be a wide range.
+      if (wide && readPrice(pick.text) < readPrice(other.text) * 1000) check = true;
     }
   }
   const kind = /^(.*\S)\s*[([]([^()[\]]{1,40})[)\]]\s*$/u.exec(tidy(s));
@@ -173,6 +178,8 @@ const AFTER = /^\s*(?:\/[=-]|=|birr|only|each|ብቻ|qofa|\/\s*[\p{L}]+|per\s+[\
 // A phone number, a year and a date are no price.
 const NO_PRICE = (s, text, before, after) => /(?<![\d.,])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){6,}/.test(s) || /^0\d/.test(text) || /\d\s*[/.-]\s*\d{1,2}\s*[/.-]\s*$/.test(before) || /^\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d/.test(after) || (/^(?:19|20)\d\d$/.test(text) && !APART.test(before))
   || new RegExp(`(?:since|until|till|from|menu|year|valid|እስከ|ከ|hanga|irraa|${MONTHS.join('|')}|${[...AM_SHOW, ...OM_SHOW].join('|')})\\s*$`, 'iu').test(before);
+const NO_GOODS = /^(?:table|open|closed?|total|sum|wi-?fi|password|house (?:no|number)|p\.? ?o\.? ?box|floor|page|account|code|pin|since|year|members?|followers|ጠቅላላ|ድምር|ሒሳብ|ፎቅ|ida'ama|waliigala)(?!\p{L})/iu;
+const MODEL = /(?:samsung|infinix|redmi|tecno|iphone|note|hot|camon|spark|pop|galaxy|pixel|nokia|xiaomi|poco|oppo|vivo|itel|huawei|honor|ipad|watch|balance|air|max|jordan|yeezy|levi'?s|perfume|chanel|casio|fx-?|core|i[3579]|ryzen|rtx|gtx|rx|geforce|radeon|dell|hp|lenovo|thinkpad|elitebook|latitude|canon|nikon|epson|printer|sony|playstation|ps|xbox|toyota|vitz|corolla|yaris|isuzu|bmw|peugeot|mercedes|hyundai|suzuki|model|series|no\.?|number|size|room|shoes?|sneakers?|paracetamol|ibuprofen|amoxicillin|[a-z]*(?:cillin|mol|fen|zole))[\s-]*$/iu;
 const HAS_TEL = /(?<![\d.,])(?:\+\s?\d|0\d)(?:[\s().-]{0,2}\d){6,}/;
 function byHand(lines, currency) {
   const all = lines.map((l) => [l.slice(0, MOST_LINE), readLine(l, currency)]).filter(([, x]) => x.name || x.bare), known = all.filter(([, x]) => x.price > 0 && !x.bare).map(([, x]) => x.price).sort((a, b) => a - b), money = known.length > 0 || all.some(([, x]) => x.price !== null && !x.bare);
@@ -188,10 +195,12 @@ function byHand(lines, currency) {
     // The last number of the line that is no size.
     const n = [...s.matchAll(new RegExp(`(?<![\\d.,\\p{L}])(?:${NUM})`, 'gu'))].filter((m) => !SIZE.test(s.slice(m.index + m[0].length))).at(-1); if (!n) return plain;
     const before = s.slice(0, n.index), after = s.slice(n.index + n[0].length), price = readPrice(n[0], currency), apart = APART.test(before), tail = AFTER.test(after), told = /^\s*(?:\/|=|per\s|a\s|each|only|ብቻ|qofa|በኪሎ)/iu.test(after);
-    if (!(price > 0) || x.price === null || NO_PRICE(s, n[0], before, after) || !tail) return plain;
+    if (!(price > 0) || x.price === null || NO_GOODS.test(s) || NO_PRICE(s, n[0], before, after) || !tail) return plain;
     if (apart || told) return { ...x, price, unit: EACH.test(x.unit) ? '' : x.unit, name: tidy(x.name.replace(/\s*(?:only|each|ብቻ|qofa|በኪሎ)$/iu, '').replace(/\s*\/[=-]?$/u, '')) || whole, check: true };
     // A model can be as high as a price: "Dell 7490". The number then stands in both places.
     if (price < middle / 5 || price > middle * 20) return plain;
+    // "Samsung Note 20", "New Balance 574": the number may be the name of the model. It then stands in both places, so nothing is lost.
+    if (MODEL.test(before)) return price < 10000 ? plain : { ...x, price, name: whole, check: true };
     // So can a small one that is no usual price: "iPhone 13" beside sweets for 5 birr.
     if (price < 6000 && price % 500) return { ...x, price, name: whole, check: true };
     return { ...x, price, name: /\p{Lu}\p{L}*\s*$/u.test(before) && n[0].length === 4 && !/[.,]/.test(n[0]) && price >= 100000 ? whole : x.name, check: true };

@@ -6,7 +6,7 @@ import { AM_SHOW, MONTHS, OM_SHOW, dayNumber, readDate, showDate, toEthiopian } 
 import { even, showMinutes } from './clock.js';
 import { SMALL, TEL, addFact, changeFact } from './facts.js';
 import { OPEN, SHUT } from './claims.js';
-import { sentences, tellsHours, weekIn } from './hours.js';
+import { moreThanHours, sentences, tellsHours, weekIn } from './hours.js';
 import { T, later, pageLang, withLang } from './i18n.js';
 import { guessLang } from './lang.js';
 import { cleanPhone } from './orders.js';
@@ -79,7 +79,9 @@ function work(shop, p, all, today) {
   const add = (what, state, list, more) => { const key = sha256(JSON.stringify([what, mineOf(p, what), list.map(({ f, c }) => [f.topic, f.body, c.body, f.clear || ''])])).slice(0, 16); if (state !== 'same' && agreed[what] !== key) items.push({ what, state, key, facts: list.map((x) => x.f), mine: mineOf(p, what), ...more }); };
   if (p.shown.includes('hours') && hasHours(p)) {
     // Only what speaks of the shop's own hours counts: a fact with that subject, or a sentence such as "We are closed on Sunday".
-    const own = (x) => sentences(whole(x.c)).filter((s) => !OTHER.test(s) && (topical(0, x) || ITSELF.test(s))), told = (w) => w.days.some((d) => d !== undefined) || w.rest || w.pause || w.lone || w.odd;
+    // "Every day 8 AM to 8 PM, women only on Tuesday": the part before the comma tells the hours.
+    const head = (s) => { const part = s.split(/[,፣(]/u)[0]; return part !== s && tellsHours(part) && !moreThanHours(part) ? part : ''; };
+    const own = (x) => sentences(whole(x.c)).filter((s) => !OTHER.test(s)).map((s) => (ITSELF.test(s) || (topical(0, x) && !moreThanHours(s)) ? s : topical(0, x) ? head(s) : '')).filter(Boolean), told = (w) => w.days.some((d) => d !== undefined) || w.rest || w.pause || w.lone || w.odd;
     const list = all.filter((x) => !foreign(0, x) && !OTHER.test(x.f.topic)).map((x) => { const said = own(x), text = said.join('. '); return { ...x, said, text, w: weekIn(text), murky: topical(0, x) && sentences(x.c.body).some((s) => OTHER.test(s) && SHUT.test(s) && /\d/.test(s)) }; });
     const main = list.filter((x) => topical(0, x)), use = list.filter((x) => told(x.w) || x.murky || (topical(0, x) && !FEAST_ONLY.test(x.f.topic) && !x.c.days.some((d) => d)));
     if (use.length) {
@@ -87,11 +89,12 @@ function work(shop, p, all, today) {
       if (state !== 'same') {
         // What the page would say with the hours of the facts.
         const days = w.days.map((d, i) => (d === undefined ? (w.rest && !w.days.some(Boolean) && p.hours[i] ? w.rest : null) : d));
-        if (!w.odd && days.some(Boolean) && !open && !asks) more.toPage = { ...p, hours: days.map((d) => (d ? d.map(clock) : null)), break_from: w.pause ? clock(w.pause[0]) : '', break_to: w.pause ? clock(w.pause[1]) : '' };
+        if (!w.odd && days.some(Boolean) && !open && !asks && !use.some((x) => MONTHS.some((m) => x.text.includes(m)))) more.toPage = { ...p, hours: days.map((d) => (d ? d.map(clock) : null)), break_from: w.pause ? clock(w.pause[0]) : '', break_to: w.pause ? clock(w.pause[1]) : '' };
         const one = use.length === 1 && main.length === 1 && use[0], lang = one && (guessLang(one.f.body) || 'en');
         // Only the sentences that tell the hours are written anew. When one of them holds something else too, the owner writes it.
-        const isHours = (s) => { const c = clearFact({ id: 0, topic: '', body: s, updated_at: 1 }, shop).body; return tellsHours(c) && !OTHER.test(c) && !FEAST_ONLY.test(c) && !MONTHS.some((m) => c.includes(m)); };
-        if (one && !asks && !w.odd && ['en', 'am', 'om'].includes(lang)) { const next = swap(one.f.body, isHours, withLang(lang, () => sayWeek(p))), c = next && clearFact({ ...one.f, body: next, clear: null, id: `${one.f.id}n` }, shop); if (c && !c.open && holdWeek(weekIn(own({ ...one, c }).join('. ')), p) === 'same') more.toFact = next; }
+        const isHours = (s) => { const c = clearFact({ id: 0, topic: '', body: s, updated_at: 1 }, shop).body; return tellsHours(c) && !moreThanHours(c) && !OTHER.test(c) && !FEAST_ONLY.test(c) && !MONTHS.some((m) => c.includes(m)); };
+        const extra = (s) => { const c = clearFact({ id: 0, topic: '', body: s, updated_at: 1 }, shop).body; return tellsHours(c) && !OTHER.test(c) && (ITSELF.test(c) || head(c)) && !isHours(s); };
+        if (one && !asks && !w.odd && !sentences(one.f.body).some(extra) && ['en', 'am', 'om'].includes(lang)) { const next = swap(one.f.body, isHours, withLang(lang, () => sayWeek(p))), c = next && clearFact({ ...one.f, body: next, clear: null, id: `${one.f.id}n` }, shop); if (c && !c.open && holdWeek(weekIn(own({ ...one, c }).join('. ')), p) === 'same') more.toFact = next; }
       }
       add('hours', state, use, more);
     }
@@ -102,7 +105,7 @@ function work(shop, p, all, today) {
     const found = all.flatMap((x) => sentences(x.f.body.replace(/\n/g, '. ')).flatMap((s) => (reach(x) || (CALLING.test(PAYING.test(s) ? s : `${x.f.topic} ${s}`) && !/\b(?:our|the) (?:technician|driver|nurse|doctor|cook|teacher)/iu.test(s)) ? numbersOf(s).map((n) => ({ x, n, gone: GONE.test(s) })) : [])));
     if (found.length) {
       const live = found.filter((y) => !y.gone), same = live.some((y) => tail(y.n) === tail(p.phone)), list = [...new Set(found.map((y) => y.x))], numbers = [...new Map(live.map((y) => [tail(y.n), y.n])).values()], more = {}, sure = list.length === 1 && reach(list[0]) && numbers.length === 1 && live.length === found.length;
-      if (!same && sure) { const n = cleanPhone(numbers[0], shop.timezone); if (n) more.toPage = { ...p, phone: n }; const next = list[0].f.body.replace(TEL, (m) => (tail(m) === tail(numbers[0]) ? p.phone : m)); if (next !== list[0].f.body) more.toFact = next; }
+      if (!same && sure) { const n = cleanPhone(numbers[0], shop.timezone); if (n) more.toPage = { ...p, phone: n }; const next = /^\s*\(?\s*\p{L}/u.test(list[0].f.body.slice(list[0].f.body.indexOf(numbers[0]) + numbers[0].length).split(/[.\n።]/u)[0]) ? list[0].f.body : list[0].f.body.replace(TEL, (m) => (tail(m) === tail(numbers[0]) ? p.phone : m)); if (next !== list[0].f.body) more.toFact = next; }
       add('phone', same ? 'same' : sure ? 'differ' : 'unsure', list, more);
     }
   }
@@ -110,7 +113,7 @@ function work(shop, p, all, today) {
     const own = (x) => sentences(x.f.body.replace(/\n/g, '. ')).filter((s) => !OTHER.test(s) && (topical(4, x) || HERE.test(s))), list = all.filter((x) => !foreign(4, x) && !OTHER.test(x.f.topic)).map((x) => ({ ...x, said: own(x) })).filter((x) => x.said.length > 0);
     if (list.length) {
       const says = list.map((x) => holdPlace(x.said.join('. '), p.place)), state = says.includes('differ') ? 'differ' : says.includes('unsure') && !(says.includes('same') && list.length > 1) ? 'unsure' : 'same', more = {};
-      if (state !== 'same' && list.length === 1 && topical(4, list[0]) && !GONE.test(list[0].f.body)) { const b = list[0].f.body, spot = (s) => !OTHER.test(s) && (HERE.test(s) || placesIn(s).size > 0 || floors(s).size > 0 || [...wordsOf(p.place)].some((w) => wordsOf(s).has(w))); more.toFact = swap(b, spot, `${p.place.replace(/[.።\s]+$/u, '')}${/[\u1200-\u137f]/.test(p.place) ? '።' : '.'}`) || undefined; const text = list[0].said.join('. '); if (text.length <= 200 && !GONE.test(text)) more.toPage = { ...p, place: b.length <= 200 && list[0].said.length === sentences(b).length ? b : text }; }
+      if (state !== 'same' && list.length === 1 && topical(4, list[0]) && !GONE.test(list[0].f.body)) { const b = list[0].f.body, spot = (s) => !OTHER.test(s) && (HERE.test(s) || placesIn(s).size > 0 || floors(s).size > 0 || [...wordsOf(p.place)].some((w) => wordsOf(s).has(w))); more.toFact = (sentences(b).filter((s) => !OTHER.test(s)).length > 1 ? '' : swap(b, spot, `${p.place.replace(/[.።\s]+$/u, '')}${/[\u1200-\u137f]/.test(p.place) ? '።' : '.'}`)) || undefined; const text = list[0].said.join('. '); if (text.length <= 200 && !GONE.test(text)) more.toPage = { ...p, place: b.length <= 200 && list[0].said.length === sentences(b).length ? b : text }; }
       add('place', state, list, more);
     }
   }
@@ -120,7 +123,8 @@ function work(shop, p, all, today) {
     const [from, to] = [p.closed_from, last].map((d) => dayNumber(readDate(d))), hears = (x) => x.c.days.flatMap((y) => y || []).map((d) => dayNumber(readDate(d)));
     // The fact has to say "closed" beside these days. "We are open on December 25" says the opposite.
     const at = all.flatMap((x) => { const d = hears(x), over = d.length > 0 && Math.min(...d) <= from && Math.max(...d) >= to, s = [...sentences(x.c.body), ...sentences(x.f.body)].filter((y) => over || (names(y, p.closed_from) && names(y, last))); return s.map((y) => ({ x, shut: SHUT.test(y) || /ዝግ|አን[ሠሰ]ራም|cufaa/u.test(y), open: OPEN.test(y) && !SHUT.test(y) })); });
-    const knows = at.some((y) => y.shut), against = at.find((y) => y.open), day = (d) => showDate(readDate(d)), am = shop.language === 'am' ? 'am' : shop.language === 'om' ? 'om' : 'en';
+    const till = all.some(({ f, c }) => [...sentences(c.body), ...sentences(f.body)].some((y) => (SHUT.test(y) || /\baway\b|ዝግ|አን[ሠሰ]ራም|cufaa/u.test(y)) && names(y, last) && (names(y, p.closed_from) || /until|till|እስከ|hanga/iu.test(y))));
+    const knows = till || at.some((y) => y.shut), against = at.find((y) => y.open), day = (d) => showDate(readDate(d)), am = shop.language === 'am' ? 'am' : shop.language === 'om' ? 'om' : 'en';
     if (!knows && against) add('away', 'differ', [against.x], {});
     else if (!knows) { const next = withLang(am, () => ({ topic: T('Days when we are closed'), body: `${last === p.closed_from ? T`We are closed on ${day(last)}` : T`We are closed from ${day(p.closed_from)} to ${day(last)}`}${am === 'am' ? '።' : '.'}` })); add('away', 'differ', [], { newFact: next }); }
   }

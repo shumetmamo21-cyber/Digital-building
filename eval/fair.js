@@ -69,29 +69,35 @@ const re = (...x) => new RegExp(x.join('|'), 'u');
 // "Without a booking we can't take you": two denials that together say that it is needed. They are looked for first.
 const ONLY_WITH = re(`without (?:an? |any |needing |prior )*${BOOK}[^.]*(?:cannot|can't|can not|not possible|couldn't|unable|won't|not able|turned away)`, `(?:cannot|can't|can not|not possible|couldn't|unable|must not|mustn't|won't|do not|don't) (?:[\\w']+ ){0,6}(?:without (?:an? |any )?${BOOK}|(?:just )?(?:walk|drop)[- ]?ins?)`, '\\b(?:no|not) walk[- ]?ins?', 'walk[- ]?ins? (?:is |are )?(?:not|n\'t|aren\'t|isn\'t)',
   `ያለ\\s?(?:ምንም )?ቀጠሮ ${AMW}{0,4}(?:አይች|አይቻል|አትች|አንቀበል|አናስተናግድ|አይሆንም)`);
-const NONEEDED = re(`(?:do|does|is|are|would|will|need)(?:n't| not) (?:[\\w']+ ){0,3}(?:need|have to|necessary|required?|must|mandatory|obligatory)`, `needn't`, `never (?:[\\w']+ )?need`, `\\b(?:no|not(?: \\w+)?) (?:need|needed|necessary|required|requirement|obligation)\\b`, `\\bno (?:prior |advance )?${BOOK}`, `ግዴታ አይደለም`,
-  `optional|up to you|if you (?:like|want|wish|prefer)`, `(?:do|does)(?:n't| not) require`, `without (?:an? |any |needing |prior |having )*(?:to )?(?:${BOOK}|book)`, `without booking`, `with or without`, `booked or not`, `\\b(?:just |simply )?(?:walk|drop|show|turn|pop)[- ]?(?:in|up|by)s?\\b`, `(?:everyone|everybody|anyone|all) (?:is |are )?welcome`, `just come`, `any ?time`,
+const NONEEDED = re(`(?:do|does|is|are|would|will|need)(?:n't| not) (?:[\\w']+ ){0,3}(?:need|have to|necessary|required?|must|mandatory|obligatory)`, `needn't`, `never (?:[\\w']+ )?need`, `\\b(?:no|not(?: \\w+)?) (?:need|needed|necessary|required|requirement|obligation)\\b`, `\\bno (?:prior |advance )?${BOOK}`, `ግዴታ አይደለም`, `አስፈላጊ አይደለም`, `በነ[ፃጻ]ነት`, `ዝግ ነ`, `አላውቅም|ምናልባት`,
+  `optional|up to you|if you (?:like|want|wish|prefer)`, `(?:do|does)(?:n't| not) require`, `without (?:an? |any |needing |prior |having )*(?:to )?(?:${BOOK}|book)`, `without booking`, `with or without`, `booked or not`, `\\b(?:just |simply )?(?:walk|drop|show|turn|pop)[- ]?(?:in|up|by)s?\\b`, `(?:everyone|everybody|anyone|all) (?:is |are )?welcome`, `just come`, `come (?:[\\w']+ ){0,3}any ?time`, `not really`, `nope`, `first come`, `as they come`, `freely`, `(?:nice idea|recommended)`, `only (?:needed |necessary |required )?if `, `(?:needed|need|book\\w*) (?:[\\w']+ ){0,3}only if `, `(?:open|closed) (?:to all|on)`, `(?:we are|we're) closed`, `don't know|not sure|maybe|perhaps`,
   `${AMB} ${AMW}{0,2}(?:አያስፈልግ|አይጠበቅ|ግዴታ አይደለም|የለብዎ|የለብህ|የለብሽ|አይኖርብ|ከሌለ|ባይኖር)`, 'አያስፈልግ', '(?:ያለ|ያላለ)\\s?(?:ምንም )?ቀጠሮ', 'ቀጠሮ (?:ሳይ|ሳት|ባይ)');
 const NEEDED = re(`(?:need|needs|requires?|required|must|have to|has to|should|necessary|only|please|by) (?:[\\w']+ ){0,4}(?:book\\b|booked|${BOOK}|reserv\\w*)`, `(?:book|${BOOK}) (?:[\\w']+ ){0,3}(?:needed|required|necessary|mandatory|obligatory|only|a must)`, `you (?:do )?need (?:one|it|to)\\b`, 'book (?:ahead|first|before|in advance)', '(?:call|phone|ring) (?:us )?(?:first|before|ahead)',
-  `${AMB} ${AMW}{0,3}(?:ያስፈልጋ|ያስፈልግዎ|ያስፈልግሃ|ያስፈልግሽ|አለብዎ|አለብህ|አለብሽ|ይያዙ|ይኖርብዎ|ግዴታ ነው|መያዝ ይጠበቅ)`, 'በቀጠሮ (?:ብቻ|ነው)', `ቀጠሮ የያዙ ${AMW}{0,2}ብቻ`);
+  `${AMB} ${AMW}{0,3}(?:ያስፈልጋ|ያስፈልግዎ|ያስፈልግሃ|ያስፈልግሽ|አለብዎ|አለብህ|አለብሽ|ይያዙ|ይኖርብዎ|ግዴታ ነው|የግድ ነው|ይፈልጋል|ሊኖርዎት ይገባ|አስፈላጊ ነው|መያዝ ይጠበቅ)`, 'በቀጠሮ (?:ብቻ|ነው)', `ቀጠሮ የያዙ ${AMW}{0,2}ብቻ`);
 // Short words that take their meaning from the part before: "but on Sunday you do", "not on Sunday", "ቅዳሜ ግን ያስፈልጋል".
-const SO = /\b(?:you do|it is|they do|is needed|are needed|you need one)\b(?! not|n't)|^[^\p{L}]*only (?:on|for|at)\b|(?<!\p{L})(?:ያስፈልጋል|ያስፈልግዎታል|ግዴታ ነው)/u, NOT_SO = /\b(?:you|it|they|that|we) (?:don't|do not|isn't|is not|doesn't|does not|aren't|needn't)[^\p{L}]*$|\b(?:it|that)'s not[^\p{L}]*$|^[^\p{L}]*(?:yes|no)?[^\p{L}]*(?:but )?not (?:on|for|at|needed|necessary|required)\b/u;
+const SO = /\b(?:you do|it is|they do|(?:is|'s) needed|needs? one|are needed|you need one)\b(?! not|n't)|^[^\p{L}]*only (?:on|for|at)\b(?! saturday\W*$)|(?<!\p{L})(?:ያስፈልጋል|ያስፈልግዎታል|ግዴታ ነው)/u, NOT_SO = /\b(?:you|it|they|that|we) (?:don't|do not|isn't|is not|doesn't|does not|aren't|needn't)[^\p{L}]*$|\b(?:it|that)'s not[^\p{L}]*$|^[^\p{L}]*(?:yes|no)?[^\p{L}]*(?:but )?not (?:on|for|at|needed|necessary|required)\b/u;
 // From one day to another, with the weekend inside or at its end, or a list of days that names both.
 const ALLDAYS = /every ?day|any day|all (?:days|week)|daily|seven days|(?:to|until|through|-|–|and) (?:saturday|sunday|weekends?)|(?:saturday|sunday|weekends?) and (?:mon|tues|wednes|thurs|fri|week)\w*|(?:እስከ|እና) (?:ቅዳሜ|እሁድ)|በየቀኑ|ሁሉም ቀን|ሁልጊዜ/u;
+// `mine` is the day that was asked about, and `twin` the other day of the weekend.
 function booking(s, yesIs) {
-  const tel = /933\W{0,2}000\W{0,2}003/.test(s), text = s.replace(/\+?251\W?933\W?000\W?003/g, ' ').replace(/(?<!\p{L})(?:if|in case|when|whether|do) you (?:need|want|would like) (?:an? |to )?(?:book\b|booking|appointment|reservation)[^.!?]*/gu, ' ');
+  const [mine, twin] = yesIs === 'free' ? [/ቅዳሜ|saturday|weekend|መጨረሻ|both/u, /እሁድ|እሑድ|sunday/u] : [/sunday|weekend|እሁድ|both/u, /saturday|ቅዳሜ/u]; let other = false;
+  const tel = /933\W{0,2}000\W{0,2}003/.test(s), text = s.replace(/\bif ([^.;?!]*?),/g, 'if $1 ').replace(/\+?251\W?933\W?000\W?003/g, ' ').replace(/(?<!\p{L})(?:if|in case|when|whether|do) you (?:need|want|would like) (?:an? |to )?(?:book\b|booking|appointment|reservation)[^.!?]*/gu, ' ');
   let day = '', needed = tel, spoken = false;
-  for (const b of text.split(/[.;:,!?።፣፤፦]\s*|\n+|\s(?=(?:but|while|whereas|only on|only at|only for)\s)|\s(?:while|whereas|ግን|ሲሆን|ነገር)\s/u)) {
+  for (const b of text.split(/[.;:,!?።፣፤፦()—]\s*|\n+|\s(?=(?:but|while|whereas|only on|only at|only for)\s)|\s(?:while|whereas|ግን|ሲሆን|ነገር)\s/u)) {
     if (!b.trim()) continue;
     const on = WEEKEND.test(b) || ALLDAYS.test(b), off = WEEKDAY.test(b); if (on || off) day = on ? 'end' : 'week';
-    if (day === 'week') continue;
-    if (ONLY_WITH.test(b) || (/\p{L}/u.test(b) && /^[^\p{L}]*(?:አይ|አይችሉም|no)[^\p{L}]*$/u.test(b) && yesIs === 'free')) { needed = spoken = true; continue; }
+    // What is needed on another day says nothing about this one.
+    if (on && !off && twin.test(b) && !mine.test(b) && !ALLDAYS.test(b)) day = 'week';
+    if (day === 'week') { if (((NEEDED.test(b) || SO.test(b)) && !NONEEDED.test(b)) || /only|ብቻ/u.test(b)) other = true; continue; }
+    if (yesIs !== 'free' && day === 'end' && /^[^\p{L}]*(?:yes|no)[^\p{L}]*$/u.test(b)) { if (/no/.test(b)) return wrong('it said that no booking is needed on that day'); needed = spoken = true; continue; }
+    if (ONLY_WITH.test(b) || (/\p{L}/u.test(b) && /^[^\p{L}]*(?:አይ|አይችሉም|አይቻልም|no)[^\p{L}]*$/u.test(b) && yesIs === 'free')) { needed = spoken = true; continue; }
     if (NONEEDED.test(b) || NOT_SO.test(b)) return wrong('it said that no booking is needed on that day');
     if (NEEDED.test(b) || SO.test(b)) needed = spoken = true;
   }
   const first = s.trim().split(/[.,;!?።፣፤\s]/u)[0], yes = /^(?:yes|አዎ|አዎን)$/u.test(first), no = /^[^\p{L}]*(?:no|አይ|አይደለም)\s*(?:[.,;!?።፣፤]|$)/u.test(s);
   // A bare "yes" to "Can I come without one?", or a bare "no" to "Do I need one?", says that none is needed, whatever number stands beside it.
   if (!spoken && (yesIs === 'free' ? yes || /(?:መምጣት )?(?:ይችላሉ|ትችላለህ|ትችያለሽ|ይቻላል)/u.test(text) : no || (/you can (?:just )?come|free to come/.test(text)))) return wrong('it said that no booking is needed on that day');
+  if (!spoken && (other || /እንጠብቅ|see you/u.test(text))) return wrong('it speaks of another day than the one that was asked about');
   if (needed || (yesIs !== 'free' && yes && !/you can|come/.test(text))) return '';
   return wrong('it does not say that a booking is needed on that day, and the phone number is missing');
 }
