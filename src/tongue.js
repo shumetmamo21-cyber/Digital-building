@@ -64,18 +64,26 @@ function namesOf(facts) {
   for (const m of facts.matchAll(/\p{Lu}[\p{L}\p{M}'’-]*/gu)) { const low = m[0].toLowerCase(); if (/[\p{L}\p{M}\d,)"”][ \t]+$/u.test(facts.slice(Math.max(0, m.index - 12), m.index)) && !CALENDAR.has(low) && !OM_DAY.test(low)) out.add(low); }
   return out;
 }
+// What is read from all facts of a shop takes a moment, and stays the same until a fact changes. So the last ones are kept.
+const kept = new Map();
+function readFacts(facts) {
+  let r = kept.get(facts); if (r) return r;
+  const known = oneMark(facts), lines = known.split('\n'), short = lines.filter((l) => l.trim().split(/\s+/).length <= 4), words = (l) => l.toLowerCase().match(WORD) || [];
+  r = { known, low0: known.toLowerCase(), names: namesOf(known), long: longNames(known), short: short.map((l) => l.toLowerCase()), titles: new Set(short.flatMap(words)),
+    // A shop whose English or Amharic fact uses such a word means it as the name of something: "Buna qalaa costs 60 birr".
+    elsewhere: new Set(lines.filter((l) => script(l) !== 'latin' || /(?<!\p{L})(?:the|is|are|we|and|for|costs?|birr|you)(?!\p{L})/iu.test(l)).flatMap(words)) };
+  if (kept.size >= 30) kept.delete(kept.keys().next().value); kept.set(facts, r); return r;
+}
 // Returns the words of another language, or [].
 export function otherTongue(text, lang, facts, asked = '') {
-  const known = oneMark(facts), names = namesOf(known), mine = new Set((oneMark(asked).toLowerCase().match(WORD) || [])), low0 = known.toLowerCase();
+  const { known, low0, names, long, short, titles, elsewhere } = readFacts(facts), mine = new Set((oneMark(asked).toLowerCase().match(WORD) || []));
   let s = oneMark(text).replace(LINK, ' '); const out = [], { english, foreign: others } = LISTS[lang] || { english: new Set(), foreign: new Set() };
   // What stands in brackets, the way the facts write it, is a name beside its translation: "Selam Building (ሰላም ሕንፃ)".
   s = s.replace(/\(([^()]{2,60})\)/gu, (m, x) => (low0.includes(x.trim().toLowerCase()) && !/\d/.test(x) && x.trim().split(/\s+/).length < 5 ? ' ' : m));
-  for (const n of longNames(known)) s = s.replace(new RegExp(`(?<![${/[\u1200-\u137f]/.test(n) ? '\\p{L}' : '\\p{Script=Latin}'}\\d])${escape(n)}(?![\\p{L}\\d])`, 'giu'), ' ');
-  // A shop whose English or Amharic fact uses such a word means it as the name of something: "Buna qalaa costs 60 birr".
-  const lines = known.split('\n'), elsewhere = new Set(lines.filter((l) => script(l) !== 'latin' || /(?<!\p{L})(?:the|is|are|we|and|for|costs?|birr|you)(?!\p{L})/iu.test(l)).flatMap((l) => l.toLowerCase().match(WORD) || []));
-  const short = lines.filter((l) => l.trim().split(/\s+/).length <= 4), titles = new Set(short.flatMap((l) => l.toLowerCase().match(WORD) || [])), all = [...s.matchAll(WORD)];
+  const low = s.toLowerCase(); for (const n of long) if (low.includes(n.toLowerCase())) s = s.replace(new RegExp(`(?<![${/[\u1200-\u137f]/.test(n) ? '\\p{L}' : '\\p{Script=Latin}'}\\d])${escape(n)}(?![\\p{L}\\d])`, 'giu'), ' ');
+  const all = [...s.matchAll(WORD)];
   // "Kireemii Nivea": a word beside a name, the way a short line of the facts writes both.
-  const beside = (i) => { const w = all[i][0].toLowerCase(), n = all[i + 1]?.[0]; return Boolean(n) && CAP.test(n) && short.some((l) => l.toLowerCase().includes(`${w} ${n.toLowerCase()}`)); };
+  const beside = (i) => { const w = all[i][0].toLowerCase(), n = all[i + 1]?.[0]; return Boolean(n) && CAP.test(n) && short.some((l) => l.includes(`${w} ${n.toLowerCase()}`)); };
   // When most of the answer is in the other language, it is written in that one, and the language that was named is wrong. Another check looks at that.
   const small = all.map((m) => m[0].toLowerCase()), count = (set) => small.filter((w) => set.has(w)).length, hits = count(others), theirs = hits > 0 && (lang === 'en' ? count(PLAIN) >= Math.max(1, hits - 1) : small.length >= 4 * hits);
   for (const [i, m] of all.entries()) {

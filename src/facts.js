@@ -92,7 +92,10 @@ const ELSE = /kitchen|breakfast|\bpool\b|\bgym\b|parking|online|branch|(?:second
 const SEASON = /summer|winter|ramad[ah]n|\bseason|\bfrom (?:january|february|march|april|may|june|july|august|september|october|november|december)\b|fasting|\blent\b|holiday|festival|ክረምት|በጋ|ጾም|ረመዳን|በዓል|ganna\b|bona\b|ayyaan|sooma/iu;
 function matterOf(f, c) {
   const say = `${f.topic}\n${c.body}`, hit = (s) => [...matters()].filter(([, re]) => re.test(s)).map(([k]) => k), top = hit(f.topic), keys = new Set(top.length ? top : hit(c.body).filter((k) => /^q\d$/.test(k))); if (BRINGS.test(say)) keys.add('q1');
-  return { keys, what: KINDS_OF.map((re) => +re.test(say)).join(''), elsewhere: ELSE.exec(say)?.[0].toLowerCase() || '', season: SEASON.exec(say)?.[0].toLowerCase() || '', places: placesIn(say), apart: APART.map((re) => re.test(say)), week: keys.has('q0') ? weekIn(say.replace('\n', '. ')) : null };
+  // The rest is read only when another fact speaks of the same matter, because it takes a moment and a shop may have hundreds of facts.
+  const once = (read) => { let v; return () => (v ??= { v: read() }).v; };
+  const lazy = { what: once(() => KINDS_OF.map((re) => +re.test(say)).join('')), elsewhere: once(() => ELSE.exec(say)?.[0].toLowerCase() || ''), season: once(() => SEASON.exec(say)?.[0].toLowerCase() || ''), places: once(() => placesIn(say)), apart: once(() => APART.map((re) => re.test(say))), week: once(() => (keys.has('q0') ? weekIn(say.replace('\n', '. ')) : null)) };
+  return Object.defineProperties({ keys }, Object.fromEntries(Object.entries(lazy).map(([k, get]) => [k, { get }])));
 }
 function otherWords(f, g) {
   const a = f.matter, b = g.matter, both = [...a.keys].filter((k) => b.keys.has(k)); if (!both.length || a.season !== b.season) return false;
