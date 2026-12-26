@@ -93,3 +93,10 @@ test('older data opens, and an older version of the app still works with a prepa
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'shop-app-')), 'a.db'); let db = openDb(file, 22); db.run("INSERT INTO accounts(id,email,pass_hash,external_id,trial_ends_at,created_at) VALUES(1,'a@b.c','x','e',1,1)"); db.close(); db = openDb(file); assert.ok(db.get('PRAGMA user_version').user_version >= 23); db.run("INSERT INTO shops(id,account_id,key,name,created_at) VALUES(1,1,'k','n',1)"); db.run("INSERT INTO prepared(shop_id,hash,token,agreed_at,made_at,ends_at) VALUES(1,'h','t',1,1,1)"); db.close();
   db = openDb(file, 22); db.run('DELETE FROM shops WHERE id=1'); assert.equal(db.get('SELECT shop_id s FROM prepared').s, null); db.run('DELETE FROM accounts WHERE id=1'); db.close();
 });
+
+test('a try tells that nobody got the question, and whoever may not take the shop sees no button for it', async (t) => {
+  const { s, p, fill, join } = await start(t, { v: { email: 'selam@example.com' } }); await fill(p); const b = s.browser();
+  assert.match((await b.post(`${p.link}?lang=en`, { q: 'Do you repair cars?' })).html, /nobody got this question/); assert.doesNotMatch((await b.post(`${p.link}?lang=en`, { q: 'How much is delivery?' })).html, /nobody got this question/);
+  const o = await s.owner('other@example.com', { shop: null }); s.db.run("UPDATE accounts SET free=1 WHERE email='other@example.com'"); const page = (await o.get(p.link)).html; assert.doesNotMatch(page, /Add it to my account/); assert.match(page, /prepared for another email address/); assert.equal((await o.post(`${p.link}/take`)).status, 403);
+  const j = await join(p.link, 'selam@example.com'), r = await j.confirm(); assert.match(r.headers.get('location'), /ok=mine/); assert.match((await j.b.get(`/app/s/${p.shop_id}?ok=mine`)).html, /This shop is yours now/);
+});

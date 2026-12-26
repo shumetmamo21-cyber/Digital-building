@@ -179,8 +179,8 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     const f = await ctx.form(), token = f.get('token') || '';
     const session = await auth.confirm(token, f.get('password') || '');
     if (!session) return confirmForm(ctx, token, T('That is not the password you chose when you signed up.'), 422);
-    const late = app.prepared.late.delete(auth.read(session)?.id);
-    return redirect(`/app?ok=${late ? 'readygone' : 'welcome'}`, { 'set-cookie': auth.cookie(session) });
+    const id = auth.read(session)?.id, late = app.prepared.late.delete(id), given = app.prepared.given.delete(id);
+    return redirect(`/app?ok=${late ? 'readygone' : given ? 'mine' : 'welcome'}`, { 'set-cookie': auth.cookie(session) });
   });
 
   // Only our own owner and admin pages, so a link can't send anyone elsewhere.

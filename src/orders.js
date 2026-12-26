@@ -163,8 +163,9 @@ export function orders(app) {
       return { order };
     },
     // What was asked for, in a few lines, without the customer's own details.
-    sums(o, lang) {
-      const W = ow(lang, o.kind), money = (x) => showPrice(x, o.currency, lang), lines = linesOf(o.id), long = lines.length > 12;
+    // The shop itself reads what it still has to say, and not that the shop will say it.
+    sums(o, lang, own = false) {
+      const words = ow(lang, o.kind), W = own ? { ...words, noPrice: T('you say the price'), open: T('and what you still have to say') } : words, money = (x) => showPrice(x, o.currency, lang), lines = linesOf(o.id), long = lines.length > 12;
       return [
         ...lines.map((l) => (o.kind === 'order' ? `${l.count} × ${long ? short(l.name) : l.name}${unitOf(l.unit) && ` (${l.unit})`}${l.price === null ? ` (${W.noPrice})` : `: ${money(l.price * l.count)}`}` : l.name)),
         o.day && `${o.kind === 'stay' ? W.arrive : W.day}: ${localDay(o.day, lang)}`, o.time && `${W.time}: ${localTime(o.time, lang)}`, o.nights && `${W.nights}: ${o.nights}`, o.people && `${W.people} ${o.people}`,
@@ -284,7 +285,7 @@ export function orders(app) {
     // Everything the shop needs to know about a request, in the owner's language.
     forOwner(o, lang) {
       const mine = lang || pageLang();
-      return [`${T`Request ${o.number}`}`, self.sums(o, mine), !o.wiped_at && [`${T('Name')}: ${o.name}`, `${T('Phone')}: ${o.phone}`, o.place && `${T('Place')}: ${o.place}`, o.note && `${T('Note')}: ${o.note}`, o.paid_at ? T('Paid') : o.pay && T`To pay: ${showPrice(o.due, o.currency, mine)}`, o.ref && `${T('Number of the payment')}: ${o.ref}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
+      return [`${T`Request ${o.number}`}`, self.sums(o, mine, true), !o.wiped_at && [`${T('Name')}: ${o.name}`, `${T('Phone')}: ${o.phone}`, o.place && `${T('Place')}: ${o.place}`, o.note && `${T('Note')}: ${o.note}`, o.paid_at ? T('Paid') : o.pay && T`To pay: ${showPrice(o.due, o.currency, mine)}`, o.ref && `${T('Number of the payment')}: ${o.ref}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
     },
     // Personal details go after a clear time. What was asked for and its value stay, for the report.
     forget: (sql, ...values) => db.run(`UPDATE orders SET name='', phone='', place='', note='', ref='', email='', wiped_at=? WHERE wiped_at IS NULL AND (${sql})`, app.now(), ...values).changes,

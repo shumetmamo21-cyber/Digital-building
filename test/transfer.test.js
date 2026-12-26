@@ -129,3 +129,9 @@ test('a button that starts or drops something asks first, also in an older brows
     window.close();
   }
 });
+
+test('a payment that was not found comes back as the same plan and amount, and nobody is asked to pay twice', async (t) => {
+  const { boss, o, rows } = await start(t); await pay(o, { plan: 'growth', months: 3 }); const sent = rows()[0]; assert.equal(sent.plan, 'growth'); assert.equal(sent.months, 3); await decide(boss, sent, 'refused');
+  const p = (await o.get(at)).html; assert.match(p, /value="growth" selected/); assert.match(p, /value="3" selected/); assert.match(p, /What you told us you paid/); assert.match(p, /don(&#39;|')t pay again/); assert.doesNotMatch(p, /Pay this amount/); assert.match((await o.get(`${at}?plan=starter&months=1`)).html, /Pay this amount/);
+  await pay(o); assert.match((await o.post(`${at}/back`, {})).headers.get('location'), /ok=takenback/);
+});

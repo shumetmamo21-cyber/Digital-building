@@ -194,3 +194,18 @@ test('the pages say what is true: an emptied line is removed, the state has its 
   await v.raw(at, { ref: 'FT25361ABCD9' }); p = (await v.get(at)).html; assert.match(p, /Is the number wrong\? Write the right one/); assert.doesNotMatch(p, /You have paid\?|class="go"/);
   assert.match((await v.get('/r/aaaaaaaaaaaaaaaaaaaaaaaa?lang=ar')).html, /<main class="slip" dir="rtl"/);
 });
+
+test('an amount that is less than the goods, or no number at all, is asked for again with what was typed, and nothing goes out', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); await setWays(x); await areas(x, [{ name: 'Adama', fee: '' }]); const far = x.db.get('SELECT id FROM areas').id;
+  const o = await one(x, { goes: String(far) }); let r = await move(x, o, 'confirmed'); assert.match(r.location || r.headers.get('location'), new RegExp(`ok=needamount#r${o.id}$`));
+  let p = (await x.o.get(x.o.at('/requests?show=confirmed'))).html; assert.match(p, /Everything to pay, goods and delivery together, in birr/); assert.match(p, /So far it is/); assert.match(p, /you say the price/); assert.doesNotMatch(p, /The shop tells you the price/i);
+  const n = said(x).length, ask = (more) => x.o.post(x.o.at(`/requests/${o.id}/pay`), { act: 'ask', ...more });
+  for (const [amount, ok] of [['200', 'lowamount'], ['200 or 300', 'badamount'], ['0', 'badamount']]) { r = await ask({ amount }); const to = r.headers.get('location'); assert.ok(to.includes(`ok=${ok}`), to); p = (await x.o.get(to.split('#')[0])).html; assert.ok(p.includes(`value="${amount}"`), amount); assert.match(p, /Nothing was sent/); assert.match(p, /aria-invalid="true"/); assert.equal(said(x).length, n); assert.equal(last(x).due, null); }
+  await ask({ amount: '1100' }); assert.equal(last(x).due, 110000); await ask({ amount: '800', sure: 'yes' }); assert.equal(last(x).due, 80000, 'a discount is the shop\'s to give');
+});
+
+test('a request that was cancelled after the customer paid: both sides read what to do', async (t) => {
+  const x = await shop(t); await two(x); await x.on('order'); await setWays(x); const o = await one(x); await move(x, o, 'confirmed'); const at = `/r/${last(x).token}`, v = x.s.browser(); await v.raw(at, { ref: 'FT25361ABCD9' }); await move(x, last(x), 'cancelled');
+  const mine = (await x.o.get(x.o.at('/requests?show=finished'))).html; assert.match(mine, /FT25361ABCD9/); assert.match(mine, /If the money came, give it back/);
+  for (const [l, re] of [['en', /ask the shop for your money back/], ['am', /ገንዘብዎን እንዲመልስልዎት/], ['om', /maallaqa keessan akka isinii deebisu/]]) assert.match((await v.get(`${at}?lang=${l}`)).html, re);
+});

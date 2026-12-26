@@ -42,6 +42,8 @@ export function prepared(app) {
     opened: (p) => db.run('UPDATE prepared SET opened_at=? WHERE id=? AND opened_at IS NULL', app.now(), p.id),
     // Accounts whose wish came too late. The page after the sign-up tells them.
     late: new Set(),
+    // Accounts that got their shop with the sign-up, so the first page speaks of that shop.
+    given: new Set(),
     forget(p) { for (const w of db.all('SELECT account_id id FROM prepared_wish WHERE prepared_id=?', p.id)) self.late.add(w.id); db.run('DELETE FROM prepared_wish WHERE prepared_id=?', p.id); },
     may: (p, email) => !p.email || p.email === email,
     // Somebody signs up with the link. The shop is theirs only when they have confirmed their email address, so the wish is kept until then.
@@ -49,7 +51,7 @@ export function prepared(app) {
     // Runs when an address was confirmed. Returns the shop, or 0 when there is none any more.
     confirmed(a) {
       const w = db.get('SELECT prepared_id id FROM prepared_wish WHERE account_id=?', a.id); if (!w) return 0;
-      db.run('DELETE FROM prepared_wish WHERE account_id=?', a.id); const id = self.take(self.get(w.id), a); if (!id) self.late.add(a.id); return id;
+      db.run('DELETE FROM prepared_wish WHERE account_id=?', a.id); const id = self.take(self.get(w.id), a); (id ? self.given : self.late).add(a.id); return id;
     },
     room4: (a) => db.get('SELECT count(*) n FROM shops WHERE account_id=? AND id NOT IN (SELECT shop_id FROM prepared WHERE shop_id IS NOT NULL AND taken_at IS NULL)', a.id).n < entitlement(a, app.now()).shops,
     // The shop goes over to its owner as a new one: what the app's owner tried in it is not theirs, and doesn't stay.

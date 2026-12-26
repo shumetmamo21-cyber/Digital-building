@@ -160,3 +160,9 @@ test('a week and a day name the same day in Afaan Oromo, and services stand afte
   assert.ok((await x.o.get(x.o.at(`/bookings?view=week&day=${TUE}`))).html.includes(`<span class="soft">${d}/${m}</span>`)); assert.match((await x.o.get(x.o.at(`/bookings?day=${TUE}`))).html, /<h2>Kibxata, /);
   const page = (await x.o.get(x.o.at('/bookings/setup'))).html; assert.ok(page.indexOf('name="off_from"') < page.indexOf('class="lines services"')); assert.match(page, /Guyyaa jalqabaa/); assert.doesNotMatch(page, /Madda:/);
 });
+
+test('a mistake in the hours keeps what was typed, marks its field, and the clock is explained in Amharic and Oromo', async (t) => {
+  const x = await salon(t), id = x.db.get('SELECT id FROM products ORDER BY id').id, r = await setup(x, { places: '0', [`q${id}`]: '900', break_from: '13:00', off_from: ['nonsense'], off_to: [''] }); assert.equal(r.status, 422);
+  assert.equal(r.html.match(/id="said"/g).length, 1); assert.match(r.html, /name="places"[^>]*value="0"[^>]*aria-invalid/); assert.match(r.html, new RegExp(`name="q${id}"[^>]*value="900"[^>]*aria-invalid`)); assert.match(r.html, /<details class="card" open>/); assert.match(r.html, /name="break_from"[^>]*aria-invalid/); assert.match(r.html, /name="off_from"[^>]*aria-invalid/);
+  assert.doesNotMatch(r.html, /3 o'clock in the morning/); await x.o.post('/language', { lang: 'am', back: '/app' }); assert.match((await x.o.get(x.o.at('/bookings/setup'))).html, /ከጠዋቱ 3 ሰዓት እዚያ 9:00 AM/);
+});
