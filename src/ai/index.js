@@ -3,8 +3,11 @@ import Anthropic from '@anthropic-ai/sdk';
 import { READ, WRITE_1H, WRITE_5M } from './cache.js';
 import { HELPER, RULES, SCHEMAS, SHARED, wrongShape, answerTask, checkTask, factBlock, factsTask, lookTask, postTask, writeTask } from './prompts.js';
 import { standin } from './standin.js';
+import { wordsInFacts } from '../gloss.js';
 import { sha256 } from '../crypto.js';
 
+// The facts as every task about a visitor's question gets them.
+export const allFacts = (shop, facts) => factBlock(shop, facts, wordsInFacts(facts));
 class AiError extends Error {}
 // Claude Haiku 5.5 costs five times as much, for the whole request, when everything sent to it is over 100,000 tokens. Read on 23 December 2026:
 // https://platform.claude.com/docs/en/about-claude/pricing
@@ -114,12 +117,12 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
   return {
     name: cfg.provider,
     // Asked before facts are saved. A service without such a line has no limit here.
-    fits: async ({ shop, facts }) => (send.fits ? send.fits(`${RULES}\n\n${factBlock(shop, facts)}`) : true),
+    fits: async ({ shop, facts }) => (send.fits ? send.fits(`${RULES}\n\n${allFacts(shop, facts)}`) : true),
     // How many tokens the largest set of facts takes in Amharic. Counting is free of charge.
-    largest: async (facts) => (send.count ? send.count(`${RULES}\n\n${factBlock({ name: 'ሱቅ' }, facts)}`) : null),
-    answer: ({ shop, facts, question, history, now, hour, asked, again, words }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, answerTask(question, history, now, asked, again, words), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
-    check: ({ shop, facts, question, history, now, answer, hour, asked, missing, words }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, checkTask(question, history, now, answer, asked, missing, words), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m' }),
-    look: ({ shop, facts, question, history, now, answer, hour, asked, missing, words }) => ask(`${RULES}\n\n${factBlock(shop, facts)}`, lookTask(question, history, now, answer, asked, missing, words), SCHEMAS.look, { shared: true, keep: hour ? '1h' : '5m' }),
+    largest: async (facts) => (send.count ? send.count(`${RULES}\n\n${allFacts({ name: 'ሱቅ' }, facts)}`) : null),
+    answer: ({ shop, facts, question, history, now, hour, asked, again, words }) => ask(`${RULES}\n\n${allFacts(shop, facts)}`, answerTask(question, history, now, asked, again, words), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
+    check: ({ shop, facts, question, history, now, answer, hour, asked, missing, words }) => ask(`${RULES}\n\n${allFacts(shop, facts)}`, checkTask(question, history, now, answer, asked, missing, words), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m' }),
+    look: ({ shop, facts, question, history, now, answer, hour, asked, missing, words }) => ask(`${RULES}\n\n${allFacts(shop, facts)}`, lookTask(question, history, now, answer, asked, missing, words), SCHEMAS.look, { shared: true, keep: hour ? '1h' : '5m' }),
     post: ({ shop, fact, language, note }) => ask(`${RULES}\n\n${factBlock(shop, [fact])}`, postTask(fact, language, note), SCHEMAS.post),
     // Longer work for the owner, who waits for it on their own page.
     facts: ({ text }) => ask(HELPER, factsTask(text), SCHEMAS.facts, { long: true }),

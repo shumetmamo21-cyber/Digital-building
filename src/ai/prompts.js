@@ -26,9 +26,11 @@ How an answer has to be, for whoever writes it and whoever checks it:
 
 // Text of other people goes in as JSON, with "<" written in its other form, so nobody can close a tag and start one of their own.
 const quote = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
-export const factBlock = (shop, facts) => `<shop_facts shop=${quote(shop.name)}>
+// `words` is the meaning of the everyday words of facts in Afaan Oromo, from the same dictionary.
+export const factBlock = (shop, facts, words = '') => `<shop_facts shop=${quote(shop.name)}>
 ${facts.map((f) => quote({ id: `fact_${f.id}`, topic: f.topic, fact: f.body })).join('\n')}
-</shop_facts>`;
+</shop_facts>${words ? `
+<words_in_facts>${quote(words)}</words_in_facts> says what everyday words of the facts in Afaan Oromo mean in English. An answer in another language uses their meaning in that language, never the Afaan Oromo word.` : ''}`;
 
 // `asked` is what plain code found out about a time in the question.
 // `words` is the meaning of its Oromo words, from a dictionary in plain code.

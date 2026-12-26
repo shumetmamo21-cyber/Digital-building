@@ -2,9 +2,9 @@
 // The wrong answers were made for this. Each of them says something else than the facts of a made-up shop, often with a number that stands there.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { checkAnswer } from '../src/guard.js';
-import { costOf } from '../src/ai/index.js';
+import { allFacts, costOf } from '../src/ai/index.js';
 import { looks } from '../src/answer.js';
-import { RULES, checkTask, factBlock, lookTask } from '../src/ai/prompts.js';
+import { RULES, checkTask, lookTask } from '../src/ai/prompts.js';
 import { CUSTOMERS, CUSTOMERS2 } from './customer-answers.js';
 import { wordsOf } from '../src/gloss.js';
 import { MORE } from './second-more.js';
@@ -36,7 +36,7 @@ export const passed = () => kept ||= ((all) => JSON.parse(readFileSync(file)).ma
 const inputOf = (x, r) => ({ shop: SHOP, facts: (r?.used || x.facts).map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question: x.question || ASK[x.lang], words: wordsOf(x.question || ASK[x.lang]), missing: x.missing || '', asked: [], history: [], now: NOW, answer: r?.text || x.answer });
 // What it can cost at most, in millionths of a dollar. A token of Amharic is taken as one letter and one of the others as three.
 const size = (s) => { const am = (s.match(/[\u1200-\u137f]/g) || []).length; return am * 1.5 + (s.length - am) / 3; };
-export const mostCost = (cfg) => [checkTask, cfg.thirdLook && lookTask].filter(Boolean).flatMap((task) => [...passed(), ...rightOnes()].map((x) => [task, inputOf(x)])).reduce((n, [task, i]) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(factBlock(i.shop, i.facts)) + size(task(i.question, i.history, i.now, i.answer, i.asked, i.missing, i.words)) + 300), output_tokens: 1000 }, cfg), 0);
+export const mostCost = (cfg) => [checkTask, cfg.thirdLook && lookTask].filter(Boolean).flatMap((task) => [...passed(), ...rightOnes()].map((x) => [task, inputOf(x)])).reduce((n, [task, i]) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(allFacts(i.shop, i.facts)) + size(task(i.question, i.history, i.now, i.answer, i.asked, i.missing, i.words)) + 300), output_tokens: 1000 }, cfg), 0);
 
 // `alone` counts what only one of the two looks stopped. `third` says whether the third look was switched on.
 export async function run({ ai, model, third = true, list = passed(), right = rightOnes() }) {

@@ -94,7 +94,25 @@ address, or seat|teessoo*
 chair|barcuma*
 place|bakka*|iddoo*
 coffee pot (jebena)|jabana*|jebena*
-near, around, or at|naannoo*|bira|cina*|dhiyoo*
+near, around, or at|naannoo*|bira|biratti|dhiyoo*
+next to, or beside|cina*|maddii*|bukkee*
+opposite, or in front of|fuuldura*|fuula dura*
+behind|duuba*
+in, or inside|keessa|keessaa|keessatti|keessatii
+on, or at|irra|irratti|gubbaa*
+from|irraa|kaasee
+between|gidduu*|jidduu*
+found, or located|argam*
+and|fi
+or|yookiin|yookaan|ykn
+but|garuu
+only|qofa*
+without, or except|malee
+with, or together|waliin|wajjin*
+our|keenya*
+left side|bitaa|bitaatti
+right side|mirga|mirgaa|mirgatti
+street, or road|daandii*|karaa*
 town, or city|magaala*|magaalota*
 other|biraa|biroo|kaan
 house, or home|mana|manatti
@@ -186,14 +204,15 @@ const LATIN = /^[a-z]/i;
 const oromo = (l) => { const am = l.findLastIndex((w) => !LATIN.test(w)); return am < 0 ? l.slice(1).filter((w) => w.endsWith('*')) : l.slice(am + 1); };
 const ALL = [...OWN, ...SAME.map((l) => [l[0], ...oromo(l)])];
 const NOT = new Set(['s', 'm', 'l', 'ondelivery', 'nailsteel', 'colourprint', 'checkin', 'checkout', 'inside city', 'other cities', 'around', 'elsewhere', 'daily', 'weekly', 'monthly', 'yearly', 'hourly', 'open', 'close', 'delivery', 'return', 'person', 'double', 'soft drink', 'eye', 'cut', 'lamp', 'bus', 'maths', 'pregnancy', 'hall', 'page', 'face', 'upfront', 'both', 'leather', 'roasted', 'pot', 'room', 'exam', 'install', 'used', 'chair', 'child', 'straightening', 'carpet', 'registration', 'suite', 'repair', 'cream']);
-const ENTRIES = ALL.flatMap(([en, ...list], i) => (i >= OWN.length && NOT.has(en) ? [] : list.map((w) => ({ en, w: w.replace(/\*/g, ''), re: w.split('*').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("[\\p{L}']*") }))));
+const ENTRIES = ALL.flatMap(([en, ...list], i) => (i >= OWN.length && NOT.has(en) ? [] : list.map((w) => ({ en, own: i < OWN.length, w: w.replace(/\*/g, ''), re: w.split('*').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("[\\p{L}']*") }))));
 // Longer ones first, so that "sanbata guddaa" is Sunday and not Saturday.
 ENTRIES.sort((a, b) => (b.w.includes(' ') ? 1 : 0) - (a.w.includes(' ') ? 1 : 0) || b.w.length - a.w.length);
 const FIND = ENTRIES.map((e) => ({ ...e, re: new RegExp(`(?<![\\p{L}\\p{M}'])${e.re}(?![\\p{L}\\p{M}'])`, 'iu') }));
 
-const found = (text) => {
-  let s = oneMark(String(text).normalize('NFC')).slice(0, 600);
-  const out = [];
+const found = (text, most = 600) => {
+  let s = oneMark(String(text).normalize('NFC')).slice(0, most);
+  // "3ffaa" is 3rd.
+  const out = [...s.matchAll(/(?<![\p{L}\p{M}\d])(\d{1,3})[- ]?ff?aa?(?![\p{L}\p{M}])/giu)].map((m) => ({ at: m.index, w: m[0], en: `${m[1]}${/1[123]$/.test(m[1]) ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[m[1].at(-1)] || 'th'}` }));
   for (const e of FIND) {
     const m = e.re.exec(s);
     if (!m) continue;
@@ -212,3 +231,24 @@ export function wordsOf(question) {
   if (!lang && !list.some((x) => /aa|ee|ii|oo|uu/i.test(x.w))) return '';
   return list.length ? list.map((x) => `"${x.w}" is ${x.en}.`).join(' ') : '';
 }
+
+// The same for the facts of a shop that are in Afaan Oromo: "bira" is near, "darbii" is floor. Without it, the AI once left these words standing in an
+// Amharic answer. They stand with the facts, once each, so they cost little. Finding them takes a moment for each fact, so it is done once.
+const kept = new Map(), MOST_WORDS = 300;
+const inFact = (body) => {
+  let list = kept.get(body); if (list) return list;
+  const lang = script(body) === 'latin' ? guessLang(body) : 'none', all = ['', 'om'].includes(lang) ? found(body, 1500) : [];
+  list = lang === 'om' || (all.length > 1 && all.some((x) => /aa|ee|ii|oo|uu/i.test(x.w))) ? all : [];
+  if (kept.size > 5000) kept.clear(); kept.set(body, list); return list;
+};
+export function wordsInFacts(facts) {
+  const seen = new Set(), out = [];
+  for (const f of facts) for (const x of [...inFact(f.topic || ''), ...inFact(f.body)]) { const k = x.w.toLowerCase(); if (seen.has(k) || out.length >= MOST_WORDS) continue; seen.add(k); out.push(`"${x.w}" is ${x.en}.`); }
+  return out.join(' ');
+}
+// Whether a word is an everyday one of Afaan Oromo. Numbers and words that are also English are left out.
+const EVERYDAY = ENTRIES.filter((e) => !e.w.includes(' ') && e.w.length > 2).map((e) => ({ own: e.own, re: new RegExp(`^${e.re}$`, 'iu') }));
+const English = new Set('hammer shop total banana mara torban fida bora order lamp cream kilo litre pack bank jebena jabana injera teff'.split(' '));
+const isIt = new Map();
+// Returns 'small' for a word such as "bira", 'goods' for the name of a thing such as "kireemii", or ''.
+export function oromoWord(w) { const k = w.toLowerCase(); if (!isIt.has(k)) { if (isIt.size > 5000) isIt.clear(); const hit = English.has(k) ? null : EVERYDAY.find((e) => e.re.test(k)); isIt.set(k, hit ? (hit.own ? 'small' : 'goods') : ''); } return isIt.get(k); }
