@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shop } from './shop.js';
-import { addFact, lookAt } from '../src/facts.js';
+import { addFact, chooseReading, lookAt } from '../src/facts.js';
 import { weekIn } from '../src/hours.js';
 import { EMPTY } from '../src/shop-page.js';
 import { sayWeek, truth } from '../src/truth.js';
-import { clearFact } from '../src/clear.js';
+import { choices, clearFact } from '../src/clear.js';
 import { withLang } from '../src/i18n.js';
 
 const WEEK = [null, ...Array(5).fill(['08:30', '18:00']), ['09:00', '13:00']], ALL = (a, b) => Array(7).fill([a, b]), at = (s) => Date.parse(`${s}:00+03:00`);
@@ -35,11 +35,20 @@ test('the same in other words is the same, and what differs or is not sure is as
     [[['Where we are', 'Bole Road, 2nd floor of the Selam Building.']], { place: 'Selam Building, second floor, Bole' }], [[['Opening hours', 'Every day 7 AM to 7 PM']], { ...H, shown: ['products'] }],
   ];
   for (const [f, p] of same) assert.deepEqual(states(f, p), {}, JSON.stringify(f));
-  for (const [f, p, want] of [
+  const D = (a = '08:00', b = '20:00', off = []) => ({ hours: Array.from({ length: 7 }, (_, d) => (off.includes(d) ? null : [a, b])) }), SUN = D('08:00', '20:00', [0]);
+  // What a strict review found. A closed day goes before "every day", also in other words, and one that is not understood is asked about.
+  for (const s of ['We are open every day from 8 AM to 8 PM. We are closed on Sunday.', 'Every day 8 AM to 8 PM, Sundays closed', 'Every day except Sunday, 8 AM to 8 PM.', 'Every day 8 AM to 8 PM. We do not work on Sunday.', 'Every day 8 AM to 8 PM. Sunday is our day off.', 'በየቀኑ ከጠዋቱ 2:00 እስከ ምሽቱ 2:00 ክፍት ነን። እሁድ ዝግ ነው።', 'በየቀኑ ከጠዋቱ 2:00 እስከ ምሽቱ 2:00። እሁድ አንሠራም።', 'ከእሁድ በስተቀር በየቀኑ ከጠዋቱ 2:00 እስከ ምሽቱ 2:00', 'Guyyaa hunda ganama 2:00 hanga galgala 2:00 banaa dha. Dilbata cufaa dha.', 'Dilbata malee guyyaa hunda ganama 2:00 hanga galgala 2:00.', 'Wiixata irraa hanga Sanbata ganama 2:00 hanga galgala 2:00.', 'ከሰኞ ጀምሮ እስከ ቅዳሜ ከጠዋቱ 2:00 እስከ ምሽቱ 2:00።']) { assert.deepEqual(states([['Opening hours', s]], SUN), {}, s); assert.deepEqual(states([['Opening hours', s]], D()), { hours: 'differ' }, s); }
+  // Other hours are not the hours of the shop, and a number for money is not the number to call.
+  for (const f of [[['Happy hour', 'Every day 5 PM to 7 PM a beer costs 50 birr']], [['Breakfast', 'Every day from 7 AM to 10 AM']], [['Branch in Adama', 'Every day 9 AM to 5 PM']], [['Kitchen', 'The kitchen is open from 11 AM to 7 PM']], [['Opening hours', 'Every day 8 AM to 8 PM. Delivery is from 9 AM to 5 PM.']]]) assert.deepEqual(states(f, D()), {}, JSON.stringify(f));
+  for (const f of [['Deposit', 'Send half of the money to 0911 23 45 67 before we start.'], ['How to order', 'Pay by telebirr. 0911234567 is the number.'], ['Repairs', 'Our technician Dawit comes to your home, 0911 23 45 67.'], ['ቅድሚያ ክፍያ', 'ግማሹን ገንዘብ ወደ 0911 23 45 67 ይላኩ።']]) assert.deepEqual(states([f], { phone: '0922334455' }), {}, JSON.stringify(f));
+  for (const [f, p, want, zone] of [
+    [[['Opening hours', 'Every day 8 AM to 8 PM. On Friday we close from 11:30 AM to 2 PM for prayer.']], D(), { hours: 'unsure' }], [[['Opening hours', 'Open 9:00 to 5:00']], D(), { hours: 'unsure' }, 'Africa/Nairobi'], [[['Opening hours', 'Every day 8 AM to 8 PM'], ['Are you open on Sunday?', 'No, we are closed.']], D(), { hours: 'unsure' }], [[['Opening hours', '8 AM to 8 PM'], ['Sunday', 'We are closed.']], D(), { hours: 'differ' }],
+    [[['Opening hours', 'Every day 8 AM to 8 PM'], ['Christmas', 'We are open on December 25, 2026.']], { ...D(), closed_from: '2026-12-25' }, { away: 'differ' }], [[['Opening hours', 'Every day 8 AM to 8 PM'], ['Genna', 'We are closed from January 5 to January 10, 2027.']], { ...D(), closed_from: '2027-01-06', closed_to: '2027-01-08' }, {}], [[['Opening hours', 'Every day 8 AM to 8 PM'], ['ገና', 'ከታኅሣሥ 28 እስከ 30 ዝግ ነን።']], { ...D(), closed_from: '2027-01-06', closed_to: '2027-01-08' }, {}],
+    [[['Where we are', 'Bole Medhanialem, behind Edna Mall']], { place: 'Bole Medhanialem, in front of Edna Mall' }, { place: 'unsure' }], [[['Where we are', 'House number 123, Kebele 05, Bole']], { place: 'House number 321, Kebele 05, Bole' }, { place: 'unsure' }], [[['Where we are', 'We are no longer in Bole. Find us in Piassa.']], { place: 'Bole' }, { place: 'unsure' }], [[['Phone', 'Do not call 0922 33 44 55 any more. Our new number is 0911 23 45 67.']], { phone: '0922334455' }, { phone: 'unsure' }],
     [[['Opening hours', 'Monday to Saturday 8:30 AM to 7 PM']], H, { hours: 'differ' }], [[['Opening hours', 'Monday to Friday 8:30 AM to 6 PM']], H, { hours: 'differ' }], [[['Hours', '8:30 AM to 6 PM']], { hours: [null, ...Array(6).fill(['08:30', '18:00'])] }, { hours: 'unsure' }], [[['Opening hours', 'Monday to Friday 8:30 AM to 6 PM, Saturday 9 AM to 1 PM.']], { ...H, break_from: '12:00', break_to: '13:00' }, { hours: 'differ' }],
     [[['የሥራ ሰዓት', 'በየቀኑ ከጠዋቱ 2:00 እስከ ምሽቱ 2:00']], H, { hours: 'differ' }], [[['Phone', 'Call 0911 23 45 67.']], { phone: '0922334455' }, { phone: 'differ' }], [[['Where we are', 'Piassa, near the Taitu Hotel.']], { place: 'Bole, near Edna Mall' }, { place: 'differ' }], [[['Where we are', 'Bole Road, 2nd floor of the Selam Building.']], { place: 'Bole Road, 3rd floor of the Selam Building' }, { place: 'differ' }],
     [[['አድራሻ', 'ቦሌ፣ ሰላም ሕንፃ 2ኛ ፎቅ']], { place: 'Bole, Selam Building, 2nd floor' }, { place: 'unsure' }], [[['Opening hours', 'Monday to Friday 8:30 AM to 6 PM, Saturday 9 AM to 1 PM.']], { ...H, closed_from: '2026-12-25' }, { away: 'differ' }], [[['Opening hours', 'Monday to Friday 8:30 AM to 6 PM, Saturday 9 AM to 1 PM.'], ['Christmas', 'Closed on December 25, 2026.']], { ...H, closed_from: '2026-12-25' }, {}],
-  ]) assert.deepEqual(states(f, p), want, JSON.stringify(f));
+  ]) assert.deepEqual(states(f, p, zone), want, JSON.stringify(f));
 });
 test('until the owner has chosen, the page leaves the line out, and one press sets both right', async (t) => {
   const x = await setup(t, [['Opening hours', 'Monday to Saturday, 8:30 AM to 7 PM. Closed on Sunday. On holidays, call first.'], ['Phone', 'Call us on 0911 23 45 67 or write on Telegram.'], ['Where we are', 'Piassa, near the Taitu Hotel.']]), { o } = x;
@@ -57,6 +66,13 @@ test('until the owner has chosen, the page leaves the line out, and one press se
   await x.send({ to1: '20:00', phone: '0911 23 45 67', place: 'Megenagna, near the bridge' }); assert.deepEqual(x.items().map((i) => [i.what, i.state]), [['hours', 'differ']]);
   // Nobody else can press it.
   const other = await x.s.owner('other@example.com', { shop: 'Other', website: 'other.example' }); assert.equal((await other.post(o.at('/page/truth'), { what: 'hours', use: 'page', key: x.item('hours').key })).status, 404);
+});
+test('a press writes only the sentences that tell the hours, and offers nothing where it would lose words', async (t) => {
+  for (const [body, want] of [
+    ['Every day 8 AM to 8 PM. Delivery is from 9 AM to 5 PM.', / Delivery is from 9 AM to 5 PM\.$/], ['Monday to Saturday 8 AM to 8 PM. Call 0911 23 45 67 before you come on Saturday.', / Call 0911 23 45 67 before you come on Saturday\.$/], ['Monday to Saturday 8 AM to 8 PM; parking is free', / parking is free$/], ['Every day 8 AM to 8 PM. On Friday we close from 11:30 AM to 2 PM for prayer.', null], ['Summer: every day 8 AM to 8 PM. Winter: every day 9 AM to 6 PM.', null], ['We are open every day from 8 AM to 8 PM in Bole, and you can order on Telegram.', null],
+  ]) { const x = await setup(t, [['Opening hours', body]]); await x.send(); const i = x.item('hours'); assert.ok(i, body); if (want) { assert.match(i.toFact, /^Monday to Friday: 8:30 AM to 6:00 PM\. Saturday: 9:00 AM to 1:00 PM\. Closed on Sunday\./); assert.match(i.toFact, want); } else assert.equal(i.toFact, undefined, body); }
+  // The owner says that both are the same, and then picks another clock: it is asked again.
+  const x = await setup(t, [['Opening hours', 'Every day 2:00 to 11:00']]); await x.send({ from1: '08:00', to1: '17:00' }); await x.press('hours', 'both'); assert.deepEqual(x.items(), []); const f = x.db.get('SELECT * FROM facts WHERE shop_id=?', x.o.shop().id); const list = choices(f, x.o.shop(), true); assert.ok(list.length > 1); const pick = list.find((c) => c.minutes[0] !== 480); assert.ok(chooseReading(x.db, x.o.shop(), f, JSON.stringify([pick.minutes, pick.days]), true)); assert.equal(x.items().length, 1);
 });
 test('a holiday on the page is told to the chat with one press', async (t) => {
   const x = await setup(t, [['Returns', 'Within 7 days.']]); await x.send({ closed_from: '2026-12-25', closed_to: '2026-12-27' }); await x.on(); assert.match(await x.view(), /Closed from/); assert.match((await x.o.get(x.o.at('/page'))).html, /doesn&#39;t know yet that you are closed|doesn't know yet that you are closed/);

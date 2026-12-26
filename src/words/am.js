@@ -2032,4 +2032,7 @@ export default {
   "Saved. Your page and your chat go by this now.": "ተቀምጧል። ገጽዎም ውይይትዎም አሁን በዚህ ይሠራሉ።",
   "Something was changed in the meantime. Please look at it again.": "በመሃል አንድ ነገር ተቀይሯል። እባክዎ እንደገና ይመልከቱት።",
   "Somebody may be in danger. The chat told them to call for help": "አንድ ሰው አደጋ ላይ ሊሆን ይችላል። ውይይቱ እርዳታ እንዲጠሩ ነግሯቸዋል",
+  "The third look did not agree with the answer. Asked: \"{1}\". The fact: \"{2}\". The answer says: \"{3}\". So it was not shown.": "ሦስተኛው ማረጋገጫ ከመልሱ ጋር አልተስማማም። የተጠየቀው፦ \"{1}\"። መረጃው፦ \"{2}\"። መልሱ የሚለው፦ \"{3}\"። ስለዚህ መልሱ አልታየም።",
+  "Somebody may be in danger. The chat told them to call for help. Look at it now.": "አንድ ሰው አደጋ ላይ ሊሆን ይችላል። ውይይቱ እርዳታ እንዲጠሩ ነግሯቸዋል። አሁኑኑ ይመልከቱት።",
+  "Your page says that you are closed on these days, and a fact says that you are open": "ገጽዎ በእነዚህ ቀናት ዝግ ነን ይላል፤ አንድ መረጃዎ ግን ክፍት ነን ይላል",
 };

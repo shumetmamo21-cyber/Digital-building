@@ -27,9 +27,11 @@ const LINES = [
   [/^it says "has been sold"/, () => T('The AI wrote that the product has been sold, but your facts say that it is sold out. So the answer was stopped.')],
   [/^it gives the price of another (?:product|size)/, () => T('The customer asked about one product, and the AI gave the price of another. So the answer was stopped.')],
   [/^the message holds more than a greeting/, () => T('The AI took this question for a greeting, so nobody answered it yet.')],
-  [/^the second check did not run/, () => T('The answer could not be checked a second time, so it was not shown.')],
+  [/^asked: (.*?); the fact: (.*?); the answer: (.*)$/s, (m) => T`The third look did not agree with the answer. Asked: "${m[1]}". The fact: "${m[2]}". The answer says: "${m[3]}". So it was not shown.`],
+  [/^(?:the second check|a check of the answer) did not run/, () => T('The answer could not be checked a second time, so it was not shown.')],
 ];
 const PLAIN = later({
+  danger: 'Somebody may be in danger. The chat told them to call for help. Look at it now.',
   unknown: 'Your facts don\'t say this. Add a fact, and the chat can answer it next time.', disagree: 'Two of your facts say different things about this. Open Facts and keep the right one.', health: 'It is about someone\'s health. The chat never gives advice on that, so it always goes to you.',
   no_facts: 'You have no facts yet.', partial: 'Your facts answer only a part of it.',
 });

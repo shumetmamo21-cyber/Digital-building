@@ -30,7 +30,7 @@ export function sale(app) {
     test: () => { const t = get('cost_test'); return t && t.model === model() && !!t.third === config.ai.thirdLook && t.priceIn === config.ai.priceIn && t.priceOut === config.ai.priceOut ? t : null; },
     lastTest: () => get('cost_test'),
     // How many of 100 answers need a second try: as many as in the last accuracy test with this AI. Before that, it is counted high.
-    again: () => { const t = app.setup?.accuracy(); return t?.again && t.total > 0 && t.model === model() ? t.again.total / t.total : AGAIN; },
+    again: () => { const t = app.setup?.accuracy(); return t?.again && t.total > 0 && t.model === model() && !!t.third === !!config.ai.thirdLook ? t.again.total / t.total : AGAIN; },
     month: (k) => { const t = self.test(), size = t?.sizes?.[k]; return size ? monthOf(PLANS[k], size, self.again()) : null; },
     share: (k, every = 'month') => { const m = self.month(k); return m ? m.full / 1e6 / monthlyOf(k, every) : null; },
     // Why a plan can't be on sale, in plain words, or ''.
@@ -46,7 +46,9 @@ export function sale(app) {
       self.running = true;
       const which = { model: model(), third: config.ai.thirdLook, priceIn: config.ai.priceIn, priceOut: config.ai.priceOut };
       try {
-        const { sizes, cost } = await measurePrices(app.ai, config.ai);
+        const { sizes, cost } = await measurePrices(app.ai, { ...config.ai });
+        // Somebody pressed a switch while it ran: then what was measured is not what is used now.
+        if (which.model !== model() || !!which.third !== !!config.ai.thirdLook) throw Object.assign(new Error('The model or the third look was changed while the test ran. Run it again.'), { spent: cost });
         if (!app.closed) put('cost_test', { at: app.now(), ...which, sizes, cost });
         return cost;
       } catch (e) {

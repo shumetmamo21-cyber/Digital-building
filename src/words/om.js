@@ -2032,4 +2032,7 @@ export default {
   "Saved. Your page and your chat go by this now.": "Olkaa'ameera. Fuulli keessanii fi haasaan keessan amma kanaan hojjetu.",
   "Something was changed in the meantime. Please look at it again.": "Gidduutti wanti tokko jijjiirameera. Maaloo irra deebi'aa ilaalaa.",
   "Somebody may be in danger. The chat told them to call for help": "Namni tokko balaa keessa jiraachuu danda'a. Haasaan gargaarsa akka waaman itti himeera",
+  "The third look did not agree with the answer. Asked: \"{1}\". The fact: \"{2}\". The answer says: \"{3}\". So it was not shown.": "Sakatta'iinsi sadaffaan deebicha irratti walii hin galle. Kan gaafatame: \"{1}\". Odeeffannoon: \"{2}\". Deebiin kan jedhu: \"{3}\". Kanaaf hin agarsiifamne.",
+  "Somebody may be in danger. The chat told them to call for help. Look at it now.": "Namni tokko balaa keessa jiraachuu danda'a. Haasaan gargaarsa akka waaman itti himeera. Ammuma ilaalaa.",
+  "Your page says that you are closed on these days, and a fact says that you are open": "Fuulli keessan guyyoota kanneen cufaa dha jedha, odeeffannoon tokko garuu banaa dha jedha",
 };

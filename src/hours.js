@@ -26,9 +26,9 @@ function daysIn(s) {
     const p = out.at(-1); if (p && x.at < p.end) continue;
     const gap = p ? s.slice(p.end, x.at) : '';
     if (p && !p.whole && !x.whole && TO.test(gap)) { for (let d = (p.days.at(-1) + 1) % 7; d !== x.days[0]; d = (d + 1) % 7) p.days.push(d); p.days.push(x.days[0]); p.end = x.end; continue; }
-    if (p && !p.rest && !x.rest && AND.test(gap)) { p.days.push(...x.days); p.end = x.end; continue; }
     // "Every day except Sunday".
     const far = /\d/.test(gap), not = p && ((EXCEPT.test(`${gap.slice(-25)} `) && (far || gap.length < 25)) || (new RegExp(`^\\s*(?:${EXCEPT.source})`, 'iu').test(s.slice(x.end)) && (far || AND.test(gap))));
+    if (p && !p.rest && !x.rest && !not && AND.test(gap)) { p.days.push(...x.days); p.end = x.end; continue; }
     // In "every day until 10 PM, except Sunday when we close at 7 PM", Sunday also has hours of its own.
     if (not) { p.days = p.days.filter((d) => !x.days.includes(d)); if (far) out.push({ ...x, days: [...x.days] }); else p.end = x.end; continue; }
     out.push({ ...x, days: [...x.days] });
@@ -104,20 +104,29 @@ export function wrongHours(text, facts, asked = '') {
 
 // ---- The week of a shop as its facts tell it, to hold it against the hours on the shop's own page.
 const NIGHT_DAY = /(?<!\d)24\s?(?:hours|h\b|\/\s?7|ሰዓት)|day and night|around the clock|halkanii? fi guyyaa|guyyaa fi halkan|ቀንና ሌሊት|ቀን ከሌሊት|sa'aatii 24/iu, SENTENCE = /(?<![AP]\.?M)[.](?=\s|$)|(?<=[AP]M)\.(?=\s|$)|[!?።;፤\n]/iu;
-// Cuts a text at the same places as above, with what stands between.
+// A day on which nobody works, in other words than "closed". Another "not" beside a day is not understood, and then the owner is asked.
+const OFF = /\bnot open\b|\b(?:do|does)(?: not|n't) (?:work|open)|\bno service\b|\bdays? off\b|\brest day\b|አን[ሠሰ]ራም|አንከፍትም|አይከፈትም|አገልግሎት የለም|hin (?:hojjenn|bann|banam)\p{L}*/iu, NOT = /\b(?:no|not|never)\b|n't\b|(?<!\p{L})hin\s|አ[ንይልት][\p{L}\p{M}]+ም(?![\p{L}\p{M}])/iu;
+// Cuts a text at the same places as above.
 export const sentences = (text) => text.split(SENTENCE).map((x) => x.trim()).filter(Boolean);
+export const tellsHours = (s) => timesIn(s).length > 0 || NIGHT_DAY.test(s) || ((SHUT.test(s) || OFF.test(s) || OPEN.test(s)) && daysIn(s).some((d) => d.days.some((x) => typeof x === 'number')));
 export const aboutHours = (s) => timesIn(s).length > 0 || daysIn(s).some((d) => d.days.some((x) => typeof x === 'number')) || NIGHT_DAY.test(s);
-// days: for Sunday to Saturday [from, to] in minutes, null when closed, undefined when nothing is said. rest: the hours that are said without a day.
+// The same said in the order that is read above: "Wiixata irraa hanga Jimaataa", "ከሰኞ ጀምሮ እስከ ዓርብ", "ከእሁድ በስተቀር በየቀኑ", "until midnight".
 const PART = /(?:(ከ)|(?<![\p{L}\p{M}]))(?:ሌሊቱ?|ጠዋቱ?|ጧቱ?|ንጋቱ?|ረፋዱ?|ቀኑ|ከሰዓት(?: በኋላ)?|ከቀኑ|አመሻሹ?|ምሽቱ?|ማታው?|halkan|ganamaa?|guyyaa|waaree(?: booda| dura)?|galgalaa?|barii)\s+(?:sa'aatii\s+)?(?=\d{1,2}(?::\d\d)? ?[AP]M)/giu;
+const inOrder = (s) => s.replace(PART, '$1 ').replace(/\s+irraa(?:\s+(?:eegal|jalqab|kaas|ka')\p{L}*)?\s+(?=hanga\b)/giu, ' ').replace(/\s+ጀምሮ\s+(?=እስከ)/gu, ' ')
+  .replace(/([\p{L}\p{M}]+(?:\s?(?:እና|ና)\s[\p{L}\p{M}]+)?)\s+(በስተቀር)[፣,]?\s+(በየቀኑ|ሁሌም|ሁልጊዜ)/gu, '$3 $1 $2').replace(/(በየቀኑ|ሁሌም|ሁልጊዜ)[፣,]?\s+ከ(?=[\p{L}\p{M}\s]{2,20}በስተቀር)/gu, '$1 ').replace(/((?:sanbata\s+)?[\p{L}']+)\s+(malee)[,]?\s+(guyyaa (?:hunda|hundaa))/giu, '$3 $1 $2').replace(/\bexcept(?: on| for)? (\p{L}+days?),? (?:we (?:are |work )?(?:open )?)?(every ?day|daily|all week)/giu, '$2 except $1')
+  .replace(/(24\s?hours|day and night|around the clock)(?=\s*,?\s*(?:except|but not)\b)/giu, '$1 every day').replace(/\bmidnight\b/giu, '12:00 AM').replace(/\b(?:noon|midday)\b/giu, '12:00 PM');
+// days: for Sunday to Saturday [from, to] in minutes, null when closed, undefined when nothing is said. rest: the hours that are said without a day.
+// odd: something was not understood, or two things don't fit together.
 export function weekIn(told) {
-  const text = told.replace(PART, '$1 ');
-  const days = Array(7).fill(undefined), size = Array(7).fill(9), out = { days, rest: null, pause: null, odd: false }, mid = (m) => m % 1440;
-  const set = (list, span) => { if (!list) { if (out.rest && String(out.rest) !== String(span)) out.odd = true; out.rest ??= span; return; } const week = list.filter((d) => typeof d === 'number'); for (const d of week) if (week.length < size[d]) { days[d] = span; size[d] = week.length; } else if (week.length === size[d] && String(days[d]) !== String(span)) out.odd = true; };
+  const text = inOrder(told), days = Array(7).fill(undefined), size = Array(7).fill(9), out = { days, rest: null, pause: null, odd: false }, mid = (m) => m % 1440, number = (l) => (l || []).filter((d) => typeof d === 'number');
+  const set = (list, span) => { if (!list) { if (out.rest && String(out.rest) !== String(span)) out.odd = true; out.rest ??= span; return; } const week = number(list); for (const d of week) if (week.length < size[d]) { days[d] = span; size[d] = week.length; } else if (week.length === size[d] && String(days[d]) !== String(span)) out.odd = true; };
   const spans = [], lone = [], shut = [], late = [];
   for (const s of sentences(text)) {
-    for (const part of s.split(/[,፣;(]|\s(?:and|but|እና|ግን|fi|garuu)\s/iu)) if (SHUT.test(part) && !timesIn(part).length) shut.push(...daysIn(part).flatMap((d) => d.days));
+    for (const long of s.split(/[,፣(]/u)) for (const part of timesIn(long).length ? long.split(/\s(?:and|but|እና|ግን|fi|garuu)\s/iu) : [long]) {
+      if (timesIn(part).length) continue; const named = number(daysIn(part).flatMap((d) => d.days)); if (!named.length) continue;
+      if (SHUT.test(part) || OFF.test(part)) shut.push(named); else if (NOT.test(part) && !EXCEPT.test(part)) out.odd = true;
+    }
     const D = daysIn(s); if (NIGHT_DAY.test(s) && !timesIn(s).length) spans.push({ days: D[0]?.days || null, from: 0, to: 0 });
-    // "Every day except Sunday" and "Monday to Friday": a day that is left out beside others is not named, and stays open here.
   }
   for (const x of hours(text)) {
     const list = x.rest || x.days ? x.days : null;
@@ -130,11 +139,14 @@ export function weekIn(told) {
   const long = (x) => (x.to > x.from ? x.to - x.from : x.to + 1440 - x.from), inside = (a, b) => a !== b && a.from > b.from && a.from + long(a) < b.from + long(b), alike = (a, b) => !a.days || !b.days || a.days.some((d) => b.days.includes(d));
   // A break lies inside the hours. "8 AM to 12 PM and 2 PM to 6 PM" is one day with a break.
   const breaks = spans.filter((a) => spans.some((b) => inside(a, b) && alike(a, b) && a.shut)), open = spans.filter((x) => !breaks.includes(x));
-  for (let i = 0; i + 1 < open.length; i++) { const a = open[i], b = open[i + 1]; if (String(a.days) === String(b.days) && a.from < a.to && b.from > a.to && (b.to > b.from || b.to < a.from)) { breaks.push({ from: a.to, to: b.from }); open.splice(i, 2, { days: a.days, from: a.from, to: b.to }); } }
+  for (let i = 0; i + 1 < open.length; i++) { const a = open[i], b = open[i + 1]; if (String(a.days) === String(b.days) && a.from < a.to && b.from > a.to && (b.to > b.from || b.to < a.from)) { breaks.push({ days: a.days, from: a.to, to: b.from }); open.splice(i, 2, { days: a.days, from: a.from, to: b.to }); } }
   for (const x of open) set(x.days, [x.from, x.to]);
   for (const b of breaks) { const v = [b.from, b.to]; if (out.pause && String(out.pause) !== String(v)) out.odd = true; out.pause ??= v; }
   // "On Sunday we close at 1 PM": the beginning is that of the other days.
-  for (const x of late) { const end = x.role === 'c' ? 1 : 0, own = (x.days || []).filter((d) => typeof d === 'number'); out.lone = true; if (!own.length) { if (!open.some((s) => [s.from, s.to][end] === mid(x.m))) out.odd = true; continue; } for (const d of own) { const base = days[d] || out.rest; if (!base) out.odd = true; else days[d] = end ? [base[0], mid(x.m)] : [mid(x.m), base[1]]; } }
-  for (const d of shut) if (typeof d === 'number' && days[d] === undefined) days[d] = null;
+  for (const x of late) { const end = x.role === 'c' ? 1 : 0, own = number(x.days); out.lone = true; if (!own.length) { if (!open.some((s) => [s.from, s.to][end] === mid(x.m))) out.odd = true; continue; } for (const d of own) { const base = days[d] || out.rest; if (!base) out.odd = true; else days[d] = end ? [base[0], mid(x.m)] : [mid(x.m), base[1]]; } }
+  // A closed day goes before "every day" and "Monday to Saturday". Hours and "closed" for the very same day don't fit together.
+  for (const list of shut) for (const d of list) if (days[d] && size[d] <= list.length) out.odd = true; else days[d] = null;
+  // A break on Friday alone is no break of the week.
+  for (const b of breaks) if (b.days && days.some((h, d) => h && !b.days.includes(d))) out.odd = true;
   return out;
 }
