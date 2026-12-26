@@ -25,7 +25,9 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 - [ ] B7: the last check, with 0.5 GB of memory and disk
 - [ ] The report for the morning, with the proof of the freeze
 
-**Next step:** `stage-night2-b1` (src/getpaid.js, src/pay-words.js, src/pages/getpaid.js, migration 20) goes to main when all six checks are green. Then `stage-night2-b2`: bookings (src/bookings.js, src/book-words.js, src/pages/bookings.js, migration 21).
+**GitHub stopped running checks on 26 Dec at 20:44 UTC** ("recent account payments have failed or your spending limit needs to be increased"), most likely because the free minutes of the month are used up. So nothing more is merged until it runs again. The parts go on, each on its own branch on top of the one before, tested on our side. What only GitHub can run (the three browsers, the container, the pictures) is open for all of them. `stage-night2-b1` had five green checks; only the job that saves the pictures did not start.
+
+**Next step:** when GitHub runs checks again: push the branches in order (`stage-night2-b1`, `-b2`, `-b3` and so on), one at a time, look at the pictures, and merge each one when all six checks are green. Until then: go on with the first open part above, on a branch on top of the last one.
 
 ### For the owner in the morning, second night
 
