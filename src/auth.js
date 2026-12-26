@@ -50,7 +50,7 @@ export function auth(app) {
     // Always ends the same way for the visitor, so nobody can use it to find out who has an account.
     // With a private link, the new account becomes a test account.
     mailbox: trialKey,
-    async signUp(email, password, invite = null, from = '') {
+    async signUp(email, password, invite = null, from = '', ready = null) {
       const old = db.get('SELECT * FROM accounts WHERE email=?', email);
       const hash = await hashPassword(password);
       if (old?.verified_at) {
@@ -59,12 +59,13 @@ export function auth(app) {
       }
       const now = app.now();
       let id = old?.id;
-      if (id) db.tx(() => { db.run('UPDATE accounts SET pass_hash=?, created_at=? WHERE id=?', hash, now, id); if (invite) app.testers.use(invite, id); else app.invites.joined(id, from); });
+      if (id) db.tx(() => { db.run('UPDATE accounts SET pass_hash=?, created_at=? WHERE id=?', hash, now, id); if (invite) app.testers.use(invite, id); else app.invites.joined(id, from); if (ready) app.prepared.wish(ready, id); });
       else {
         try {
           id = db.tx(() => {
             const made = Number(db.run('INSERT INTO accounts(email,pass_hash,trial_ends_at,external_id,created_at) VALUES(?,?,?,?,?)', email, hash, now + TRIAL_DAYS * DAY, 'acct_' + randomToken(12), now).lastInsertRowid);
             if (invite) app.testers.use(invite, made); else app.invites.joined(made, from);
+            if (ready) app.prepared.wish(ready, made);
             return made;
           });
         } catch (e) {
@@ -93,6 +94,7 @@ export function auth(app) {
           db.run('UPDATE accounts SET verified_at=?, trial_ends_at=? WHERE id=?', now, isNew ? now + TRIAL_DAYS * DAY : now, a.id);
           if (!isNew) app.invites.notNew(a.id);
           if (a.tester !== 1) app.numbers.add('signup');
+          app.prepared.confirmed(db.get('SELECT * FROM accounts WHERE id=?', a.id));
         }
         db.run('DELETE FROM tokens WHERE hash=?', a.hash);
         return self.start(a.id);

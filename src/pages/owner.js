@@ -83,8 +83,10 @@ export function ownerRoutes(app, router) {
   const zoneSelect = (value, guess) => html`<select id="timezone" name="timezone"${guess ? raw(' data-guess-zone') : ''}>${zones().map((z) => html`<option value="${z}"${z === value ? raw(' selected') : ''}>${zoneName(z)}</option>`)}</select>`;
   const tradeSelect = (value, need = false) => html`<select id="trade" name="trade"${need ? raw(' required') : ''}>${!value && html`<option value="">Please pick one</option>`}${Object.entries(TRADES).map(([k, label]) => html`<option value="${k}"${k === value ? raw(' selected') : ''}>${T(label)}</option>`)}</select>`;
   const langSelect = (value) => html`<select id="language" name="language"><option value="auto">Follow the visitor's browser</option>${LANGS.map((l) => html`<option value="${l}"${value === l ? raw(' selected') : ''}>${STRINGS[l].name}</option>`)}</select>`;
+  // Those that are only prepared for somebody else take no room.
+  const shopsOf = (id) => db.get('SELECT count(*) n FROM shops WHERE account_id=? AND id NOT IN (SELECT shop_id FROM prepared WHERE shop_id IS NOT NULL AND taken_at IS NULL)', id).n;
   const newShop = (ctx, v = { language: pageLang() === 'en' ? 'auto' : pageLang() }, error = '', status) => {
-    const has = db.get('SELECT count(*) n FROM shops WHERE account_id=?', ctx.account.id).n;
+    const has = shopsOf(ctx.account.id);
     return show(ctx, { title: T('Add a shop'), body: html`${has < plan(ctx).shops && way('shop')}<h1>${has ? T('Add a shop') : T('Tell us about your shop')}</h1>${note('bad', error)}${has >= plan(ctx).shops ? html`<p>${N(plan(ctx).shops, 'Your plan includes {1} shop.', 'Your plan includes {1} shops.')} <a href="/app/billing">See the plans</a></p>` : html`<form class="narrow card" method="post" action="/app/new">${csrf(ctx)}
 <div class="field"><label for="name">Shop name</label><input id="name" name="name" required maxlength="80" value="${v.name || ''}"></div>
 <div class="field"><label for="trade">What kind of shop is it?</label>${tradeSelect(v.trade || '', true)}</div>
@@ -106,7 +108,7 @@ export function ownerRoutes(app, router) {
     const error = !v.name ? T('Please give your shop a name.') : v.website && !domain ? T('Please check the website address. It should look like example.com.') : domain && isShared(domain) ? T('That is a page on a website that many people share, such as Facebook. Leave this empty. You can share your chat with a link, a poster or Telegram.') : !validZone(v.timezone) ? T('Please pick a time zone.') : '';
     if (error) return newShop(ctx, v, error, 422);
     const id = db.tx(() => {
-      if (db.get('SELECT count(*) n FROM shops WHERE account_id=?', a.id).n >= plan(ctx).shops) return 0;
+      if (shopsOf(a.id) >= plan(ctx).shops) return 0;
       return Number(db.run("INSERT INTO shops(account_id,key,name,domains,timezone,trade,language,step,color,created_at,notified_at) VALUES(?,?,?,?,?,?,?,'facts',?,?,?)", a.id, randomToken(12), v.name, JSON.stringify(domain ? [domain] : []), v.timezone, v.trade, v.language, NEW_COLOR, app.now(), app.now()).lastInsertRowid);
     });
     if (!id) throw new HttpError(403, 'Your plan has no room for another shop.');
@@ -153,7 +155,7 @@ ${next && html`<h2>A good next step</h2><ul class="tasks">${task(next)}</ul>`}
   // ---- Facts
   const factForm = (ctx, shop, f, action, button, error = '') => html`<form method="post" action="${action}">${csrf(ctx)}<div class="field"><label for="topic">Subject</label><input id="topic" name="topic" required maxlength="120" placeholder="Delivery" value="${f.topic || ''}"${wrong(error && !f.topic)}></div><div class="field"><label for="body">Fact <span class="hint">Write it the way you would tell a customer, with the numbers</span></label><textarea id="body" name="body" required maxlength="1500"${wrong(error && f.topic)}>${f.body || ''}</textarea></div><button class="go">${button}</button></form>`;
   const roomFor = (ctx, shop, topic, body, old = null) => {
-    const p = plan(ctx), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=? AND id!=?', shop.id, old?.id || 0);
+    const p = app.prepared.room(shop, plan(ctx)), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=? AND id!=?', shop.id, old?.id || 0);
     // On a smaller plan, a fact can always be corrected or made shorter.
     if (old && topic.length + body.length <= Math.max(200, old.topic.length + old.body.length)) return '';
     if (!old && s.n + 1 > p.facts) return T`Your plan allows ${n(p.facts)} facts for each shop.`;

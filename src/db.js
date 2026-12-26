@@ -270,6 +270,13 @@ CREATE INDEX orders_remind ON orders(day) WHERE status='confirmed' AND reminded_
 CREATE UNIQUE INDEX transfers_one ON transfers(account_id) WHERE status='waiting' AND account_id IS NOT NULL;
 CREATE INDEX transfers_account ON transfers(account_id, id);
 CREATE TRIGGER transfers_forget BEFORE DELETE ON accounts BEGIN UPDATE transfers SET ref='', ref_key='' WHERE account_id=OLD.id; END;
+`,
+// 23: shops that the app's owner prepares for somebody who agreed. A row stays for the count, without a name, when the shop is gone. A wish is the
+// sign-up of somebody who has not confirmed their email address yet.
+`CREATE TABLE prepared(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER REFERENCES shops(id) ON DELETE SET NULL, hash TEXT NOT NULL UNIQUE, token TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', agreed_at INTEGER NOT NULL,
+  made_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, opened_at INTEGER, taken_at INTEGER, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, paid_at INTEGER, gone_at INTEGER);
+CREATE INDEX prepared_shop ON prepared(shop_id);
+CREATE TABLE prepared_wish(account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, prepared_id INTEGER NOT NULL REFERENCES prepared(id) ON DELETE CASCADE);
 `];
 
 export const VERSION = MIGRATIONS.length;

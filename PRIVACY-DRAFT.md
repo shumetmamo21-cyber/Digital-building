@@ -51,3 +51,9 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 > You can pay by telebirr or bank transfer when we offer it. Your plan starts when we have seen the money, and ends by itself. Nothing is taken from your account again.
 
 *For the owner to decide:* how a payment that came by mistake is paid back, and whether receipts for these payments are needed for your taxes. The app sends no receipt for them.
+
+**For shops that are prepared for somebody (26 December 2026), a new part "If we prepared a shop for you"**
+
+> If you agreed to it, we prepare a shop for you: its name, facts from your website or from a text that you gave us, and your products. Only somebody with the secret link can see it. If you don't take it over, everything in it is deleted after 14 days, and copies of the database that still hold it are gone 7 days later. We keep only the number of shops that were prepared.
+
+*For the owner to decide:* how an owner agrees (a message that you can show later is safer than a talk), and whether you tell them in that message where their facts come from.

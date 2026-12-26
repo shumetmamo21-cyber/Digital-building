@@ -18,6 +18,7 @@ import { designPage } from './design.js';
 import { menu, named } from './parts.js';
 import { adminPlans } from './admin-plans.js';
 import { adminTransfer } from './admin-transfer.js';
+import { adminReady } from './admin-ready.js';
 import { adminNumbers, incomeText } from './admin-numbers.js';
 import { MOST, percent } from '../sale.js';
 import { measure, measured } from '../ai/measure.js';
@@ -35,6 +36,7 @@ export function adminRoutes(app, router) {
   const lastTest = app.setup.accuracy, tools = adminTools(app, router, { admin });
   adminPlans(app, router, { admin });
   adminTransfer(app, router, { admin });
+  adminReady(app, router, { admin });
   adminNumbers(app, router, { admin });
   designPage(app, router, { admin });
   // Each language apart, where the misses came from, and what the second try brought. A result from before 24 December has none of it.

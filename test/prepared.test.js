@@ -1,0 +1,79 @@
+// Shops that the app's owner prepares for somebody who agreed: the secret link, taking it over, and deleting what nobody wanted.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { startApp } from './helpers.js';
+import { openDb } from '../src/db.js';
+
+const DAY = 24 * 3600000, PW = 'correct horse battery', NEW = { name: 'Selam Baskets', trade: 'crafts', language: 'am', website: '', timezone: 'Africa/Addis_Ababa', email: '', agreed: 'yes' };
+const start = async (t, { open = true, v = {} } = {}) => {
+  const s = await startApp(); t.after(s.stop); const boss = await s.owner('boss@example.com', { shop: null }); s.db.run('UPDATE accounts SET free=1'); if (open) s.app.setup.canSignUp = () => true;
+  const make = async (more = {}) => { const r = await boss.post('/admin/prepared', { ...NEW, ...more }); if (r.status !== 303) return r; const p = s.db.get('SELECT * FROM prepared ORDER BY id DESC'); return { ...p, link: s.app.prepared.link(p).replace(s.base, ''), row: () => s.db.get('SELECT * FROM prepared WHERE id=?', p.id) }; };
+  const fill = async (p) => { await boss.post(`/app/s/${p.shop_id}/facts`, { topic: 'Delivery', body: 'Delivery in Addis Ababa costs 150 birr.' }); await boss.post(`/app/s/${p.shop_id}/products/new`, { name: 'Basket', kid: '', kprice: '500', kstock: '0', do: 'save' }); };
+  const p = await make(v); let seen = (await s.mails()).length; const mails = async () => { const all = await s.mails(), out = all.slice(seen); seen = all.length; return out; };
+  // Signs up with the link of the page and confirms the address, like a person does.
+  const join = async (link, email) => { const b = s.browser(), r = await b.post('/signup', { email, password: PW, agree: 'yes', ready: link.split('/').pop() }); if (r.status !== 200) return { b, r }; const m = (await s.mails()).filter((x) => x.to[0] === email).at(-1), token = /token=([\w-]+)/.exec(m.text)[1]; return { b, r, confirm: () => b.post('/confirm', { token, password: PW }), id: () => s.db.get('SELECT id FROM accounts WHERE email=?', email)?.id }; };
+  return { s, boss, p, make, fill, mails, join };
+};
+
+test('nothing is prepared without the tick that the owner agreed, and only the app\'s owner can do it', async (t) => {
+  const { s, boss, make } = await start(t), n = () => s.db.get('SELECT count(*) n FROM prepared').n, before = n(), o = await s.owner('o@example.com');
+  for (const [v, re] of [[{ agreed: '' }, /Tick that the owner of the shop agreed/], [{ name: '' }, /Write the name/], [{ trade: 'x' }, /Pick what kind/], [{ language: 'xx' }, /Pick a language/], [{ website: 'facebook.com/x' }, /Check the website/], [{ website: 'nonsense' }, /Check the website/], [{ email: 'x' }, /Check the email/], [{ timezone: 'Mars' }, /Pick a time zone/]]) { const r = await make(v); assert.equal(r.status, 422, JSON.stringify(v)); assert.match(r.html, re); } assert.equal(n(), before);
+  assert.throws(() => s.app.prepared.make(boss.account(), { ...NEW, agreed: undefined }), /agreed/); for (const r of [await o.get('/admin/prepared'), await o.post('/admin/prepared', NEW), await o.post('/admin/prepared/1', { do: 'delete' })]) assert.equal(r.status, 404); assert.equal(n(), before);
+});
+test('only the secret link opens it: no customer, no search engine, no other owner', async (t) => {
+  const { s, boss, p, fill } = await start(t); await fill(p); const shop = s.db.get('SELECT * FROM shops WHERE id=?', p.shop_id), b = s.browser();
+  assert.ok(!JSON.stringify(p.row()).includes(p.link.split('/').pop()), 'the link is not readable in the data'); assert.equal((await s.widget(shop, 'ask', { question: 'How much is delivery?' }, { origin: s.base })).status, 403); assert.ok(!(await b.get(`/c/${shop.key}`)).html.includes('150 birr')); assert.ok(!(await b.get('/sitemap.xml')).html.includes('ready'));
+  const r = await b.get(p.link); assert.equal(r.status, 200); assert.match(r.headers.get('x-robots-tag'), /noindex/); assert.equal(r.headers.get('referrer-policy'), 'same-origin'); assert.match(r.headers.get('cache-control'), /no-store/); assert.match(r.html, /noindex/); assert.match(r.html, /lang="am"/, 'in the language of the shop'); const en = (await b.get(`${p.link}?lang=en`)).html; assert.match(en, /Selam Baskets/); assert.match(en, /Delivery in Addis Ababa costs 150 birr/); assert.match(en, /500 birr/); assert.equal((en.match(/class="btn go"/g) || []).length, 1); assert.ok(!en.includes('boss@example.com') && !en.includes(shop.key));
+  for (const bad of ['/ready/x', `/ready/${'a'.repeat(43)}`, `${p.link}x`]) assert.equal((await b.get(bad)).status, 404);
+  // A look by Telegram or by the app's owner is not "opened".
+  const row = p.row; s.db.run('UPDATE prepared SET opened_at=NULL'); await fetch(s.base + p.link, { headers: { 'user-agent': 'TelegramBot (like TwitterBot)' } }); await boss.get(p.link); assert.equal(row().opened_at, null); await b.get(p.link); assert.ok(row().opened_at); assert.match((await boss.get('/admin/prepared')).html, /<b>1<\/b>prepared.*<b>1<\/b>opened.*<b>0<\/b>taken.*<b>0<\/b>paid/s);
+  // Trying it out: an answer, a question that nobody can answer, nothing for the lists of anybody.
+  assert.match((await b.post(`${p.link}?lang=en`, { q: 'How much is delivery?' })).html, /150 birr/); await b.post(p.link, { q: 'Do you repair cars?' }); assert.equal(s.db.get('SELECT count(*) n FROM questions').n, 0); assert.equal(s.db.get('SELECT count(*) n FROM chats WHERE is_test=0').n, 0);
+  let r2; for (let i = 0; i < 16; i++) r2 = await b.post(p.link, { q: 'How much is delivery?' }); assert.equal(r2.status, 429, 'the link may be in the wrong hands, and answers cost money'); assert.ok(!(await s.mails()).some((m) => /question/i.test(m.subject)));
+});
+test('one press makes it a free trial with an email and a password of their own, after the address is confirmed', async (t) => {
+  const { s, boss, p, fill, mails, join } = await start(t); await fill(p); await boss.post(`/app/s/${p.shop_id}/try`, { q: 'secret try' }); const of = () => s.db.get('SELECT * FROM shops WHERE id=?', p.shop_id);
+  assert.match((await s.browser().get(`/signup?ready=${p.link.split('/').pop()}`)).html, /name="ready"/); s.clock.t += 5 * DAY; const j = await join(p.link, 'selam@example.com'); assert.equal(of().account_id, boss.account().id, 'not before the address is confirmed'); assert.equal(p.row().taken_at, null); await mails();
+  assert.equal((await j.confirm()).status, 303); assert.equal(of().account_id, j.id()); assert.deepEqual([of().chat_on, of().mail_report, of().tried_at, of().created_at], [1, 1, null, s.clock.t]); assert.equal(s.db.get('SELECT count(*) n FROM chats').n, 0, 'what the app\'s owner tried does not go along'); const a = s.db.get('SELECT * FROM accounts WHERE id=?', j.id()); assert.equal(a.trial_ends_at, s.clock.t + 14 * DAY); assert.equal(a.plan, 'trial');
+  const home = await j.b.get('/app'); assert.equal(home.status, 303); assert.match((await j.b.get(`/app/s/${p.shop_id}/facts`)).html, /150 birr/); assert.match((await j.b.get(`/app/s/${p.shop_id}/products`)).html, /Basket/); assert.equal((await boss.get(`/app/s/${p.shop_id}`)).status, 404, 'the app\'s owner has no way in any more'); assert.equal((await s.widget(of(), 'ask', { question: 'How much is delivery?' }, { origin: s.base })).status, 200);
+  const told = (await mails()).find((m) => m.to[0] === 'boss@example.com'); assert.match(told.subject, /Selam Baskets has its owner now/); assert.match(told.text, /selam@example\.com/);
+  // The link is used up. The next one who has it gets nothing, not even a look.
+  const late = (await s.browser().get(`${p.link}?lang=en`)).html; assert.match(late, /has its owner/); assert.ok(!late.includes('150 birr') && !late.includes('selam@')); assert.equal((await join(p.link, 'thief@example.com')).r.status, 410); assert.equal((await s.browser().post(p.link, { q: 'How much is delivery?' })).html.includes('150 birr'), false); assert.equal((await boss.post(`/admin/prepared/${p.id}`, { do: 'delete' })).status, 303); assert.ok(of(), 'a shop with an owner can\'t be deleted there');
+  s.db.run('UPDATE accounts SET paid_at=1 WHERE id=?', j.id()); await s.app.prepared.work(); assert.deepEqual(s.app.prepared.count(), { made: 1, opened: 0, taken: 1, paid: 1 }); s.clock.t += 40 * DAY; await s.app.prepared.work(); assert.ok(of());
+});
+test('the wrong person can\'t take it: another address, two at once, an old link, a stolen link', async (t) => {
+  const { s, boss, p, make, join, mails } = await start(t, { v: { email: 'Selam@Example.com' } }), of = (x) => s.db.get('SELECT account_id a FROM shops WHERE id=?', x.shop_id).a, me = boss.account().id;
+  const thief = await join(p.link, 'thief@example.com'); assert.equal(thief.r.status, 422); assert.match(thief.r.html, /prepared for another email address/); assert.ok(!thief.r.html.includes('selam@example.com'), 'the right address is not told'); const old = await s.owner('old@example.com', { shop: null }), r = await old.post(`${p.link}/take`, {}); assert.equal(r.status, 403); assert.equal(of(p), me);
+  // Two who sign up with an open link: the first who confirms gets it. The other one has an account without it.
+  const q = await make(), a = await join(q.link, 'a@example.com'), b = await join(q.link, 'b@example.com'); await b.confirm(); await a.confirm(); assert.equal(of(q), b.id()); assert.equal(s.db.get('SELECT count(*) n FROM shops WHERE account_id=?', a.id()).n, 0); assert.equal((await a.b.get('/app')).status, 303);
+  // A new link ends the old one, also for somebody who signed up with it and has not confirmed yet: they still hold the wish that they made.
+  const c = await make(), first = c.link; await boss.post(`/admin/prepared/${c.id}`, { do: 'new' }); assert.equal((await s.browser().get(first)).status, 404); assert.equal((await join(first, 'c@example.com')).r.status, 410); const now = s.app.prepared.link(c.row()).replace(s.base, ''); assert.equal((await s.browser().get(now)).status, 200);
+  // Somebody with an account of their own adds it, if there is room, and only with the code of their own page.
+  assert.equal((await old.post(`${now}/take`, { _csrf: 'x' })).status, 403); const ok = await old.post(`${now}/take`, {}); assert.equal(ok.status, 303); assert.equal(of(c), old.account().id); const d = await make(), full = await old.post(`${s.app.prepared.link(d.row()).replace(s.base, '')}/take`, {}); assert.equal(full.status, 422); assert.equal(of(d), me); assert.equal((await s.browser().post(`${d.link}/take`, {})).status, 401); assert.equal(of(d), me); void mails;
+});
+test('while the app is closed, people can try it and not take it', async (t) => {
+  const { s, p, join, boss } = await start(t, { open: false }); s.app.setup.canSignUp = () => false; const h = (await s.browser().get(`${p.link}?lang=en`)).html; assert.match(h, /is not open yet/); assert.ok(!/signup\?ready/.test(h)); assert.equal((await join(p.link, 'a@example.com')).r.status, 403); const o = s.db.get("SELECT id FROM accounts WHERE email='boss@example.com'").id; assert.equal((await boss.post(`${p.link}/take`, {})).status, 200); assert.equal(s.db.get('SELECT account_id a FROM shops WHERE id=?', p.shop_id).a, o); assert.match((await boss.get('/admin/prepared')).html, /Your app is still closed/);
+});
+test('after 14 days without an owner, everything in it is deleted, and only the count stays', async (t) => {
+  const { s, boss, p, fill, join } = await start(t, { v: { email: 'selam@example.com' } }); await fill(p); await s.browser().get(p.link); const j = await join(p.link, 'selam@example.com'), key = s.db.get('SELECT key FROM shops WHERE id=?', p.shop_id).key; s.clock.t += 14 * DAY - 1; await s.app.prepared.work(); assert.ok(s.db.get('SELECT 1 FROM shops WHERE id=?', p.shop_id)); s.clock.t += 2; assert.equal((await s.browser().get(p.link)).status, 404, 'over at once, also before it is deleted');
+  s.app.jobs.unsure = () => true; await s.app.prepared.work(); assert.ok(s.db.get('SELECT 1 FROM shops WHERE id=?', p.shop_id), 'not while the clock may be wrong'); s.app.jobs.unsure = () => false; await s.app.prepared.work();
+  for (const [table, col] of [['shops', 'id'], ['facts', 'shop_id'], ['products', 'shop_id'], ['chats', 'shop_id']]) assert.equal(s.db.get(`SELECT count(*) n FROM ${table} WHERE ${col}=?`, p.shop_id).n, 0, table); const row = p.row(); assert.deepEqual([row.shop_id, row.email, row.token], [null, '', '']); assert.deepEqual(s.app.prepared.count(), { made: 1, opened: 1, taken: 0, paid: 0 }); assert.ok(!JSON.stringify(s.db.all('SELECT * FROM prepared')).includes('selam')); void key;
+  assert.equal(s.db.get('SELECT count(*) n FROM prepared_wish').n, 0); assert.ok(j.r.status === 200); assert.match((await boss.get('/admin/prepared')).html, /<b>1<\/b>prepared/);
+});
+test('it takes no room of the app\'s owner, holds no more than a free trial, and stays out of their lists', async (t) => {
+  const { s, boss, p, make } = await start(t); s.db.run('UPDATE accounts SET free=0'); assert.match((await boss.get('/app/new')).html, /name="timezone"/, 'still room for a shop of their own'); assert.match((await boss.get(`/app/s/${p.shop_id}/facts`)).html, /You prepare this shop for its owner/);
+  s.db.run('UPDATE accounts SET free=1'); s.db.tx(() => { for (let i = 0; i < 150; i++) s.db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,1,1)', p.shop_id, `t${i}`, 'x'); }); const r = await boss.post(`/app/s/${p.shop_id}/facts`, { topic: 'One more', body: 'x' }); assert.equal(r.status, 422); assert.match(r.html, /150 facts/);
+  s.clock.t = Date.parse('2026-12-28T09:00:00Z'); s.app.jobs.weeklyReports(); assert.ok(!(await s.mails()).some((m) => m.subject.includes('Selam'))); for (let i = 0; i < 49; i++) assert.ok((await make()).id); assert.match((await make()).html, /at the same time/);
+});
+test('a sheet to print for each kind of shop, in three languages, with a code that opens the right page', async (t) => {
+  const { s, boss } = await start(t), { KINDS } = await import('../src/pages/kinds.js'), { LEAFLETS } = await import('../src/pages/leaflet.js'); assert.deepEqual(Object.keys(LEAFLETS).sort(), Object.keys(KINDS).sort());
+  const b = s.browser(), seen = new Set(); for (const k of Object.keys(KINDS)) for (const l of ['en', 'am', 'om']) { const r = await b.get(`/for/${k}/print?lang=${l}`); assert.equal(r.status, 200); assert.match(r.html, new RegExp(`<main class="poster leaflet" lang="${l}">`)); assert.match(r.html, new RegExp(`for/${k}\\?lang=${l}`)); assert.match(r.headers.get('x-robots-tag'), /noindex/); seen.add(r.html.replace(/lang=\w+|print\?/g, '')); const words = r.html.replace(/<style.*?<\/style>|<script.*?<\/script>|<svg.*?<\/svg>|<[^>]+>/gs, ' ').split(/\s+/).filter(Boolean).length; assert.ok(words < 95, `${k} ${l}: ${words} words`); }
+  assert.equal(seen.size, 21); assert.equal((await b.get('/for/nothing/print')).status, 404); assert.match((await boss.get('/admin/prepared')).html, /for\/salons\/print\?lang=am/);
+});
+test('older data opens, and an older version of the app still works with a prepared shop in it', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'shop-app-')), 'a.db'); let db = openDb(file, 22); db.run("INSERT INTO accounts(id,email,pass_hash,external_id,trial_ends_at,created_at) VALUES(1,'a@b.c','x','e',1,1)"); db.close(); db = openDb(file); assert.ok(db.get('PRAGMA user_version').user_version >= 23); db.run("INSERT INTO shops(id,account_id,key,name,created_at) VALUES(1,1,'k','n',1)"); db.run("INSERT INTO prepared(shop_id,hash,token,agreed_at,made_at,ends_at) VALUES(1,'h','t',1,1,1)"); db.close();
+  db = openDb(file, 22); db.run('DELETE FROM shops WHERE id=1'); assert.equal(db.get('SELECT shop_id s FROM prepared').s, null); db.run('DELETE FROM accounts WHERE id=1'); db.close();
+});

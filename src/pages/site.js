@@ -131,7 +131,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     const f = await ctx.form(), say = (k, max) => String(f.get(k) || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max), at = say('at', 200), v = { wrong: say('wrong', 500), better: say('better', 500) };
     if (!v.wrong || !v.better) return wordingPage(ctx, at, v, T('Please fill in both fields.'), 422);
     // The page is kept without its numbers, so that it doesn't tell whose shop it was.
-    app.db.run('INSERT INTO wordings(lang,page,wrong,better,at) VALUES(?,?,?,?,?)', lang(), at.replace(/\/\d+/g, '/…').replace(/[?#].*/, ''), v.wrong, v.better, app.now());
+    app.db.run('INSERT INTO wordings(lang,page,wrong,better,at) VALUES(?,?,?,?,?)', lang(), at.replace(/\/(ready|r)\/[\w-]+/, '/$1/…').replace(/\/\d+/g, '/…').replace(/[?#].*/, ''), v.wrong, v.better, app.now());
     app.db.run('DELETE FROM wordings WHERE id<=(SELECT max(id) FROM wordings)-2000');
     return send(ctx, sheet('Thank you', html`<p>Your words are on their way.</p><p><a class="btn" href="${local(ctx, at)}">Back</a></p>`));
   });
@@ -142,23 +142,27 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   const slow = (ctx, what, max, ms = HOUR, extra = '') => { if (!limiter.ok(`${what}:${ctx.ip}:${extra}`, max, ms)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.'); };
   const emailOf = (f) => String(f.get('email') || '').trim().toLowerCase();
 
-  const signupForm = (ctx, { email = '', error = '', bad = '', invite = '', from = '' } = {}, status) => send(ctx, sheet('Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}${from && html`<div class="note" role="status"><p>You come with the link of another shop. It gets a free month when you have had a paid plan for ${WAIT_DAYS} days. For you, the price stays the same.</p></div>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}${from && html`<input type="hidden" name="from" value="${from}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"${wrong(bad === 'email')}></div>
+  const signupForm = (ctx, { email = '', error = '', bad = '', invite = '', from = '', ready = '' } = {}, status) => send(ctx, sheet(ready ? 'Make this shop yours' : 'Start free', app.setup.canSignUp() || app.testers.find(invite) ? html`${note('bad', error)}${invite && !app.setup.canSignUp() && html`<p>You were invited to try ${config.appName} before it opens. This link works once.</p>`}${from && html`<div class="note" role="status"><p>You come with the link of another shop. It gets a free month when you have had a paid plan for ${WAIT_DAYS} days. For you, the price stays the same.</p></div>`}<form method="post" action="/signup">${invite && html`<input type="hidden" name="invite" value="${invite}">`}${from && html`<input type="hidden" name="from" value="${from}">`}${ready && html`<input type="hidden" name="ready" value="${ready}">`}<div class="field"><label for="email">Your email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="200" value="${email}"${wrong(bad === 'email')}></div>
 <div class="field"><label for="password">Choose a password <span class="hint">At least 10 characters</span></label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"${wrong(bad === 'password')}></div>
 <label class="check"><input type="checkbox" name="agree" value="yes" required${wrong(bad === 'agree')}><span>I agree to the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy page</a>.</span></label>
 <button class="go">Create my account</button></form><p class="small">Already have an account? <a href="/login">Sign in</a></p>` : html`<p>${invite ? T('This private link was already used, or it has ended. Ask for a new one.') : T('New accounts are not open right now. Please come back soon.')}</p>`), status);
-  router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : app.numbers.visit(ctx) || signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100), from: fromOf(ctx.query.get('from')) })));
+  // Somebody comes from the page of a shop that was prepared for them. The shop is theirs when they have confirmed their address.
+  const readyOf = (v) => (app.setup.canSignUp() && app.prepared.find(String(v || ''))?.shop ? String(v) : '');
+  router.get('/signup', (ctx) => (ctx.account ? redirect('/app') : app.numbers.visit(ctx) || signupForm(ctx, { invite: String(ctx.query.get('invite') || '').slice(0, 100), from: fromOf(ctx.query.get('from')), ready: readyOf(ctx.query.get('ready')) })));
   router.post('/signup', async (ctx) => {
     slow(ctx, 'signup-try', 60);
     const f = await ctx.form(), email = emailOf(f), password = f.get('password') || '', token = String(f.get('invite') || '').slice(0, 100), open = app.setup.canSignUp(), invite = open ? null : app.testers.find(token);
     if (!open && !invite) throw new HttpError(403, token ? 'This private link was already used, or it has ended. Ask for a new one.' : 'New accounts are not open right now.');
-    const error = !validEmail(email) ? T('Please check the email address.') : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? T('Please tick the box to agree to the terms.') : '');
-    if (error) return signupForm(ctx, { email, error, bad: !validEmail(email) ? 'email' : passwordProblem(password, email) ? 'password' : 'agree', invite: open ? '' : token, from: fromOf(f.get('from')) }, 422);
+    const ready = readyOf(f.get('ready')), mine = ready ? app.prepared.find(ready).p : null;
+    if (f.get('ready') && !ready) throw new HttpError(410, 'This link is over. Ask the person who sent it to you.');
+    const error = mine && validEmail(email) && !app.prepared.may(mine, email) ? T('This shop was prepared for another email address. Use the address that you gave us.') : !validEmail(email) ? T('Please check the email address.') : passwordProblem(password, email) || (f.get('agree') !== 'yes' ? T('Please tick the box to agree to the terms.') : '');
+    if (error) return signupForm(ctx, { email, error, bad: !validEmail(email) ? 'email' : passwordProblem(password, email) ? 'password' : 'agree', invite: open ? '' : token, from: fromOf(f.get('from')), ready }, 422);
     // Many people can share one address on the internet, such as a whole mobile network. Only filled-in forms count here.
     slow(ctx, 'signup', 30);
     slow(ctx, 'signup-to', 4, HOUR, email);
     // Mail to one address is limited from everywhere together, so this form can't be used to flood a stranger.
     if (!limiter.ok(`signup-mail:${email}`, 10, 24 * HOUR)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.');
-    await auth.signUp(email, password, invite, String(f.get('from') || ''));
+    await auth.signUp(email, password, invite, String(f.get('from') || ''), mine);
     return send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup">Try again</a> and check the address.</p>`));
   });
 
