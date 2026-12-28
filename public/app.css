@@ -315,7 +315,7 @@ h2.after,.after{margin-top:34px}
 .poster-link{font-size:1.15rem;font-weight:650;margin:20px auto 0;overflow-wrap:anywhere}
 /* A sheet that is read in ten seconds. */
 .leaflet h1{font-size:clamp(2rem,8vw,3.1rem);line-height:1.08;margin:0 0 18px}.leaflet-ask{font-size:1.2rem;color:var(--soft);margin:0 auto 14px}.leaflet-why{text-align:start;font-size:1.15rem;line-height:1.45;margin:0 auto 24px;padding-inline-start:1.2em;max-width:26em}.leaflet .poster-code svg{max-width:260px}
-.ready .talk{margin-bottom:var(--s3)}
+.ready .row .plain{text-align:start;justify-content:flex-start}form.card>button+p,form .go+.soft{margin-top:12px}.ready .talk{margin-bottom:var(--s3)}
 @media print{.leaflet .poster-code svg{width:38vmin!important}}
 @media print{.poster-tools,.skip{display:none}body{background:#fff}.poster{max-width:none;padding-top:5vh}.poster-code svg{max-width:none;width:58vmin}}
 @media(min-width:620px){.mosaic{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -356,7 +356,7 @@ h2.after,.after{margin-top:34px}
 .slip[dir=rtl] [dir=auto]{text-align:right}.slip[dir=rtl] dd[dir=auto]{text-align:left}.slip[dir=rtl] h1,.slip[dir=rtl] h2{letter-spacing:0;line-height:1.35}
 @media print{.slip .tools,.slip form,.slip section .soft{display:none}.slip section{box-shadow:none}.slip{max-width:none;padding:0}}
 /* A tag never breaks in the middle, and the buttons beside the field for an amount stand on its line. */
-.kinds .tag{flex:none}.row:has(.amount){align-items:flex-end}.card .stats{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+.kinds .tag{flex:none}.row:has(.amount){align-items:flex-end}:lang(om) .card .stats{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
 /* The amount to pay stands out, and what belongs to an older choice is gone until the new amount is shown. */
 .card>.price{font-size:2rem;font-weight:750;line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
 details form+form{margin-top:var(--s3)}.lines>li>.row,.lines>li>form{margin-top:10px}#missed ul+h3{margin-top:var(--s4)}
@@ -365,5 +365,5 @@ details form+form{margin-top:var(--s3)}.lines>li>.row,.lines>li>form{margin-top:
 .dayline{align-items:center;flex-wrap:nowrap;margin:var(--s3) 0}.dayline h2{margin:0;font-size:1.15rem;min-width:0}.dayline>a{flex:none}.dayline>a:not(.btn){padding:11px 4px}.dayline .btn{min-width:46px;justify-content:center;flex:none}
 .booked .when{font-size:1.1rem}.booked p,.week li p{margin:0 0 4px}.booked .small a{display:inline-block;padding:11px 4px}
 .week{display:grid;gap:10px;margin-bottom:var(--s4)}.week section{background:var(--card);border:1px solid var(--line);border-radius:var(--r2);padding:12px 14px;min-width:0}.week .now{border-color:var(--go)}.week h3{margin:0 0 6px;font-size:1rem}.week h3 a{display:inline-flex;flex-wrap:wrap;gap:0 8px;min-height:32px;align-items:center}.week ul{list-style:none;margin:0;padding:0}.week li{border-top:1px solid var(--line);padding:8px 0;margin:0;font-size:.93rem;overflow-wrap:anywhere}.week .small{margin:0}
-@media(min-width:1180px){.week{grid-template-columns:repeat(7,minmax(0,1fr))}.week section{padding:10px}}
+@media(min-width:1180px){.week{grid-template-columns:repeat(7,minmax(0,1fr))}.week section{padding:10px}.week .tag{border-radius:12px;line-height:1.35}}
 .services .pair{margin-top:8px}

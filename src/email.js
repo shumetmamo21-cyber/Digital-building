@@ -1,4 +1,5 @@
 // Email goes into a waiting list first and is then sent, so a short outage at the email service loses nothing.
+import { keepNumbers } from './bidi.js';
 import { esc } from './html.js';
 import { randomToken } from './crypto.js';
 
@@ -18,7 +19,7 @@ export function mailer(app) {
     const res = await app.fetch(`${use.apiUrl}/emails`, {
       method: 'POST',
       headers: { authorization: `Bearer ${use.resendKey}`, 'content-type': 'application/json', 'idempotency-key': m.idem },
-      body: JSON.stringify({ from: use.from, to: [m.to_addr], subject: m.subject, text: m.body, html: asHtml(m.body, config.appName), ...(m.reply_to ? { reply_to: m.reply_to } : {}), ...(m.off_url ? { headers: { 'List-Unsubscribe': `<${m.off_url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }),
+      body: JSON.stringify({ from: use.from, to: [m.to_addr], subject: m.subject, text: keepNumbers(m.body), html: asHtml(keepNumbers(m.body), config.appName), ...(m.reply_to ? { reply_to: m.reply_to } : {}), ...(m.off_url ? { headers: { 'List-Unsubscribe': `<${m.off_url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }),
       signal: AbortSignal.timeout(15000),
     });
     if (res.ok) return;

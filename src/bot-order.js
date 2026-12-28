@@ -1,6 +1,7 @@
 // Ordering, or asking for a day, in a shop's Telegram bot. Everything is picked with buttons, so a time can't be read on the wrong clock.
 // What somebody picked is kept in the database, so a restart in the middle loses nothing.
 import { fill, ORDER, ow } from './order-words.js';
+import { keepNumbers } from './bidi.js';
 import { pw } from './pay-words.js';
 import { bw } from './book-words.js';
 import { MOST_THINGS, cleanPhone, hasCard, localDay, localTime, modesOf, short } from './orders.js';
@@ -131,7 +132,7 @@ export function botOrders(app, { say, call }) {
       return true;
     },
     async pressed(b, shop, row, q, lang) {
-      const had = cartOf(row), W = ow(lang, had?.mode), [, what, value = ''] = /^c:(\w+)(?::(.+))?$/.exec(q.data) || [], chat = row.tg_chat, change = (text, keyboard) => call(b, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text, reply_markup: { inline_keyboard: keyboard || [] } }).catch(() => {});
+      const had = cartOf(row), W = ow(lang, had?.mode), [, what, value = ''] = /^c:(\w+)(?::(.+))?$/.exec(q.data) || [], chat = row.tg_chat, change = (text, keyboard) => call(b, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text: keepNumbers(text), reply_markup: { inline_keyboard: keyboard || [] } }).catch(() => {});
       // Takes the buttons away and leaves the words, whatever they say by now.
       const quiet = () => call(b, 'editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
       if (what === 'back') { const o = /^\d{1,15}$/.test(value) && app.orders.takeBack(row, Number(value), lang); if (o) await say(b, chat, fill(ow(lang, o.kind).tookBack, o.number)); else { const now = /^\d{1,15}$/.test(value) && db.get('SELECT * FROM orders WHERE id=? AND chat_id=?', Number(value), row.id); if (now && !now.by_customer) await say(b, chat, ['new', 'confirmed'].includes(now.status) ? fill(pw(lang, now.kind).still, now.number) : `${now.number}: ${ow(lang, now.kind)[now.status]}`); } return quiet(); }

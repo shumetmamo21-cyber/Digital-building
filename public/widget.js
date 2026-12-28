@@ -191,12 +191,14 @@ button{cursor:pointer}
     shadow.append(root);
     (inline || document.body).append(host);
 
+    // In Arabic, a number in groups such as 0911 22 33 44 would show its groups in the wrong order. Two marks that nobody sees keep it in one piece.
+    const whole = (s) => (/[\u0600-\u06ff]/.test(s) ? s.replace(/https?:\/\/\S+|\+?\d(?:[ ()-]{0,2}\d){6,}/g, (x) => (/^\+?\d/.test(x) && /[ ()+-]/.test(x) ? `\u2066${x}\u2069` : x)) : s);
     const gone = (what) => { const e = log.querySelector(what); if (e) e.remove(); };
     const down = () => { log.scrollTop = log.scrollHeight; };
     const bubble = (cls, text, dir, label, lang) => {
       letters(text + (label || ''));
       // Who speaks shows by the side and the color. A screen reader hears it as a word.
-      const m = el('div', { class: `m ${cls}`, dir: dir || 'auto', lang: lang || null }, label ? el('small', null, label) : text ? el('span', { class: 'sr', lang: cfg.lang }, `${cls === 'me' ? T.me : T.bot}: `) : null, el('span', null, text));
+      const m = el('div', { class: `m ${cls}`, dir: dir || 'auto', lang: lang || null }, label ? el('small', null, label) : text ? el('span', { class: 'sr', lang: cfg.lang }, `${cls === 'me' ? T.me : T.bot}: `) : null, el('span', null, whole(String(text || ''))));
       log.append(m); down();
       return m;
     };

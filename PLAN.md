@@ -16,18 +16,18 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 - [x] A5: price lists where only some lines name the currency. The owner still looks at each such line
 - [x] A6: the two expectations that the text names, and no others (eval/fair.js)
 - [x] A7: on main as `561e4b3`, all six checks green. The first runs on GitHub found that fifty people at once waited 10 to 12 seconds, so what is read from a fact is now kept until it changes (src/once.js): about 5 seconds here, 4 before Part A. `node scripts/frozen.js` compares 35 files, src/ai and eval with that commit
-- [ ] B1: orders that get paid: built on `stage-night2-b1`, tested, reviewed strictly (12 faults and some small ones, fixed), five of six GitHub checks green, the sixth (pictures) was not started
-- [ ] B2: bookings that work: built on `stage-night2-b2`, tested here, reviewed strictly (17 weak spots, fixed), waits for GitHub
-- [ ] B3: paying for Melsi by telebirr or bank: built on `stage-night2-b3` (src/transfer.js, src/pages/transfer.js, src/pages/admin-transfer.js, migration 22), tested here, reviewed strictly (14 problems, fixed), waits for GitHub
-- [ ] B4: show owners their money: built on `stage-night2-b4` (src/worth.js, src/report.js, the report page), tested here, reviewed strictly (14 weak spots, fixed), waits for GitHub
-- [ ] B5: prepared shops, and a page to print: built on `stage-night2-b5` (src/prepared.js, src/pages/ready.js, admin-ready.js, leaflet.js, migration 23), tested here, reviewed strictly (14 ways to break it, closed), waits for GitHub
-- [ ] B6: look and feel, three rounds: done on `stage-night2-b6` as far as it goes without a browser. The chat button no longer lies over "Order". Round 1: 17 points, round 2 (all jobs from beginning to end): 16, round 3 (widths worked out with the real fonts): 11, all fixed, with tests. **Not done: a look in real browsers and at the pictures**, which only GitHub can make. The checks for that are written (test-browser/design.spec.js)
-- [ ] B7: the last check: done on `stage-night2-b7`, waits for GitHub. Two attacks (30 weak spots) and six made-up people (28 points); tests in test/last-night.test.js. Measured with `node scripts/fits.js` in 512 MB: about 35 busy shops on 0.5 GB of disk. The real version before (`561e4b3`) opened the new data and took an order in it
-- [x] The report for the morning, with the proof of the freeze: REPORT-NIGHT-2.md
+- [x] B1: orders that get paid (src/getpaid.js), on main as `0c8168c`. Reviewed strictly: 12 faults and some small ones, fixed
+- [x] B2: bookings that work (src/bookings.js). Reviewed strictly: 17 weak spots, fixed
+- [x] B3: paying for Melsi by telebirr or bank (src/transfer.js, migration 22), switched off until the owner writes the details. Reviewed strictly: 14 problems, fixed
+- [x] B4: show owners their money (src/worth.js, src/report.js, the report page). Reviewed strictly: 14 weak spots, fixed
+- [x] B5: prepared shops, and a page to print (src/prepared.js, src/pages/ready.js, leaflet.js, migration 23). Reviewed strictly: 14 ways to break it, closed
+- [x] B6: look and feel: three rounds without a browser (44 points), then real browsers and their pictures on 28 December: the chat button over a link at 1440, account numbers in Arabic with their groups in the wrong order (src/bidi.js), and small spaces, all fixed
+- [x] B7: the last check: two attacks (30 weak spots, 26 closed) and six made-up people (28 points, 26 fixed); tests in test/last-night.test.js. Measured with `node scripts/fits.js`. The real version before (`561e4b3`) opened the new data and took an order in it
+- [x] The report for the planner, with the proof of the freeze: REPORT-NIGHT-2.md
 
-**GitHub stopped running checks on 26 Dec at 20:44 UTC** ("recent account payments have failed or your spending limit needs to be increased"), most likely because the free minutes of the month are used up. So nothing more is merged until it runs again. The parts go on, each on its own branch on top of the one before, tested on our side. What only GitHub can run (the three browsers, the container, the pictures) is open for all of them. `stage-night2-b1` had five green checks; only the job that saves the pictures did not start.
+GitHub ran no checks from 26 December, 20:44 UTC, to 28 December, 04:22 UTC. The owner solved it. B2 to B7 went to main together, because B7 closed weak spots in the parts before it, and a part alone would have been less safe.
 
-**Next step:** when GitHub runs checks again: push the branches in order (`stage-night2-b1`, `-b2`, `-b3` and so on), one at a time, look at the pictures, and merge each one when all six checks are green. All parts are built, the last branch is `stage-night2-b7`. Nothing more is built until the owner ran the real tests.
+**Next step:** the owner runs both real tests and the cost test on the version that is on main, with the third look on, and sends the results to the planner. **Until then nothing is built and nothing goes to main**, so that all tests run on one version.
 
 ### For the owner in the morning, second night
 

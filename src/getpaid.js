@@ -3,6 +3,7 @@
 import { hasCard, isCard, cleanPhone } from './orders.js';
 import { addFact, changeFact } from './facts.js';
 import { T, withLang } from './i18n.js';
+import { keepNumbers } from './bidi.js';
 import { plainDigits } from './digits.js';
 import { fill } from './order-words.js';
 import { pw } from './pay-words.js';
@@ -33,7 +34,7 @@ export const anyWay = (w) => !!w && (!!w.telebirr || w.banks.length > 0 || w.cas
 export const onAccount = (w) => !!w && (!!w.telebirr || w.banks.length > 0);
 const read = (s) => { try { const w = JSON.parse(s); return w && Array.isArray(w.banks) ? { telebirr: w.telebirr || null, banks: w.banks, cash: !!w.cash } : null; } catch { return null; } };
 // The ways to pay, one line each, in the customer's language.
-export const wayLines = (w, lang) => { const P = pw(lang); return [w.telebirr && `telebirr: ${w.telebirr.number} (${w.telebirr.name})`, ...w.banks.map((b) => `${b.bank}: ${P.account} ${b.number} (${b.name})`), w.cash && P.cash].filter(Boolean); };
+export const wayLines = (w, lang) => { const P = pw(lang); return [w.telebirr && `telebirr: ${w.telebirr.number} (${w.telebirr.name})`, ...w.banks.map((b) => `${b.bank}: ${P.account} ${b.number} (${b.name})`), w.cash && P.cash].filter(Boolean).map(keepNumbers); };
 
 // The number of a payment, as telebirr and the banks write it. A card, a PIN and a code that came by message are turned away.
 // phones: the numbers that stand on the same page, which are easily taken for the number of the payment.

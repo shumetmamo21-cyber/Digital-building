@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bot as withBot, keys, shop as withShop, two } from './shop.js';
-import { openOrders } from './page.js';
+import { openOrders, openPage } from './page.js';
+import { keepNumbers } from '../src/bidi.js';
 import { ow } from '../src/order-words.js';
 import { pw } from '../src/pay-words.js';
 import { readRef } from '../src/getpaid.js';
@@ -111,4 +112,11 @@ test('fake bookings don\'t use up the reminders, one phone written in many ways 
   const idem = 'c'.repeat(24), v = { idem, day: '2026-12-26', time: '10:00', phone: '0911000001' }, r = await ask(x, v); assert.equal(last(x).status, 'confirmed'); assert.equal((await ask(x, { ...v, phone: '0911000002', chat: r.data.chat })).status, 200); assert.match(last(x).phone, /911000002/);
   const y = await withShop(t, { app: { env: { TRUST_PROXY_HOPS: '1' } } }); await y.add({ name: 'Room', kprice: '900' }); const k = y.kind('Room').id; await y.o.post(y.o.at('/bookings/setup'), { minutes: '60', places: '1', auto: 'yes', [`q${k}`]: '20' }); const stay = async (tel, more = {}) => (await ask(y, { kind: 'stay', time: undefined, nights: 30, phone: tel, lines: [{ kind: k, count: 1 }], ...more })).status;
   assert.deepEqual([await stay('0911777777'), await stay('+251911777777'), await stay('251 911 777 777'), await stay('0911-777-777')].map((c) => c === 200), [true, true, false, false]); assert.equal(await stay('0911888888', { day: '2027-03-11', nights: 60 }), 422, 'names are gone by then'); assert.equal(await stay('0911888888', { day: '2027-03-11', nights: 5 }), 200);
+});
+test('in Arabic, a phone number and an account number keep their groups in order, and links stay as they are', async (t) => {
+  const L = '\u2066', P = '\u2069'; assert.equal(keepNumbers('اتصل على 0911 22 33 44 الآن'), `اتصل على ${L}0911 22 33 44${P} الآن`); assert.equal(keepNumbers('الحساب +251 911-223344'), `الحساب ${L}+251 911-223344${P}`);
+  for (const s of ['Call 0911 22 33 44', 'من 8:30 - 19:00', 'السعر 1,050 birr', 'انظر https://a.example/r/ab+1234567-89012 هنا', 'رقم 1000123456789']) assert.equal(keepNumbers(s), s);
+  const x = await withShop(t); await two(x); await x.on('order'); await x.o.post(x.o.at('/pay'), { bank0: 'CBE', number0: '1000 1234 5678 9', name0: 'Weyra', password: PW }); await x.order({ lang: 'ar', lines: [{ kind: x.kind('Clay pot, small').id, count: 1 }], total: 45000 }); await x.o.post(x.o.at(`/requests/${last(x).id}`), { from: 'new', to: 'confirmed' });
+  const page = (await x.s.browser().get(`/r/${last(x).token}?lang=ar`)).html; assert.ok(page.includes(`${L}1000 1234 5678 9${P}`)); assert.ok(!(await x.s.browser().get(`/r/${last(x).token}?lang=en`)).html.includes(L));
+  const p = await openPage(x.s, x.o.shop(), { attrs: 'data-open data-lang="ar"' }); t.after(() => p.window.close()); assert.match(await (await fetch(`${x.s.base}/widget.js`)).text(), /u2066\$\{x\}/);
 });

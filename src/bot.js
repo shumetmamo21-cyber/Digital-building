@@ -1,5 +1,6 @@
 // A shop's own Telegram bot. Customers write to it and get the same checked answers as in the chat box.
 // The owner gets new questions in Telegram too, and answers by replying to the message.
+import { keepNumbers } from './bidi.js';
 import { anyWay } from './getpaid.js';
 import { decrypt, encrypt, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
@@ -35,7 +36,7 @@ export function bots(app) {
   // Sends one message, once.
   const sendOne = async (b, chat, text, extra = {}) => {
     try {
-      const r = await app.telegram.call(tokenOf(b), 'sendMessage', { chat_id: chat, text: text.slice(0, 4000), link_preview_options: { is_disabled: true }, ...extra });
+      const r = await app.telegram.call(tokenOf(b), 'sendMessage', { chat_id: chat, text: keepNumbers(text.slice(0, 4000)), link_preview_options: { is_disabled: true }, ...extra });
       if (b.problem) db.run('UPDATE bots SET problem=NULL WHERE shop_id=? AND token_enc=?', b.shop_id, b.token_enc);
       return r;
     } catch (e) {
