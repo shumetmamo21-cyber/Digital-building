@@ -52,7 +52,7 @@ The fixes above were made after that round. I tested them with a stand-in for th
 
 | How | What |
 |---|---|
-| For real, on GitHub | 637 automatic tests, the container, and the pages in Chrome on a computer, Chrome on a phone and Safari on a phone, at 360, 390, 768 and 1440 wide, light and dark, with long texts |
+| For real, on GitHub | 638 automatic tests, the container, and the pages in Chrome on a computer, Chrome on a phone and Safari on a phone, at 360, 390, 768 and 1440 wide, light and dark, with long texts |
 | For real, on my side | The version before (`561e4b3`) opened a database made by the new one, showed the pages and took an order. Then the new one went on with it. So going back one version works |
 | With a stand-in | The AI, Telegram, email and all payments |
 | Not tested | The third look with the real AI. A real payment. The new words by a native speaker. A real phone in a hand |
