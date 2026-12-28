@@ -154,6 +154,8 @@ test('every public page fits the screen and is accessible', async ({ page, s }) 
 });
 
 test('every owner page fits the screen and is accessible', async ({ page, s }) => {
+  // There are many pages by now, and Safari on a busy computer took a little over a minute.
+  test.setTimeout(150000);
   const o = await s.owner('boss@example.com'), shop = o.shop();
   for (const q of ['How much is delivery?', 'Do you wrap gifts?', 'Averyveryveryveryveryveryveryveryveryveryveryveryverylongwordwithoutspaces?']) await s.widget(shop, 'ask', { question: q });
   await o.post(o.at('/channels/reminder'), { network: 'facebook' });
