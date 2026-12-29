@@ -17,18 +17,40 @@ export function passwordProblem(p, email = '') {
 export function auth(app) {
   const { db, config } = app;
   const cookieName = config.production ? '__Host-session' : 'session';
-  const makeToken = (accountId, kind, ms) => {
+  const makeToken = (accountId, kind, ms, email = null) => {
     const t = randomToken();
     db.run('DELETE FROM tokens WHERE account_id=? AND kind=?', accountId, kind);
-    db.run('INSERT INTO tokens(hash,account_id,kind,expires_at) VALUES(?,?,?,?)', sha256(t), accountId, kind, app.now() + ms);
+    db.run('INSERT INTO tokens(hash,account_id,kind,expires_at,email) VALUES(?,?,?,?,?)', sha256(t), accountId, kind, app.now() + ms, email);
     return t;
   };
-  const findToken = (t, kind) => (typeof t === 'string' && t ? db.get('SELECT t.hash, a.* FROM tokens t JOIN accounts a ON a.id=t.account_id WHERE t.hash=? AND t.kind=? AND t.expires_at>?', sha256(t), kind, app.now()) : null);
+  const findToken = (t, kind) => (typeof t === 'string' && t ? db.get('SELECT t.hash, t.email to_email, a.* FROM tokens t JOIN accounts a ON a.id=t.account_id WHERE t.hash=? AND t.kind=? AND t.expires_at>?', sha256(t), kind, app.now()) : null);
   // One free trial for each mailbox: "me+2@gmail.com" and "m.e@gmail.com" are the same one.
   const trialKey = (email) => {
     const [name, host] = email.split('@'), plain = name.split('+')[0];
     return hmac(config.secret, 'trial', /^(?:gmail|googlemail)\.com$/.test(host) ? `${plain.replace(/\./g, '')}@gmail.com` : `${plain}@${host}`);
   };
+  // Said each time a password changes, so that nobody loses an account without hearing of it.
+  const tellPassword = (a) => withLang(a.lang || lang(), () => app.mail({ to: a.email, subject: T('Your password was changed'), body: [T`The password of your ${config.appName} account was changed just now. Was it you? Then there is nothing to do.`, `${T("If it wasn't you, choose a new password at once:")}\n${config.baseUrl}/forgot`, config.supportEmail && T`Does that not work? Write to ${config.supportEmail}.`].filter(Boolean).join('\n\n') }));
+  // Admin belongs to an address. The one that was typed on the setup page moves along, and one in the server's settings can only be changed there.
+  const adminHere = (email) => config.adminEmails.includes(email), adminMoves = (email) => app.setup.get().admin === email;
+  const taken = (email) => adminHere(email) || !!db.get('SELECT 1 FROM accounts WHERE email=? AND (verified_at IS NOT NULL OR is_system=1)', email);
+  // Everything that has the address goes along. The plan by card stays: Polar knows an account by its external_id, not by its address.
+  const move = (a, email) => db.tx(() => {
+    if (taken(email)) return false;
+    if (adminHere(a.email)) { if (!adminMoves(a.email)) return false; app.setup.save({ admin: email }); }
+    // Somebody typed this address once and never confirmed it. It belongs to whoever can read its mail.
+    db.run('DELETE FROM accounts WHERE email=? AND verified_at IS NULL AND id!=?', email, a.id);
+    db.run('UPDATE accounts SET email=? WHERE id=?', email, a.id);
+    // Mail that waits goes to the new address, and what was sent before is deleted with the account.
+    db.run('UPDATE outbox SET to_addr=? WHERE to_addr=?', email, a.email);
+    // The new mailbox has had its free trial with this account.
+    if (a.verified_at) db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(email), app.now());
+    // A link for a new password that waits in the old mailbox opens nothing any more.
+    db.run('DELETE FROM tokens WHERE account_id=?', a.id);
+    db.run('DELETE FROM sessions WHERE account_id=?', a.id);
+    withLang(a.lang || lang(), () => app.mail({ to: a.email, subject: T`The email address of your ${config.appName} account was changed`, body: [T`Your account now has the address ${email}. Emails go there from now on, and you sign in with it.`, config.supportEmail ? T`If you didn't want this, write to ${config.supportEmail} at once. We can move the account back.` : T("If you didn't want this, answer this email at once. We can move the account back.")].join('\n\n') }));
+    return true;
+  });
   // A made-up hash, so that signing in takes the same time whether or not the address has an account.
   let dummy;
   const self = {
@@ -145,6 +167,7 @@ export function auth(app) {
         db.run('DELETE FROM tokens WHERE account_id=?', a.id);
         db.run('DELETE FROM sessions WHERE account_id=?', a.id);
         app.push.onlyThis(a.id);
+        tellPassword(a);
         // An email alone is not enough for an account with two-step sign-in. The code comes next.
         return a.totp_enc ? { second: makeToken(a.id, 'second', DAY / 144) } : { token: self.start(a.id) };
       });
@@ -157,8 +180,50 @@ export function auth(app) {
         db.run('DELETE FROM tokens WHERE account_id=?', account.id);
         db.run('DELETE FROM sessions WHERE account_id=?', account.id);
         app.push.onlyThis(account.id, phone);
+        tellPassword(account);
       });
       return self.start(account.id);
+    },
+
+    // ---- Another email address. A link goes to the new one, and nothing changes before it is pressed.
+    // Why this account can't move, in plain words, or ''. That the new address belongs to somebody else is never said here.
+    moveProblem: (a, email) => (!validEmail(email) ? T('Please check the email address.') : email === a.email ? T('This is your address already.') : adminHere(a.email) && !adminMoves(a.email) ? 'This address stands in ADMIN_EMAILS, in the settings of your server. Change it there first.' : ''),
+    // Always ends the same way for whoever asks. If the address has an account, only its owner hears that, by email.
+    askMove(a, email) {
+      if (taken(email)) return void app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone wanted to use this address for another account. It has an account already, so nothing was changed.\n\nSign in: ${config.baseUrl}/login\n\nIf this wasn't you, you can ignore this email.` });
+      const t = makeToken(a.id, 'move', DAY, email);
+      app.mail({ to: email, until: app.now() + DAY, subject: T`Your new address for ${config.appName}`, body: T`Open this link to use this address for your account:\n${config.baseUrl}/email?token=${t}\n\nThe link works once, for one day. Until then, your old address stays. If you didn't ask for this, you can ignore this email.` });
+    },
+    // Whose link this is, and which address it is for.
+    moving: (token) => findToken(token, 'move'),
+    // `signedIn` is the account that is signed in where the link was pressed. Anybody else needs the password. Returns { error: 'password' | 'gone' },
+    // or like the other ways in: the token of a new session, or the second step.
+    async finishMove(token, { signedIn = null, password = '', phone = 0 } = {}) {
+      const a = findToken(token, 'move'); if (!a) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one on your Account page.', '/login');
+      if (a.paused_at) throw new HttpError(403, T`Your account is paused, so this is not possible right now. The reason: ${a.paused_reason}`);
+      const own = signedIn?.id === a.id; if (!own && !(await checkPassword(String(password).slice(0, 1000), a.pass_hash))) return { error: 'password' };
+      const done = db.tx(() => {
+        // Two presses can arrive together. The second one finds the link used.
+        const now = findToken(token, 'move'); if (!now || !move(now, now.to_email)) return null;
+        app.push.onlyThis(a.id, own ? phone : 0);
+        return !own && a.totp_enc ? { second: makeToken(a.id, 'second', DAY / 144) } : { token: self.start(a.id) };
+      });
+      if (!done) return { error: 'gone' };
+      app.billing.renamed(db.get('SELECT * FROM accounts WHERE id=?', a.id));
+      return done;
+    },
+    // By the hand of the app's owner, for somebody who can't open their old mailbox any more or typed it wrong when they signed up. Signs out everywhere,
+    // and writes to both addresses. Returns the account, or { error } with the reason in plain English, for Admin.
+    moveAccount(account, email) {
+      const to = String(email || '').trim().toLowerCase(), a = db.get('SELECT * FROM accounts WHERE id=? AND is_system=0', account.id), error = !a ? 'This account is gone.' : self.moveProblem(a, to) || (taken(to) ? 'This address has an account already.' : '');
+      if (error) return { error };
+      if (!move(a, to)) return { error: 'This address has an account already.' };
+      app.push.onlyThis(a.id);
+      const now = db.get('SELECT * FROM accounts WHERE id=?', a.id);
+      // Somebody who never confirmed gets the link to do that. Nobody else has seen this mailbox yet.
+      withLang(a.lang || lang(), () => (a.verified_at ? app.mail({ to, subject: T`Your ${config.appName} account has this address now`, body: `${T`You asked us to change your address from ${a.email}. Sign in with this one, and with the same password as before:`}\n${config.baseUrl}/login\n\n${T('Forgot the password:')} ${config.baseUrl}/forgot` }) : self.sendConfirm(now)));
+      app.billing.renamed(now);
+      return now;
     },
     checkPassword: (account, p) => checkPassword(String(p || ''), account.pass_hash),
   };

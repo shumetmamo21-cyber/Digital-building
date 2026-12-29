@@ -217,7 +217,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   // Each page carries a code of its own inside its forms, so the same words sent again from a fresh page are a new wish.
   const lastForm = new Map(), AGAIN = 120000;
   const once = async (ctx, run) => {
-    const outside = /^\/(?:signup|forgot)$/.test(ctx.path);
+    const outside = /^\/(?:signup|forgot|email)$/.test(ctx.path);
     if (ctx.method !== 'POST' || !(ctx.account || outside) || /^\/(?:login|logout|confirm|reset)/.test(ctx.path) || !/^application\/x-www-form-urlencoded/i.test(ctx.req.headers['content-type'] || '')) return run();
     const sent = ctx.req.sent = await readBody(ctx.req, 400000);
     const who = ctx.account ? ctx.sessionToken : `ip:${ctx.ip}`, key = sha256(`${ctx.url.pathname}${ctx.url.search}\n${sent.toString('latin1')}`), t = now(), old = lastForm.get(who);

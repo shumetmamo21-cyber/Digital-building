@@ -277,6 +277,15 @@ CREATE TRIGGER transfers_forget BEFORE DELETE ON accounts BEGIN UPDATE transfers
   made_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, opened_at INTEGER, taken_at INTEGER, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, paid_at INTEGER, gone_at INTEGER);
 CREATE INDEX prepared_shop ON prepared(shop_id);
 CREATE TABLE prepared_wish(account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, prepared_id INTEGER NOT NULL REFERENCES prepared(id) ON DELETE CASCADE);
+`,
+// 24: a link that moves an account holds the new address. A plan that takes the place of another one: what the days that were left were worth (credit, in
+// hundredths), and which times ended for it (swap, their ids with commas). `less` is what was used up between the page and the number of the payment.
+`ALTER TABLE tokens ADD COLUMN email TEXT;
+ALTER TABLE hand_plans ADD COLUMN credit INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE hand_plans ADD COLUMN swap TEXT NOT NULL DEFAULT '';
+ALTER TABLE transfers ADD COLUMN credit INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE transfers ADD COLUMN less INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE transfers ADD COLUMN swap TEXT NOT NULL DEFAULT '';
 `];
 
 export const VERSION = MIGRATIONS.length;

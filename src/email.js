@@ -71,7 +71,8 @@ export function mailer(app) {
     }
   };
   return {
-    queue({ to, subject, body, replyTo = null, targetId = null, letterId = null, alert = null, offUrl = null, until = null, idem = randomToken(16) }) {
+    // An answer to one of our own emails reaches the app's owner. What goes to a shop's customer says `replyTo` itself: the shop, or nobody (null).
+    queue({ to, subject, body, replyTo = config.supportEmail || null, targetId = null, letterId = null, alert = null, offUrl = null, until = null, idem = randomToken(16) }) {
       const now = app.now();
       db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id,letter_id,alert,off_url,until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, idem, now, targetId, letterId, alert, offUrl, until);
       setImmediate(() => { if (!app.closed) this.flush().catch((e) => app.log('error', { error: String(e) })); });

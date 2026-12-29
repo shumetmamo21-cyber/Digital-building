@@ -226,6 +226,18 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     const r = await auth.reset(token, password);
     return r.second ? codeForm(ctx, { token: r.second, good: T('Your password is changed.') }) : redirect('/app?ok=password', { 'set-cookie': auth.cookie(r.token) });
   });
+  // The link that makes another address the one of an account. Somebody who is signed in to it presses one button, and anybody else needs the password.
+  const moveForm = (ctx, token, a, error = '', status) => { const own = ctx.account?.id === a.id; return send(ctx, sheet('Your new email address', html`${note('bad', error)}<p>${T`From now on, you sign in with ${a.to_email}, and all emails go there. ${a.email} is then no longer used.`}</p><form method="post" action="/email">${ctx.account && csrf(ctx)}<input type="hidden" name="token" value="${token}">${!own && html`<div class="field"><label for="password">Your password for this account</label><input id="password" name="password" type="password" autocomplete="current-password" required${wrong(error)}></div>`}<button class="go">Use this address</button></form>`), status); };
+  const movingOf = (token) => { const a = auth.moving(token); if (!a) throw new HttpError(410, 'This link has expired or was already used. Ask for a new one on your Account page.', '/login'); return a; };
+  router.get('/email', (ctx) => { slow(ctx, 'move', 60); const token = ctx.query.get('token') || ''; return moveForm(ctx, token, movingOf(token)); });
+  router.post('/email', async (ctx) => {
+    slow(ctx, 'move', 60); const f = await ctx.form(), token = f.get('token') || '', a = movingOf(token), own = ctx.account?.id === a.id;
+    if (!own && !limiter.ok(`pw:${a.id}`, 10, HOUR / 4)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
+    const r = await auth.finishMove(token, { signedIn: ctx.account, password: f.get('password') || '', phone: own ? app.push.mine(ctx, a.id)?.id : 0 });
+    if (r.error === 'password') return moveForm(ctx, token, a, own ? '' : f.get('password') ? T('That password is not right.') : '', 422);
+    if (r.error) throw new HttpError(409, 'This address can no longer be used for your account. Pick another one on your Account page.');
+    return r.second ? codeForm(ctx, { token: r.second, good: T('Your email address is changed.') }) : redirect('/app/account?ok=newmail', { 'set-cookie': auth.cookie(r.token) });
+  });
   router.post('/logout', async (ctx) => {
     ctx.need();
     await ctx.form();

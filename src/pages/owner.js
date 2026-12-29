@@ -666,10 +666,11 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
   });
   router.post('/app/billing/portal', async (ctx) => { const a = ctx.need(); await ctx.form(); return redirect(await billing.portal(a)); });
 
-  const accountPage = (ctx, error = '', status) => show(ctx, { title: T('Account'), body: html`<h1>Account</h1>${note('bad', error)}<p>You sign in as <b>${ctx.account.email}</b>.</p>
+  const accountPage = (ctx, error = '', status, { good = '', typed = '' } = {}) => show(ctx, { title: T('Account'), body: html`<h1>Account</h1>${note('bad', error)}${note('good', good, true)}<p>You sign in as <b>${ctx.account.email}</b>.</p>
 <div class="card"><h2>${icon('web')} Language</h2><p>For your own pages, your emails and your messages in Telegram. Customers get their own language.</p><form method="post" action="/language"><input type="hidden" name="back" value="/app/account?ok=saved"><div class="picker" role="radiogroup" aria-label="Language">${Object.entries(UI).map(([l, name]) => html`<label lang="${l}"><input type="radio" name="lang" value="${l}"${pageLang() === l ? raw(' checked') : ''}><span>${name}</span></label>`)}</div><button>Save</button></form></div>
 <div class="card"><h2>${icon('moon')} Light or dark</h2><p>For your own pages. Your customers don't see this.</p><form method="post" action="/app/account/look">${csrf(ctx)}<div class="picker" role="radiogroup" aria-label="Light or dark">${[['', T('Like my device')], ['light', T('Light')], ['dark', T('Dark')]].map(([v, label]) => html`<label><input type="radio" name="look" value="${v}"${lookOf(ctx) === v ? raw(' checked') : ''}><span>${label}</span></label>`)}</div><button>Save</button></form></div>
 <div class="card"><h2>${icon('lock')} Change your password</h2><form class="narrow" method="post" action="/app/account/password">${csrf(ctx)}<div class="field"><label for="old">Current password</label><input id="old" name="old" type="password" autocomplete="current-password" required></div><div class="field"><label for="new">New password <span class="hint">At least 10 characters</span></label><input id="new" name="new" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></div><button>Change password</button></form></div>
+<div class="card" id="address"><h2>${icon('mail')} Change your email</h2><p>We send a link to the new address. Until you press it, nothing changes.</p><form class="narrow" method="post" action="/app/account/email">${csrf(ctx)}<div class="field"><label for="mail-new">New email address</label><input id="mail-new" name="email" type="email" autocomplete="email" maxlength="200" required value="${typed}"></div><div class="field"><label for="mail-pw">Your password</label><input id="mail-pw" name="password" type="password" autocomplete="current-password" required></div><button>Send the link</button></form></div>
 <div class="card"><h2>${icon('mail')} Helpful emails</h2><p>In the free trial you get at most three emails about the next useful step. Emails about questions and reports are in the settings of each shop.</p><form method="post" action="/app/account/tips">${csrf(ctx)}<label class="check"><input type="checkbox" name="on" value="yes"${ctx.account.tips_off ? '' : raw(' checked')}><span>Send me these emails</span></label><button>Save</button></form></div>
 <div class="card"><h2>Download your data</h2><p>You get one file with your shops, facts, products, requests, questions, chats and posts. Photos are not in it: open a post or a product to save its photo.</p><a class="btn" href="/app/account/data">Download</a></div>
 <h2>Delete your account</h2><details><summary class="danger">Delete my account</summary><p>This deletes your shops and everything in them for good. A paid plan ends at once, and the rest of the time you paid for is not paid back by itself. If you come back with this address, there is no second free trial.</p><form class="narrow" method="post" action="/app/account/delete">${csrf(ctx)}<div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button class="danger">Delete my account for good</button></form></details>` }, status);
@@ -685,6 +686,17 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     if (error) return accountPage(ctx, error, 422);
     const s = await auth.changePassword(a, f.get('old'), f.get('new'), app.push.mine(ctx, a.id)?.id);
     return s ? redirect('/app/account?ok=password', { 'set-cookie': auth.cookie(s) }) : accountPage(ctx, T('Your current password is not right.'), 422);
+  });
+  router.post('/app/account/email', async (ctx) => {
+    const a = ctx.need(), f = await ctx.form(), email = String(f.get('email') || '').trim().toLowerCase().slice(0, 201);
+    if (!app.limiter.ok(`pw:${a.id}`, 10, 900000)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
+    const error = auth.moveProblem(a, email) || ((await auth.checkPassword(a, f.get('password'))) ? '' : T('Your current password is not right.'));
+    if (error) return accountPage(ctx, error, 422, { typed: email });
+    // Mail to one address is limited from everywhere together, as when somebody signs up.
+    if (!app.limiter.ok(`move:${a.id}`, 5, 3600000) || !app.limiter.ok(`signup-mail:${email}`, 10, 86400000)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.');
+    auth.askMove(a, email);
+    // Said in the same words when the address has an account already. Only its owner may know that.
+    return accountPage(ctx, '', 200, { good: T`We sent a link to ${email}. Open it within one day. It can take a few minutes, and it may be in your spam folder. Nothing there? Check the address, and send it again.` });
   });
   router.post('/app/account/tips', async (ctx) => { const a = ctx.need(), on = (await ctx.form()).get('on') === 'yes'; db.run('UPDATE accounts SET tips_off=? WHERE id=?', on ? 0 : 1, a.id); if (!on) app.tips.stop(a); return redirect('/app/account?ok=saved'); });
   router.get('/app/account/data', (ctx) => {

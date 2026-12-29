@@ -46,7 +46,7 @@ export function jobs(app) {
           const list = fresh.map((q) => `- ${q.body.slice(0, 200)}`).join('\n'), at = `${config.baseUrl}/app/s/${s.id}`;
           withLang(s.lang, () => app.mail({
             to: s.email, subject: fresh.length === 1 ? T`${s.name}: a question for you` : T`${s.name}: questions for you`,
-            body: [fresh.length === 1 ? T('Your chat passed this question to you:') : T('Your chat passed these questions to you:'), `\n${list}\n`, all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n` : '', `\n${why(all) || T('Reply once, and the chat can answer it next time:')}\n${at}/questions\n\n${T('Turn these emails off:')} ${at}/settings`].join(''),
+            body: [fresh.length === 1 ? T('Your chat passed this question to you:') : T('Your chat passed these questions to you:'), `\n${list}\n`, all.length > 10 ? `${N(all.length - 10, '- and {1} more', '- and {1} more')}\n` : '', `\n${T("Don't answer this email. Press the link to reply to your customer.")}\n\n${why(all) || T('Reply once, and the chat can answer it next time:')}\n${at}/questions\n\n${T('Turn these emails off:')} ${at}/settings`].join(''),
           }));
         });
       }

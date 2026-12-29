@@ -207,6 +207,12 @@ export function billing(app) {
       await api('PATCH', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`, { current_billing_period_end: new Date(until).toISOString() });
       await self.refresh(account.external_id).catch((e) => app.log('polar_failed', { error: e.message }));
     },
+    // Polar writes its invoices to the address it knows. The plan doesn't hang on that, so a problem is only written down.
+    async renamed(account) {
+      if (!config.polar.token || app.held() || (!account.checkout_at && !account.polar_subscription_id)) return;
+      await settled();
+      await api('PATCH', `/v1/customers/external/${encodeURIComponent(account.external_id)}`, { email: account.email }, true).catch((e) => app.log('polar_failed', { error: e.message }));
+    },
     async portal(account) {
       await settled();
       if (!config.polar.token) throw new HttpError(503, 'Paid plans are not open yet.');
