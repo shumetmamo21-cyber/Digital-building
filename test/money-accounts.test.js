@@ -78,7 +78,7 @@ test('a changed password is told, and so is one that was reset', async (t) => {
 });
 test('an answer to our emails reaches somebody, and a customer still answers the shop', async (t) => {
   const { s, o, mails } = await start(t); assert.ok((await s.mails()).filter((m) => /Confirm your email/.test(m.subject)).every((m) => m.reply_to === 'help@example.com'));
-  const r = await s.widget(o.shop(), 'ask', { question: 'Do you engrave names?' }); assert.equal(r.data.status, 'passed', JSON.stringify(r)); s.clock.t += 3600001; s.app.jobs.questionMail(); const q = (await mails()).find((m) => /question for you/.test(m.subject)); assert.ok(q); assert.equal(q.reply_to, 'help@example.com'); assert.match(q.text, /Don't answer this email\. Press the link to reply to your customer\./);
+  s.clock.t += 60000; const r = await s.widget(o.shop(), 'ask', { question: 'Do you engrave names?' }); assert.equal(r.data.status, 'passed', JSON.stringify(r)); s.clock.t += 3600001; s.app.jobs.questionMail(); const q = (await mails()).find((m) => /question for you/.test(m.subject)); assert.ok(q); assert.equal(q.reply_to, 'help@example.com'); assert.match(q.text, /Don't answer this email\. Press the link to reply to your customer\./);
   s.app.mail({ to: 'c@example.com', replyTo: 'old@example.com', subject: 'x', body: 'y' }); s.app.mail({ to: 'c@example.com', replyTo: null, subject: 'x', body: 'y' }); assert.deepEqual((await mails()).map((m) => m.reply_to), ['old@example.com', undefined]);
 });
 test('older data opens with the new columns, and the version before still works with them', () => {
