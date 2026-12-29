@@ -2618,7 +2618,6 @@ export default {
   "You no longer get the questions and requests of {1}.": "ከአሁን በኋላ የ{1} ጥያቄዎችና ትዕዛዞች አይደርሱዎትም።",
   "Please pick the first day, from today on.": "እባክዎ ከዛሬ ጀምሮ የመጀመሪያውን ቀን ይምረጡ።",
   "That is longer than a year. Please check the days.": "ይህ ከአንድ ዓመት ይበልጣል። እባክዎ ቀናቱን ያረጋግጡ።",
-  "You are closed: {1}.": "ዝግ የሚሆኑት፦ {1}።",
   "The chat knows it, and so do your page and your bookings if you use them.": "ውይይቱ ያውቀዋል፤ ገጽዎንና ቀጠሮዎችን ከተጠቀሙም እነሱ ያውቁታል።",
   "Take these closed days away everywhere?": "እነዚህ የዝግ ቀናት ከሁሉም ቦታ ይነሱ?",
   "We are open after all": "ክፍት እንሆናለን",
@@ -2632,4 +2631,6 @@ export default {
   "Last closed day <1>Leave it empty for one day</1>": "የመጨረሻው ዝግ ቀን <1>ለአንድ ቀን ከሆነ ባዶ ይተዉት</1>",
   "Tell everybody": "ለሁሉም ያሳውቁ",
   "Back to Home": "ወደ መነሻ ይመለሱ",
+  "You will be closed from {1}.": "ከ{1} ጀምሮ ዝግ ይሆናሉ።",
+  "Closed days: {1}.": "ዝግ የሚሆኑት፦ {1}።",
 };

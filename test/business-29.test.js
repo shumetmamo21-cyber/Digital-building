@@ -89,13 +89,13 @@ test('a holiday is told once: the chat, the page and the bookings know it, and o
   assert.equal(db.get('SELECT count(*) n FROM holidays').n, 0);
   assert.equal(to(await o.post(o.at('/closed'), { from: '2026-12-24', to: '2026-12-26' })), o.at('/closed?ok=saved'));
   assert.equal(topic(x, 'Days when we are closed').body, 'We are closed from December 24, 2026 to December 26, 2026.'); let p = s.app.pages.get(id), b = s.app.bookings.get(id); assert.deepEqual([p.closed_from, p.closed_to, p.place], ['2026-12-24', '2026-12-26', 'Bole']); assert.deepEqual(b.off, [{ from: '2026-12-30', to: '' }, { from: '2026-12-24', to: '2026-12-26' }]); assert.deepEqual(s.app.bookings.times(o.shop(), b, '2026-12-25', 60), []); assert.equal(b.minutes, 60);
-  let h = await page(x, '/closed'); assert.match(h, /1 booking is on these days/); assert.match(h, /Request 101/); assert.match(await page(x, ''), /You are closed until/); assert.doesNotMatch(await page(x, '/page'), /name="what" value="away"/, 'the chat knows what the page says');
+  let h = await page(x, '/closed'); assert.match(h, /1 booking is on these days/); assert.match(h, /Request 101/); assert.match(await page(x, ''), /You will be closed from Thu/); assert.doesNotMatch(await page(x, '/page'), /name="what" value="away"/, 'the chat knows what the page says');
   // Other days take the place of these, and no old ones stay behind.
   await o.post(o.at('/closed'), { from: '2026-12-31', to: '' }); assert.equal(topic(x, 'Days when we are closed').body, 'We are closed on December 31, 2026.'); assert.equal(db.get("SELECT count(*) n FROM facts WHERE topic='Days when we are closed'").n, 1); assert.deepEqual(s.app.bookings.get(id).off, [{ from: '2026-12-30', to: '' }, { from: '2026-12-31', to: '' }]); assert.equal(s.app.bookings.times(o.shop(), s.app.bookings.get(id), '2026-12-25', 60).length > 0, true);
   await o.post(o.at('/closed/over')); p = s.app.pages.get(id); assert.deepEqual([p.closed_from, p.closed_to], ['', '']); assert.deepEqual(s.app.bookings.get(id).off, [{ from: '2026-12-30', to: '' }], 'a day off that was written elsewhere stays'); assert.equal(topic(x, 'Days when we are closed'), undefined); await o.post(o.at('/closed/over'));
   // A shop in Amharic gets the fact in Amharic, and it is found again.
   db.run("UPDATE shops SET language='am' WHERE id=?", id); await o.post(o.at('/closed'), { from: '2026-12-29', to: '' }); await o.post(o.at('/closed'), { from: '2027-01-07', to: '' }); const f = db.all("SELECT * FROM facts WHERE shop_id=? AND topic LIKE '%ዝግ%'", id); assert.equal(f.length, 1); assert.match(f[0].body, /ዝግ ነን።$/);
-  s.clock.t += 40 * DAY; db.run('UPDATE sessions SET expires_at=?', s.clock.t + 1e10); assert.doesNotMatch(await page(x, '/closed'), /You are closed:/);
+  s.clock.t += 40 * DAY; db.run('UPDATE sessions SET expires_at=?', s.clock.t + 1e10); assert.doesNotMatch(await page(x, '/closed'), /Closed days:/);
 });
 
 test('Home shows today’s bookings, payments to look for, and what was never marked as done', async (t) => {

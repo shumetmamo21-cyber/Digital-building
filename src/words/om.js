@@ -2618,7 +2618,6 @@ export default {
   "You no longer get the questions and requests of {1}.": "Kana booda gaaffii fi ajajni {1} isin hin gahu.",
   "Please pick the first day, from today on.": "Maaloo har'aa jalqabee guyyaa jalqabaa filadhaa.",
   "That is longer than a year. Please check the days.": "Kun waggaa tokko caala. Maaloo guyyoota mirkaneessaa.",
-  "You are closed: {1}.": "Cufaa kan taatan: {1}.",
   "The chat knows it, and so do your page and your bookings if you use them.": "Haasaan ni beeka, fuula keessaniifi beellama yoo fayyadamtan isaanis ni beeku.",
   "Take these closed days away everywhere?": "Guyyoota cufaa kana bakka hundaa ni kaafnaa?",
   "We are open after all": "Ni bannaa",
@@ -2632,4 +2631,6 @@ export default {
   "Last closed day <1>Leave it empty for one day</1>": "Guyyaa cufaa dhumaa <1>Guyyaa tokkoof yoo ta'e duwwaa dhiisaa</1>",
   "Tell everybody": "Hundaaf beeksisaa",
   "Back to Home": "Gara Manaatti deebi'aa",
+  "You will be closed from {1}.": "{1} irraa jalqabee cufaa taatu.",
+  "Closed days: {1}.": "Cufaa kan taatan: {1}.",
 };

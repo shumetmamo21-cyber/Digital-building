@@ -5,7 +5,7 @@ import http from 'node:http';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base } from '@playwright/test';
 import { card } from '../src/shop-page.js';
-import { costTest, startApp } from '../test/helpers.js';
+import { costTest, secondTest, startApp } from '../test/helpers.js';
 
 const test = base.extend({ s: async ({}, use) => { const s = await startApp(); await use(s); await s.stop(); } });
 test.beforeEach(({}, info) => { test.skip(info.project.name !== 'desktop-chrome', 'once is enough'); });
@@ -272,6 +272,45 @@ test('plans by the year, paid another way, invitations and the numbers', async (
       s.db.run('UPDATE accounts SET plan_status=?, plan=?, plan_every=?, hand_until=?, hand_plan=? WHERE id=?', old.plan_status, old.plan, old.plan_every, old.hand_until, old.hand_plan, id);
     }
   }
+});
+test('the screens of the complete business: answers to requests, a list again, helpers, holidays, changing a plan, support and Today', async ({ page, s }) => {
+  test.setTimeout(240000);
+  Object.assign(s.config, { supportEmail: 'help@shop.example', companyName: 'Yuii', legalCountry: 'Ethiopia' });
+  const boss = await s.owner('boss@example.com', { shop: null }), o = await s.owner('o@example.com', { zone: 'Africa/Addis_Ababa' }), shop = o.shop(), PASS = 'correct horse battery'; await sells(s, o);
+  await o.post(o.at('/products/settings'), { asks: ['order', 'visit'], currency: 'ETB', sure: 'ETB' }); await o.post(o.at('/pay'), { telebirr: '0911 22 33 44', telebirrName: 'Weyra', password: PASS });
+  const kind = s.db.get('SELECT k.* FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.shop_id=? AND k.stock=1 AND k.price>0 ORDER BY k.id', shop.id); let n = 0; const day = (d) => new Date(s.clock.t + d * 86400000).toISOString().slice(0, 10);
+  const order = async (v = {}) => { const r = await s.widget(shop, 'order', { lang: 'en', idem: String(++n).padStart(24, 'c'), kind: 'order', currency: 'ETB', name: 'Sara Kebede', phone: `09112345${10 + n}`, place: 'Bole, near the church', total: kind.price * 2, lines: [{ kind: kind.id, count: 2 }], ...v }); expect(r.status, JSON.stringify(r.data)).toBe(200); return s.db.get('SELECT * FROM orders ORDER BY id DESC'); };
+  const visit = (v) => order({ kind: 'visit', currency: undefined, total: undefined, lines: [], place: '', day: day(0), time: '15:00', ...v });
+  await o.post(o.at('/bookings/setup'), { from1: '09:00', to1: '18:00', from2: '09:00', to2: '18:00', from3: '09:00', to3: '18:00', minutes: '60', places: '2' });
+  const a = await order(), b = await order({ name: 'Hana' }), c = await visit(); await order({ name: 'Abel' });
+  for (const x of [a, b, c]) await o.post(o.at(`/requests/${x.id}`), { from: 'new', to: 'confirmed', said: x === a ? 'We bring it before noon.' : '' }); const slip = `/r/${s.db.get('SELECT token t FROM orders WHERE id=?', a.id).t}`; s.db.run('UPDATE orders SET wish_at=? WHERE id=?', s.clock.t, b.id); s.db.run("UPDATE orders SET ref='DAB12345', ref_at=? WHERE id=?", s.clock.t, a.id);
+  // The bot, without a real Telegram.
+  s.world.telegram = ({ path }) => ({ body: { ok: true, result: path.endsWith('/getMe') ? { id: 12345678, username: 'weyra_bot' } : true } }); await o.post(o.at('/telegram'), { token: `12345678:${'a'.repeat(35)}` }); s.db.run("INSERT INTO bot_helpers(shop_id,chat,name,since) VALUES(?,'501','Mulugeta',?)", shop.id, s.clock.t);
+  await o.post(o.at('/closed'), { from: day(10), to: day(12) });
+  // A plan paid by telebirr that is too small.
+  s.app.ai.name = 'fake'; costTest(s, 0.1); const on = await boss.post('/admin/transfers', { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Yuii', rate: '150', price_starter: '2900', price_growth: '5900', price_pro: '15000', password: PASS }); expect(on.status, on.html.match(/role="alert"[^]{0,300}/)?.[0]).toBe(303);
+  s.app.hands.give(o.account(), { plan: 'starter', months: 1, amount: 290000, currency: 'ETB', once: 'browser-29' }); const paid = s.db.get('SELECT id FROM hand_plans ORDER BY id DESC').id;
+  await enter(page, s, o);
+  const LIST = 'Clay pot (small) - 500 birr\nSpoon - 30 birr\nCoffee - 900 birr';
+  const own = [['', 'home'], ['/requests', 'requests'], ['/requests?show=confirmed', 'confirmed'], [`/requests/${c.id}/time`, 'time'], ['/requests/write', 'write'], ['/telegram', 'telegram'], ['/closed', 'closed'], ['/questions', 'questions']], far = [['/app/account', 'account'], ['/app/billing', 'billing'], ['/app/billing/transfer?plan=growth&months=1&start=now', 'change-now'], [`/app/billing/paid/${paid}`, 'paid'], ['/write', 'support-form'], ['/guides/trouble', 'trouble']];
+  for (const lang of ['en', 'am', 'om']) {
+    await o.post('/language', { lang, back: '/app' });
+    for (const [width, height] of [SIZES[0], SIZES[1], SIZES[3]]) {
+      await page.setViewportSize({ width, height });
+      for (const [p, name] of [...own.map(([x, y]) => [o.at(x), y]), ...far]) { const r = await page.goto(s.base + p); expect(r.status(), p).toBe(200); await good(page, `${lang} ${name} at ${width}`); if (width === 390) await axe(page, `${lang} ${name}`); if (width !== 360 || lang !== 'en') await save(page, `biz-${lang}-${name}-${width}`); }
+      await page.goto(s.base + o.at('/products/many')); await page.locator('#list').fill(LIST); await page.locator('main form .go').click(); await expect(page.locator('.checks li')).toHaveCount(3); await good(page, `${lang} list again at ${width}`); if (width === 390) await axe(page, `${lang} list again`); await save(page, `biz-${lang}-list-${width}`);
+      await page.goto(s.base + o.at('/telegram')); await page.locator('#helpers form').last().getByRole('button').click(); await expect(page.locator('#helplink')).toContainText('start=helper_'); await good(page, `${lang} helper link at ${width}`); if (width === 390) await save(page, `biz-${lang}-helper-${width}`);
+    }
+  }
+  await o.post('/language', { lang: 'en', back: '/app' });
+  // What the customer sees: the summary, and the form to report a shop.
+  for (const l of ['en', 'am', 'ar']) { s.db.run('UPDATE orders SET lang=? WHERE id=?', l, a.id); for (const [width, height] of [SIZES[0], SIZES[3]]) { await page.setViewportSize({ width, height }); await page.goto(s.base + slip); await good(page, `summary ${l} at ${width}`); await axe(page, `summary ${l}`); await save(page, `biz-slip-${l}-${width}`); await page.goto(`${s.base}/c/${shop.key}/report?lang=${l}`); await good(page, `report ${l} at ${width}`); await axe(page, `report ${l}`); await save(page, `biz-report-${l}-${width}`); } }
+  // The desk of whoever runs the app, with its setup finished.
+  await o.post('/write', { text: 'I can not find where I change my logo. Please help me with it.' }); s.db.run("INSERT INTO accounts(email,pass_hash,external_id,trial_ends_at,created_at) VALUES('new@example.com','x','ext-new',?,?)", s.clock.t + 1e9, s.clock.t - 2 * 86400000);
+  s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s); secondTest(s); Object.assign(s.config, { legalReviewed: true, signupsOpen: true }); Object.assign(s.app.setup, { accuracyOk: () => true, ownAddress: () => true, canSignUp: () => true }); s.app.billing.ready = () => true;
+  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: true, right: 5, unsafe: 0, total: 5, down: 0, cost: 0.1, problems: [], can: 5, answered: 5, model: 'anthropic/x', rounds: [{}, {}, {}] }));
+  await page.context().clearCookies(); await enter(page, s, boss); const msg = s.db.get('SELECT id FROM support ORDER BY id DESC').id;
+  for (const [width, height] of [SIZES[1], SIZES[3]]) { await page.setViewportSize({ width, height }); for (const [p, name] of [['/admin', 'today'], ['/admin/support', 'support'], [`/admin/support/${msg}`, 'support-one'], ['/admin/unconfirmed', 'unconfirmed'], [`/admin/account/${o.account().id}`, 'account'], ['/admin/accounts?q=Weyra', 'search'], ['/admin/alerts', 'alerts'], ['/admin/transfers', 'transfers']]) { const r = await page.goto(s.base + p); expect(r.status(), p).toBe(200); await good(page, `admin ${name} at ${width}`); if (width === 390) await axe(page, `admin ${name}`); await save(page, `biz-admin-${name}-${width}`); } }
 });
 test('the chat box: any color, light and dark, long names, Amharic, and Arabic from right to left', async ({ page, s }) => {
   const o = await s.owner(), shop = o.shop(), w = await site(s, shop);
