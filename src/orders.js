@@ -66,7 +66,8 @@ export function cleanPhone(v, zone = '') {
 const cardInPhone = (v) => { const s = plainDigits(line(v, 40)); return !(/^(?:\+|00)/.test(s) && s.replace(/\D/g, '').length <= 17) && hasCard(s); };
 const whole = (v, least, most) => (Number.isInteger(v) && v >= least && v <= most ? v : null);
 // Thirty long names still fit into one Telegram message.
-export const short = (s) => (s.length > 60 ? `${s.slice(0, 59)}…` : s);
+// An emoji is two characters, and half of one can't stand in the link of an SMS.
+export const short = (s) => (s.length > 60 ? `${s.slice(0, 59).replace(/[\ud800-\udbff]$/, '')}…` : s);
 export const localTime = (t, lang) => { const [h, m] = t.split(':').map(Number), s = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; return ours(lang) ? `${s} (${ethiopian(h * 60 + m, lang)})` : ['en', 'ar'].includes(lang) ? s : t; };
 const ours = (lang) => lang === 'am' || lang === 'om';
 // In Afaan Oromo two calendars share the name of a month, so the usual date stands in numbers there.
@@ -263,7 +264,8 @@ export function orders(app) {
       if (!day || day < today.date) return { error: 'day' }; if (Date.parse(day) - Date.parse(today.date) > AHEAD.owner * DAY) return { error: 'far' };
       if (o.kind === 'visit' ? !time || (day === today.date && time <= today.time) : !nights) return { error: o.kind === 'visit' ? 'time' : 'nights' };
       if (day === o.day && time === o.time && nights === o.nights) return { error: 'same' };
-      if (app.bookings.problem(shop, o.kind, want, kindId, o.id) || app.bookings.clash(shop, o.kind, want, kindId, o.id)) return { error: 'full' };
+      const why = app.bookings.problem(shop, o.kind, want, kindId, o.id); if (why === 'shutDay') return { error: 'shut' };
+      if (why || app.bookings.clash(shop, o.kind, want, kindId, o.id)) return { error: 'full' };
       const said = line(own, MOST_SAID), P = pw(o.lang, o.kind);
       return db.tx(() => {
         if (!db.run("UPDATE orders SET day=?, time=?, nights=?, status='confirmed', moved_at=?, changed_at=?, wish_at=NULL, said=? WHERE id=? AND shop_id=? AND status=? AND day=? AND coalesce(time,'')=?", day, time, nights, app.now(), app.now(), said, o.id, shop.id, o.status, o.day, o.time || '').changes) return { error: 'moved' };
@@ -366,10 +368,10 @@ export function orders(app) {
         if (!db.run("UPDATE orders SET status='cancelled', by_customer=1, changed_at=?, said='' WHERE id=? AND status=?", app.now(), o.id, o.status).changes) return '';
         self.quiet(o); self.tell(o, `${fill(ow(lang, o.kind).tookBack, o.number)}${o.paid_at || o.ref ? `\n\n${refund(lang)}` : ''}`);
       }
-      // One that nobody has answered yet simply goes away, as before. For the others the owner gets an email too. Somebody who asks again and again fills no mailbox.
+      // One that nobody has answered yet simply goes away, as before. For the others the owner gets an email too, unless they never heard of it. Somebody who asks again and again fills no mailbox.
       if (can === 'ask' && !app.limiter.ok(`wish:${o.id}`, 3, 24 * HOUR)) return can;
       app.bots?.orderNote(o.id);
-      const s = o.status === 'confirmed' && (can === 'ask' || o.mailed_at) && db.get('SELECT s.id, s.name, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.id=? AND a.paused_at IS NULL', o.shop_id);
+      const s = o.status === 'confirmed' && (can === 'ask' || o.mailed_at || !o.auto || o.moved_at) && db.get('SELECT s.id, s.name, a.email, a.lang FROM shops s JOIN accounts a ON a.id=s.account_id WHERE s.id=? AND a.paused_at IS NULL', o.shop_id);
       if (s && app.limiter.ok(`backmail:${s.id}`, 20, HOUR)) withLang(s.lang, () => app.mail({ to: s.email, subject: can === 'ask' ? T`${s.name}: a customer asks to cancel request ${o.number}` : T`${s.name}: a customer cancelled request ${o.number}`, body: `${self.sums(o, pageLang(), true)}\n\n${can === 'ask' ? T('It still counts. Cancel it, or keep it, here:') : T('The time is free again. You find it here:')}\n${config.baseUrl}/app/s/${s.id}/requests${can === 'ask' ? '' : '?show=finished'}#r${o.id}` }));
       return can;
     },

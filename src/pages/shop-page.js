@@ -124,7 +124,7 @@ ${upload(ctx, shop, 'logo', T('Logo or small picture'), T('Optional. Best when i
 <div class="card"><h2>${icon('web')} Search engines</h2>${tick('listed', 'yes', v.listed, T('Search engines such as Google may list my page'), T('Without this tick, only people with your link or your poster find it. With it, being found can take weeks, and nobody can promise it.'))}</div>
 <div class="row"><button class="go big" name="do" value="save">${v.is_on ? T('Save') : T('Save and see how it looks')}</button></div></form>` }, status);
   };
-  router.get('/app/s/:shop/page', (ctx) => { const shop = own(ctx); return form(ctx, shop, app.pages.get(shop.id) || { ...EMPTY }); });
+  router.get('/app/s/:shop/page', (ctx) => { const shop = own(ctx); const x = app.holidays.kept(shop); return form(ctx, shop, app.pages.get(shop.id) || { ...EMPTY, ...(x && { closed_from: x.from, closed_to: x.to }) }); });
   router.post('/app/s/:shop/page', async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), old = app.pages.get(shop.id), errors = [], say = (k, max) => text(f, k, max).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ''), time = (k) => readTime(say(k, 20)), pic = (k) => /^[\w-]+\.\w+$/.exec(say(k, 70))?.[0] || null;
     const typed = Array.from({ length: 7 }, (_, d) => [time(`from${d}`), time(`to${d}`)]), v = { is_on: old?.is_on || 0, listed: f.get('listed') === 'yes', line: say('line', 120).replace(/\s+/g, ' '), place: say('place', 200), phone: say('phone', 40), hours: typed.map((h) => (h[0] || h[1] ? h : null)), break_from: time('break_from'), break_to: time('break_to'), closed_from: say('closed_from', 10), closed_to: say('closed_to', 10), logo: pic('logo'), cover: pic('cover'), shown: PARTS.filter((x) => f.getAll('shown').includes(x)) };
@@ -138,7 +138,7 @@ ${upload(ctx, shop, 'logo', T('Logo or small picture'), T('Optional. Best when i
     for (const k of ['logo', 'cover']) if ((v[k] && posts.readPhoto(shop.id, v[k]))?.data.length > PHOTO_MAX) errors.push(T('This photo is too large for customers with a slow connection. Pick a smaller one, or use a newer browser, which makes it smaller by itself.'));
     for (const k of ['logo', 'cover']) if (v[k] && !posts.readPhoto(shop.id, v[k])) { v[k] = null; errors.push(T('Your photo is no longer here, because the page was open for a long time. Please add it again.')); }
     if (errors.length) return form(ctx, shop, v, errors, 422);
-    app.pages.save(shop.id, v, app.now());
+    db.tx(() => { app.pages.save(shop.id, v, app.now()); app.holidays.follow(shop, old, v); });
     for (const k of ['logo', 'cover']) if (old?.[k] && old[k] !== v[k]) posts.dropPhoto(shop.id, old[k]);
     return v.is_on ? back(shop, 'page', 'saved') : redirect(`/app/s/${shop.id}/page/preview`);
   });

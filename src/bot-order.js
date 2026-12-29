@@ -88,7 +88,7 @@ export function botOrders(app, { say, call }) {
     if (c.step === 'what') return send(c.mode === 'stay' ? B.room : W.what, [...rows(servicesNow(shop, c.mode).slice(0, 40).map((k) => btn(k.name, `c:what:${k.id}`)), 2), ...(c.mode === 'stay' ? [] : [[btn(W.nothing, 'c:what:0')]]), stop(W)]);
     if (c.step === 'goes') { const P = pw(lang), all = app.getpaid.choices(shop, currencyOf(shop), lang); return send(P.goes, [...all.filter((a) => !a.no).map((a) => [priceBtn(a.name, a.shown.slice(a.name.length), `c:goes:${a.id}`)]), ...(shop.pickup ? [[btn(P.pickup, 'c:goes:pickup')]] : []), stop(W)], {}); }
     if (c.step === 'day') {
-      const pages = free ? Math.ceil(free.length / 14) : 1, at = Math.min(c.dayPage || 0, pages - 1), days = free ? free.slice(at * 14, at * 14 + 14).map((f) => f.day) : Array.from({ length: 14 }, (_, i) => new Date(Date.parse(`${today.date}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10)).filter((d) => c.mode !== 'visit' || d !== today.date || today.time < '21:00');
+      const pages = free ? Math.ceil(free.length / 14) : 1, at = Math.min(c.dayPage || 0, pages - 1), shut = app.bookings.shut(shop.id), days = free ? free.slice(at * 14, at * 14 + 14).map((f) => f.day) : Array.from({ length: 60 }, (_, i) => new Date(Date.parse(`${today.date}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10)).filter((d) => !(shut && d >= shut.from && d <= shut.to)).slice(0, 14).filter((d) => c.mode !== 'visit' || d !== today.date || today.time < '21:00');
       const label = (d) => (WEEK[lang] ? `${WEEK[lang][new Date(`${d}T00:00:00Z`).getUTCDay()]} ${ethiopianDate(readDate(d), lang).replace(/,? \d{4}.*$/, '')} (${Number(d.slice(8))}/${Number(d.slice(5, 7))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(Date.parse(`${d}T00:00:00Z`)));
       return send(W.askDay, [...rows(days.map((d) => btn(label(d), `c:day:${d}`)), 2), ...(pages > 1 ? [[...(at ? [btn(W.earlier, `c:days:${at - 1}`)] : []), ...(at < pages - 1 ? [btn(W.later, `c:days:${at + 1}`)] : [])]] : []), stop(W)]);
     }
@@ -159,7 +159,7 @@ export function botOrders(app, { say, call }) {
         const r = app.orders.place(shop, row, input(c, lang), lang);
         if (r.error === 'changed') { const now = new Set(kindsNow(shop).map((k) => String(k.id))); c.lines = Object.fromEntries(Object.entries(c.lines).filter(([k]) => now.has(k))); c.idem = randomToken(12); await quiet(); return show(b, shop, row, { ...c, step: c.mode === 'order' ? 'pick' : 'day' }, lang, W.changed); }
         // Somebody else was faster. What was picked and written stays, and only what is free now is shown.
-        if (r.error === 'taken' || r.error === 'badRoom') { await quiet(); return show(b, shop, row, { ...c, idem: randomToken(12), edit: false, step: r.error === 'badRoom' ? 'what' : 'day', time: '', nights: 0 }, lang, bw(lang)[r.error]); }
+        if (['taken', 'badRoom', 'shutDay'].includes(r.error)) { await quiet(); return show(b, shop, row, { ...c, idem: randomToken(12), edit: false, step: r.error === 'badRoom' ? 'what' : 'day', time: '', nights: 0 }, lang, bw(lang)[r.error]); }
         if (r.error === 'badDay' || r.error === 'badTime') return show(b, shop, row, { ...c, step: 'day' }, lang, W[r.error]);
         await quiet();
         // What was picked stays when the customer only has to wait.

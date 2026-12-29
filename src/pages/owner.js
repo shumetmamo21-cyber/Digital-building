@@ -128,7 +128,7 @@ export function ownerRoutes(app, router) {
     const shared = shop.seen_at || live || app.bots.get(shop.id), setup = facts >= 3 && tried && shared, at = `/app/s/${shop.id}`;
     const stuck = db.get("SELECT count(DISTINCT p.id) n FROM posts p JOIN targets t ON t.post_id=p.id WHERE p.shop_id=? AND t.status IN ('failed','unsure','missed') AND t.done_at>?", shop.id, now - 14 * 86400000).n;
     // A payment that a customer says they made, and what should be over by now but was never marked.
-    const day = localParts(now, shop.timezone).date, count = (sql, ...a) => db.get(`SELECT count(*) n FROM orders WHERE shop_id=? AND status='confirmed' AND ${sql}`, shop.id, ...a).n, claimed = count("ref!='' AND paid_at IS NULL"), owed = db.get("SELECT count(*) n FROM orders WHERE shop_id=? AND status='cancelled' AND back_at IS NULL AND paid_at IS NOT NULL", shop.id).n;
+    const day = localParts(now, shop.timezone).date, count = (sql, ...a) => db.get(`SELECT count(*) n FROM orders WHERE shop_id=? AND status='confirmed' AND ${sql}`, shop.id, ...a).n, claimed = count("ref!='' AND paid_at IS NULL"), owed = db.get("SELECT count(*) n FROM orders WHERE shop_id=? AND status='cancelled' AND back_at IS NULL AND missed_at IS NULL AND paid_at IS NOT NULL", shop.id).n;
     const old = count("wish_at IS NULL AND CASE kind WHEN 'visit' THEN day<? WHEN 'stay' THEN date(day,'+'||nights||' days')<? ELSE changed_at<? END", day, day, now - 3 * 86400000);
     const today = app.bookings.between(shop.id, day, day).filter((o) => o.status !== 'done'), shutNow = app.holidays.kept(shop);
     // What needs the owner now, the most pressing first.
@@ -716,7 +716,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     const shops = all('SELECT * FROM shops WHERE account_id=?', a.id).map((s) => ({
       ...s, facts: all('SELECT * FROM facts WHERE shop_id=?', s.id), facts_to_check: JSON.parse(db.get('SELECT data FROM finds WHERE shop_id=?', s.id)?.data || '{"facts":[]}').facts, questions: all('SELECT * FROM questions WHERE shop_id=?', s.id),
       chats: all('SELECT id, language, contact, is_test, created_at, last_at FROM chats WHERE shop_id=?', s.id).map((c) => ({ ...c, messages: all('SELECT role, body, status, helpful, created_at FROM messages WHERE chat_id=? ORDER BY id', c.id) })),
-      telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null, telegram_helpers: db.all('SELECT name, since FROM bot_helpers WHERE shop_id=?', s.id),
+      telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null, telegram_helpers: db.all('SELECT name, since FROM bot_helpers WHERE shop_id=?', s.id), closed_days: db.get('SELECT day_from, day_to FROM holidays WHERE shop_id=?', s.id) || null,
       channels: all('SELECT id, kind, title, chat_id, bot_name, created_at FROM channels WHERE shop_id=?', s.id),
       page: app.pages.get(s.id),
       how_customers_pay: app.getpaid.ways(s.id), delivery_places: app.getpaid.areas(s.id), free_times: app.bookings.get(s.id), services: app.bookings.services(s.id).filter((x) => x.minutes || x.rooms),

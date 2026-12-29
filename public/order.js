@@ -87,7 +87,7 @@
       input.addEventListener('input', () => { typed[name] = input.value; right(input); if (['day', 'time', 'nights', 'people', 'what'].includes(name)) fresh(); });
       return { name, input, node: el('div', { class: 'fd' }, el('label', { for: id }, label), hint ? el('small', { id: `${id}-h` }, hint) : null, input) };
     };
-    const BAD = { badGoes: 'goes', notThere: 'goes', badName: 'name', badPhone: 'phone', badPlace: 'place', badDay: 'day', badTime: 'time', badNumber: 'nights', badRoom: 'what', badEmail: 'email', taken: 'day' };
+    const BAD = { badGoes: 'goes', notThere: 'goes', badName: 'name', badPhone: 'phone', badPlace: 'place', badDay: 'day', badTime: 'time', badNumber: 'nights', badRoom: 'what', badEmail: 'email', taken: 'day', shutDay: 'day' };
     const details = (mode) => {
       const order = mode === 'order', w = order ? W() : Object.assign({}, W(), menu.asked), all = [];
       const add = (...a) => { const f = field(...a); all.push(f); return f.node; };

@@ -2554,7 +2554,7 @@ export default {
   "You can't open your email any more": "ኢሜይልዎን መክፈት አልቻሉም",
   "You still sign in with your old email address and your password. But customers' questions and the link for a new password go to the old mailbox. So <1>write to us</1>, and tell us the name of your shop and your new email address. When we are sure that it is you, we move your account to the new address. Your password stays the same.": "አሁንም በአሮጌው የኢሜይል አድራሻዎ እና በይለፍ ቃልዎ ይገባሉ። ነገር ግን የደንበኞች ጥያቄ እና ለአዲስ የይለፍ ቃል የሚላከው ሊንክ ወደ አሮጌው የኢሜይል ሳጥን ይሄዳሉ። ስለዚህ <1>ይጻፉልን</1>፣ የሱቅዎን ስም እና አዲሱን የኢሜይል አድራሻዎንም ይንገሩን። እርስዎ መሆንዎን ስናረጋግጥ መለያዎን ወደ አዲሱ አድራሻ እናዛውራለን። የይለፍ ቃልዎ አይለወጥም።",
   "A helper should not get in any more": "አንድ ረዳት ከእንግዲህ መግባት የለበትም",
-  "Everybody who knows your password can open your shop. When a helper leaves, open <1>Account</1>, then <2>Change your password</2>. That signs out everybody else. If questions go to the helper's Telegram, open <3>Telegram</3> and press <4>Stop sending them to me</4>.": "የይለፍ ቃልዎን የሚያውቅ ሁሉ ሱቅዎን መክፈት ይችላል። አንድ ረዳት ሥራውን ሲለቅ <1>መለያ</1>፣ ከዚያ <2>የይለፍ ቃልዎን ይቀይሩ</2> የሚለውን ይክፈቱ። ይህ ሌሎቹን ሁሉ ከመለያዎ ያስወጣል። ጥያቄዎች ወደ ረዳቱ Telegram የሚሄዱ ከሆነ <3>Telegram</3> የሚለውን ይክፈቱና <4>ወደ እኔ መላኩን ያቁሙ</4> የሚለውን ይጫኑ።",
+  "Everybody who knows your password can open your shop. When a helper leaves, open <1>Account</1>, then <2>Change your password</2>. That signs out everybody else. If questions go to the helper's Telegram, open <3>Telegram</3> and press <4>Remove</4> beside their name. Is there no name? Then press <5>Stop sending them to me</5>.": "የይለፍ ቃልዎን የሚያውቅ ሁሉ ሱቅዎን መክፈት ይችላል። አንድ ረዳት ሥራውን ሲለቅ <1>መለያ</1>፣ ከዚያ <2>የይለፍ ቃልዎን ይቀይሩ</2> የሚለውን ይክፈቱ። ይህ ሌሎቹን ሁሉ ከመለያዎ ያስወጣል። ጥያቄዎች ወደ ረዳቱ Telegram የሚሄዱ ከሆነ <3>Telegram</3> የሚለውን ይክፈቱና ከስማቸው አጠገብ <4>ያስወግዱ</4> የሚለውን ይጫኑ። ስማቸው እዚያ ከሌለ <5>ወደ እኔ መላኩን ያቁሙ</5> የሚለውን ይጫኑ።",
   "An order is wrong": "ትዕዛዝ ተሳሳተ",
   "Open <1>Requests</1>. Press <2>I can't</2> at a new one, or <3>Cancel it</3> at one that you confirmed.": "<1>ትዕዛዞች</1> የሚለውን ይክፈቱ። በአዲሱ ላይ <2>አልችልም</2>፣ ባረጋገጡት ላይ ደግሞ <3>ይሰርዙት</3> የሚለውን ይጫኑ።",
   "In Telegram, the customer hears it at once. On your website, they read it only when they open the chat again. So call them when it is urgent.": "በTelegram ደንበኛው ወዲያውኑ ይነገረዋል። በድረ-ገጽዎ ላይ ግን የሚያነበው ውይይቱን እንደገና ሲከፍት ብቻ ነው። ስለዚህ አስቸኳይ ከሆነ ይደውሉለት።",
@@ -2633,4 +2633,8 @@ export default {
   "Back to Home": "ወደ መነሻ ይመለሱ",
   "You will be closed from {1}.": "ከ{1} ጀምሮ ዝግ ይሆናሉ።",
   "Closed days: {1}.": "ዝግ የሚሆኑት፦ {1}።",
+  "Your “{1}” becomes “{2}”.": "“{1}” የሚለው ዕቃዎ “{2}” ይባላል።",
+  "You are closed for a holiday then. Please pick another day.": "በዚያ ቀን ለበዓል ዝግ ነዎት። እባክዎ ሌላ ቀን ይምረጡ።",
+  "The customer reads it in the chat box when they open it again.": "ደንበኛው የውይይት ሳጥኑን እንደገና ሲከፍት ያነበዋል።",
+  "Your page already says that you are closed: {1}. The days you pick here take their place.": "ገጽዎ ዝግ የሚሆኑባቸውን ቀናት አስቀድሞ ይናገራል፦ {1}። እዚህ የሚመርጧቸው ቀናት ይተኳቸዋል።",
 };
