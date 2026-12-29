@@ -33,6 +33,8 @@ import { getPaid } from './getpaid.js';
 import { bookings } from './bookings.js';
 import { orders } from './orders.js';
 import { alerts } from './alerts.js';
+import { support } from './support.js';
+import { today } from './today.js';
 import { places } from './answer.js';
 import { payers } from './payers.js';
 import { rhythm } from './ai/cache.js';
@@ -99,6 +101,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.rhythm = rhythm();
   app.places = places();
   app.alerts = alerts(app);
+  app.support = support(app);
+  app.today = today(app);
   app.letters = letters(app);
   app.tips = tips(app);
   app.twoStep = twoStep(app);
@@ -173,6 +177,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (ctx.account && method === 'GET' && p.startsWith('/app')) app.push.otherAccount(ctx);
     // Somebody who comes back often stays signed in. Only the owner's own pages do this, never a picture that anybody may keep a copy of. Admins sign in again after 30 days, whatever they do.
     if (ctx.account && /^\/app(?:\/|$)/.test(p) && !config.adminEmails.includes(ctx.account.email) && app.auth.longer(ctx.sessionToken)) ctx.extraHeaders = { 'set-cookie': app.auth.cookie(ctx.sessionToken) };
+    if (ctx.account && method === 'GET' && /^\/(?:app|admin)(?:\/|$)/.test(p)) app.auth.here(ctx.account);
     // Pages travel packed. The token looks different on each page, so its length after packing tells nobody what it is.
     const mark = ctx.account ? app.auth.csrf(ctx.sessionToken) : '';
     ctx.csrf = mark && masked(mark);

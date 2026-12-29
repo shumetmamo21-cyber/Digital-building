@@ -78,3 +78,16 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 **For the terms, under "Free trial and payment"**
 
 > When you pay by telebirr or bank, you can change to a larger plan at any time. The days that are left of the plan that you have are worth what you paid for them, by the day, and that is taken off the price. The plan that you had ends when the new one starts. A smaller plan starts after the one that you have.
+**For messages to us and reports about a shop (29 December 2026), a new part "If you write to us"**
+
+> If you write to us with the form in Help or on the contact page, we keep your message, your email address, the page you came from, your language, and what we answered. If you have an account, we keep it together with your account. The message also reaches us as an email.
+
+> Customers can report a shop to us. We keep what they wrote, the shop it is about, and their email address if they gave one. We don't tell the shop who wrote it, and nothing happens to the shop before a person has looked at it.
+
+> We delete these messages after 12 months at the latest. What you wrote with your account goes when you delete your account, and a report goes with the account of the shop. The emails about them stay in our mailbox until we delete them there.
+
+**Under "If you have an account"**
+
+> We keep the last day on which you were here while signed in, only the day and not the time. If you signed up and did not confirm your email address, we remind you once by email. After 14 days we delete a sign-up that was never confirmed.
+
+*For the owner to decide:* how long you keep the emails in your own support mailbox, and who may read them.

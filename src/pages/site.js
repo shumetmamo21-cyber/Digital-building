@@ -10,6 +10,8 @@ import { TRADES } from '../ready.js';
 import { WAIT_DAYS } from '../invites.js';
 import { privacy, terms } from './legal.js';
 import { checks, howPage, safetyPage } from './trust.js';
+import { reportLang, reportLink, writeCard, writeRoutes } from './write.js';
+import { isDemo } from '../answer.js';
 import { N, T, isUi, lang, pageLang } from '../i18n.js';
 import { showPrice } from '../products.js';
 
@@ -65,7 +67,7 @@ export function siteRoutes(app, router) {
 
   // ---- How answers are checked, and safety
   router.get('/how', (ctx) => open(ctx, { title: T('How answers are checked'), description: T('What happens between a question and its answer, and what can still go wrong.'), body: howPage({ start: ctx.account ? '/app' : '/signup', twice: config.ai.doubleCheck, third: config.ai.thirdLook }) }));
-  router.get('/safety', (ctx) => open(ctx, { title: config.supportEmail ? T('Safety and contact') : T('Safety'), description: T('What the app does to keep your shop and your customers safe.'), body: safetyPage({ config, card: config.supportEmail && html`<div class="card" id="write"><h2>${icon('mail')} Write to us</h2><p>Say what you wanted to do, and what you saw instead.</p><p><a class="btn go" href="mailto:${config.supportEmail}">Write an email</a></p><p class="soft small">${config.supportEmail}</p></div>` }) }));
+  router.get('/safety', (ctx) => open(ctx, { title: config.supportEmail ? T('Safety and contact') : T('Safety'), description: T('What the app does to keep your shop and your customers safe.'), body: safetyPage({ config, card: config.supportEmail && writeCard(app, ctx) }) }));
 
   // ---- For each kind of shop
   const kinds = () => Object.entries(KINDS).map(([k, v]) => [`/for/${k}`, TRADES[v.trade], v.about, 'bag']);
@@ -82,20 +84,20 @@ export function siteRoutes(app, router) {
   }));
 
   // ---- Help: every guide, a search through them, and one place to write to
-  const reach = () => config.supportEmail && html`<div class="card" id="write"><h2>${icon('mail')} Still stuck? Write to us</h2><p>Say what you wanted to do, and what you saw instead. A picture of the screen helps.</p><p><a class="btn go" href="mailto:${config.supportEmail}?subject=${encodeURIComponent(T`Help with ${config.appName}`)}">Write an email</a></p><p class="soft small">${config.supportEmail}</p></div>`;
+  const reach = (ctx) => config.supportEmail && writeCard(app, ctx, { title: html`<h2>${icon('mail')} Still stuck? Write to us</h2>` });
   router.get('/guides', (ctx) => {
     const q = String(ctx.query.get('q') || '').trim().slice(0, 100), hits = q ? searchGuides(app, q) : null;
     return open(ctx, { title: q ? T`Help with "${q}"` : T('Help'), index: !q, body: html`<div class="wrap prose"><h1>${q ? T`Help with "${q}"` : T('Help')}</h1>${!q && html`<p class="lead">Short guides, written for people who run a shop.</p>`}
 <form class="find" role="search" method="get" action="/guides"><label class="sr" for="q">Search the guides</label><input id="q" name="q" type="search" maxlength="100" value="${q}" placeholder="Search, such as price, poster or cancel"><button>${icon('search')}Search</button></form>
 ${hits?.length > 0 && html`<p class="soft small" role="status">${N(hits.length, '{1} place fits', '{1} places fit')}</p><h2>${T('Results')}</h2><ul class="items">${hits.map((h) => html`<li><a class="whole" href="/guides/${h.guide}${h.at && `#${h.at}`}"><span><b>${h.title}</b><br><span class="soft small">${h.name}</span><br><span>${h.start}${h.hit && html`<mark>${h.hit}</mark>`}${h.end}</span></span></a></li>`)}</ul>`}
-${hits?.length === 0 && html`<div class="note"><p><b>No guide says anything about that.</b> Try another word, or look through the list.</p></div>${reach()}`}
-${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}${hits?.length !== 0 && reach()}</div>` });
+${hits?.length === 0 && html`<div class="note"><p><b>No guide says anything about that.</b> Try another word, or look through the list.</p></div>${reach(ctx)}`}
+${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [`/guides/${k}`, g.title, g.about, 'facts']))}${hits?.length !== 0 && reach(ctx)}</div>` });
   });
   router.get('/help', () => redirect('/guides'));
   router.get('/guides/:name', (ctx) => {
     const g = Object.hasOwn(GUIDES, ctx.params.name) && GUIDES[ctx.params.name];
     if (!g) throw new HttpError(404, 'There is no guide at this address.');
-    return open(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All of Help</a></p><h1>${T(g.title)}</h1>${withPlaces(g.body(app))}${ctx.account ? reach() : html`<p class="row"><a class="btn go" href="/signup">Start free</a></p>`}</div>` });
+    return open(ctx, { title: g.title, description: T(g.about), body: html`<div class="wrap prose"><p><a href="/guides">All of Help</a></p><h1>${T(g.title)}</h1>${withPlaces(g.body(app))}${ctx.account ? reach(ctx) : html`<p class="row"><a class="btn go" href="/signup">Start free</a></p>`}</div>` });
   });
   // ---- Turning the helpful emails off, from the link in each of them
   const offPage = (ctx, a, done) => send(ctx, sheet('Helpful emails', done
@@ -117,8 +119,10 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   router.get('/c/:key/chat', (ctx) => onlyChat(ctx, app.db.get('SELECT * FROM shops WHERE key=?', ctx.params.key)));
   const onlyChat = (ctx, shop) => {
     if (!shop || !shop.chat_on) throw new HttpError(404, 'This chat is not open.');
-    return page(soloPage(app, { title: shop.name, look: shop.look, body: html`<main id="solo-chat"><noscript><p>This chat needs JavaScript.</p></noscript></main><script src="/widget.js" data-shop="${shop.key}" data-inline="solo-chat" data-lang="${String(ctx.req.headers['accept-language'] || 'en').split(/[,;]/)[0].slice(0, 12)}" async></script>` }));
+    return page(soloPage(app, { title: shop.name, look: shop.look, body: html`<main id="solo-chat"><noscript><p>This chat needs JavaScript.</p></noscript></main><script src="/widget.js" data-shop="${shop.key}" data-inline="solo-chat" data-lang="${String(ctx.req.headers['accept-language'] || 'en').split(/[,;]/)[0].slice(0, 12)}" async></script>${!isDemo(app.db, shop) && html`<p class="report">${reportLink(shop, reportLang(ctx))}</p>`}` }));
   };
+
+  writeRoutes(app, router, { send });
 
   // ---- The language of the pages
   const local = (ctx, to) => { try { const u = new URL(to, ctx.base); if (u.origin === new URL(ctx.base).origin && !/^\/(?:language|wording)$/.test(u.pathname) && router.match('GET', u.pathname)) return u.pathname + u.search; } catch { /* no page of ours */ } return ctx.account ? '/app' : '/'; };

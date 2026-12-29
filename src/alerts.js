@@ -19,6 +19,7 @@ export const KINDS = {
   twice: { title: 'A customer pays twice', text: 'They pay by card, and they have more than a week left that they paid for another way. Both run now, and the larger plan counts. Write to them, and give one of the two back.' },
   transfer: { title: 'A payment waits for you', self: true, text: 'A customer sent the number of a payment more than a day ago, and has no plan yet. Look into your telebirr or bank account, then open "Paid by transfer" on Admin and press "Received" or "Not there".' },
   review: { title: 'Five real customers have paid', text: 'It is time for people to check what the AI wrote: a native speaker of Amharic and one of Afaan Oromo for the wording, and a lawyer for your terms and privacy page. Until now no person has done that. LAUNCH.md says what to give them.' },
+  report: { title: 'A customer reported a shop', self: true, text: 'Somebody wrote that a shop cheats or does something else that is wrong. The app has done nothing to the shop. Read the report on Admin, under Support, look at the shop, and decide. This goes away when each report is marked as done.' },
   backup: { title: 'The daily backup failed', self: true, text: 'The app tries again every hour. The disk of your server may be full. Look at the size of your volume in Railway.' },
   disk80: { title: 'The disk of your server is 80% full', self: true, text: 'Everything still works. In Railway, make the volume of this app larger before it is full. A larger volume costs a little more each month, and Railway shows the price first.' },
   disk90: { title: 'The disk of your server is almost full', self: true, text: 'Make the volume of this app larger in Railway today. When it is full, no question, order or payment can be saved. The app has already deleted its older backups and kept the two newest.' },
@@ -38,6 +39,7 @@ export function alerts(app) {
   const admins = () => config.adminEmails.filter((e) => db.get('SELECT 1 FROM accounts WHERE email=? AND verified_at IS NOT NULL', e));
   const quiet = (at, now) => at && now - at < QUIET;
   const self = {
+    admins,
     // On a full disk not even this can be written down. Then it goes straight to the owner's Telegram, at most once in six hours.
     raise(kind, detail = '') {
       if (app.closed) return;

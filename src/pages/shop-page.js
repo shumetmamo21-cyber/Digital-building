@@ -14,6 +14,7 @@ import { csrf, note, tongues } from './layout.js';
 import { truth } from '../truth.js';
 import { truthBox } from './truth.js';
 import { head, icon, tongue, wrong } from './parts.js';
+import { reportLink } from './write.js';
 
 const STEP = 24, SEARCH_FROM = 12, SHOWN_KINDS = 4, PHOTO_MAX = 1.2e6;
 // What the button for asking the shop for something says. It opens the same part of the chat box as there.
@@ -69,7 +70,7 @@ ${(goods.length > SEARCH_FROM || q) && html`<form class="find" role="search" met
 <ul class="goods${list.some((x) => x.photo) ? '' : ' words'}">${list.map((x) => product(shop, x, goodsPic, asks.includes('order'), low))}</ul>${more > 0 && html`<p class="more"><a class="btn" href="${find({ n: n + STEP })}#p${fits[n].id}">${T('Show more')}</a> <span class="soft">${T`${list.length} of ${fits.length}`}</span></p>`}</section>`}
 ${(hours || away || place || phone) && html`<div class="facts">${(hours || away) && html`<section aria-labelledby="hours"><h2 id="hours">${icon('clock')}<span>${T('Opening hours')}</span></h2>${away && html`<p class="shut">${(p.closed_to || p.closed_from) === p.closed_from ? T`Closed on ${shortDay(p.closed_from)}` : T`Closed from ${shortDay(p.closed_from)} to ${shortDay(p.closed_to)}`}</p>`}${hours && hoursList(shop, p, new Date(`${day}T00:00:00Z`).getUTCDay())}</section>`}
 ${(place || phone) && html`<section aria-labelledby="where"><h2 id="where">${icon('pin')}<span>${place ? T('Where to find us') : T('Reach us')}</span></h2>${place && html`<p class="place" dir="auto"${tongue(place)}>${place}</p><p><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}" target="_blank" rel="noopener noreferrer">Look for it on the map</a></p>`}${phone && html`<p>${T('Phone')}: <a class="tel" dir="ltr" href="tel:${dial(phone)}">${phone}</a></p>`}</section>`}</div>`}</main>
-<footer><div class="wrap">${tongues(ctx)}${badge && html`<a href="${config.baseUrl}/">${T`Made with ${config.appName}`}</a>`}</div></footer>
+<footer><div class="wrap">${tongues(ctx)}${badge && html`<a href="${config.baseUrl}/">${T`Made with ${config.appName}`}</a>`}${!preview && html`<span class="tell">${reportLink(shop, pageLang(), T('Report this shop'))}</span>`}</div></footer>
 ${!preview && shop.chat_on && html`<div class="askbar"><div class="wrap">${chat(T('Ask a question'), first ? '' : 'go')}</div></div><script src="/widget.js" data-shop="${shop.key}" data-bar data-lang="${wasChosen() || isUi(ctx.query.get('lang')) || pageLang() !== 'en' ? pageLang() : String(ctx.req.headers['accept-language'] || 'en').split(/[,;]/)[0].slice(0, 12)}" async></script>`}`;
   const index = !preview && p.listed && !q && !ctx.query.has('n'), me2 = config.baseUrl + me;
   return html`<!doctype html>

@@ -1,7 +1,7 @@
 // Accounts: sign up, confirm the email address, sign in, reset a password.
 import { HttpError } from './http.js';
 import { checkPassword, hashPassword, hmac, randomToken, sha256 } from './crypto.js';
-import { TRIAL_DAYS } from './plans.js';
+import { TRIAL_DAYS, dayKey } from './plans.js';
 import { T, lang, pageLang, wasChosen, withLang } from './i18n.js';
 
 const DAY = 86400000, SESSION = 30 * DAY;
@@ -96,6 +96,8 @@ export function auth(app) {
         }
       }
       self.sendConfirm({ id, email });
+      // For the one email that asks again. The person who signed up may not be the one who confirms.
+      db.run('UPDATE accounts SET signup_lang=? WHERE id=?', pageLang(), id);
     },
     sendConfirm({ id, email }) {
       const t = makeToken(id, 'confirm', 2 * DAY);
@@ -118,7 +120,7 @@ export function auth(app) {
           if (a.tester !== 1) app.numbers.add('signup');
           app.prepared.confirmed(db.get('SELECT * FROM accounts WHERE id=?', a.id));
         }
-        db.run('DELETE FROM tokens WHERE hash=?', a.hash);
+        db.run("DELETE FROM tokens WHERE account_id=? AND kind='confirm'", a.id);
         return self.start(a.id);
       });
     },
@@ -226,6 +228,19 @@ export function auth(app) {
       return now;
     },
     checkPassword: (account, p) => checkPassword(String(p || ''), account.pass_hash),
+
+    // ---- For Admin
+    // The last day somebody was here while signed in. Only the day is kept, and it is written once a day.
+    here(a) { const day = dayKey(app.now()); if (a.last_day !== day) db.run('UPDATE accounts SET last_day=? WHERE id=?', day, a.id); },
+    // Another email with a link to confirm the address. The link in the first one still works until its own end.
+    askAgain(a) {
+      const t = randomToken(), { appName, baseUrl } = config;
+      db.tx(() => {
+        db.run("INSERT INTO tokens(hash,account_id,kind,expires_at) VALUES(?,?,'confirm',?)", sha256(t), a.id, app.now() + 2 * DAY);
+        db.run('UPDATE accounts SET asked_again_at=? WHERE id=?', app.now(), a.id);
+        withLang(a.signup_lang, () => app.mail({ to: a.email, until: app.now() + 2 * DAY, subject: T`Your ${appName} account is nearly ready`, body: T`You signed up for ${appName}, but your email address is not confirmed yet.\n\nOpen this link and enter the password you chose:\n${baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. Forgot the password? Sign up again with this address, and choose a new one:\n${baseUrl}/signup\n\nIf you didn't sign up, you can ignore this email.` }));
+      });
+    },
   };
   return self;
 }
