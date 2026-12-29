@@ -211,7 +211,12 @@ export function billing(app) {
     async renamed(account) {
       if (!config.polar.token || app.held() || (!account.checkout_at && !account.polar_subscription_id)) return;
       await settled();
-      await api('PATCH', `/v1/customers/external/${encodeURIComponent(account.external_id)}`, { email: account.email }, true).catch((e) => app.log('polar_failed', { error: e.message }));
+      // One after the other, and each time with the address of that moment. Two quick changes could arrive the wrong way round.
+      await inTurn(async () => {
+        const email = app.closed ? '' : db.get('SELECT email FROM accounts WHERE id=?', account.id)?.email; if (!email) return;
+        // Polar repeats the address in its answer, and no address goes in the log.
+        await api('PATCH', `/v1/customers/external/${encodeURIComponent(account.external_id)}`, { email }, true).catch((e) => app.log('polar_failed', { error: e.message.replaceAll(email, '…') }));
+      });
     },
     async portal(account) {
       await settled();

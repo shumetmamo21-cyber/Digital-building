@@ -96,7 +96,8 @@ export function worth(app) {
       const shops = db.all('SELECT id, created_at FROM shops WHERE account_id=?', a.id), end = Math.min(app.now(), a.trial_ends_at || 0), days = shops.length ? Math.round((end - Math.min(...shops.map((s) => s.created_at))) / DAY) : 0; if (days < 3) return null;
       const u = db.get('SELECT coalesce(sum(answers),0) n, coalesce(max(answers),0) most, coalesce(max(posts),0) posts FROM usage WHERE account_id=?', a.id); if (u.most >= PLANS.trial.answers) return null;
       const month = Math.ceil((u.n / days) * 30), facts = Math.max(...shops.map((s) => db.get('SELECT count(*) n FROM facts WHERE shop_id=?', s.id).n)), channels = Math.max(...shops.map((s) => db.get('SELECT count(*) n FROM channels WHERE shop_id=?', s.id).n));
-      const key = PAID.filter((k) => app.sale.offered(a).includes(k)).find((k) => { const p = PLANS[k]; return p.answers >= month && p.shops >= shops.length && p.facts >= facts && p.channels >= channels && p.posts >= u.posts; });
+      // Without cards, only a plan with a price in birr can be bought.
+      const sold = app.transfers.open && !app.billing.ready() ? app.transfers.plans() : app.sale.offered(a), key = PAID.filter((k) => sold.includes(k)).find((k) => { const p = PLANS[k]; return p.answers >= month && p.shops >= shops.length && p.facts >= facts && p.channels >= channels && p.posts >= u.posts; });
       return key ? { key, used: u.n, days } : null;
     },
   };

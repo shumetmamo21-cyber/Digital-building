@@ -22,7 +22,7 @@ ${third && html`<li><b>And a third time, in another way</b>At the same moment, i
 <h2>What you can do</h2><p>Short, clear facts give the best answers. Ask your own chat on the page "Try it" before you share it, and read what customers asked. <a href="/guides/facts">How to write good facts</a></p>
 <p><a class="btn go" href="${start}">${start === '/app' ? T('Open my shop') : T('Start free')}</a></p></div>`;
 
-export const safetyPage = ({ config, card }) => html`<div class="wrap prose"><h1>${card ? T('Safety and contact') : T('Safety')}</h1><p class="lead">${card ? T('What the app does to keep your shop and your customers safe, and where to write when something is wrong.') : T('What the app does to keep your shop and your customers safe.')}</p>
+export const safetyPage = ({ config, card, cards = true }) => html`<div class="wrap prose"><h1>${card ? T('Safety and contact') : T('Safety')}</h1><p class="lead">${card ? T('What the app does to keep your shop and your customers safe, and where to write when something is wrong.') : T('What the app does to keep your shop and your customers safe.')}</p>
 <h2>Your shop and your customers</h2><ul>
 <li><b>Each shop on its own.</b> An account sees only its own shops, chats and requests. Automatic tests try to reach another shop's data each time the app changes, to check that they can't. Whoever runs this app can reach the data, to keep it working.</li>
 <li><b>We delete customers' details.</b> The name, phone number, place and note in a request are deleted 30 days after it is finished, and 90 days after it was sent at the latest. Chats are deleted ${config.chatRetentionDays} days after their last message. Copies in the shop's own email and Telegram stay there.</li>
@@ -32,7 +32,7 @@ export const safetyPage = ({ config, card }) => html`<div class="wrap prose"><h1
 <li><b>Passwords.</b> We keep only a scrambled form of your password, which can't be turned back. A long password is still harder to guess.</li>
 <li><b>Your Telegram bot.</b> Its key is kept in encrypted form.</li>
 <li><b>Copies.</b> Every day the app makes a copy of its data, and it keeps the last 7.</li>
-<li><b>Card payments.</b> Polar, a payment company, handles them. We never see your card number.</li>
+${cards && html`<li><b>Card payments.</b> Polar, a payment company, handles them. We never see your card number.</li>`}
 <li><b>Your data is yours.</b> You can download it or delete your account at any time, on the page "Account". Photos are not in the download, so save those yourself.</li></ul>
 <h2>If somebody may know your password</h2><p>Change it on the page "Account". All your other devices are signed out at once. If you can't sign in any more, <a href="/forgot">get a new password by email</a>.</p>
 ${card && html`<h2>If you find a weak spot</h2><p>Please write to us before you tell others. Say what you did and what you saw, and don't try it on somebody else's shop.</p>${card}`}
