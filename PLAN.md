@@ -21,8 +21,21 @@ The planner can't answer before Wednesday. Where the planner would be asked, the
 - [x] D3: a day gets a clear word (src/shut.js). "Dilbata dukkana dha" said that Sunday is dark
 - [x] D4: prices in Arabic with the signs for vowels, units with endings in Afaan Oromo, one more call when the AI answers in the wrong shape, "your phone number" is the shop's
 - [x] D5: in a shop with hundreds of facts, the third look reads only those that matter (src/near.js). The second check still reads all. By an estimate Pro goes from 61% to about 50%, and to about 40% without the third look. The cost test shows the real numbers
-- [ ] D6: this version on main, and the owner runs the three real tests on it
-- [ ] E: the business side, on branches until those tests have run. The answers stay as they are
+- [x] D6: this version on main as `dcfed72`, six green checks
+- [ ] The owner runs the three real tests on `dcfed72`
+- [x] E: the business side, on the branch `stage-business` until those tests have run. The answers stay as they are: `node scripts/frozen.js` says "nothing changed" since `dcfed72`. The app was walked through from beginning to end as a shop owner, a customer and the owner of Melsi, and 24 gaps were found and built. Two strict reviews found about 30 weak spots in that, all with a test now
+  - Requests: "Send it by SMS" or share from the owner's own phone; a customer can cancel or ask to cancel; "Money given back" and "Did not come"; a line for the customer; another time for a booking; an order that came by phone (test/orders-29.test.js)
+  - Products: a new price list changes the prices that are there and adds nothing twice (src/price-list.js)
+  - Questions: a reply about one customer's own order is no fact by itself (src/own-matter.js), and the card shows their request
+  - Telegram: up to three people who help (migration 26 and 27)
+  - Closed days told once, for the chat, the page and the bookings (src/pages/holiday.js)
+  - Home: today's bookings, payments to look for, what was never marked as done
+  - Account: another email address, a notice when the password changed, a reply address in each email
+  - Plans: change to a larger one now by telebirr, "What you paid" with a page to print, two emails after a trial, opening without Polar when payment by transfer works. Both AI tests and the cost rule stay as they were
+  - Admin: "Today", a message each morning, search by shop, support messages with answers, people who never confirmed, "Report this shop"
+  - Help: "When something goes wrong"
+
+**Next step:** the results of the three real tests on `dcfed72` come. If an answer is wrong, its kind is fixed first. When the answers are settled, `stage-business` goes to main as one fast-forward, with green checks, and `node scripts/frozen.js` has to say "nothing changed".
 
 ## The night of 26 December 2026, step by step
 
@@ -47,7 +60,7 @@ Each part has its own branch, one push and one merge, when every GitHub check is
 
 GitHub ran no checks from 26 December, 20:44 UTC, to 28 December, 04:22 UTC. The owner solved it. B2 to B7 went to main together, because B7 closed weak spots in the parts before it, and a part alone would have been less safe.
 
-**Next step:** the owner runs both real tests and the cost test on the version that is on main, with the third look on, and sends the results to the planner. **Until then nothing is built and nothing goes to main**, so that all tests run on one version.
+That night's next step was the real tests on `55eaeb6`. They ran on 29 December, see above.
 
 ### For the owner in the morning, second night
 
