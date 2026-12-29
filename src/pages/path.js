@@ -11,7 +11,7 @@ import { closed, csrf } from './layout.js';
 import { icon, menu } from './parts.js';
 
 export const STEPS = ['shop', 'facts', 'try', 'share'];
-const LABELS = later({ shop: 'Your shop', facts: 'What it knows', try: 'Try it', share: 'Share it' });
+export const LABELS = later({ shop: 'Your shop', facts: 'What it knows', try: 'Try it', share: 'Share it' });
 // Where somebody is on the path. Finished steps can be opened again. The first one is changed in Settings.
 export const way = (at, shop = null) => {
   const n = STEPS.indexOf(at);

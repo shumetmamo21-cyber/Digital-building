@@ -57,11 +57,14 @@ export function sale(app) {
       } finally { self.running = false; }
     },
 
-    // Looked at every minute: an account whose AI cost in this month passed 40% of what it pays. Told once a month for each account.
-    check() {
-      const month = monthKey(app.now());
-      const all = db.all("SELECT a.*, u.cost_micro cost FROM accounts a JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.free=0 AND ((a.plan_status!='none' AND coalesce(a.polar_scope,'live')='live') OR a.hand_plan IS NOT NULL)", month)
+    // The accounts whose AI cost in this month passed 40% of what they pay.
+    costly() {
+      return db.all("SELECT a.*, u.cost_micro cost FROM accounts a JOIN usage u ON u.account_id=a.id AND u.month=? WHERE a.is_system=0 AND a.free=0 AND ((a.plan_status!='none' AND coalesce(a.polar_scope,'live')='live') OR a.hand_plan IS NOT NULL)", monthKey(app.now()))
         .map((a) => { const plan = entitlement(a, app.now()).key; return { ...a, plan, pays: PLANS[plan]?.price ? monthlyOf(plan, plan === a.plan && a.plan_status !== 'none' ? a.plan_every : 'month') : 0 }; }).filter((a) => a.pays && a.cost > a.pays * 1e6 * MOST);
+    },
+    // Looked at every minute. Told once a month for each account.
+    check() {
+      const month = monthKey(app.now()), all = self.costly();
       const fresh = all.filter((a) => a.cost_told !== month);
       if (!fresh.length) return;
       for (const a of fresh) db.run('UPDATE accounts SET cost_told=? WHERE id=?', month, a.id);

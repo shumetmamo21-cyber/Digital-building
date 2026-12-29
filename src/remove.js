@@ -4,6 +4,6 @@ export async function removeAccount(app, a) {
   await app.billing.endNow(a);
   const shops = db.all('SELECT id FROM shops WHERE account_id=?', a.id);
   for (const s of shops) await app.bots.disconnect(s);
-  db.tx(() => { app.numbers.gone(a); for (const s of shops) app.orders.forget('shop_id=?', s.id); db.run('DELETE FROM outbox WHERE to_addr=?', a.email); db.run('DELETE FROM accounts WHERE id=?', a.id); });
+  db.tx(() => { app.numbers.gone(a); for (const s of shops) app.orders.forget('shop_id=?', s.id); db.run('DELETE FROM outbox WHERE to_addr=?', a.email); app.support.forget(a.email); db.run('DELETE FROM accounts WHERE id=?', a.id); app.support.settle(); });
   for (const s of shops) app.posts.dropShopPhotos(s.id);
 }

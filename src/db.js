@@ -277,6 +277,24 @@ CREATE TRIGGER transfers_forget BEFORE DELETE ON accounts BEGIN UPDATE transfers
   made_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, opened_at INTEGER, taken_at INTEGER, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, paid_at INTEGER, gone_at INTEGER);
 CREATE INDEX prepared_shop ON prepared(shop_id);
 CREATE TABLE prepared_wish(account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, prepared_id INTEGER NOT NULL REFERENCES prepared(id) ON DELETE CASCADE);
+`,
+// 24: messages to the app's owner: from an account ('owner'), from the public contact page ('visitor'), or about a shop ('report'). account_id is the account that
+// wrote it, or the one whose shop it is about, and the message goes with that account. What was answered stands beside it.
+// last_day: the last day somebody was signed in. signup_lang: the language they signed up in, for the email that asks again. asked_again_at: when that one
+// went out. cancels_at: when the app first saw that a plan was cancelled.
+`CREATE TABLE support(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE, shop_id INTEGER REFERENCES shops(id) ON DELETE SET NULL,
+  shop TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, page TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'en', created_at INTEGER NOT NULL, done_at INTEGER);
+CREATE INDEX support_open ON support(id) WHERE done_at IS NULL;
+CREATE INDEX support_account ON support(account_id);
+CREATE INDEX support_shop ON support(shop_id);
+CREATE TABLE support_replies(id INTEGER PRIMARY KEY AUTOINCREMENT, support_id INTEGER NOT NULL REFERENCES support(id) ON DELETE CASCADE, body TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX support_replies_of ON support_replies(support_id);
+ALTER TABLE accounts ADD COLUMN last_day TEXT;
+ALTER TABLE accounts ADD COLUMN signup_lang TEXT;
+ALTER TABLE accounts ADD COLUMN asked_again_at INTEGER;
+ALTER TABLE accounts ADD COLUMN cancels_at INTEGER;
+UPDATE accounts SET cancels_at=1 WHERE plan_cancels=1;
+UPDATE accounts SET last_day=(SELECT date(max(created_at)/1000,'unixepoch') FROM sessions WHERE account_id=accounts.id);
 `];
 
 export const VERSION = MIGRATIONS.length;

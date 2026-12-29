@@ -33,6 +33,16 @@ export function jobs(app) {
       }
       db.run("DELETE FROM settings WHERE name LIKE 'card_mail_%' AND CAST(value AS INTEGER)<?", now - 60 * DAY);
     },
+    // Somebody signed up and never confirmed the address: one email asks again after a day, and never more. Not when the first one could not even be
+    // delivered, and not for a sign-up from long ago.
+    confirmAgain() {
+      const now = app.now();
+      if (config.email.provider === 'none' || app.held()) return;
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NULL AND asked_again_at IS NULL AND created_at BETWEEN ? AND ? LIMIT 20", now - 4 * DAY, now - DAY)) {
+        const last = db.get('SELECT status FROM outbox WHERE to_addr=? ORDER BY id DESC LIMIT 1', a.email)?.status;
+        if (last !== 'failed' && last !== 'waiting') app.auth.askAgain(a);
+      }
+    },
     // Tells an owner about new questions at most once an hour. While the email service is down, they gather for one email.
     questionMail() {
       const now = app.now();
@@ -186,6 +196,7 @@ export function jobs(app) {
         ["DELETE FROM events WHERE status!='waiting' AND created_at<?", now - 60 * DAY], ['DELETE FROM accounts WHERE verified_at IS NULL AND is_system=0 AND created_at<?', now - 14 * DAY],
       ]) part(() => db.run(sql, ...v));
       part(() => app.orders.wipe());
+      part(() => app.support.clean());
       part(() => {
         for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 90 * DAY)) {
           db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
@@ -245,6 +256,8 @@ export function jobs(app) {
         // Often enough, so that the last sums of a day are nearly those of its end.
         if (app.now() - (self.counted || 0) >= 600000) { self.counted = app.now(); await self.safely('numbers', () => app.numbers.work()); }
         await self.safely('alerts', () => app.alerts.check());
+        await self.safely('confirmAgain', self.confirmAgain);
+        await self.safely('today', () => { app.today.notice(); app.today.morning(); });
         // Not waited for: a copy of many photos takes a while.
         self.safely('outside', () => app.outside.work());
       }, 60000);

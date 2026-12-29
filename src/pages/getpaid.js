@@ -1,6 +1,7 @@
 // The owner's pages for how customers pay and where the shop delivers, and the summary of a request that both sides can open.
 import { html, raw } from '../html.js';
 import { HttpError, page, redirect } from '../http.js';
+import { reportLink } from './write.js';
 import { csrf, note, notes, slipPage } from './layout.js';
 import { icon, tongue, wrong } from './parts.js';
 import { isPaused } from '../answer.js';
@@ -106,7 +107,7 @@ ${others.length > 0 && html`<p>${T('These facts of yours speak of delivery too. 
 ${sum !== null && html`<p class="all"><span>${o.paid_at ? P.paid : o.due !== null && o.status !== 'cancelled' && !shut ? P.toPay : W.total}</span><b dir="auto">${money(sum)}</b></p>`}${o.due === null && o.open_price > 0 && html`<p class="soft">${W.open}</p>`}
 ${shut && html`<p class="note">${P.shut}</p>`}${o.status === 'cancelled' && (w || o.paid_at) && html`<p class="note">${P.over}</p>`}${open && html`<section aria-labelledby="how"><h2 id="how">${P.how}</h2><p>${wayLines(w, lang).length > 1 ? P.ways : P.way}</p><ul>${wayLines(w, lang).map((l) => html`<li dir="auto">${l}</li>`)}</ul>${onAccount(w) && html`<p><b>${fill(P.mark, o.number)}</b></p>`}<p class="soft">${P.direct}</p>
 ${!o.wiped_at && onAccount(w) && html`<form method="post" action="${self}">${error && html`<p class="note bad" role="alert" id="bad" data-said>${error}</p>`}${(good || o.ref) && html`<p class="note good" role="status"${!error && raw(' data-said')}>${fill(P.sent, o.ref)}</p>`}<div class="field"><label for="ref">${o.ref ? P.other : P.ref}</label><span class="hint" id="ref-h">${P.refHint} ${P.never}</span><input id="ref" name="ref" maxlength="40" autocomplete="off" required dir="ltr" value="${typed}" aria-describedby="ref-h${error ? ' bad' : ''}"${error && raw(' aria-invalid="true"')}></div><button class="${o.ref ? '' : 'go'}">${P.send}</button></form>`}</section>`}
-<p class="soft small">${P.made} ${localDay(localParts(o.created_at, shop.timezone).date, lang)}${lang === 'am' ? '።' : '.'} ${P.noTax}</p><div class="row tools"><button type="button" class="btn" data-print>${P.print}</button><button type="button" class="btn" data-copy="#self" data-said-copy="${P.copied}">${P.share}</button><span id="self" hidden>${config.baseUrl}/r/${o.token}</span></div></main>` }), status, HEAD);
+<p class="soft small">${P.made} ${localDay(localParts(o.created_at, shop.timezone).date, lang)}${lang === 'am' ? '።' : '.'} ${P.noTax}</p><div class="row tools"><button type="button" class="btn" data-print>${P.print}</button><button type="button" class="btn" data-copy="#self" data-said-copy="${P.copied}">${P.share}</button><span id="self" hidden>${config.baseUrl}/r/${o.token}</span></div><p class="tools small tell">${reportLink(shop, lang)}</p></main>` }), status, HEAD);
   };
   const lost = (ctx) => { const lang = LANGS.includes(ctx.query.get('lang')) ? ctx.query.get('lang') : 'en'; return page(slipPage(app, { title: pw(lang).gone, tongue: lang, body: html`<main class="slip"${lang === 'ar' && raw(' dir="rtl"')}><h1>${pw(lang).gone}</h1></main>` }), 404, HEAD); };
   const found = (ctx) => { if (!app.limiter.ok(`slip:${ctx.ip}`, 120, 60000)) throw new HttpError(429, 'Please wait a minute, then try again.'); return app.getpaid.byToken(ctx.params.token); };
