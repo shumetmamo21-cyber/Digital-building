@@ -56,6 +56,11 @@ export const tips = (app) => {
     stop: (a) => db.run("UPDATE outbox SET status='stopped', body=NULL WHERE off_url IS NOT NULL AND status='waiting' AND to_addr=?", a.email),
     // Looked at right before one leaves: is it still wanted, and still true?
     still(m) { const a = db.get('SELECT * FROM accounts WHERE email=?', m.to_addr); return !!a && !a.tips_off && !a.paused_at && !a.free && !pays(a, app.now()) && app.now() - m.created_at < FRESH; },
+    // Is it daytime where the shop is? Without a shop nobody told us where they are. These hours are daytime from West Africa and Europe to East Africa and Arabia.
+    awake(a, now) {
+      const zone = db.get('SELECT timezone FROM shops WHERE account_id=? ORDER BY id DESC', a.id)?.timezone, { time } = localParts(now, zone || 'UTC');
+      return zone ? time >= '09:00' && time < '18:00' : time >= '07:00' && time < '14:00';
+    },
     // Once a minute. Each day of the trial that has a tip is looked at once, in the daytime where the shop is.
     work() {
       if (config.email.provider === 'none') return;
@@ -63,9 +68,7 @@ export const tips = (app) => {
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND paused_at IS NULL AND free=0 AND plan_status='none' AND tips_off=0 AND trial_ends_at>? AND trial_ends_at<=?", now, now + whole - TIP_DAYS[0] * DAY)) {
         const age = (now - (a.trial_ends_at - whole)) / DAY, day = TIP_DAYS.filter((d) => age >= d).at(-1);
         if (!day || pays(a, now) || a.tip_day >= day || age >= day + LATE) continue;
-        const zone = db.get('SELECT timezone FROM shops WHERE account_id=? ORDER BY id DESC', a.id)?.timezone, { time } = localParts(now, zone || 'UTC');
-        // Without a shop nobody told us where they are. These hours are daytime from West Africa and Europe to East Africa and Arabia.
-        if (zone ? time < '09:00' || time >= '18:00' : time < '07:00' || time >= '14:00') continue;
+        if (!self.awake(a, now)) continue;
         withLang(a.lang, () => {
           const tip = self.next(a);
           // Both are saved together, so that nobody gets the same one twice.

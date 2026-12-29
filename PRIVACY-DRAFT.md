@@ -57,3 +57,15 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 > If you agreed to it, we prepare a shop for you: its name, facts from your website or from a text that you gave us, and your products. Only somebody with the secret link can see it. If you don't take it over, everything in it is deleted after 14 days, and copies of the database that still hold it are gone 7 days later. We keep only the number of shops that were prepared.
 
 *For the owner to decide:* how an owner agrees (a message that you can show later is safer than a talk), and whether you tell them in that message where their facts come from.
+
+**For a new email address and for payments (29 December 2026), under "If you have an account"**
+
+> When you change your email address, we send a link to the new one, and a message about the change to the old one. The old address is not kept on your account.
+
+> You can open and print a page about each payment that you made by telebirr, bank or another way than by card. It names your email address, the amount and the plan. Only you can open it.
+
+> When your free trial has ended, we send you at most two emails about it. The switch for helpful emails turns them off.
+
+**For the terms, under "Free trial and payment"**
+
+> When you pay by telebirr or bank, you can change to a larger plan at any time. The days that are left of the plan that you have are worth what you paid for them, by the day, and that is taken off the price. The plan that you had ends when the new one starts. A smaller plan starts after the one that you have.

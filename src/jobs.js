@@ -97,6 +97,28 @@ export function jobs(app) {
         });
       }
     },
+    // The trial has ended, and nobody picked a plan: one email then, one a week later, and no more. The switch for helpful emails turns them off.
+    // Somebody who had their free trial before has nothing that ended. Who paid once hears of the end of that plan instead.
+    trialOverMail() {
+      const now = app.now();
+      if (!app.billing.ready() && !app.transfers.open && !config.supportEmail) return;
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND tips_off=0 AND plan='trial' AND plan_status='none' AND hand_plan IS NULL AND paid_at IS NULL AND trial_ends_at<=? AND trial_ends_at>? AND trial_ends_at>verified_at+?", now, now - 10 * DAY, DAY)) {
+        const gone = now - a.trial_ends_at, turn = gone < 3 * DAY ? 1 : gone >= 7 * DAY ? 2 : 0, key = (n) => `trial_over_${a.id}_${n}`, sent = (n) => !!db.get('SELECT 1 FROM settings WHERE name=?', key(n));
+        if (!turn || sent(turn) || (turn === 2 && !sent(1)) || app.transfers.waiting(a.id) || !app.tips.awake(a, now)) continue;
+        db.tx(() => {
+          db.run('INSERT INTO settings(name,value) VALUES(?,?)', key(turn), String(now));
+          const passed = turn === 2 ? db.get("SELECT count(*) n FROM questions q JOIN shops s ON s.id=q.shop_id WHERE s.account_id=? AND q.reason='ended' AND q.created_at>=?", a.id, a.trial_ends_at).n : 0;
+          withLang(a.lang, () => app.mail({
+            to: a.email, subject: turn === 1 ? T('Your free trial has ended') : T('Your chat does not answer by itself right now'), offUrl: app.tips.off(a),
+            body: [turn === 1 ? T('Your free trial has ended. Nothing was charged.') : T`Your free trial ended on ${showDay(a.trial_ends_at, 'UTC')}. Nothing was charged.`, ...trialLines(app, a),
+              T('Your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.'),
+              passed && N(passed, 'Since then, one question came to you that the chat answers with a plan, when your facts say it.', 'Since then, {1} questions came to you that the chat answers with a plan, when your facts say it.'),
+              `${T('To go on, pick a plan:')} ${config.baseUrl}/app/billing`, `${turn === 1 ? T('You get one more email about this, in a week. Turn it off:') : T('This is the last email about this. Turn off helpful emails:')} ${app.tips.off(a)}`].filter(Boolean).join('\n\n'),
+          }));
+        });
+      }
+      db.run("DELETE FROM settings WHERE name LIKE 'trial_over_%' AND CAST(value AS INTEGER)<?", now - 60 * DAY);
+    },
     backup() {
       const dir = path.join(config.dataDir, 'backups'), file = path.join(dir, `app-${dayKey(app.now())}.db`);
       if (fs.existsSync(file)) return file;
@@ -231,7 +253,7 @@ export function jobs(app) {
         if (app.now() - (self.looked || 0) >= 600000 || app.now() < self.looked) { self.looked = app.now(); await self.safely('disk', self.room); }
         await self.safely('polar', () => app.billing.work());
         await self.safely('bots', () => app.bots.check());
-        for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail', 'cardMail']) await self.safely(n, self[n]);
+        for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail', 'trialOverMail', 'cardMail']) await self.safely(n, self[n]);
         await self.safely('orders', () => app.orders.mail());
         await self.safely('reminders', () => app.bookings.remind());
         await self.safely('letters', () => app.letters.work());
