@@ -57,3 +57,17 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 > If you agreed to it, we prepare a shop for you: its name, facts from your website or from a text that you gave us, and your products. Only somebody with the secret link can see it. If you don't take it over, everything in it is deleted after 14 days, and copies of the database that still hold it are gone 7 days later. We keep only the number of shops that were prepared.
 
 *For the owner to decide:* how an owner agrees (a message that you can show later is safer than a talk), and whether you tell them in that message where their facts come from.
+
+**For messages to us and reports about a shop (29 December 2026), a new part "If you write to us"**
+
+> If you write to us with the form in Help or on the contact page, we keep your message, your email address, the page you came from, your language, and what we answered. If you have an account, we keep it together with your account. The message also reaches us as an email.
+
+> Customers can report a shop to us. We keep what they wrote, the shop it is about, and their email address if they gave one. We don't tell the shop who wrote it, and nothing happens to the shop before a person has looked at it.
+
+> We delete these messages after 12 months at the latest. What you wrote with your account goes when you delete your account, and a report goes with the account of the shop. The emails about them stay in our mailbox until we delete them there.
+
+**Under "If you have an account"**
+
+> We keep the last day on which you were here while signed in, only the day and not the time. If you signed up and did not confirm your email address, we remind you once by email. After 14 days we delete a sign-up that was never confirmed.
+
+*For the owner to decide:* how long you keep the emails in your own support mailbox, and who may read them.
