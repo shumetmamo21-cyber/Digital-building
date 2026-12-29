@@ -58,8 +58,8 @@ export function undo(app) {
     question(shop, q) { return (at) => { if (!db.run("UPDATE questions SET status='open', closed_at=NULL WHERE id=? AND status='dismissed' AND closed_at>=?", q.id, at).changes) throw new Error('changed since'); oneOf(q.id); }; },
     // The name, phone number and place of a customer in a request.
     details(shop, where, ...v) {
-      const old = db.all(`SELECT id, name, phone, place, note, ref, email FROM orders WHERE wiped_at IS NULL AND ${where}`, ...v);
-      return (at) => { for (const o of old) db.run('UPDATE orders SET name=?, phone=?, place=?, note=?, ref=?, email=?, wiped_at=NULL WHERE id=? AND wiped_at>=?', o.name, o.phone, o.place, o.note, o.ref, o.email, o.id, at); };
+      const old = db.all(`SELECT id, name, phone, place, note, ref, email, said FROM orders WHERE wiped_at IS NULL AND ${where}`, ...v);
+      return (at) => { for (const o of old) db.run('UPDATE orders SET name=?, phone=?, place=?, note=?, ref=?, email=?, said=?, wiped_at=NULL WHERE id=? AND wiped_at>=?', o.name, o.phone, o.place, o.note, o.ref, o.email, o.said, o.id, at); };
     },
     chat(shop, c) {
       const mine = `id IN (SELECT question_id FROM askers WHERE chat_id=${Number(c.id)}) AND (SELECT count(*) FROM askers WHERE question_id=questions.id)=1`, [old] = take('chats', 'id=?', c.id).rows, details = HOW.details(shop, 'chat_id=?', c.id);

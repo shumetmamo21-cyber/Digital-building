@@ -6,10 +6,15 @@
   const live = $('#live'), say = (s) => { if (live) { live.textContent = ''; setTimeout(() => { live.textContent = s; }, 50); } };
   // After a form was sent, the page is new, and a screen reader starts at the top. This puts it at what came of it.
   const said = $('[data-said]'); if (said) { said.tabIndex = -1; said.focus({ preventScroll: !!location.hash }); }
+  // A long list gets shorter while somebody types. What has a number already stays in sight.
+  for (const box of $$('[data-filter]')) { box.hidden = false; const f = $('input', box); f.addEventListener('input', () => { const s = f.value.trim().toLowerCase(); $$(`${box.dataset.filter}>li`).forEach((li) => { li.hidden = !!s && li.textContent.toLowerCase().indexOf(s) < 0 && !$('input', li).value; }); }); f.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); }
+  // The phone's own sheet for sharing, where the browser has one. Otherwise the same button copies the text.
+  for (const b of $$('[data-share]')) { b.hidden = false; if (!navigator.share) b.textContent = w('Copy the text'); }
   for (const b of $$('[data-copy]')) b.addEventListener('click', async () => {
     const from = $(b.dataset.copy), text = 'value' in from ? from.value : from.textContent, old = b.textContent;
+    if ('share' in b.dataset && navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); b.textContent = b.dataset.saidCopy || w('Copied'); say(b.textContent); } catch {
-      const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = w('Selected. Now copy it'); say(w('Selected. Now copy it'));
+      from.hidden = false; const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = w('Selected. Now copy it'); say(w('Selected. Now copy it'));
     }
     setTimeout(() => { b.textContent = old; }, 2500);
   });

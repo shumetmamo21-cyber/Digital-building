@@ -277,6 +277,14 @@ CREATE TRIGGER transfers_forget BEFORE DELETE ON accounts BEGIN UPDATE transfers
   made_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, opened_at INTEGER, taken_at INTEGER, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, paid_at INTEGER, gone_at INTEGER);
 CREATE INDEX prepared_shop ON prepared(shop_id);
 CREATE TABLE prepared_wish(account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, prepared_id INTEGER NOT NULL REFERENCES prepared(id) ON DELETE CASCADE);
+`,
+// More about a request: the shop's own line for the customer, that the customer asks to cancel it, that the shop gave the money back, moved a booking to
+// another time, or that nobody came. Nobody came is a cancelled request with a date in missed_at, so that an older version of the app knows its state.
+`ALTER TABLE orders ADD COLUMN said TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN wish_at INTEGER;
+ALTER TABLE orders ADD COLUMN back_at INTEGER;
+ALTER TABLE orders ADD COLUMN moved_at INTEGER;
+ALTER TABLE orders ADD COLUMN missed_at INTEGER;
 `];
 
 export const VERSION = MIGRATIONS.length;

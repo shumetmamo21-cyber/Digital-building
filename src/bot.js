@@ -203,14 +203,14 @@ export function bots(app) {
         return;
       }
       if (b.owner_chat !== chat) return;
-      const [, to, orderId] = /^o:([xcdypqn]):(\d{1,15})$/.exec(q.data || '') || [];
+      const [, to, orderId] = /^o:([xcdypqnkmb]):(\d{1,15})$/.exec(q.data || '') || [];
       if (to) {
         // Each button belongs to the state that the message showed. An older one changes nothing, and the message shows how it stands now.
-        const o = app.orders.get(shopId, Number(orderId)), [from, want] = { c: ['new', 'confirmed'], x: ['new', 'cancelled'], d: ['confirmed', 'done'], y: ['confirmed', 'cancelled'], p: [], q: ['confirmed', 'cancelled'], n: [] }[to];
+        const o = app.orders.get(shopId, Number(orderId)), [from, want] = { c: ['new', 'confirmed'], x: ['new', 'cancelled'], d: ['confirmed', 'done'], y: ['confirmed', 'cancelled'], p: [], q: ['confirmed', 'cancelled'], n: [], k: [], m: [], b: [] }[to];
         if (!o) { await done(T('That request is no longer here.')); return; }
         // The customer hears of it at once, so with money in it one tap by mistake is not enough.
         if (to === 'y' && (o.paid_at || o.ref) && o.status === 'confirmed') { await self.orderNote(o.id, q.message.message_id, true); return; }
-        if (to === 'p') app.orders.setPaid(shop, o, true); else if (o.status === from) app.orders.setStatus(shop, o, want);
+        if (to === 'p') app.orders.setPaid(shop, o, true); else if (to === 'k') app.orders.keep(shop, o); else if (to === 'm') app.orders.miss(shop, o); else if (to === 'b') app.orders.giveBack(shop, o); else if (o.status === from) app.orders.setStatus(shop, o, want);
         await self.orderNote(o.id, q.message.message_id);
         return;
       }
@@ -247,14 +247,14 @@ export function bots(app) {
     },
     // A request in the owner's Telegram, with buttons to answer it. The same message changes when its state does.
     orderNote(id, messageId = 0, sure = false) {
-      const o = db.get('SELECT * FROM orders WHERE id=?', id), b = o && get(o.shop_id);
+      const o = db.get('SELECT * FROM orders WHERE id=?', id), b = o && get(o.shop_id), shop = o && db.get('SELECT * FROM shops WHERE id=?', o.shop_id);
       if (!b?.owner_chat || app.closing || (!messageId && !app.limiter.ok(`tg-order:${o.shop_id}`, 200, HOUR))) return null;
       const work = () => withLang(langOf(o.shop_id), async () => {
         const press = (text, to) => ({ text, callback_data: `o:${to}:${o.id}` });
-        const keys = sure ? [[press(T('Cancel it'), 'q'), press(T('No'), 'n')]] : o.status === 'new' ? [[press(T('Confirm'), 'c'), press(T("I can't"), 'x')]] : o.status === 'confirmed' ? [...(o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : []), [press(T('It is done'), 'd'), press(T('Cancel it'), 'y')]] : o.status === 'done' && o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : [];
-        const money = o.status === 'cancelled' && !o.by_customer ? (o.paid_at ? T('This request was paid, and then cancelled. Did you give the money back?') : o.ref ? T('Look in your own account. If the money came, give it back.') : '') : '';
-        const text = sure ? `${T`Request ${o.number}`}: ${T('Cancel this request? The customer is told at once.')}\n\n${app.orders.forOwner(o)}` : o.by_customer ? T`The customer took back request ${o.number}.` : o.ref && !o.paid_at && !messageId ? `${T`The customer says that request ${o.number} is paid. Look for the number in your own account first.`}\n\n${app.orders.forOwner(o)}` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : o.auto && o.status === 'confirmed' && !messageId ? T('New booking. It is confirmed already, as you set it.') : `${T(STATUS[o.status])}${dot()} ${o.chat_id ? T('The customer was told.') : T(ALONE)}`}${money && ` ${money}`}${o.status === 'confirmed' && !o.pay && !o.paid_at && anyWay(app.getpaid.ways(o.shop_id)) ? `\n\n${T('They don\'t know yet what to pay. Write the amount here, and they read how to pay you:')}\n${config.baseUrl}/app/s/${o.shop_id}/requests?show=confirmed#r${o.id}` : ''}\n\n${app.orders.forOwner(o)}`;
-        if (!messageId) return say(b, b.owner_chat, text, o.by_customer ? {} : { reply_markup: { inline_keyboard: keys } });
+        const keys = sure ? [[press(T('Cancel it'), 'q'), press(T('No'), 'n')]] : o.status === 'new' ? [[press(T('Confirm'), 'c'), press(T("I can't"), 'x')]] : o.status === 'confirmed' ? [...(o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : []), ...(o.wish_at ? [[press(T('Cancel it'), 'y'), press(T('Keep it'), 'k')]] : app.orders.canMiss(shop, o) ? [[press(T('It is done'), 'd'), press(T('Did not come'), 'm')], [press(T('Cancel it'), 'y')]] : [[press(T('It is done'), 'd'), press(T('Cancel it'), 'y')]])] : app.orders.owesBack(o) ? [[press(T('Money given back'), 'b')]] : o.status === 'done' && o.pay && !o.paid_at ? [[press(T('It is paid'), 'p')]] : [];
+        const money = app.orders.owesBack(o) && !o.missed_at ? (o.paid_at ? T('This request was paid, and then cancelled. Did you give the money back?') : T('Look in your own account. If the money came, give it back.')) : '';
+        const text = sure ? `${T`Request ${o.number}`}: ${T('Cancel this request? The customer is told at once.')}\n\n${app.orders.forOwner(o)}` : o.by_customer ? `${T`The customer took back request ${o.number}.`}${money && ` ${money}`}` : o.wish_at && o.status === 'confirmed' ? `${T`The customer asks to cancel request ${o.number}. It still counts until you answer.`}\n\n${app.orders.forOwner(o)}` : o.missed_at ? `${T('Did not come')}${dot()} ${T('The customer was told nothing.')}\n\n${app.orders.forOwner(o)}` : o.back_at ? `${T('Money given back')}${dot()}\n\n${app.orders.forOwner(o)}` : o.ref && !o.paid_at && !messageId ? `${T`The customer says that request ${o.number} is paid. Look for the number in your own account first.`}\n\n${app.orders.forOwner(o)}` : `${o.status === 'new' ? T('New request. The customer waits for your answer.') : o.auto && o.status === 'confirmed' && !messageId ? T('New booking. It is confirmed already, as you set it.') : `${T(STATUS[o.status])}${dot()} ${o.chat_id ? T('The customer was told.') : T(ALONE)}`}${money && ` ${money}`}${o.status === 'confirmed' && !o.pay && !o.paid_at && anyWay(app.getpaid.ways(o.shop_id)) ? `\n\n${T('They don\'t know yet what to pay. Write the amount here, and they read how to pay you:')}\n${config.baseUrl}/app/s/${o.shop_id}/requests?show=confirmed#r${o.id}` : ''}\n\n${app.orders.forOwner(o)}`;
+        if (!messageId) return say(b, b.owner_chat, text, o.by_customer && !keys.length ? {} : { reply_markup: { inline_keyboard: keys } });
         return app.telegram.call(tokenOf(b), 'editMessageText', { chat_id: b.owner_chat, message_id: messageId, text: text.slice(0, 4000), reply_markup: { inline_keyboard: keys } }).catch(() => {});
       });
       return messageId ? work() : inOrder(`${o.shop_id}:${b.owner_chat}`, work);
@@ -285,7 +285,7 @@ export function bots(app) {
     async bring(x) {
       const b = get(x.shop_id);
       let why = T('The bot is no longer connected.'), maybe = false;
-      if (b) try { await sendOne(b, x.chat, x.text); why = ''; } catch (e) {
+      if (b) try { await sendOne(b, x.chat, x.text, x.kind === 'order' ? app.orders.button(x.question) : {}); why = ''; } catch (e) {
         if (app.closed) return false;
         if (!(e instanceof TelegramError)) throw e;
         // Without a clear answer it may have arrived, so it is tried once more and not again and again. A blocked bot stays blocked.

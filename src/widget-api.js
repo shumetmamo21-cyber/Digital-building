@@ -185,7 +185,8 @@ export function widgetRoutes(app, router) {
     const shop = open(ctx);
     limited(ctx, shop, 'take-back', 20, HOUR);
     const b = await body(ctx), chat = needChat(shop, b.chat), lang = pickLang(b.lang);
-    if (Number.isInteger(b.id)) app.orders.takeBack(chat, b.id, lang);
+    // One that the shop confirmed is not cancelled by this. The shop is asked to do it.
+    if (Number.isInteger(b.id)) app.orders.takeBack(chat, b.id, lang, b.ask === true);
     return json({ requests: app.orders.mine(chat, lang) });
   });
 

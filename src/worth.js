@@ -47,11 +47,12 @@ export function worth(app) {
       return n;
     },
     // Requests that customers sent in these days and what those with a price are worth, without the cancelled ones. What was agreed later counts instead
-    // of the first sum. Paid counts what the owner marked as paid in these days, also for a booking that came by phone.
-    money(shopId, from, until) {
-      const asked = [], paid = [], live = db.all("SELECT * FROM orders WHERE shop_id=? AND created_at>=? AND created_at<=? AND status!='cancelled' AND idem NOT LIKE 'by-hand-%' ORDER BY id", shopId, from, until);
+    // of the first sum. Paid counts what the owner marked as paid in these days and did not give back, also for a booking that came by phone or whose customer did not come.
+    // `sent`: only what customers sent here themselves, without orders that the owner wrote down.
+    money(shopId, from, until, sent = false) {
+      const asked = [], paid = [], live = db.all("SELECT * FROM orders WHERE shop_id=? AND created_at>=? AND created_at<=? AND status!='cancelled' AND idem NOT LIKE 'by-hand-%' ORDER BY id", shopId, from, until).filter((o) => !sent || !o.idem.startsWith('written-'));
       let priced = 0, bare = 0; for (const o of live) { const sum = o.due ?? (o.open_price ? null : o.total); if (sum > 0) { priced++; add(asked, o.currency, sum); } }
-      const done = db.all("SELECT * FROM orders WHERE shop_id=? AND paid_at>=? AND paid_at<=? AND status!='cancelled' ORDER BY id", shopId, from, until);
+      const done = db.all("SELECT * FROM orders WHERE shop_id=? AND paid_at>=? AND paid_at<=? AND (status!='cancelled' OR missed_at IS NOT NULL) AND back_at IS NULL ORDER BY id", shopId, from, until);
       for (const o of done) { const sum = app.orders.certain(o); if (sum > 0) add(paid, o.currency, sum); else bare++; }
       return { requests: live.length, asked, priced, paidCount: done.length, paid, paidOpen: bare };
     },
@@ -84,7 +85,7 @@ export function worth(app) {
       const now = app.now(), shops = db.all('SELECT * FROM shops WHERE account_id=? ORDER BY id', a.id), from = a.created_at, o = { answered: 0, passed: 0, closed: 0, requests: 0, asked: [], paid: [], days: 0 };
       for (const s of shops) {
         for (const m of db.all("SELECT m.status, count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.status IN ('answered','partial','passed') GROUP BY 1", s.id)) o[m.status === 'passed' ? 'passed' : 'answered'] += m.n;
-        o.closed += self.whileClosed(s, from, now) || 0; const w = self.money(s.id, from, now); o.requests += w.requests; for (const x of w.asked) add(o.asked, x.currency, x.total); for (const x of w.paid) add(o.paid, x.currency, x.total);
+        o.closed += self.whileClosed(s, from, now) || 0; const w = self.money(s.id, from, now, true); o.requests += w.requests; for (const x of w.asked) add(o.asked, x.currency, x.total); for (const x of w.paid) add(o.paid, x.currency, x.total);
       }
       const began = Math.min(...shops.map((s) => s.created_at), now); o.days = Math.max(1, Math.ceil((now - began) / DAY)); o.shops = shops.length;
       return o;

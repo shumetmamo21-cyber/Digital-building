@@ -65,22 +65,22 @@ export function bookings(app) {
       }
       return left;
     },
-    // What is free, for the chat box and for Telegram: [{ day, times }] or [{ day, most }].
-    free(shop, mode, kindId) {
+    // What is free, for the chat box and for Telegram: [{ day, times }] or [{ day, most }]. `skip` is a request that is being moved, with its own length.
+    free(shop, mode, kindId, skip = 0, long = 0) {
       const today = localParts(app.now(), shop.timezone).date, out = [];
-      if (mode === 'visit') { const book = self.get(shop.id), minutes = self.minutesOf(book, kindId); for (let i = 0; i <= AHEAD.visit; i++) { const day = plusDays(today, i), times = self.times(shop, book, day, minutes); if (times.length) out.push({ day, times }); } return out; }
+      if (mode === 'visit') { const book = self.get(shop.id), minutes = long || self.minutesOf(book, kindId); for (let i = 0; i <= AHEAD.visit; i++) { const day = plusDays(today, i), times = self.times(shop, book, day, minutes, skip); if (times.length) out.push({ day, times }); } return out; }
       if (!db.get('SELECT 1 n FROM services WHERE kind_id=? AND rooms>0', kindId)) return out;
-      const left = self.nights(shop, kindId, today, AHEAD.stay + 11), most = []; let run = 0;
+      const left = self.nights(shop, kindId, today, AHEAD.stay + 11, skip), most = []; let run = 0;
       for (let i = left.length - 1; i >= 0; i--) { run = left[i] > 0 ? run + 1 : 0; most[i] = Math.min(run, MOST_NIGHTS); }
       for (let i = 0; i <= AHEAD.stay; i++) if (most[i]) out.push({ day: plusDays(today, i), most: most[i] });
       return out;
     },
     // Whether a request still fits. Returns '' or the name of the words that say why not.
-    problem(shop, kind, v, kindId) {
+    problem(shop, kind, v, kindId, skip = 0) {
       if (!self.picks(shop, kind)) return '';
-      if (kind === 'visit') { const book = self.get(shop.id); return v.day <= plusDays(localParts(app.now(), shop.timezone).date, AHEAD.visit) && self.times(shop, book, v.day, v.minutes || self.minutesOf(book, kindId)).includes(v.time) ? '' : 'taken'; }
+      if (kind === 'visit') { const book = self.get(shop.id); return v.day <= plusDays(localParts(app.now(), shop.timezone).date, AHEAD.visit) && self.times(shop, book, v.day, v.minutes || self.minutesOf(book, kindId), skip).includes(v.time) ? '' : 'taken'; }
       if (!kindId || !db.get('SELECT 1 n FROM services WHERE kind_id=? AND rooms>0', kindId)) return 'badRoom';
-      return self.nights(shop, kindId, v.day, v.nights).every((n) => n > 0) ? '' : 'taken';
+      return self.nights(shop, kindId, v.day, v.nights, skip).every((n) => n > 0) ? '' : 'taken';
     },
     // For the owner, who may also write down what is outside the hours: whether somebody has this time or room. A stay that began counts from today on.
     clash(shop, kind, v, kindId, skip = 0) {
@@ -107,7 +107,7 @@ export function bookings(app) {
           const B = bw(o.lang), page = app.pages.get(o.shop_id), text = `${fill(B.remind, o.shop)}\n\n${app.orders.sums(o, o.lang)}\n\n${B.cant}${page?.is_on && page.phone && page.shown.includes('phone') ? `\n${fill(B.call, page.phone)}` : ''}`;
           db.tx(() => {
             if (!db.run('UPDATE orders SET reminded_at=? WHERE id=? AND reminded_at IS NULL', now, o.id).changes) return;
-            if (o.tg_chat) { app.orders.tell(o, text); app.bots.queue(o.shop_id, o.tg_chat, text, 'order', ''); return; }
+            if (o.tg_chat) { app.orders.tell(o, text); app.bots.queue(o.shop_id, o.tg_chat, text, 'order', `#${o.id}`); return; }
             // Anybody can write anybody's address into a form. So one address gets two of these in a day at most, whatever was booked with it.
             const trial = entitlement(db.get('SELECT * FROM accounts WHERE id=?', o.account_id), now).key === 'trial', safe = (x) => (trial ? withoutLinks(x, '…') : x);
             // Nobody needs it once the day has begun, however long the mail had to wait.

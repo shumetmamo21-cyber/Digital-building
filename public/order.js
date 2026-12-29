@@ -149,14 +149,17 @@
       const said = el('p', { class: told ? 'told' : 'err', role: 'alert', hidden: !told }, told || '');
       page(cfg.mine, said, ...requests.map((r) => {
         // "Take it back" says which request it means, and says so when it did not work.
-        const back = r.status !== 'new' ? null : el('button', { type: 'button', 'aria-label': `${W().takeBack}: ${r.number}`, onclick: async () => {
+        // One that is confirmed goes with a second press, so that a thumb by mistake loses nobody their place.
+        let sure = !r.sure;
+        const back = !r.can ? null : el('button', { type: 'button', 'aria-label': `${r.act}: ${r.number}`, onclick: async () => {
+          if (!sure) { sure = true; back.textContent = r.sure; back.setAttribute('aria-label', `${r.sure}: ${r.number}`); return; }
           back.disabled = true; said.hidden = true;
           try {
-            const x = await api('take-back', { chat: chat(), id: r.id, lang: cfg.lang }), now = x.requests.find((o) => o.id === r.id);
-            mine(x.requests, now ? `${now.number}: ${now.says}` : ''); sent(null);
+            const x = await api('take-back', { chat: chat(), id: r.id, ask: r.can === 'ask', lang: cfg.lang }), now = x.requests.find((o) => o.id === r.id);
+            mine(x.requests, now ? (r.can === 'ask' && now.note) || `${now.number}: ${now.says}` : ''); sent(null);
           } catch (e) { said.className = 'err'; said.textContent = e.status === 429 ? cfg.text.slow : cfg.text.error; said.hidden = false; back.disabled = false; }
-        } }, W().takeBack);
-        return el('div', { class: 'req' }, el('h3', null, r.number), el('span', null, el('span', { class: `tag ${r.status}` }, r.says)), el('p', { dir: 'auto' }, r.lines), r.pay ? el('span', null, el('span', { class: `tag ${r.paid ? 'done' : ''}` }, r.pay)) : null, r.link ? el('a', { class: 'lk', href: r.link, target: '_blank', rel: 'noopener' }, menu.says ? menu.says.ask : r.number) : null, back);
+        } }, r.act);
+        return el('div', { class: 'req' }, el('h3', null, r.number), el('span', null, el('span', { class: `tag ${r.status}` }, r.says)), el('p', { dir: 'auto' }, r.lines), r.note ? el('p', { class: 'soft', dir: 'auto' }, r.note) : null, r.pay ? el('span', null, el('span', { class: `tag ${r.paid ? 'done' : ''}` }, r.pay)) : null, r.link ? el('a', { class: 'lk', href: r.link, target: '_blank', rel: 'noopener' }, menu.says ? menu.says.ask : r.number) : null, back);
       }));
     };
     const load = async () => { menu = await api(`menu?lang=${encodeURIComponent(cfg.lang)}`); };

@@ -2,7 +2,7 @@
 // What somebody picked is kept in the database, so a restart in the middle loses nothing.
 import { fill, ORDER, ow } from './order-words.js';
 import { keepNumbers } from './bidi.js';
-import { pw } from './pay-words.js';
+import { pw, refund } from './pay-words.js';
 import { bw } from './book-words.js';
 import { MOST_THINGS, cleanPhone, hasCard, localDay, localTime, modesOf, short } from './orders.js';
 import { STRINGS } from './lang.js';
@@ -37,6 +37,8 @@ export function botOrders(app, { say, call }) {
   // One picked thing in a line, with what it costs.
   const lineOf = (l, cur, W, lang) => `${l.count} × ${short(l.name)}${unitOf(l.unit) && ` (${l.unit})`}${l.price === null ? ` (${W.noPrice})` : `: ${showPrice(l.price * l.count, cur, lang)}`}`;
   const stop = (W) => [btn(W.stop, 'c:stop')];
+  // Nothing was cancelled. What the customer can do about it stands on the button, and otherwise they write to the shop.
+  const still = (b, chat, o, lang) => { const can = app.orders.can(o), P = pw(lang, o.kind); return say(b, chat, fill(can ? P.stillCan : o.wish_at ? P.asksCancel : P.still, o.number), can ? { reply_markup: { inline_keyboard: [[btn(app.orders.canSay(can, o, lang), `c:${can}:${o.id}`)]] } } : { reply_markup: { remove_keyboard: true } }); };
 
   // The list with what is picked so far. It changes in place, so the chat doesn't fill up.
   const list = (shop, c, lang) => {
@@ -109,7 +111,7 @@ export function botOrders(app, { say, call }) {
         return true;
       }
       // A second tap on Stop is no question for the shop.
-      if (!c && isStop(text)) { const o = app.orders.lately(row); await say(b, row.tg_chat, o ? fill(pw(lang, o.kind).still, o.number) : W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
+      if (!c && isStop(text)) { const o = app.orders.lately(row); if (o) await still(b, row.tg_chat, o, lang); else await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
       if (!c) return false;
       if (isStop(text)) { forget(row); await say(b, row.tg_chat, W.stopped, { reply_markup: { remove_keyboard: true } }); return true; }
       if (!['name', 'phone', 'place', 'check'].includes(c.step) && !(c.step === 'goes' && text && !/[?？፧؟]/.test(text) && text.length <= 40)) {
@@ -135,7 +137,12 @@ export function botOrders(app, { say, call }) {
       const had = cartOf(row), W = ow(lang, had?.mode), [, what, value = ''] = /^c:(\w+)(?::(.+))?$/.exec(q.data) || [], chat = row.tg_chat, change = (text, keyboard) => call(b, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text: keepNumbers(text), reply_markup: { inline_keyboard: keyboard || [] } }).catch(() => {});
       // Takes the buttons away and leaves the words, whatever they say by now.
       const quiet = () => call(b, 'editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
-      if (what === 'back') { const o = /^\d{1,15}$/.test(value) && app.orders.takeBack(row, Number(value), lang); if (o) await say(b, chat, fill(ow(lang, o.kind).tookBack, o.number)); else { const now = /^\d{1,15}$/.test(value) && db.get('SELECT * FROM orders WHERE id=? AND chat_id=?', Number(value), row.id); if (now && !now.by_customer) await say(b, chat, ['new', 'confirmed'].includes(now.status) ? fill(pw(lang, now.kind).still, now.number) : `${now.number}: ${ow(lang, now.kind)[now.status]}`); } return quiet(); }
+      if (what === 'back' || what === 'ask') {
+        const id = /^\d{1,15}$/.test(value) ? Number(value) : 0, o = app.orders.takeBack(row, id, lang, what === 'ask');
+        if (o) await say(b, chat, o.did === 'ask' ? fill(pw(lang, o.kind).asksCancel, o.number) : `${fill(ow(lang, o.kind).tookBack, o.number)}${o.paid_at || o.ref ? `\n\n${refund(lang)}` : ''}`);
+        else { const now = db.get('SELECT * FROM orders WHERE id=? AND chat_id=?', id, row.id); if (now && !now.by_customer) { if (['new', 'confirmed'].includes(now.status)) await still(b, chat, now, lang); else await say(b, chat, `${now.number}: ${now.missed_at ? pw(lang, now.kind).ended : ow(lang, now.kind)[now.status]}`); } }
+        return quiet();
+      }
       const c = had;
       // A second tap, or a button from before. The request may be with the shop already, so nothing is said about it here.
       if (!c) return quiet();
@@ -161,7 +168,7 @@ export function botOrders(app, { say, call }) {
         if (c.mode === 'order' && ['badGoes', 'notThere', 'badPlace'].includes(r.error)) return show(b, shop, row, { ...c, idem: randomToken(12), step: 'check' }, lang, W.changed);
         if (r.error) { forget(row); return say(b, chat, W[r.error] || pw(lang)[r.error] || bw(lang)[r.error]); }
         // The words that it arrived go out first. A stop in between then says it twice, and never not at all.
-        if (r.order.status === 'confirmed') { await say(b, chat, `${fill(W.saidConfirmed, r.order.number)}\n\n${pw(lang, r.order.kind).see} ${app.getpaid.link(r.order)}`, { keep: true, reply_markup: { remove_keyboard: true } }); return forget(row); }
+        if (r.order.status === 'confirmed') { await say(b, chat, `${fill(W.saidConfirmed, r.order.number)}\n\n${pw(lang, r.order.kind).see} ${app.getpaid.link(r.order)}`, { keep: true, ...app.orders.button(`#${r.order.id}`) }); return forget(row); }
         await say(b, chat, fill(W.sent, r.order.number), { keep: true, reply_markup: { inline_keyboard: [[btn(W.takeBack, `c:back:${r.order.id}`)]] } });
         return forget(row);
       }

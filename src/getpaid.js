@@ -49,8 +49,8 @@ export function readRef(v, phones = []) {
 
 export function getPaid(app) {
   const { db, config } = app;
-  // An older version of the app deletes what a customer left, and does not know of these two.
-  db.run("UPDATE orders SET ref='', email='' WHERE wiped_at IS NOT NULL AND (ref!='' OR email!='')");
+  // An older version of the app deletes what a customer left, and does not know of these three.
+  db.run("UPDATE orders SET ref='', email='', said='' WHERE wiped_at IS NOT NULL AND (ref!='' OR email!='' OR said!='')");
   const self = {
     ways: (shopId) => { const r = db.get('SELECT data FROM pay WHERE shop_id=?', shopId); return r ? read(r.data) : null; },
     save(shopId, ways) { if (anyWay(ways)) db.run('INSERT INTO pay(shop_id,data,changed_at) VALUES(?,?,?) ON CONFLICT(shop_id) DO UPDATE SET data=excluded.data, changed_at=excluded.changed_at', shopId, JSON.stringify(ways), app.now()); else db.run('DELETE FROM pay WHERE shop_id=?', shopId); },
