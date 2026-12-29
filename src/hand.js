@@ -54,8 +54,9 @@ export function hands(app) {
     },
     // The plan that runs at `at`, with the time of the same plan that is paid right after it: how many days are left, what they are worth, and which rows
     // that is. A free month is worth nothing, and one that has not begun stays. `unclear` when it was paid in another money, or nobody wrote down how much.
-    left(id, currency, at = app.now()) {
-      const list = open(id, at).filter((r) => r.created_at <= at), first = list[0]; if (!first || first.starts_at > at) return null;
+    // Only what was there at `known` counts.
+    left(id, currency, at = app.now(), known = at) {
+      const list = open(id, at).filter((r) => r.created_at <= known), first = list[0]; if (!first || first.starts_at > at) return null;
       const end = list.findIndex((r) => r.plan !== first.plan), run = (end < 0 ? list : list.slice(0, end)).filter((r, i) => !i || r.reason === 'paid'), each = run.map((r) => self.worth(r, at)), sum = (k) => each.reduce((n, x) => n + x[k], 0);
       return { plan: first.plan, ids: run.map((r) => r.id), days: sum('left'), worth: sum('worth'), free: first.reason !== 'paid', unclear: run.some((r) => r.reason === 'paid' && (r.currency !== currency || !(r.amount + r.credit > 0))) };
     },
@@ -71,8 +72,12 @@ export function hands(app) {
         const old = db.get('SELECT * FROM hand_plans WHERE once=?', once);
         if (old && (old.account_id !== a.id || old.plan !== plan || old.months !== months || old.amount !== amount || old.currency !== currency)) throw new HttpError(422, 'This form was used already, so nothing was added. Open the page of the account again, and fill in a new one.');
         if (old) return false;
-        const was = swap.length ? self.running(a.id) : null; for (const x of swap) db.run('UPDATE hand_plans SET ended_at=? WHERE id=? AND account_id=? AND ends_at>? AND ended_at IS NULL AND removed_at IS NULL', now, x, a.id, now);
-        const last = swap.length ? null : open(a.id, now).at(-1), start = last ? last.ends_at : now, day = last ? (last.cut ? new Date(last.ends_at).getUTCDate() : last.day) : new Date(now).getUTCDate(), whole = addMonths(start, months, day), cut = less > 0 ? Math.floor((whole - start) * (less / (amount + credit))) : 0;
+        // While the payment waited, the time that ran may have ended, and another one may have begun. Two never run at once: a free month of a smaller plan
+        // gives way like the first one, and the new plan comes after anything else.
+        const runs = swap.length ? self.running(a.id) : null, begun = runs && !swap.includes(runs.id), after = !swap.length || (begun && (runs.reason === 'paid' || PAID.indexOf(runs.plan) >= PAID.indexOf(plan)));
+        if (begun && !after) swap = [...swap, runs.id];
+        const was = after ? null : runs; for (const x of swap) db.run('UPDATE hand_plans SET ended_at=? WHERE id=? AND account_id=? AND ends_at>? AND ended_at IS NULL AND removed_at IS NULL', now, x, a.id, now);
+        const last = after ? open(a.id, now).at(-1) : null, start = last ? last.ends_at : now, day = last ? (last.cut ? new Date(last.ends_at).getUTCDate() : last.day) : new Date(now).getUTCDate(), whole = addMonths(start, months, day), cut = less > 0 ? Math.floor((whole - start) * (less / (amount + credit))) : 0;
         db.run('INSERT INTO hand_plans(account_id,once,plan,months,amount,currency,note,reason,day,starts_at,ends_at,created_at,credit,swap,cut) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', a.id, once, plan, months, amount, currency, note, reason, day, start, whole - cut, now, credit - less, swap.join(), cut);
         self.settle(a.id);
         if (amount > 0) app.payers.paid(a.id);
@@ -87,8 +92,8 @@ export function hands(app) {
     end(a, row, mistake) {
       const now = app.now();
       db.tx(() => {
-        // What ended for a plan that was a mistake comes back.
-        if (mistake && row.swap) db.run('UPDATE hand_plans SET ended_at=NULL WHERE account_id=? AND ended_at=? AND id IN (SELECT value FROM json_each(?))', a.id, row.starts_at, `[${row.swap}]`);
+        // What ended for a plan that was a mistake comes back. Not when that plan has ended itself: a larger one runs in its place, and two would run at once.
+        if (mistake && row.swap && !row.ended_at) db.run('UPDATE hand_plans SET ended_at=NULL WHERE account_id=? AND ended_at=? AND id IN (SELECT value FROM json_each(?))', a.id, row.starts_at, `[${row.swap}]`);
         db.run(mistake ? 'UPDATE hand_plans SET removed_at=? WHERE id=? AND removed_at IS NULL' : 'UPDATE hand_plans SET ended_at=? WHERE id=? AND ended_at IS NULL AND removed_at IS NULL', now, row.id); self.settle(a.id); });
       if (mistake) app.payers.undo(a.id);
     },

@@ -42,7 +42,10 @@ export function auth(app) {
     db.run('DELETE FROM accounts WHERE email=? AND verified_at IS NULL AND id!=?', email, a.id);
     db.run('UPDATE accounts SET email=? WHERE id=?', email, a.id);
     // Mail that waits goes to the new address, and what was sent before is deleted with the account.
-    db.run('UPDATE outbox SET to_addr=? WHERE to_addr=?', email, a.email);
+    // A mail that was tried before gets a new key: the email service refuses the old one with another address.
+    db.run("UPDATE outbox SET to_addr=?, idem=CASE status WHEN 'waiting' THEN idem||'-m' ELSE idem END WHERE to_addr=?", email, a.email);
+    // What they wrote to us without signing in goes along too, or it would stay when the account is deleted.
+    if (a.verified_at) db.run('UPDATE support SET email=? WHERE email=?', email, a.email);
     // The new mailbox has had its free trial with this account.
     if (a.verified_at) db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(email), app.now());
     // A link for a new password that waits in the old mailbox opens nothing any more.

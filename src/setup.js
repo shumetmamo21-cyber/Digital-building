@@ -83,7 +83,7 @@ export function setup(app) {
         config.email.provider !== 'resend' && 'Connect email.',
         !self.ownAddress() && 'Use a web address of your own.',
         // Shops that pay by telebirr or bank are enough to begin with. A Polar for practice still has to become a real one, or somebody would pay with play money.
-        !app.billing.ready() ? !app.transfers.open && 'Connect payments.' : app.billing.status().scope === 'sandbox' && 'Connect real payments. Polar is connected for practice only, so nobody can really pay.',
+        !app.billing.ready() && !app.transfers.open ? 'Connect payments.' : (app.billing.ready() || app.billing.status().token) && app.billing.status().scope === 'sandbox' && 'Connect real payments. Polar is connected for practice only, so nobody can really pay.',
         !app.sale.list().length && 'Put at least one plan on sale.',
         ...app.sale.list().map((k) => app.sale.problem(k)),
         app.testers.count() > 0 && `Decide about your ${app.testers.count() === 1 ? 'test account' : `${app.testers.count()} test accounts`}: delete ${app.testers.count() === 1 ? 'it' : 'them'}, or keep ${app.testers.count() === 1 ? 'it as a normal trial' : 'them as normal trials'}.`,

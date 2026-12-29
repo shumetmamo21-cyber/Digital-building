@@ -17,7 +17,8 @@ export function support(app) {
   const self = {
     get: (id) => (/^\d{1,15}$/.test(String(id)) ? db.get('SELECT m.*, a.email account, s.name now FROM support m LEFT JOIN accounts a ON a.id=m.account_id LEFT JOIN shops s ON s.id=m.shop_id WHERE m.id=?', Number(id)) : null),
     replies: (id) => db.all('SELECT * FROM support_replies WHERE support_id=? ORDER BY id', id),
-    list: (done) => db.all(`SELECT m.*, a.email account, (SELECT count(*) FROM support_replies WHERE support_id=m.id) replies FROM support m LEFT JOIN accounts a ON a.id=m.account_id WHERE m.done_at IS ${done ? 'NOT NULL ORDER BY m.done_at DESC, m.id DESC' : 'NULL ORDER BY m.id'} LIMIT 200`),
+    // Messages of account holders come first, so that a flood from strangers never hides them.
+    list: (done) => db.all(`SELECT m.*, a.email account, (SELECT count(*) FROM support_replies WHERE support_id=m.id) replies FROM support m LEFT JOIN accounts a ON a.id=m.account_id WHERE m.done_at IS ${done ? 'NOT NULL ORDER BY m.done_at DESC, m.id DESC' : "NULL ORDER BY m.kind!='owner', m.id"} LIMIT 200`),
     count: () => db.get("SELECT coalesce(sum(kind='report'),0) reports, coalesce(sum(kind!='report'),0) others, count(*) n FROM support WHERE done_at IS NULL"),
     of: (accountId) => db.all('SELECT * FROM support WHERE account_id=? ORDER BY id DESC LIMIT 50', accountId),
     // What an account wrote itself, for the file with its data. Nobody learns there that their shop was reported.

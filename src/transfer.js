@@ -16,8 +16,8 @@ export function transfers(app) {
   const { db, config } = app;
   const row = (id) => (/^\d{1,15}$/.test(String(id)) ? db.get('SELECT t.*, a.email FROM transfers t LEFT JOIN accounts a ON a.id=t.account_id WHERE t.id=?', Number(id)) : null);
   const rank = (k) => PAID.indexOf(k);
-  // What the days that are left of a smaller plan are worth at a moment, or 0.
-  const worthOf = (id, plan, at) => { const l = app.hands.left(id, CURRENCY, at); return l && !l.unclear && rank(l.plan) < rank(plan) ? l.worth : 0; };
+  // The days that are left of a smaller plan at a moment, or nothing. What was paid after `known`, when the amount was shown, was not taken off it, so it is left alone.
+  const smaller = (id, plan, at, known) => { const l = app.hands.left(id, CURRENCY, at, known); return l && rank(l.plan) < rank(plan) ? l : null; };
   const self = {
     get: () => { try { return { ...EMPTY, ...JSON.parse(db.get("SELECT value FROM settings WHERE name='transfer'")?.value) }; } catch { return { ...EMPTY }; } },
     save: (v) => db.run("INSERT INTO settings(name,value) VALUES('transfer',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ on: !!v.on, ways: v.ways, price: v.price, rate: v.rate, tax: v.tax || '' })),
@@ -64,6 +64,8 @@ export function transfers(app) {
       const m = /^(([a-z]+)\.(\d{1,2})\.(\d{1,15})\.([a-z\d]{1,12})(?:\.n(\d{1,15}))?)\.([\w-]{20,80})$/.exec(String(text || '')); if (!m || !safeEqual(m[7], hmac(config.secret, 'transfer', `${a.id}.${m[1]}`)) || !PAID.includes(m[2])) return null;
       const at = parseInt(m[5], 36), now = app.now(); return at > now - QUOTE_DAYS * DAY && at <= now + 60000 ? { plan: m[2], months: Number(m[3]), sum: Number(m[4]), at, credit: m[6] === undefined ? null : Number(m[6]) } : null;
     },
+    // Does the page of now still show the amount of this quote?
+    stands(a, q) { const v = self.get(); return (q.credit === null ? (v.price[q.plan] || 0) * q.months : self.change(a, q.plan, q.months, v)?.pay) === q.sum; },
     // The number as telebirr and the banks write it: letters a to z and digits.
     readRef(v) { const r = readRef(v, [self.get().ways?.telebirr?.number]); return r.error || /^[a-z\d][a-z\d /_-]*$/i.test(r.ref) ? r : { error: 'badRef' }; },
     // Returns the new row, or { error }.
@@ -76,7 +78,7 @@ export function transfers(app) {
         if (db.get("SELECT count(*) n FROM transfers WHERE account_id=? AND status IN ('back','refused') AND made_at>?", a.id, app.now() - DAY).n >= MOST_A_DAY) return { error: 'often' };
         // The amount that was shown holds here too. But whoever sends the number more than a day later has used up some of the days that were taken off the
         // price, so the new plan ends earlier by what they were worth. Without that, a page from the first day would give a month away on the last one.
-        const now = app.now(), l = q.credit === null ? null : app.hands.left(a.id, CURRENCY), swap = l && rank(l.plan) < rank(q.plan) ? l.ids.join() : '', less = Math.max(0, (q.credit || 0) - worthOf(a.id, q.plan, now - q.at < DAY ? q.at : now));
+        const now = app.now(), l = q.credit === null ? null : smaller(a.id, q.plan, now, q.at), swap = l ? l.ids.join() : '', then = smaller(a.id, q.plan, now - q.at < DAY ? q.at : now, q.at), less = Math.max(0, (q.credit || 0) - (then && !then.unclear ? then.worth : 0));
         const k = self.key(r.ref), id = Number(db.run("INSERT INTO transfers(account_id,plan,months,amount,currency,ref,ref_key,ref_mark,status,made_at,credit,less,swap) VALUES(?,?,?,?,?,?,?,?,'waiting',?,?,?,?)", a.id, q.plan, q.months, q.sum, CURRENCY, r.ref, k, self.mark(k), now, q.credit || 0, less, swap).lastInsertRowid);
         self.tell(row(id));
         return row(id);

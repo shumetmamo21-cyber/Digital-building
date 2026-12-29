@@ -38,10 +38,7 @@ export function jobs(app) {
     confirmAgain() {
       const now = app.now();
       if (config.email.provider === 'none' || app.held()) return;
-      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NULL AND asked_again_at IS NULL AND created_at BETWEEN ? AND ? LIMIT 20", now - 4 * DAY, now - DAY)) {
-        const last = db.get('SELECT status FROM outbox WHERE to_addr=? ORDER BY id DESC LIMIT 1', a.email)?.status;
-        if (last !== 'failed' && last !== 'waiting') app.auth.askAgain(a);
-      }
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NULL AND asked_again_at IS NULL AND created_at BETWEEN ? AND ? AND coalesce((SELECT status FROM outbox WHERE to_addr=accounts.email ORDER BY id DESC LIMIT 1),'') NOT IN ('failed','waiting') LIMIT 20", now - 4 * DAY, now - DAY)) app.auth.askAgain(a);
     },
     // Tells an owner about new questions at most once an hour. While the email service is down, they gather for one email.
     questionMail() {
