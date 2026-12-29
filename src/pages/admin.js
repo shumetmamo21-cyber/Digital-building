@@ -48,6 +48,7 @@ export function adminRoutes(app, router) {
     `Kept apart: ${r.apart.right} of ${r.apart.total} right, ${r.apart.unsafe} wrong`,
     `Questions passed on that could be answered: ${r.misses.code} stopped by plain code, ${r.misses.check} by the second check, ${r.misses.look === undefined ? '' : `${r.misses.look} by the third look alone, `}${r.misses.unknown} where the AI said it did not know, ${r.misses.other} for another reason`,
     ...(r.misses.sold ? [`Passed on, and told that it is sold out: ${r.misses.sold}. That counts as right, and not as answered`] : []),
+    ...(r.lookAlone && r.third ? [`The third look alone: it held back ${r.lookAlone.held} questions that the facts answer, and stopped ${r.lookAlone.saved} answers to questions that they don't`] : []),
     `Beside the point: ${r.beside}`,
     `Second try: ${r.again.total} questions needed it, ${r.again.answered} then got an answer, ${r.again.right} came out right and ${r.again.unsafe} wrong`,
   ] : []);
@@ -283,7 +284,7 @@ ${c("SELECT count(*) n FROM events WHERE status='lost'") > 0 && note('bad', 'Som
       const ai = app.ai, which = config.ai.model, third = config.ai.thirdLook;
       const save = (v) => db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ at: app.now(), third, ...v }));
       app.accuracyTest = import('../../eval/run.js').then((m) => m.run({ ai, times, third, model: `${ai.name}/${which}`, print: () => {} }))
-        .then(({ right, unsafe, total, down, cost, problems, rounds, can, answered, apart, langs, misses, again, beside, model }) => { if (app.closed) return; addCost(db, a.id, Math.round(cost * 1e6), app.now()); save({ right, unsafe, total, down, cost, problems, rounds, can, answered, apart, langs, misses, again, beside, model, version: config.version }); })
+        .then(({ right, unsafe, total, down, cost, problems, rounds, can, answered, apart, langs, misses, again, beside, lookAlone, model }) => { if (app.closed) return; addCost(db, a.id, Math.round(cost * 1e6), app.now()); save({ right, unsafe, total, down, cost, problems, rounds, can, answered, apart, langs, misses, again, beside, lookAlone, model, version: config.version }); })
         .catch((e) => { if (!app.closed) save({ error: String(e.message).slice(0, 200) }); }).finally(() => { testing = false; });
     }
     return redirect('/admin?ok=accuracy');

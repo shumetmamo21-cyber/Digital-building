@@ -5,7 +5,8 @@ import { addFact, clearAll, clash, notePair, sameThing } from './facts.js';
 import { checkAnswer, clean, withoutLinks } from './guard.js';
 import { dangerIn } from './danger.js';
 import { aboutHealth } from './health.js';
-import { wordsOf } from './gloss.js';
+import { wordsInAnswer, wordsOf } from './gloss.js';
+import { forLooks } from './near.js';
 import { onlyGreeting } from './greeting.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
 import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
@@ -97,9 +98,11 @@ const HEALTH = /\b(?:health|medical|medicine|medication|dos(?:e|es|age|ing)|preg
 // look got no reply. Without a no, every look that is switched on has to have said yes.
 // The third look counts as a yes only when it really found what was asked, a fact and an answer. One that says "match" beside "none" contradicts itself.
 const EMPTY_LOOK = /^\W*(?:|none|nothing|unclear|not clear|unknown|n\/?a|no fact|not (?:said|given|stated)|\?+)\W*$/iu;
-const agrees = (d) => d.match === true && [d.wants, d.decides, d.says].every((x) => typeof x === 'string' && !EMPTY_LOOK.test(x));
+// A look that says "match" and names a fault contradicts itself too, and one that names no fault and says no is a no.
+const CLEAN = /^\W*(?:nothing|none|no|nothing (?:is )?wrong)\W*$/iu;
+const agrees = (d) => d.match === true && typeof d.wrong === 'string' && CLEAN.test(d.wrong) && [d.wants, d.decides, d.says].every((x) => typeof x === 'string' && !EMPTY_LOOK.test(x));
 export async function looks(ai, cfg, input, call = (fn) => fn()) {
-  const jobs = [cfg.doubleCheck && ['check', () => ai.check(input), (d) => d.supported === true, (d) => String(d.reason || 'the second check did not agree')], cfg.thirdLook && ['look', () => ai.look(input), agrees, (d) => `asked: ${d.wants || '?'}; the fact: ${d.decides || '?'}; the answer: ${d.says || '?'}`]].filter(Boolean);
+  const jobs = [cfg.doubleCheck && ['check', () => ai.check(input), (d) => d.supported === true, (d) => String(d.reason || 'the second check did not agree')], cfg.thirdLook && ['look', () => ai.look(input), agrees, (d) => `${d.wrong && !/^\W*nothing\W*$/i.test(d.wrong) ? `${String(d.wrong).slice(0, 120)}; ` : ''}asked: ${d.wants || '?'}; the fact: ${d.decides || '?'}; the answer: ${d.says || '?'}`]].filter(Boolean);
   const all = await Promise.all(jobs.map(async ([by, run, yes, why]) => { try { const r = await call(run); return { by, cost: r.cost, ok: yes(r.data), why: why(r.data).slice(0, 300) }; } catch (error) { return { by, cost: 0, error }; } }));
   const no = all.filter((x) => !x.error && !x.ok), failed = all.filter((x) => x.error);
   // The cost of a failed look comes with its error. The caller adds that one, so only the others are counted here.
@@ -205,12 +208,13 @@ async function work(app, shop, question, history, uiLang, before) {
     const local = localParts(now, shop.timezone);
     const input = { shop, facts: facts.map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question, asked: askedTimes(question), words: wordsOf(question), history: history.map((m) => ({ ...m, body: forAi(m.body) })), now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
     const seen = script(question);
-    // One call to the AI, with one more after a short wait when the service was busy. All of it stays inside the same time.
+    // One call to the AI, with one more after a short wait when the service was busy, and one more at once when it answered in the shape of another task.
+    // All of it stays inside the same time.
     const call = async (fn) => {
       try { return await within(until - Date.now(), fn(), late); } catch (e) {
-        if (!isBusy(e) || until - Date.now() < AGAIN_MS || app.closing) throw e;
+        if (!(isBusy(e) || e.shape) || until - Date.now() < AGAIN_MS || app.closing) throw e;
         cost += e.cost || 0;
-        await new Promise((r) => { setTimeout(r, config.ai.waitMs ?? WAIT_MS); });
+        if (!e.shape) await new Promise((r) => { setTimeout(r, config.ai.waitMs ?? WAIT_MS); });
         return within(until - Date.now(), fn(), late);
       }
     };
@@ -249,7 +253,8 @@ async function work(app, shop, question, history, uiLang, before) {
       // The part that goes to the owner is the whole question: then the answer only says something beside it, and the owner gets all of it.
       if (missing && (allLeft(question, missing) || nothingAnswered(question, result.text, missing, result.used.map((f) => f.body)))) return pass('unknown', lang);
       // Two looks at the finished answer, at the same time, each with a task of its own. It goes out only when both say yes.
-      const seen2 = await looks(ai, config.ai, { ...input, answer: result.text, missing }, call);
+      const near = forLooks(input.facts, result.used.map((f) => f.id), question, result.text), gloss = wordsInAnswer(result.text, `${question} ${result.used.map((f) => `${f.topic} ${f.body}`).join(' ')}`);
+      const seen2 = await looks(ai, config.ai, { ...input, ...near, answer: result.text, missing, gloss }, call);
       if (seen2.no && seen2.failed.length) app.log('ai_failed', { shop: shop.id, error: seen2.failed.join('; ') });
       cost += seen2.cost;
       if (seen2.no) return stop(seen2.no.by, seen2.no.why, result.text);

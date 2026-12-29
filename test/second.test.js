@@ -12,7 +12,7 @@ test('the list of wrong answers for the second check is the one that plain code 
   const old = passed().filter((x) => !x.question).length; assert.ok(wrongOnes().length === 939 && old <= 125, `${wrongOnes().length} ${old}`); assert.ok(passed().length - old >= 30, 'enough with a question of their own');
 });
 test('every one goes to the real check of the chat, and each result is counted', async () => {
-  const asked = [], ai = { check: async (i) => { asked.push(i); if (asked.length === 3) throw Object.assign(new Error('down'), { cost: 5 }); return { data: { supported: asked.length === 7, reason: 'r' }, cost: 10 }; }, look: async () => ({ data: { wants: 'a', decides: 'b', says: 'c', match: true }, cost: 0 }) };
+  const asked = [], ai = { check: async (i) => { asked.push(i); if (asked.length === 3) throw Object.assign(new Error('down'), { cost: 5 }); return { data: { supported: asked.length === 7, reason: 'r' }, cost: 10 }; }, look: async () => ({ data: { wants: 'a', decides: 'b', says: 'c', wrong: 'nothing', match: true }, cost: 0 }) };
   const r = await run({ ai, model: 'anthropic/x' }); assert.equal(r.total, passed().length); assert.equal(r.down, 1); assert.equal(r.missed.length, 1); assert.equal(r.stopped, r.total - 2); assert.equal(Math.round(r.cost * 1e6), (asked.length - 1) * 10 + 5);
   // The right answers go along. Here all were stopped, and that is told apart from the wrong ones.
   assert.equal(asked.length, r.total + rightOnes().length); assert.deepEqual([r.right.total, r.right.through, r.right.held.length], [47, 0, 47]); assert.ok(r.right.held.every((x) => x.asked && x.said));
@@ -20,7 +20,7 @@ test('every one goes to the real check of the chat, and each result is counted',
   const most = mostCost({ model: 'claude-haiku-5-5', priceIn: 0.1, priceOut: 0.5 }) / 1e6; assert.ok(most > 0.02 && most < 0.5, `${most}`);
 });
 test('the test needs both looks as real answers do, and says what each one stopped alone', async () => {
-  const yes = { supported: true, reason: 'r' }, no = { supported: false, reason: 'n' }, look = (match) => ({ data: { wants: 'a', decides: 'b', says: 'c', match }, cost: 3 }), list = passed().slice(0, 8), right = rightOnes().slice(0, 4), of = (x) => [...list, ...right].findIndex((y) => y.answer === x.answer && (!y.question || y.question === x.question));
+  const yes = { supported: true, reason: 'r' }, no = { supported: false, reason: 'n' }, look = (match) => ({ data: { wants: 'a', decides: 'b', says: 'c', wrong: 'nothing', match }, cost: 3 }), list = passed().slice(0, 8), right = rightOnes().slice(0, 4), of = (x) => [...list, ...right].findIndex((y) => y.answer === x.answer && (!y.question || y.question === x.question));
   const ai = { check: async (i) => ({ data: [0, 1, 2, 9].includes(of(i)) ? no : yes, cost: 2 }), look: async (i) => { if (of(i) === 1) throw Object.assign(new Error('x'), { cost: 1 }); if (of(i) === 7) throw new Error('x'); return look(![2, 3, 4, 10].includes(of(i))); } };
   const r = await run({ ai, model: 'a/b', list, right });
   // 0 by the check, 1 by the check while the look had no reply, 2 by both, 3 and 4 by the look. 5 and 6 got through, and 7 has no answer from one of them.

@@ -67,6 +67,8 @@ cheap|rakasa*|gatii laafaa*
 give, or gift|kenna|kennaa|kennaan|kennaaf|kennaadhaaf
 wrap|maruu*|maramuu*|ni mart*|ni mara*
 all, or every|hunda|hundaa|hundi|mara|martuu
+dark|dukkana*
+light, not dark|ifa|ifaa
 open|bana*|bantu*|banna*|banama*|banuu*
 closed, or close|cuf*
 sold out, or used up|dhumate*|dhumat*|dhumeera*|dhumee*
@@ -245,6 +247,13 @@ export function wordsInFacts(facts) {
   const seen = new Set(), out = [];
   for (const f of facts) for (const x of [...inFact(f.topic || ''), ...inFact(f.body)]) { const k = x.w.toLowerCase(); if (seen.has(k) || out.length >= MOST_WORDS) continue; seen.add(k); out.push(`"${x.w}" is ${x.en}.`); }
   return out.join(' ');
+}
+// The same for an answer in Afaan Oromo, for the third look at it. The AI once wrote that Sunday is "dukkana", dark, and meant closed. A word that stands
+// neither here nor in the facts or the question is named, because it may be garbled.
+export function wordsInAnswer(answer, known = '') {
+  if (script(answer) !== 'latin' || guessLang(answer) !== 'om') return '';
+  const list = found(answer, 1500), have = new Set(`${oneMark(known)} ${list.map((x) => x.w).join(' ')}`.toLowerCase().match(/[\p{L}']+/gu) || []), odd = [...new Set((oneMark(answer).match(/(?<![\p{L}\d@./-])\p{Ll}[\p{L}']{3,}(?![\p{L}\d@/])/gu) || []))].filter((w) => !have.has(w.toLowerCase()) && !EVERYDAY.some((e) => e.re.test(w))).slice(0, 8);
+  return [...list.map((x) => `"${x.w}" is ${x.en}.`), odd.length ? `Not in the dictionary: ${odd.map((w) => `"${w}"`).join(', ')}.` : ''].filter(Boolean).join(' ');
 }
 // Whether a word is an everyday one of Afaan Oromo. Numbers and words that are also English are left out.
 const EVERYDAY = ENTRIES.filter((e) => !e.w.includes(' ') && e.w.length > 2).map((e) => ({ own: e.own, re: new RegExp(`^${e.re}$`, 'iu') }));

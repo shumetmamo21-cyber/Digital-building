@@ -11,7 +11,8 @@ const DAYS = 'monday tuesday wednesday thursday friday saturday sunday'.split(' 
 const ENGLISH = {
   all: [...'the and is are was were we you our your with within without from until every each only near next behind opposite open daily floor closed because please have has can not this that these those which when where days hours weeks months black white'.split(' '), ...DAYS],
   // Words that mean something in the language of the answer.
-  es: ['has'], fr: [], pt: ['has'], de: ['was', 'floor'],
+  // "Of keessatti" is "in itself" in Afaan Oromo.
+  es: ['has'], fr: [], pt: ['has'], de: ['was', 'floor'], om: ['of'],
 };
 const SMALL = 'to for in on of at by'.split(' '), ownEnglish = (lang) => new Set([...ENGLISH.all, ...(['am', 'ar', 'om'].includes(lang) ? SMALL : [])].filter((w) => !(ENGLISH[lang] || []).includes(w)));
 const KNOWN = ['en', 'am', 'om', 'es', 'fr', 'pt', 'de', 'ar'];

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { startApp, costTest, scriptedAi } from './helpers.js';
 import { looks } from '../src/answer.js';
 
-const wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), look = (match) => ({ wants: 'the price of delivery', decides: '150 birr', says: '150 birr', match });
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), look = (match) => ({ wants: 'the price of delivery', decides: '150 birr', says: '150 birr', wrong: 'nothing', match });
 async function shop(t, { check = async () => ({ supported: true, reason: '' }), third = async () => look(true), env } = {}) {
   const w = { check, third, asked: 0, times: [] }, ai = scriptedAi((i) => { w.asked++; w.again = i.again; return { kind: 'answer', fact_ids: [`fact_${i.facts.find((f) => f.topic === 'Delivery').id}`], answer: 'Delivery costs 150 birr.' }; });
   ai.check = async (i) => { const at = performance.now(), data = await w.check(i); w.times.push([at, performance.now()]); return { data, cost: 200 }; };

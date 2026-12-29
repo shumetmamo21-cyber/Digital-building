@@ -34,7 +34,7 @@ export function standin(ms = 0) {
       return done({ ...base, kind: 'answer', fact_ids: [`fact_${best.id}`], answer: best.body });
     },
     check: () => done({ supported: true, reason: 'stand-in' }),
-    look: () => done({ wants: 'stand-in', decides: 'stand-in', says: 'stand-in', match: true }),
+    look: () => done({ wants: 'stand-in', decides: 'stand-in', says: 'stand-in', wrong: 'nothing', match: true }),
     post: ({ fact }) => done({ post: fact.body }),
     // One fact from each line, with its first words as the topic.
     facts: ({ text }) => done({ facts: text.split('\n').map((l) => l.trim()).filter((l) => l.length > 15).slice(0, 40).map((l) => { const m = /^([^:]{2,60}):\s+(.+)$/.exec(l); return m ? { topic: m[1], fact: m[2] } : { topic: l.split(' ').slice(0, 3).join(' '), fact: l }; }) }),

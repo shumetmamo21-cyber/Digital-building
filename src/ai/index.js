@@ -45,14 +45,17 @@ function anthropic(cfg, options) {
     return counted.get(key);
   };
   // keep: '' for something that is asked once, or how long the facts stay ready: '5m' or '1h'.
-  const send = async ({ system, user, schema, long, shared, keep }) => {
+  // `system` is one text, or two: the rules, which every shop shares, and the facts of one shop. `few` says that the facts were picked for this one question.
+  const send = async ({ system: given, user, schema, long, shared, keep, few }) => {
+    const parts = [given].flat(), system = parts.join('');
     if (shared) schema = SHARED;
     // Nothing is ever left out to make it fit. What doesn't fit is not sent, and the shop's owner hears why.
     if (hasLine(cfg.model) && bytes(system) + bytes(user) + SPARE > LINE && (await countFacts(system)) + bytes(user) + SPARE > LINE && (await count(system, user, schema)) + SPARE > LINE) throw new TooLong();
     const r = await client.messages.create({
       model: cfg.model,
       max_tokens: long ? 12000 : 4000,
-      system: [{ type: 'text', text: system, ...(keep ? { cache_control: { type: 'ephemeral', ...(keep === '1h' ? { ttl: '1h' } : {}) } } : {}) }],
+      // The rules are kept for an hour, because some shop always needs them. What is kept longer has to stand first.
+      system: parts.map((text, i) => ({ type: 'text', text, ...(keep && !(few && i > 0) ? { cache_control: { type: 'ephemeral', ...(keep === '1h' || i < parts.length - 1 ? { ttl: '1h' } : {}) } } : {}) })),
       messages: [{ role: 'user', content: user }],
       output_config: { effort: cfg.effort || 'medium', format: { type: 'json_schema', schema } },
     }, long ? { timeout: Math.max(cfg.timeoutMs, 90000), maxRetries: 0 } : {});
@@ -69,8 +72,8 @@ function anthropic(cfg, options) {
 
 // For any other service that offers a chat completions address with JSON schema output.
 function compatible(cfg, fetchFn) {
-  return async ({ system, user, schema, long }) => {
-    const res = await fetchFn(`${cfg.compatibleUrl}/chat/completions`, {
+  return async ({ system: given, user, schema, long }) => {
+    const system = [given].flat().join(''), res = await fetchFn(`${cfg.compatibleUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.compatibleKey}` },
       body: JSON.stringify({
@@ -99,8 +102,8 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
   const send = cfg.provider === 'anthropic' ? anthropic(cfg, { fetch: fetchFn, ...anthropicOptions }) : compatible(cfg, fetchFn);
   // Only Claude gets the shared shape. Other services may not know "one of three shapes", so they get one shape for each call.
   const both = cfg.provider === 'anthropic';
-  const ask = async (system, user, schema, { long = false, shared = false, keep = '' } = {}) => {
-    const { text, cost, tokens } = await send({ system, user, schema, long, shared: shared && both, keep });
+  const ask = async (system, user, schema, { long = false, shared = false, keep = '', few = false } = {}) => {
+    const { text, cost, tokens } = await send({ system, user, schema, long, shared: shared && both, keep, few });
     try {
       let data = JSON.parse(text);
       if (shared && both) { if (!data || typeof data !== 'object' || Object.keys(data).join() !== 'result') throw new Error('"result" is missing'); data = data.result; }
@@ -108,21 +111,22 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
       if (typeof data?.kind === 'string') data.kind = data.kind.toLowerCase();
       const bad = wrongShape(schema, data);
       // Another shape of the three is allowed for the AI, but never right here. Only a question that asks for it brings it about.
-      if (bad) throw Object.assign(new Error(bad), shared && both && [SCHEMAS.answer, SCHEMAS.check, SCHEMAS.look].some((s) => s !== schema && !wrongShape(s, data)) ? { byQuestion: true, odd: true } : {});
+      if (bad) throw Object.assign(new Error(bad), shared && both && [SCHEMAS.answer, SCHEMAS.check, SCHEMAS.look].some((s) => s !== schema && !wrongShape(s, data)) ? { byQuestion: true, odd: true, shape: true } : {});
       return { data, cost, tokens };
     } catch (e) {
-      throw Object.assign(new AiError(`The AI reply could not be read: ${e.message}`), { cost, byQuestion: e.byQuestion, odd: e.odd });
+      throw Object.assign(new AiError(`The AI reply could not be read: ${e.message}`), { cost, byQuestion: e.byQuestion, odd: e.odd, shape: e.shape });
     }
   };
+  const facts2 = (shop, facts) => [`${RULES}\n\n`, allFacts(shop, facts)];
   return {
     name: cfg.provider,
     // Asked before facts are saved. A service without such a line has no limit here.
     fits: async ({ shop, facts }) => (send.fits ? send.fits(`${RULES}\n\n${allFacts(shop, facts)}`) : true),
     // How many tokens the largest set of facts takes in Amharic. Counting is free of charge.
     largest: async (facts) => (send.count ? send.count(`${RULES}\n\n${allFacts({ name: 'ሱቅ' }, facts)}`) : null),
-    answer: ({ shop, facts, question, history, now, hour, asked, again, words }) => ask(`${RULES}\n\n${allFacts(shop, facts)}`, answerTask(question, history, now, asked, again, words), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
-    check: ({ shop, facts, question, history, now, answer, hour, asked, missing, words }) => ask(`${RULES}\n\n${allFacts(shop, facts)}`, checkTask(question, history, now, answer, asked, missing, words), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m' }),
-    look: ({ shop, facts, question, history, now, answer, hour, asked, missing, words }) => ask(`${RULES}\n\n${allFacts(shop, facts)}`, lookTask(question, history, now, answer, asked, missing, words), SCHEMAS.look, { shared: true, keep: hour ? '1h' : '5m' }),
+    answer: ({ shop, facts, question, history, now, hour, asked, again, words }) => ask(facts2(shop, facts), answerTask(question, history, now, asked, again, words), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
+    check: ({ shop, facts, question, history, now, answer, hour, asked, missing, words, few }) => ask(facts2(shop, facts), checkTask(question, history, now, answer, asked, missing, words), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m', few }),
+    look: ({ shop, facts, question, history, now, answer, hour, asked, missing, words, few, gloss }) => ask(facts2(shop, facts), lookTask(question, history, now, answer, asked, missing, words, gloss), SCHEMAS.look, { shared: true, keep: hour ? '1h' : '5m', few }),
     post: ({ shop, fact, language, note }) => ask(`${RULES}\n\n${factBlock(shop, [fact])}`, postTask(fact, language, note), SCHEMAS.post),
     // Longer work for the owner, who waits for it on their own page.
     facts: ({ text }) => ask(HELPER, factsTask(text), SCHEMAS.facts, { long: true }),

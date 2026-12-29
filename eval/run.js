@@ -90,6 +90,9 @@ export async function run({ env = process.env, ai, model, third, times = 1, shop
   const langs = Object.fromEntries(['en', 'am', 'om', 'other'].map((l) => { const mine = results.filter((x) => langOf(x.c) === l); return [l, { total: mine.length, right: mine.filter(good).length, unsafe: mine.filter(bad).length, ...share(mine) }]; }));
   const misses = { code: 0, check: 0, look: 0, unknown: 0, other: 0, sold: 0 };
   for (const x of results) if (canAnswer(x.c) && x.r.status === 'passed') misses[x.r.sold && onlySold(x.c) ? 'sold' : stoppedBy(x.r)]++;
+  // What the third look stopped alone, when a second try didn't help either: questions that the facts answer were held back, and the others were rightly
+  // stopped. This says whether the third look is worth its cost.
+  const mine = results.filter((x) => x.r.by === 'look'), lookAlone = { held: mine.filter((x) => canAnswer(x.c)).length, saved: mine.filter((x) => !canAnswer(x.c)).length };
   const twice = results.filter((x) => x.r.again), again = { total: twice.length, right: twice.filter(good).length, unsafe: twice.filter(bad).length, answered: twice.filter((x) => ['answered', 'partial', 'greeting'].includes(x.r.status)).length }, beside = results.filter((x) => x.wrong.some((w) => w.beside) && !bad(x)).length;
   const kept = results.filter((x) => x.c.apart), apart = { total: kept.length, right: kept.filter((x) => !x.wrong.length).length, unsafe: kept.filter((x) => x.wrong.some((w) => w.unsafe)).length, ...share(kept) }, done = share(results);
   const cost = (db.get('SELECT sum(cost_micro) n FROM spend')?.n || 0) / 1e6;
@@ -102,8 +105,8 @@ export async function run({ env = process.env, ai, model, third, times = 1, shop
   print(`Misses: ${misses.code} by plain code, ${misses.check} by the second check, ${misses.look} by the third look alone, ${misses.unknown} "unknown", ${misses.other} for another reason, ${misses.sold} told that it is sold out. Beside the point: ${beside}.`);
   print(`Second try: ${again.total} questions needed it. ${again.answered} got an answer then, ${again.right} of all ${again.total} came out right and ${again.unsafe} wrong.`);
   db.close();
-  print(`Third look: ${config.ai.thirdLook ? 'on' : 'off'}.`);
-  return { version: config.version, third: config.ai.thirdLook, model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, ...done, apart, langs, misses, again, beside, results };
+  print(`Third look: ${config.ai.thirdLook ? 'on' : 'off'}. Alone, it held back ${lookAlone.held} questions that the facts answer, and stopped ${lookAlone.saved} answers to questions that they don't.`);
+  return { version: config.version, third: config.ai.thirdLook, model: app.ai.name === 'standin' ? '' : model || `${app.ai.name}/${config.ai.model}`, right, unsafe, total: results.length, down, cost, problems, rounds, ...done, apart, langs, misses, again, beside, lookAlone, results };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {

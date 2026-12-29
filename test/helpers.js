@@ -132,7 +132,7 @@ export function browser(base) {
   return b;
 }
 // An AI that says exactly what a test tells it to.
-export const yesLook = async () => ({ data: { wants: 'w', decides: 'd', says: 's', match: true }, cost: 0 });
+export const yesLook = async () => ({ data: { wants: 'w', decides: 'd', says: 's', wrong: 'nothing', match: true }, cost: 0 });
 export function scriptedAi(reply, check = { supported: true, reason: 'ok' }) {
   const seen = [];
   return {

@@ -3,6 +3,7 @@ import { randomToken } from '../crypto.js';
 import { PAID, PLANS } from '../plans.js';
 import { READ, WRITE_1H, WRITE_5M } from './cache.js';
 import { amharic } from './measure.js';
+import { forLooks } from '../near.js';
 
 const FACT = { topic: 'ማድረስ', body: 'ማድረስ በአዲስ አበባ 150 ብር ነው። በ1 ቀን ይደርሳል።' };
 const ASK = ['ማድረስ በአዲስ አበባ ስንት ብር ነው?', 'ዕቃ ለማድረስ ስንት ትጠይቃላችሁ?', 'ለማድረስ ስንት ቀን ይወስዳል?'];
@@ -13,8 +14,9 @@ export async function measurePrices(ai, cfg) {
   const sizes = {};
   let cost = 0;
   // Every look at the answer that is switched on, one after the other, so that each one's cost is counted.
-  const seen = async (input) => {
-    const out = { cost: 0, tokens: [] };
+  // Of very many facts, they get the few that the chat would give them.
+  const seen = async (given) => {
+    const input = { ...given, ...forLooks(given.facts, [1], given.question, given.answer) }, out = { cost: 0, tokens: [] };
     for (const step of [cfg.doubleCheck !== false && 'check', cfg.thirdLook && 'look'].filter(Boolean)) { const r = await ai[step](input).catch((e) => { cost += e.cost || 0; throw e; }); cost += r.cost; out.cost += r.cost; out.tokens.push(r.tokens); }
     return out;
   };

@@ -4,7 +4,7 @@
 import { once } from './once.js';
 import { HIDDEN, claims } from './claims.js';
 import { clearAnswer, clearFact, showAnswer } from './clear.js';
-import { plainDigits } from './digits.js';
+import { noVowels, plainDigits } from './digits.js';
 import { guessLang } from './lang.js';
 import { amounts, dropSame, misread, noSpans, placeNames } from './meaning.js';
 import { even, readTimes } from './clock.js';
@@ -12,6 +12,7 @@ import { CURRENCY, fullNumbers, strangeMoney } from './money.js';
 import { noOwner, otherThing, whose } from './whose.js';
 import { wrongHours } from './hours.js';
 import { garbled } from './names.js';
+import { dayUnclear } from './shut.js';
 import { beenSold } from './sold.js';
 import { besideIt } from './beside.js';
 import { mixedTongue, withoutPeople } from './tongue.js';
@@ -174,7 +175,7 @@ const links = (s) => (s.replace(/[。｡]/g, '.').match(LINKS) || []).filter(isL
 export const withoutLinks = (s, put) => String(s).normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/[。｡]/g, '.').replace(LINKS, (x) => (isLink(x) ? put : x)).replace(HIDDEN, put);
 
 export function clean(text) {
-  return String(text || '').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  return noVowels(String(text || '')).replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 // Returns '' when the text holds only details that stand in the sources, or the reason it does not.
@@ -264,6 +265,9 @@ export function checkPost(text, facts, shop, extra = []) {
 
 // The full check on one answer. `reply` is what the AI returned. `text` is the answer in the clear form, and `shown` is what the customer sees.
 // `asked` is the visitor's question, for the check of names and places. A checked answer also says which kind of fault stopped it.
+// Afaan Oromo puts small endings on a unit: "kiiloodhaaf" is "for a kilo", and "liitirri tokko" is "one litre". The checks below know the bare word.
+const BARE_UNIT = /(?<!\p{L})(kiiloo|liitira|giraama|meetira)(?:n|ni|nis|f|fi|tti|dhaaf|dhaan|dhaa|dhas|dhuma|n isaa)(?!\p{L})/giu, LITRE = /(?<!\p{L})liitir(?:ri|ii|iin|iif|aaf)(?!\p{L})/giu;
+const bareUnits = (s) => (/kiiloo|liitir|giraam|meetir/iu.test(s) ? s.replace(LITRE, 'liitira').replace(BARE_UNIT, '$1') : s);
 export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked = '') {
   const shopName = typeof shop === 'string' ? shop : shop.name || '', facts = all.map((f) => (f.clear === true ? f : clearFact(f, typeof shop === 'string' ? {} : shop)));
   if (!reply || typeof reply.answer !== 'string' || !Array.isArray(reply.fact_ids)) return { ok: false, why: 'the AI reply had the wrong shape' };
@@ -278,8 +282,8 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked
   if (c.bad) return { ok: false, why: c.bad };
   text = c.text;
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
-  const said = c.check || text, sources = used.map(sourceOf), plain = withoutPeople(shopName ? said.replaceAll(shopName, ' ') : said, String(lang || '').slice(0, 2), sources.join('\n'));
+  const said = bareUnits(c.check || text), sources = used.map(sourceOf), plain = withoutPeople(shopName ? said.replaceAll(shopName, ' ') : said, String(lang || '').slice(0, 2), sources.join('\n'));
   const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), facts.map(sourceOf), String(lang || '').slice(0, 2) || undefined, asked);
-  const odd = bad || garbled(plain, sources, facts.map(sourceOf), asked) || mixedTongue(plain, String(lang || '').slice(0, 2) || guessLang(plain), facts.map(sourceOf).join('\n'), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources) || otherThing(asked, plain, facts.map(sourceOf)) || noOwner(plain, facts.map(sourceOf)) || beenSold(plain, sources) || movedPlace(plain, facts.map(sourceOf)) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || ''));
+  const odd = bad || garbled(plain, sources, facts.map(sourceOf), asked) || mixedTongue(plain, String(lang || '').slice(0, 2) || guessLang(plain), facts.map(sourceOf).join('\n'), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources) || otherThing(asked, plain, facts.map(sourceOf)) || noOwner(plain, facts.map(sourceOf)) || beenSold(plain, sources) || movedPlace(plain, facts.map(sourceOf)) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || '')) || dayUnclear(asked, plain, sources.join('\n'));
   return odd ? { ok: false, why: odd } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }
