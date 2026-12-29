@@ -278,7 +278,7 @@ CREATE TRIGGER transfers_forget BEFORE DELETE ON accounts BEGIN UPDATE transfers
 CREATE INDEX prepared_shop ON prepared(shop_id);
 CREATE TABLE prepared_wish(account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, prepared_id INTEGER NOT NULL REFERENCES prepared(id) ON DELETE CASCADE);
 `,
-// More about a request: the shop's own line for the customer, that the customer asks to cancel it, that the shop gave the money back, moved a booking to
+// 24: more about a request: the shop's own line for the customer, that the customer asks to cancel it, that the shop gave the money back, moved a booking to
 // another time, or that nobody came. Nobody came is a cancelled request with a date in missed_at, so that an older version of the app knows its state.
 `ALTER TABLE orders ADD COLUMN said TEXT NOT NULL DEFAULT '';
 ALTER TABLE orders ADD COLUMN wish_at INTEGER;

@@ -57,3 +57,13 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 > If you agreed to it, we prepare a shop for you: its name, facts from your website or from a text that you gave us, and your products. Only somebody with the secret link can see it. If you don't take it over, everything in it is deleted after 14 days, and copies of the database that still hold it are gone 7 days later. We keep only the number of shops that were prepared.
 
 *For the owner to decide:* how an owner agrees (a message that you can show later is safer than a talk), and whether you tell them in that message where their facts come from.
+
+**For cancelling and for what a shop writes to you (29 December 2026), under "What a customer leaves with a shop"**
+
+> You can cancel a request, or ask the shop to cancel it, in the chat and on the summary page. Whoever has the secret link of the summary can do it too, so pass it on only to people you trust.
+
+> A shop can add a short line of its own to its answer. It stands in your chat and on the summary page, and is deleted together with your name and phone number.
+
+> A shop can write to you with its own phone, by SMS or another app. That message does not go through us.
+
+> A shop can write down an order that you made by phone. It is kept like one that you made here.

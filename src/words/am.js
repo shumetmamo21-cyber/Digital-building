@@ -2450,4 +2450,8 @@ export default {
   "{1}: a customer cancelled request {2}": "{1}፦ አንድ ደንበኛ ትዕዛዝ {2}ን ሰርዟል",
   "It still counts. Cancel it, or keep it, here:": "አሁንም ይጸናል። እዚህ ይሰርዙት ወይም እንዳለ ይተዉት፦",
   "The time is free again. You find it here:": "ጊዜው እንደገና ነጻ ነው። እዚህ ያገኙታል፦",
+  "When something changes": "የሆነ ነገር ሲቀየር",
+  "Whoever orders on your website reads your answer in the chat box, when they open it again. With <1>Send it by SMS</1>, they know at once. It goes out from your own phone.": "በድረ ገጽዎ ላይ ያዘዘ ሰው መልስዎን የሚያነበው የውይይት ሳጥኑን እንደገና ሲከፍት ነው። <1>በSMS ይላኩ</1> በሚለው ግን ወዲያውኑ ያውቃል። መልእክቱ የሚላከው ከራስዎ ስልክ ነው።",
+  "A customer can ask to cancel. Then you press <1>Cancel it</1> or <2>Keep it</2>. For a booking, press <3>Another time</3> and pick one that is still free. When nobody came, press <4>Did not come</4>, and no message goes out.": "ደንበኛ እንዲሰረዝ መጠየቅ ይችላል። ያን ጊዜ <1>ይሰርዙት</1> ወይም <2>እንዳለ ይቆይ</2> የሚለውን ይጫኑ። ለቀጠሮ <3>ሌላ ጊዜ</3> የሚለውን ይጫኑና ገና ነጻ የሆነ ይምረጡ። ማንም ካልመጣ <4>አልመጡም</4> የሚለውን ይጫኑ፤ መልእክት አይላክም።",
+  "The customer reads it in the chat box when they open it again. Here you can send it by SMS too:": "ደንበኛው የውይይት ሳጥኑን እንደገና ሲከፍት ያነበዋል። ከዚህ በSMSም መላክ ይችላሉ፦",
 };

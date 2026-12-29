@@ -2450,4 +2450,8 @@ export default {
   "{1}: a customer cancelled request {2}": "{1}: maamilli tokko ajaja {2} haqeera",
   "It still counts. Cancel it, or keep it, here:": "Ammallee ni hojjeta. Asitti haqaa yookaan akkuma jirutti dhiisaa:",
   "The time is free again. You find it here:": "Yeroon isaa ammas duwwaadha. Asitti argattu:",
+  "When something changes": "Yeroo wanti tokko jijjiiramu",
+  "Whoever orders on your website reads your answer in the chat box, when they open it again. With <1>Send it by SMS</1>, they know at once. It goes out from your own phone.": "Namni marsariitii keessan irratti ajaje deebii keessan kan dubbisu yeroo saanduqa haasaa irra deebi'ee banu. <1>SMSdhaan ergaa</1> yoo tuqxan garuu battaluma beeka. Ergaan bilbila keessan irraa deema.",
+  "A customer can ask to cancel. Then you press <1>Cancel it</1> or <2>Keep it</2>. For a booking, press <3>Another time</3> and pick one that is still free. When nobody came, press <4>Did not come</4>, and no message goes out.": "Maamilli akka haqamu gaafachuu danda'a. Yeroo sana <1>Haqaa</1> yookaan <2>Akkuma jirutti haa turu</2> tuqaa. Beellamaaf <3>Yeroo biraa</3> tuqaatii kan ammallee duwwaa ta'e filadhaa. Yoo namni hin dhufne <4>Hin dhufne</4> tuqaa, ergaan hin ergamu.",
+  "The customer reads it in the chat box when they open it again. Here you can send it by SMS too:": "Maamilichi yeroo saanduqa haasaa irra deebi'ee banu ni dubbisa. Asii SMSdhaanis erguu dandeessu:",
 };
