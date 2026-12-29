@@ -2600,7 +2600,6 @@ export default {
   "Three people help you already. Remove one first.": "Namoonni sadii duraanuu isin gargaaraa jiru. Dura tokko haqaa.",
   "Closed for a holiday": "Ayyaanaaf cufuu",
   "Tell it once, and the chat, your page and bookings know": "Al tokko himaa, haasaan, fuulli keessaniifi beellamni ni beeku",
-  "You have “{1}” already. Open it in your list to change it, or give this one another name.": "“{1}” duraanuu qabdu. Jijjiiruuf tarree keessan keessaa banaa, yookaan kanaaf maqaa biraa kennaa.",
   "no price": "gatii hin qabu",
   "You have this in several sizes or kinds: {1}. Write below which one it is.": "Kana hamma yookaan gosa adda addaatiin qabdu: {1}. Isa kam akka ta'e armaan gaditti barreessaa.",
   "A new size or kind of a product that you have.": "Hamma yookaan gosa haaraa oomisha qabdaniiti.",

@@ -116,8 +116,6 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     const pic = v.photo && app.posts.readPhoto(shop.id, v.photo);
     if (v.photo && !pic) { v.photo = product.photo = null; errors.push(T('Your photo is no longer here, because the page was open for a long time. Please add it again.')); }
     if (pic && pic.data.length > PHOTO_MAX) errors.push(T('This photo is too large for customers with a slow connection. Pick a smaller one, or use a newer browser, which makes it smaller by itself.'));
-    // The same name twice, with two prices, would make the chat silent about both.
-    if (!errors.length && !old && joinList(productsOf(db, shop.id), product.kinds.map((k) => ({ name: product.name, kind: k.name, unit: product.unit, about: '', price: k.price, stock: 1 }))).of.some((x) => x.is !== 'new')) errors.push(T`You have “${product.name}” already. Open it in your list to change it, or give this one another name.`);
     if (!errors.length) { const full = await noRoom(ctx, shop, factsOf(shop, product, product.kinds), old?.id); if (full) errors.push(full); }
     if (errors.length) return productForm(ctx, shop, v, errors, 422);
     if (!shop.currency) db.run('UPDATE shops SET currency=? WHERE id=?', currencyOf(shop), shop.id);

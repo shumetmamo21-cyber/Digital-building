@@ -35,8 +35,6 @@ test('a new price list changes the products that are there, and never adds one t
   await save(x, [['Mat', 'round', '950'], ['Mat', 'square', '990']]); assert.deepEqual(prices(x).filter((p) => /^Mat/.test(p)), ['Mat, round: 950', 'Mat, square: 990']);
   // Per kg and per cup are two things.
   await save(x, [['Coffee', '', '25', 'cup']]); assert.deepEqual(prices(x).filter((p) => /^Coffee/.test(p)), ['Coffee (kg): 800', 'Coffee (cup): 25']);
-  // One by one it is the same: no second product with another price.
-  r = await x.o.post(x.o.at('/products/new'), { name: 'SPOON', kid: '', kprice: '40', kstock: '0', do: 'save' }); assert.equal(r.status, 422); assert.match(r.html, /“SPOON” already/); assert.equal(x.db.get("SELECT count(*) n FROM products WHERE name='SPOON'").n, 0);
 });
 test('a price list with two products that already stand there twice sets both, and Amharic and Oromo names are found', () => {
   const have = [{ id: 1, name: 'ጀበና', unit: '', about: '', kinds: [{ id: 1, name: '', price: 100, stock: 1 }] }, { id: 2, name: 'ጀበና', unit: '', about: '', kinds: [{ id: 2, name: '', price: 200, stock: 1 }] }, { id: 3, name: "Bu’aa", unit: '', about: 'x', kinds: [{ id: 3, name: '', price: 5, stock: 1 }] }];
@@ -91,7 +89,7 @@ test('a holiday is told once: the chat, the page and the bookings know it, and o
   assert.equal(db.get('SELECT count(*) n FROM holidays').n, 0);
   assert.equal(to(await o.post(o.at('/closed'), { from: '2026-12-24', to: '2026-12-26' })), o.at('/closed?ok=saved'));
   assert.equal(topic(x, 'Days when we are closed').body, 'We are closed from December 24, 2026 to December 26, 2026.'); let p = s.app.pages.get(id), b = s.app.bookings.get(id); assert.deepEqual([p.closed_from, p.closed_to, p.place], ['2026-12-24', '2026-12-26', 'Bole']); assert.deepEqual(b.off, [{ from: '2026-12-30', to: '' }, { from: '2026-12-24', to: '2026-12-26' }]); assert.deepEqual(s.app.bookings.times(o.shop(), b, '2026-12-25', 60), []); assert.equal(b.minutes, 60);
-  let h = await page(x, '/closed'); assert.match(h, /1 booking is on these days/); assert.match(h, /Request 101/); assert.match(await page(x, ''), /You are closed until/); assert.doesNotMatch(await page(x, '/page'), /say the same/);
+  let h = await page(x, '/closed'); assert.match(h, /1 booking is on these days/); assert.match(h, /Request 101/); assert.match(await page(x, ''), /You are closed until/); assert.doesNotMatch(await page(x, '/page'), /name="what" value="away"/, 'the chat knows what the page says');
   // Other days take the place of these, and no old ones stay behind.
   await o.post(o.at('/closed'), { from: '2026-12-31', to: '' }); assert.equal(topic(x, 'Days when we are closed').body, 'We are closed on December 31, 2026.'); assert.equal(db.get("SELECT count(*) n FROM facts WHERE topic='Days when we are closed'").n, 1); assert.deepEqual(s.app.bookings.get(id).off, [{ from: '2026-12-30', to: '' }, { from: '2026-12-31', to: '' }]); assert.equal(s.app.bookings.times(o.shop(), s.app.bookings.get(id), '2026-12-25', 60).length > 0, true);
   await o.post(o.at('/closed/over')); p = s.app.pages.get(id); assert.deepEqual([p.closed_from, p.closed_to], ['', '']); assert.deepEqual(s.app.bookings.get(id).off, [{ from: '2026-12-30', to: '' }], 'a day off that was written elsewhere stays'); assert.equal(topic(x, 'Days when we are closed'), undefined); await o.post(o.at('/closed/over'));
@@ -101,7 +99,7 @@ test('a holiday is told once: the chat, the page and the bookings know it, and o
 });
 
 test('Home shows today’s bookings, payments to look for, and what was never marked as done', async (t) => {
-  const x = await shop(t), { o, db, s } = x; await x.add({ name: 'Haircut', kprice: '300' }); await x.on('order', 'visit');
+  const x = await shop(t), { db, s } = x; await x.add({ name: 'Haircut', kprice: '300' }); await x.on('order', 'visit');
   await x.order({ kind: 'visit', currency: undefined, day: '2026-12-22', time: '10:00', lines: [], place: '', name: '<b>Sara</b>' }); let h = await page(x, ''); assert.doesNotMatch(h, /Today&#39;s bookings|Today's bookings/);
   s.clock.t += DAY; h = await page(x, ''); assert.match(h, /Today(&#39;|')s bookings/); assert.match(h, /&lt;b&gt;Sara/); assert.match(h, /10:00/);
   await x.order({ lines: [{ kind: x.kind('Haircut').id, count: 1 }], total: 30000 }, { ip: '10.1.1.1' }); db.run("UPDATE orders SET status='confirmed', ref='FT123' WHERE kind='order'"); assert.match(await page(x, ''), /One customer says that they paid/);
