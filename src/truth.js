@@ -15,6 +15,13 @@ import { readyFor } from './ready.js';
 import { hasHours, week } from './shop-page.js';
 import { localParts } from './time.js';
 
+// The fact that says on which days the shop is closed, in the shop's own language.
+export const AWAY = later('Days when we are closed');
+export function awayFact(shop, from, last) {
+  const to = shop.language === 'am' ? 'am' : shop.language === 'om' ? 'om' : 'en', day = (d) => showDate(readDate(d));
+  return withLang(to, () => ({ topic: T('Days when we are closed'), body: `${last === from ? T`We are closed on ${day(last)}` : T`We are closed from ${day(from)} to ${day(last)}`}${to === 'am' ? '።' : '.'}` }));
+}
+
 const PAYING = /telebirr|m-?pesa|cbe\b|\bbank|account|iban|transfer|\bpay|money|deposit|\bsend\b|\bbirr\b|ቴሌ ?ብር|ባንክ|ሂሳብ|ክፍያ|መክፈል|ይክፈሉ|ገንዘብ|ቅድሚያ|ይላኩ|ላኩ|baankii|herrega|kaffal|qarshii|erga+/iu, CALLING = /\bcall|phone|\breach\b|contact|\bring\b|whats ?app|ስልክ|ይደውሉ|ደውሉ|bilbil/iu;
 // What is said about something else than the shop's own hours and place, such as the kitchen, a delivery or a second branch.
 const OTHER = /deliver|shipping|kitchen|breakfast|happy hour|\bdinner|lunch is |\bpool\b|\bgym\b|parking|online|website|\bcall\b|phone|branch|(?:second|other|new|old) (?:shop|store)|\bmusic\b|\blessons?\b|\bclass(?:es)?\b|\bcourses?\b|\border|reception|office|workshop|costs?\b|birr|ማድረስ|እናደርሳ|ቁርስ|ወጥ ቤት|ኩሽና|ትምህርት|ኮርስ|ይደውሉ|ስልክ|ቅርንጫፍ|ብር\b|geess|ciree|kushiina|barumsa|bilbil|damee|qarshii/iu;
@@ -124,9 +131,9 @@ function work(shop, p, all, today) {
     // The fact has to say "closed" beside these days. "We are open on December 25" says the opposite.
     const at = all.flatMap((x) => { const d = hears(x), over = d.length > 0 && Math.min(...d) <= from && Math.max(...d) >= to, s = [...sentences(x.c.body), ...sentences(x.f.body)].filter((y) => over || (names(y, p.closed_from) && names(y, last))); return s.map((y) => ({ x, shut: SHUT.test(y) || /ዝግ|አን[ሠሰ]ራም|cufaa/u.test(y), open: OPEN.test(y) && !SHUT.test(y) })); });
     const till = all.some(({ f, c }) => [...sentences(c.body), ...sentences(f.body)].some((y) => (SHUT.test(y) || /\baway\b|ዝግ|አን[ሠሰ]ራም|cufaa/u.test(y)) && names(y, last) && (names(y, p.closed_from) || /until|till|እስከ|hanga/iu.test(y))));
-    const knows = till || at.some((y) => y.shut), against = at.find((y) => y.open), day = (d) => showDate(readDate(d)), am = shop.language === 'am' ? 'am' : shop.language === 'om' ? 'om' : 'en';
+    const knows = till || at.some((y) => y.shut), against = at.find((y) => y.open);
     if (!knows && against) add('away', 'differ', [against.x], {});
-    else if (!knows) { const next = withLang(am, () => ({ topic: T('Days when we are closed'), body: `${last === p.closed_from ? T`We are closed on ${day(last)}` : T`We are closed from ${day(p.closed_from)} to ${day(last)}`}${am === 'am' ? '።' : '.'}` })); add('away', 'differ', [], { newFact: next }); }
+    else if (!knows) add('away', 'differ', [], { newFact: awayFact(shop, p.closed_from, last) });
   }
   return { items, hide: new Set(items.map((x) => x.what).filter((w) => w !== 'away')) };
 }

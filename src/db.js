@@ -314,6 +314,12 @@ ALTER TABLE accounts ADD COLUMN asked_again_at INTEGER;
 ALTER TABLE accounts ADD COLUMN cancels_at INTEGER;
 UPDATE accounts SET cancels_at=1 WHERE plan_cancels=1;
 UPDATE accounts SET last_day=(SELECT date(max(created_at)/1000,'unixepoch') FROM sessions WHERE account_id=accounts.id);
+`,
+// 27: people who help the shop's owner in Telegram. They get new questions and requests, and can answer them. helper_code: the link that lets the
+// next one in, once. holidays: the closed days that the owner told in one place.
+`CREATE TABLE bot_helpers(shop_id INTEGER NOT NULL REFERENCES bots(shop_id) ON DELETE CASCADE, chat TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', since INTEGER NOT NULL, PRIMARY KEY(shop_id, chat));
+ALTER TABLE bots ADD COLUMN helper_code TEXT NOT NULL DEFAULT '';
+CREATE TABLE holidays(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, day_from TEXT NOT NULL, day_to TEXT NOT NULL);
 `];
 
 export const VERSION = MIGRATIONS.length;

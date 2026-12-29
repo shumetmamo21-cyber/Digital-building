@@ -31,6 +31,7 @@ import { afterRestore, forgetKey, isHeld } from './restore.js';
 import { bots } from './bot.js';
 import { getPaid } from './getpaid.js';
 import { bookings } from './bookings.js';
+import { holidays } from './pages/holiday.js';
 import { orders } from './orders.js';
 import { alerts } from './alerts.js';
 import { support } from './support.js';
@@ -91,6 +92,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.billing = billing(app);
   app.getpaid = getPaid(app);
   app.bookings = bookings(app);
+  app.holidays = holidays(app);
   app.orders = orders(app);
   app.worth = worth(app);
   app.prepared = prepared(app);

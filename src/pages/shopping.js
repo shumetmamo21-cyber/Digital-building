@@ -7,7 +7,8 @@ import { has, isPhone, sift, wordsOf } from '../find.js';
 import { XLSX, tableFile } from '../table-file.js';
 import { plainDigits } from '../digits.js';
 import { readCsv, readSheet, SheetError } from '../sheet.js';
-import { MOST_KINDS, amount, currencies, currencyOf, factsOf, grouped, kindsOf, nameOf, otherMoney, productsOf, readList, readPrice, saveProduct, setStock, showPrice, syncAll, withUnit } from '../products.js';
+import { MOST_KINDS, amount, currencies, currencyOf, factsOf, kindsOf, nameOf, otherMoney, productsOf, readList, readPrice, saveProduct, setStock, showPrice, syncAll, withUnit } from '../products.js';
+import { joinList } from '../price-list.js';
 import { MODES, MOST_SAID, WAITS, hasCard, isWritten, localDay, localTime, modesOf, stateOf } from '../orders.js';
 import { anyWay } from '../getpaid.js';
 import { photoRoom } from '../posts.js';
@@ -36,9 +37,11 @@ export function shoppingRoutes(app, router, { own, row, show, back, text, plan, 
   };
   const box = (name, value, on, label, hint = '') => html`<label class="check"><input type="checkbox" name="${name}" value="${value}"${on ? raw(' checked') : ''}><span>${label}${hint && html`<br><span class="soft small">${hint}</span>`}</span></label>`;
   // Returns the problem when these facts have no room, without the facts of the kinds that they replace.
+  // productId: the product that these facts take the place of, or several.
   const noRoom = async (ctx, shop, facts, productId = 0) => {
-    const p = app.prepared.room(shop, plan(ctx)), s = db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=? AND (kind_id IS NULL OR kind_id NOT IN (SELECT id FROM kinds WHERE product_id=?))', shop.id, productId), size = facts.reduce((a, f) => a + f.topic.length + f.body.length, 0);
-    const was = productId ? db.get('SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE kind_id IN (SELECT id FROM kinds WHERE product_id=?)', productId) : { n: 0, c: 0 };
+    const ids = [productId].flat().map(Number), these = ids.join(',') || '0';
+    const p = app.prepared.room(shop, plan(ctx)), s = db.get(`SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE shop_id=? AND (kind_id IS NULL OR kind_id NOT IN (SELECT id FROM kinds WHERE product_id IN (${these})))`, shop.id), size = facts.reduce((a, f) => a + f.topic.length + f.body.length, 0);
+    const was = db.get(`SELECT count(*) n, coalesce(sum(length(topic)+length(body)),0) c FROM facts WHERE kind_id IN (SELECT id FROM kinds WHERE product_id IN (${these}))`);
     // On a smaller plan, a product can always be corrected or made shorter.
     if (facts.length <= was.n && size <= Math.max(200, was.c)) return '';
     if (s.n + facts.length > p.facts) return T`Your plan allows ${n(p.facts)} facts for each shop, and each size or kind of a product counts as one. You have ${n(s.n)} now.`;
@@ -113,6 +116,8 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     const pic = v.photo && app.posts.readPhoto(shop.id, v.photo);
     if (v.photo && !pic) { v.photo = product.photo = null; errors.push(T('Your photo is no longer here, because the page was open for a long time. Please add it again.')); }
     if (pic && pic.data.length > PHOTO_MAX) errors.push(T('This photo is too large for customers with a slow connection. Pick a smaller one, or use a newer browser, which makes it smaller by itself.'));
+    // The same name twice, with two prices, would make the chat silent about both.
+    if (!errors.length && !old && joinList(productsOf(db, shop.id), product.kinds.map((k) => ({ name: product.name, kind: k.name, unit: product.unit, about: '', price: k.price, stock: 1 }))).of.some((x) => x.is !== 'new')) errors.push(T`You have “${product.name}” already. Open it in your list to change it, or give this one another name.`);
     if (!errors.length) { const full = await noRoom(ctx, shop, factsOf(shop, product, product.kinds), old?.id); if (full) errors.push(full); }
     if (errors.length) return productForm(ctx, shop, v, errors, 422);
     if (!shop.currency) db.run('UPDATE shops SET currency=? WHERE id=?', currencyOf(shop), shop.id);
@@ -142,26 +147,38 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
       return json({ list: lines.join('\n'), ...(lines.length < rows.length ? { note: T`Only the first ${n(lines.length)} lines of the file are in the box below. Read these first, and put the rest into a second file.` } : {}) });
     } catch (e) { if (!(e instanceof SheetError)) throw e; return json({ error: T(WRONG[e.message] || WRONG.damaged) }, 422); }
   });
-  const checkPage = (ctx, shop, items, { error = '', more = 0 } = {}, status) => show(ctx, { title: T('Check your list'), shop, tab: 'products', body: html`<h1>${N(items.length, 'Check this product', 'Check these {1} products')}</h1>${note('bad', error)}<p class="lead">Correct what is wrong, and take the tick away from what you don't want. Nothing is saved yet.</p>${more > 0 && note('warn', T`Only the first ${MOST_ROWS} are here. Add the other ${more} afterwards.`)}${items.some((x) => x.check) && note('warn', T('Lines with a mark had no single clear price. Please write it, or leave it empty.'))}${items.some((x) => x.other) && note('warn', T`Some prices are in another currency than yours, which is ${currencyOf(shop)}. If all are, change the currency on the Products page first.`)}
-<form method="post" action="/app/s/${shop.id}/products/save">${csrf(ctx)}<ul class="items checks">${items.map((x, i) => html`<li class="${x.check ? 'eye' : ''}"><label class="check"><input type="checkbox" name="on" value="${i}"${x.off ? '' : raw(' checked')}><span class="sr">${T`Add line ${i + 1}`}</span></label><div class="field wide"><label for="n${i}">${T('Name')}<span class="sr"> ${i + 1}</span></label><input id="n${i}" name="n" maxlength="80" value="${x.name}"></div><div class="field"><label for="k${i}">${T('Size or kind')}<span class="sr"> ${i + 1}</span></label><input id="k${i}" name="k" maxlength="40" value="${x.kind}"></div><div class="field"><label for="p${i}">${T`Price in ${currencyOf(shop)}`}<span class="sr"> ${i + 1}</span>${x.check && html` <span class="tag planned">Please look</span>`}</label><input id="p${i}" name="p" inputmode="decimal" maxlength="20" value="${x.typed ?? (x.price === null ? '' : amount(x.price))}"></div><div class="field"><label for="u${i}">${T('For one …')}<span class="sr"> ${i + 1}</span></label><input id="u${i}" name="u" maxlength="20" value="${x.unit}"></div><label class="check"><input type="checkbox" name="s" value="${i}"${x.stock ? raw(' checked') : ''}><span>${T('In stock')}<span class="sr"> ${i + 1}</span></span></label><input type="hidden" name="a" value="${x.about}"></li>`)}</ul><button class="go">Save these products</button> <a class="btn plain" href="/app/s/${shop.id}/products/many">Start again</a></form>` }, status);
+  // What a line of the list does to the products that are there already.
+  const does = (x, w, shop) => {
+    if (!w || w.is === 'new') return '';
+    const cur = currencyOf(shop), price = (m) => (m === null ? T('no price') : showPrice(m, cur, pageLang()));
+    const say = w.is === 'which' ? T`You have this in several sizes or kinds: ${w.kinds.filter(Boolean).join(', ')}. Write below which one it is.` : w.is === 'size' ? T('A new size or kind of a product that you have.')
+      : x.check ? T('You have this product already.') : w.was !== x.price && x.price !== null ? T`Changes your price from ${price(w.was)} to ${price(x.price)}.` : x.price === null && w.was !== null ? T`You have this already. The price stays ${price(w.was)}.` : T('You have this already, with the same price.');
+    return html`<p class="small does${w.is === 'which' || (w.was !== x.price && x.price !== null) ? '' : ' soft'}">${say}</p>`;
+  };
+  const checkPage = (ctx, shop, items, { error = '', more = 0, of = [] } = {}, status) => show(ctx, { title: T('Check your list'), shop, tab: 'products', body: html`<h1>${N(items.length, 'Check this product', 'Check these {1} products')}</h1>${note('bad', error)}<p class="lead">Correct what is wrong, and take the tick away from what you don't want. Nothing is saved yet.</p>${more > 0 && note('warn', T`Only the first ${MOST_ROWS} are here. Add the other ${more} afterwards.`)}${items.some((x) => x.check) && note('warn', T('Lines with a mark had no single clear price. Please write it, or leave it empty.'))}${items.some((x) => x.other) && note('warn', T`Some prices are in another currency than yours, which is ${currencyOf(shop)}. If all are, change the currency on the Products page first.`)}${of.some((w) => w && w.is !== 'new') && html`<p>Lines with products that you have already change those, so nothing stands there twice. Your other products stay as they are.</p>`}
+<form method="post" action="/app/s/${shop.id}/products/save">${csrf(ctx)}<ul class="items checks">${items.map((x, i) => html`<li class="${x.check ? 'eye' : ''}"><label class="check"><input type="checkbox" name="on" value="${i}"${x.off ? '' : raw(' checked')}><span class="sr">${T`Add line ${i + 1}`}</span></label><div class="field wide"><label for="n${i}">${T('Name')}<span class="sr"> ${i + 1}</span></label><input id="n${i}" name="n" maxlength="80" value="${x.name}">${does(x, of[i], shop)}</div><div class="field"><label for="k${i}">${T('Size or kind')}<span class="sr"> ${i + 1}</span></label><input id="k${i}" name="k" maxlength="40" value="${x.kind}"></div><div class="field"><label for="p${i}">${T`Price in ${currencyOf(shop)}`}<span class="sr"> ${i + 1}</span>${x.check && html` <span class="tag planned">Please look</span>`}</label><input id="p${i}" name="p" inputmode="decimal" maxlength="20" value="${x.typed ?? (x.price === null ? '' : amount(x.price))}"></div><div class="field"><label for="u${i}">${T('For one …')}<span class="sr"> ${i + 1}</span></label><input id="u${i}" name="u" maxlength="20" value="${x.unit}"></div><label class="check"><input type="checkbox" name="s" value="${i}"${x.stock ? raw(' checked') : ''}><span>${T('In stock')}<span class="sr"> ${i + 1}</span></span></label><input type="hidden" name="a" value="${x.about}"></li>`)}</ul><button class="go">Save these products</button> <a class="btn plain" href="/app/s/${shop.id}/products/many">Start again</a></form>` }, status);
   router.post('/app/s/:shop/products/many', async (ctx) => {
     const shop = own(ctx), list = text0((await ctx.form()).get('list'));
     if (!app.limiter.ok(`list:${shop.id}`, 120, 3600000)) throw new HttpError(429, 'Please wait a minute, then try again.');
     const all = readList(list, readCsv, currencyOf(shop)).map((x) => ({ ...x, name: x.name.slice(0, 80), kind: x.kind.slice(0, 40) }));
     if (!all.length) return manyPage(ctx, shop, { list, error: T('No product was found in that. Write one on each line, with its price.') }, 422);
-    return checkPage(ctx, shop, all.slice(0, MOST_ROWS), { more: all.length - MOST_ROWS });
+    const some = all.slice(0, MOST_ROWS), { of } = joinList(productsOf(db, shop.id), some);
+    // A product that is sold out stays so until the owner says something else, because a price list seldom tells.
+    return checkPage(ctx, shop, some.map((x, i) => (of[i].stock === 0 ? { ...x, stock: 0 } : x)), { more: all.length - MOST_ROWS, of });
   });
   const text0 = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 60000);
   router.post('/app/s/:shop/products/save', inTurn(async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), get = (k) => f.getAll(k), on = new Set(get('on')), stock = new Set(get('s')), [ks, ps, us, as] = ['k', 'p', 'u', 'a'].map(get), one = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
     const items = get('n').slice(0, MOST_ROWS).map((name, i) => { const typed = one(ps[i], 20), price = readPrice(typed, currencyOf(shop)); return { name: one(name, 80), kind: one(ks[i], 40), typed, price: Number.isNaN(price) ? null : price, bad: Number.isNaN(price), unit: one(us[i], 20), about: one(as[i], 300), stock: stock.has(String(i)) ? 1 : 0, off: !on.has(String(i)) }; });
-    const use = items.filter((x) => !x.off), again = (error) => checkPage(ctx, shop, items.map((x) => ({ ...x, check: !x.off && x.bad })), { error }, 422);
+    const use = items.filter((x) => !x.off), again = (error) => { const { of } = joinList(productsOf(db, shop.id), use), at = new Map(use.map((x, i) => [x, of[i]])); return checkPage(ctx, shop, items.map((x) => ({ ...x, check: !x.off && x.bad })), { error, of: items.map((x) => at.get(x)) }, 422); };
     if (!use.length) return again(T('Tick at least one product.'));
     if (use.some((x) => !x.name)) return again(T('Each product needs a name. Take the tick away from empty lines.'));
     const unclear = use.find((x) => x.bad); if (unclear) return again(notClear(unclear.typed, shop));
-    const all = grouped(use), full = await noRoom(ctx, shop, all.flatMap((p) => factsOf(shop, p, p.kinds)));
+    const { changed, fresh, of } = joinList(productsOf(db, shop.id), use), which = of.findIndex((w) => w.is === 'which');
+    if (which >= 0) return again(T`“${use[which].name}” has several sizes or kinds. Write which one the price is for, or take the tick away.`);
+    const all = [...changed, ...fresh], full = await noRoom(ctx, shop, all.flatMap((p) => factsOf(shop, p, p.kinds)), changed.map((p) => p.id));
     if (full) return again(full);
-    db.tx(() => { if (!shop.currency) db.run('UPDATE shops SET currency=? WHERE id=?', currencyOf(shop), shop.id); for (const p of all) saveProduct(db, shop, null, p, app.now()); });
+    db.tx(() => { if (!shop.currency) db.run('UPDATE shops SET currency=? WHERE id=?', currencyOf(shop), shop.id); for (const p of all) saveProduct(db, shop, p.id || null, p, app.now()); });
     return back(shop, 'products', 'saved');
   }));
   router.get('/app/s/:shop/products/table', (ctx) => {

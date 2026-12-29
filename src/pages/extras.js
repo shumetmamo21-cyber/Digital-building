@@ -5,6 +5,8 @@ import { clearFact } from '../clear.js';
 import { addFact, clearAll } from '../facts.js';
 import { checkPost, clean, reader } from '../guard.js';
 import { STRINGS, pickLang } from '../lang.js';
+import { MOST_HELPERS } from '../bot.js';
+import { localDay } from '../orders.js';
 import { N, T, listed, pageLang } from '../i18n.js';
 import { localParts, localToUtc } from '../time.js';
 import { TelegramError, whatWentWrong } from '../telegram.js';
@@ -14,7 +16,7 @@ import { coverage, everyQuestion } from '../ready.js';
 import { goTo, way } from './path.js';
 import { report } from '../report.js';
 import { closed, csrf, note, posterPage, signOut } from './layout.js';
-import { head, icon, menu, wrong } from './parts.js';
+import { head, icon, menu, named, wrong } from './parts.js';
 import { qrOf } from './admin-tools.js';
 
 
@@ -194,11 +196,18 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
   });
 
   // ---- The Telegram bot
-  const botPage = (ctx, shop, error = '', status) => {
+  const helpCard = (ctx, shop, link) => {
+    const all = app.bots.helpers(shop.id), at = `/app/s/${shop.id}/telegram/helper`;
+    return html`<div class="card" id="helpers"><h2>${icon('questions')} People who help you</h2><p>Up to three people can get the same questions and requests in their own Telegram, and answer them. They see what customers write, with names and phone numbers, but not this app.</p>
+${all.length > 0 && html`<ul class="items">${all.map((h) => html`<li><b dir="auto">${h.name || T('No name')}</b> <span class="soft small">${T`since ${localDay(localParts(h.since, shop.timezone).date, pageLang())}`}</span><form method="post" action="${at}/drop">${csrf(ctx)}<input type="hidden" name="chat" value="${h.chat}"><button${named('Remove', h.name || T('No name'))}>Remove</button></form></li>`)}</ul>`}
+${link ? html`<div class="note good" role="status"><p><b>Send this link to the person who helps you.</b> They open it on their phone and press Start. It works once, so make a new one for the next person.</p></div><pre id="helplink">${link}</pre><div class="row"><button type="button" class="go" data-copy="#helplink">Copy the link</button></div>` : all.length < MOST_HELPERS && html`<form method="post" action="${at}#helpers">${csrf(ctx)}<button>Make a link for a helper</button></form>`}</div>`;
+  };
+  const botPage = (ctx, shop, error = '', status, link = '') => {
     const b = app.bots.get(shop.id);
     return show(ctx, { title: T('Telegram'), shop, tab: 'telegram', body: html`${head('Answer customers on Telegram', b && !b.problem ? '' : "Customers write to your bot, and it answers from your facts, day and night. What it doesn't know comes to you.")}${note('bad', error || T(b?.problem) || '')}${planNote(ctx)}${closed(shop, app.pages.isOn(shop.id))}${b && !b.problem ? html`${shop.chat_on && plan(ctx).active && html`<div class="note good"><p><b>@${b.username} is answering.</b> It uses the same facts and the same checks as your chat box.</p></div>`}
 <div class="card"><h2>${icon('share')} Share your bot</h2><pre id="tglink">${app.bots.link(b)}</pre><div class="row"><button type="button" class="go" data-copy="#tglink">Copy the link</button><a class="btn" href="${app.bots.link(b)}" target="_blank" rel="noopener">Open it</a><a class="btn" href="/app/s/${shop.id}/poster?to=telegram">Print a poster</a></div></div>
 <div class="card"><h2>${icon('questions')} Get questions in your own Telegram</h2>${b.owner_chat ? html`<p>Questions that the bot can't answer go to <b>${b.owner_name || T('you')}</b> in Telegram. Reply to the message, and the customer gets your answer.</p><form method="post" action="/app/s/${shop.id}/telegram/forget">${csrf(ctx)}<button>Stop sending them to me</button></form>` : html`<p>Open this on the phone with your own Telegram, and press Start. Questions then come to you there, and you answer with a reply. This link is only for you, so don't share it.</p><a class="btn go" href="${app.bots.link(b, true)}" target="_blank" rel="noopener">Send questions to my Telegram</a>`}</div>
+${helpCard(ctx, shop, link)}
 <h2 class="after">Turn it off</h2><form method="post" action="/app/s/${shop.id}/telegram/stop" data-confirm="Stop answering customers on Telegram?">${csrf(ctx)}<button class="plain danger">Disconnect this bot</button></form>` : html`<div class="card mid"><h2>${icon('telegram')} Connect a bot</h2><ol><li>In Telegram, open <b>@BotFather</b> and send <code>/newbot</code>.</li><li>Pick a name, then a username that ends in "bot".</li><li>Copy the token it sends you, and paste it here.</li></ol><form class="narrow" method="post" action="/app/s/${shop.id}/telegram" data-wait="Connecting…">${csrf(ctx)}<div class="field"><label for="token">Bot token</label><input id="token" name="token"${wrong(error)} required maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false"></div><button class="go">Connect my bot</button></form><p class="soft small">If the bot already works somewhere else, it stops working there.</p></div>`}` }, status);
   };
   router.get('/app/s/:shop/telegram', (ctx) => botPage(ctx, own(ctx)));
@@ -215,10 +224,18 @@ ${!shop.trade && html`<p class="soft small">Say in <a href="${at}/settings">Sett
   router.post('/app/s/:shop/telegram/stop', async (ctx) => { const shop = own(ctx); await ctx.form(); await app.bots.disconnect(shop); return back(shop, 'telegram', 'botoff'); });
   router.post('/app/s/:shop/telegram/forget', async (ctx) => { const shop = own(ctx); await ctx.form(); app.bots.forgetOwner(shop.id); return back(shop, 'telegram', 'saved'); });
 
+  router.post('/app/s/:shop/telegram/helper', async (ctx) => {
+    const shop = own(ctx); await ctx.form();
+    if (!app.bots.get(shop.id)) return back(shop, 'telegram');
+    const link = app.bots.helperLink(shop.id);
+    return link ? botPage(ctx, shop, '', 200, link) : botPage(ctx, shop, T('Three people help you already. Remove one first.'), 422);
+  });
+  router.post('/app/s/:shop/telegram/helper/drop', async (ctx) => { const shop = own(ctx), chat = text(await ctx.form(), 'chat', 40); app.bots.dropHelper(shop.id, chat); return back(shop, 'telegram', 'saved'); });
+
   // ---- Everything else, for the menu on a phone
   router.get('/app/s/:shop/more', (ctx) => {
     const shop = own(ctx), s = `/app/s/${shop.id}`, many = db.get('SELECT count(*) n FROM shops WHERE account_id=?', shop.account_id).n > 1;
-    return show(ctx, { title: T('More'), shop, tab: 'more', body: html`<h1>More</h1>${menu([[`${s}/products`, 'Products', 'What you sell, with exact prices', 'bag'], [`${s}/requests`, 'Requests', 'Orders and visits that customers ask for', 'inbox'], ...(shop.asks ? [[`${s}/posts`, 'Posts', 'Plan what your shop says', 'posts']] : []), [`${s}/try`, 'Try it', 'Ask what a customer would ask', 'try'], [`${s}/install`, 'Share the chat', 'Website, link and poster', 'share'], [`${s}/page`, 'Your page', 'For shops without a website', 'page'], [`${s}/telegram`, 'Telegram', 'Let your bot answer customers', 'telegram'], [`${s}/chats`, 'Chats', 'Read what customers asked', 'chats'], [`${s}/report`, 'Report', 'Your last seven days', 'report'], [`${s}/settings`, 'Settings', 'Name, colors, languages and emails', 'settings']])}
+    return show(ctx, { title: T('More'), shop, tab: 'more', body: html`<h1>More</h1>${menu([[`${s}/products`, 'Products', 'What you sell, with exact prices', 'bag'], [`${s}/requests`, 'Requests', 'Orders and visits that customers ask for', 'inbox'], ...(shop.asks ? [[`${s}/posts`, 'Posts', 'Plan what your shop says', 'posts']] : []), [`${s}/try`, 'Try it', 'Ask what a customer would ask', 'try'], [`${s}/install`, 'Share the chat', 'Website, link and poster', 'share'], [`${s}/page`, 'Your page', 'For shops without a website', 'page'], [`${s}/closed`, 'Closed for a holiday', 'Tell it once, and the chat, your page and bookings know', 'clock'], [`${s}/telegram`, 'Telegram', 'Let your bot answer customers', 'telegram'], [`${s}/chats`, 'Chats', 'Read what customers asked', 'chats'], [`${s}/report`, 'Report', 'Your last seven days', 'report'], [`${s}/settings`, 'Settings', 'Name, colors, languages and emails', 'settings']])}
 <h2>Your account</h2>${menu([...(many ? [['/app', 'All my shops', '', 'bag']] : []), ['/app/new', 'Add a shop', '', 'plus'], ['/app/billing', 'Plan and payments', plan(ctx).name, 'plan'], ['/app/phone', 'On your phone', 'The app on your home screen, and free notifications', 'mobile'], ['/app/account', 'Account', ctx.account.email, 'account'], ...(ctx.isAdmin ? [['/admin', 'Admin', 'Your whole app', 'admin']] : []), ['/guides', 'Help', 'Guides, a search, and how to reach us', 'help']])}${signOut(ctx)}` });
   });
 

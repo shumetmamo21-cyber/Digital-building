@@ -3,6 +3,7 @@ import { HttpError, json, page, readBody, redirect } from '../http.js';
 import { decrypt, encrypt, randomToken } from '../crypto.js';
 import { PAID, PLANS, entitlement, handOf, priceOf } from '../plans.js';
 import { WAIT_DAYS } from '../invites.js';
+import { ownMatter } from '../own-matter.js';
 import { removeAccount } from '../remove.js';
 import { usageOf } from '../usage.js';
 import { REASONS, replyToQuestion } from '../answer.js';
@@ -23,10 +24,12 @@ import { planCards } from './site.js';
 import { passwordProblem } from '../auth.js';
 import { extraRoutes } from './extras.js';
 import { bookingRoutes } from './bookings.js';
+import { holidayRoutes } from './holiday.js';
 import { getPaidRoutes } from './getpaid.js';
 import { shoppingRoutes } from './shopping.js';
 import { showPrice } from '../products.js';
-import { modesOf, stateOf } from '../orders.js';
+import { localDay, localTime, modesOf, stateOf } from '../orders.js';
+import { plusDays } from '../bookings.js';
 import { TRADES, coverage, isTrade } from '../ready.js';
 import { cleanDomain, isShared } from '../webpage.js';
 import { phoneRoutes } from './phone.js';
@@ -124,11 +127,18 @@ export function ownerRoutes(app, router) {
     const step = (ok, label, body) => html`<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i><div><b>${T(label)}</b>${ok ? html`<span class="soft"> Done</span>` : html`<br>${body}`}</div></li>`;
     const shared = shop.seen_at || live || app.bots.get(shop.id), setup = facts >= 3 && tried && shared, at = `/app/s/${shop.id}`;
     const stuck = db.get("SELECT count(DISTINCT p.id) n FROM posts p JOIN targets t ON t.post_id=p.id WHERE p.shop_id=? AND t.status IN ('failed','unsure','missed') AND t.done_at>?", shop.id, now - 14 * 86400000).n;
+    // A payment that a customer says they made, and what should be over by now but was never marked.
+    const day = localParts(now, shop.timezone).date, count = (sql, ...a) => db.get(`SELECT count(*) n FROM orders WHERE shop_id=? AND status='confirmed' AND ${sql}`, shop.id, ...a).n, claimed = count("ref!='' AND paid_at IS NULL"), owed = db.get("SELECT count(*) n FROM orders WHERE shop_id=? AND status='cancelled' AND back_at IS NULL AND paid_at IS NOT NULL", shop.id).n;
+    const old = count("wish_at IS NULL AND CASE kind WHEN 'visit' THEN day<? WHEN 'stay' THEN date(day,'+'||nights||' days')<? ELSE changed_at<? END", day, day, now - 3 * 86400000);
+    const today = app.bookings.between(shop.id, day, day).filter((o) => o.status !== 'done'), shutNow = app.holidays.kept(shop);
     // What needs the owner now, the most pressing first.
     const plain = planNote(ctx), todo = [
       !shop.chat_on && { pic: 'warn', kind: 'bad', title: T('Your chat is switched off.'), about: T('Customers do not see it.'), href: `${at}/settings`, button: T('Open settings') },
       open > 0 && { pic: 'questions', kind: 'first', title: N(open, '{1} question is waiting for you.', '{1} questions are waiting for you.'), about: T('Reply once, and the chat can know it next time.'), href: `${at}/questions`, button: T('Reply') },
       asked > 0 && { pic: 'bag', kind: 'first', title: N(asked, '{1} request waits for your answer.', '{1} requests wait for your answer.'), about: T('The customer waits until you confirm it.'), href: `${at}/requests`, button: T('Open requests') },
+      claimed > 0 && { pic: 'bag', kind: 'first', title: N(claimed, 'One customer says that they paid.', '{1} customers say that they paid.'), about: T('Look for the number in your own account, then mark it as paid.'), href: `${at}/requests?show=confirmed`, button: T('Open requests') },
+      owed > 0 && { pic: 'bag', kind: 'wait', title: N(owed, 'One cancelled request was paid.', '{1} cancelled requests were paid.'), about: T('Give the money back, and write it down there.'), href: `${at}/requests?show=finished`, button: T('Open requests') },
+      old > 0 && { pic: 'bag', kind: 'wait', title: N(old, 'One confirmed request should be over by now.', '{1} confirmed requests should be over by now.'), about: T('Mark it as done, so that your report is right.'), href: `${at}/requests?show=confirmed`, button: T('Open requests') },
       eye > 0 && { pic: 'warn', kind: 'wait', title: N(eye, 'One of your facts needs a look from you.', '{1} of your facts need a look from you.'), about: T('A time that is not clear, two facts that disagree, or a date that has passed.'), href: `${at}/facts`, button: T('Open facts') },
       split > 0 && { pic: 'warn', kind: 'wait', title: T('Your page and your facts say different things.'), about: T('Choose which one is right, and both are changed.'), href: `${at}/page`, button: T('Look at it') },
       stuck > 0 && { pic: 'posts', kind: 'bad', title: N(stuck, '{1} post did not go out everywhere.', '{1} posts did not go out everywhere.'), about: T('See what happened, and try again.'), href: `${at}/posts`, button: T('Open posts') },
@@ -144,10 +154,11 @@ export function ownerRoutes(app, router) {
     return show(ctx, { title: T('Home'), shop, tab: '', body: html`<h1>${setup ? T('Home') : T('Welcome')}</h1>${plain}
 ${!setup && html`<h2>Good next steps</h2><ul class="steplist">${step(facts >= 3, 'Write at least three facts', html`<a href="${at}/start?at=facts">From your website, a text, or ready questions</a>`)}${step(tried, 'Ask it a few questions yourself', html`<a href="${at}/try">Try it</a>`)}${step(shared, 'Put the chat on your website, on Telegram, or share its link', html`<a href="${at}/install">Share the chat</a>`)}${step(phones, 'Hear of new questions on your phone', html`<a href="/app/phone">On your phone</a>`)}</ul>${shop.step && html`<p><a class="btn go" href="${at}/start">Go on where you stopped</a></p>`}`}
 ${todo.length > 0 ? html`<h2>Needs you now</h2><ul class="tasks">${todo.map(task)}</ul>` : setup && !plain && !ctx.account.paused_at && html`<div class="calm"><span class="tile">${icon('check')}</span><p><b>Nothing needs you right now.</b> The chat is looking after your customers.</p></div>`}
+${today.length > 0 && html`<h2>Today's bookings</h2><ul class="items booked">${today.slice(0, 8).map((o) => html`<li class="${o.status}"><p><b>${o.kind === 'visit' && o.time ? html`<span class="when">${localTime(o.time, pageLang())}</span>` : o.kind === 'visit' ? T('Any time') : o.day === day ? T('Arrives') : plusDays(o.day, o.nights) === day ? T('Leaves') : T('Stays')}</b> <span dir="auto">${[o.name, o.what].filter(Boolean).join(', ') || T`Request ${o.number}`}</span>${o.status === 'new' && html` <span class="tag planned">Waits for your answer</span>`}</p></li>`)}</ul><p><a href="${at}/bookings">${today.length > 8 ? T`See all ${today.length} of today` : T('Open the calendar')}</a></p>`}
 <h2>What the chat did in the last 7 days</h2><div class="stats">${stat(week.asked, N(week.asked, 'question asked', 'questions asked'))}${stat(week.answered, 'answered by the chat')}${stat(week.passed, 'passed to you')}${stat(week.posts, N(week.posts, 'post sent', 'posts sent'))}</div>
 ${busy ? html`<div class="card"><h3>Questions in the last two weeks</h3>${bars(days)}</div>` : html`<div class="card"><h3>Questions in the last two weeks</h3><p class="soft">Nobody asked anything in these two weeks. Each day gets a bar here as soon as customers write.</p></div>`}
 ${next && html`<h2>A good next step</h2><ul class="tasks">${task(next)}</ul>`}
-<div class="card">${meter(u.answers, p.answers, 'AI answers used this month')}<p class="soft small">Across all your shops. ${shop.seen_at ? T`The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, now)}.` : ''}</p></div>` });
+<div class="card">${meter(u.answers, p.answers, 'AI answers used this month')}<p class="soft small">Across all your shops. ${shop.seen_at ? T`The chat was last opened on ${shop.seen_origin}, ${ago(shop.seen_at, now)}.` : ''}</p></div>${(setup || shutNow) && html`<p class="small">${shutNow ? T`You are closed until ${localDay(shutNow.to, pageLang())}.` : T('Closed for a holiday?')} <a href="${at}/closed">${shutNow ? T('Change it') : T('Tell it once, for the chat, your page and your bookings')}</a></p>`}` });
   });
 
   // Somebody who came from a search goes back to it.
@@ -165,7 +176,7 @@ ${next && html`<h2>A good next step</h2><ul class="tasks">${task(next)}</ul>`}
   };
   // The AI has to be able to read all facts in one go. Amharic takes far more of its room than English.
   const tooLong = async (shop, adds, oldId = 0, productId = 0) => {
-    const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=? AND id!=? AND (kind_id IS NULL OR kind_id NOT IN (SELECT id FROM kinds WHERE product_id=?)) ORDER BY id', shop.id, oldId, productId), ...adds.map(([topic, body], i) => ({ id: 1e9 + i, topic, body }))];
+    const facts = [...db.all(`SELECT id, topic, body FROM facts WHERE shop_id=? AND id!=? AND (kind_id IS NULL OR kind_id NOT IN (SELECT id FROM kinds WHERE product_id IN (${[productId].flat().map(Number).join(',') || '0'}))) ORDER BY id`, shop.id, oldId), ...adds.map(([topic, body], i) => ({ id: 1e9 + i, topic, body }))];
     // When it can't be counted just now, it is saved. The check before each answer still holds, and tells the owner.
     let slow; const ok = await Promise.race([Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true), new Promise((r) => { slow = setTimeout(r, 8000, true); })]).finally(() => clearTimeout(slow));
     return ok ? '' : T('The AI can\'t read this many facts in one go. Amharic takes more of its room than English. Shorten or delete a few facts first.');
@@ -295,6 +306,7 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
   shopPageRoutes(app, router, { own, show, back, text });
   truthRoutes(app, router, { own });
   bookingRoutes(app, router, { own, show, back });
+  holidayRoutes(app, router, { own, show, back, text, roomFor, tooLong, inTurn });
   getPaidRoutes(app, router, { own, show, back, roomFor, tooLong });
   shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, inTurn, n });
 
@@ -328,7 +340,7 @@ ${r.status === 'passed' && html`<h3>Why it went to you</h3><p>${plainWhy(r.reaso
 ${open.length ? html`<h2 class="sr">Waiting</h2><ul class="items">${open.map((q, i) => [q, i, app.orders.askedBy(q)]).map(([q, i, has]) => html`<li id="q${q.id}"><h3 dir="auto"${tongue(q.body)}>${q.body}</h3><p class="soft small">${[`${T(REASONS[q.reason] || q.reason)}${dot()}`, q.times > 1 && T`Asked ${q.times} times.`, T`First asked ${ago(q.created_at, now)}.`, q.mails > 0 && N(q.mails, 'One person wants the reply by email.', '{1} people want the reply by email.')].filter(Boolean).join(' ')}${q.chat_id ? html` <a href="/app/s/${shop.id}/chats/${q.chat_id}"${named('See the chat', q.body)}>See the chat</a>` : ''}</p>
 ${has.map((o) => html`<p class="note small">${T`This customer has request ${o.number}, ${stateOf(o).toLowerCase()}.`} <a href="/app/s/${shop.id}/requests?show=${{ new: 'new', confirmed: 'confirmed' }[o.status] || 'finished'}&did=${o.id}#r${o.id}"${named('Open it', T`Request ${o.number}`)}>${T('Open it')}</a></p>`)}${q.wrong_answer && html`<div class="note bad"><p><b>The chat said:</b> ${q.wrong_answer}</p><p>If it is wrong, <a href="/app/s/${shop.id}/facts">fix the fact</a> as well.</p></div>`}
 <details class="answer" name="answer"${(v.id ? v.id === q.id : opened ? opened === q.id : i === 0) ? raw(' open') : ''}><summary>${icon('edit')}<span>Reply<span class="sr">: ${q.body.slice(0, 120)}</span></span></summary><form class="mid" method="post" action="/app/s/${shop.id}/questions/${q.id}">${csrf(ctx)}<label for="r${q.id}">${T('Your reply')}<span class="sr"> <span${tongue(q.body)}>${q.body.slice(0, 120)}</span></span></label><textarea id="r${q.id}" name="reply" required maxlength="1500"${wrong(error && v.id === q.id && !v.about)}>${v.id === q.id ? v.reply : ''}</textarea>
-<div class="field"></div>${q.reason === 'wrong' ? '' : html`<label class="check"><input type="checkbox" name="learn" value="yes"${(v.id === q.id ? v.learn : !NO_FACT.has(q.reason) && !has.some((o) => o.about)) ? raw(' checked') : ''}><span>Save it as a fact, so the chat can answer next time</span></label><div class="field"><label for="t${q.id}">${T('Subject of the fact')}<span class="sr"> <span${tongue(q.body)}>${q.body.slice(0, 120)}</span></span></label><input id="t${q.id}" name="topic" maxlength="120"${wrong(error && v.id === q.id && v.about)} value="${v.id === q.id ? v.topic : q.body.slice(0, 120)}"></div>`}
+<div class="field"></div>${q.reason === 'wrong' ? '' : html`<label class="check"><input type="checkbox" name="learn" value="yes"${(v.id === q.id ? v.learn : !NO_FACT.has(q.reason) && !has.some((o) => o.about) && !ownMatter(q.body)) ? raw(' checked') : ''}><span>Save it as a fact. The chat then tells it to every customer who asks</span></label><div class="field"><label for="t${q.id}">${T('Subject of the fact')}<span class="sr"> <span${tongue(q.body)}>${q.body.slice(0, 120)}</span></span></label><input id="t${q.id}" name="topic" maxlength="120"${wrong(error && v.id === q.id && v.about)} value="${v.id === q.id ? v.topic : q.body.slice(0, 120)}"></div>`}
 <div class="row"><button class="go"${named('Send reply', q.body)}>Send reply</button></div></form></details><form method="post" action="/app/s/${shop.id}/questions/${q.id}/dismiss" data-confirm="Remove this question? The customer gets no reply.">${csrf(ctx)}<button class="plain"${named('Remove without a reply', q.body)}>Remove without a reply</button></form></li>`)}</ul>` : empty('check', 'Nothing is waiting for you.', 'When the chat does not know something, the question comes here.')}
 ${done.length > 0 && html`<h2>Answered lately</h2><ul class="items">${done.map((q) => html`<li><b dir="auto"${tongue(q.body)}>${q.body}</b><p class="body" dir="auto"${tongue(q.reply)}>${q.reply}</p></li>`)}</ul>`}` }, status);
   };
@@ -704,7 +716,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     const shops = all('SELECT * FROM shops WHERE account_id=?', a.id).map((s) => ({
       ...s, facts: all('SELECT * FROM facts WHERE shop_id=?', s.id), facts_to_check: JSON.parse(db.get('SELECT data FROM finds WHERE shop_id=?', s.id)?.data || '{"facts":[]}').facts, questions: all('SELECT * FROM questions WHERE shop_id=?', s.id),
       chats: all('SELECT id, language, contact, is_test, created_at, last_at FROM chats WHERE shop_id=?', s.id).map((c) => ({ ...c, messages: all('SELECT role, body, status, helpful, created_at FROM messages WHERE chat_id=? ORDER BY id', c.id) })),
-      telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null,
+      telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null, telegram_helpers: db.all('SELECT name, since FROM bot_helpers WHERE shop_id=?', s.id),
       channels: all('SELECT id, kind, title, chat_id, bot_name, created_at FROM channels WHERE shop_id=?', s.id),
       page: app.pages.get(s.id),
       how_customers_pay: app.getpaid.ways(s.id), delivery_places: app.getpaid.areas(s.id), free_times: app.bookings.get(s.id), services: app.bookings.services(s.id).filter((x) => x.minutes || x.rooms),
