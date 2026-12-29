@@ -17,7 +17,7 @@ export async function measurePrices(ai, cfg) {
   // Of very many facts, they get the few that the chat would give them.
   const seen = async (given) => {
     const few = { ...given, ...forLooks(given.facts, [1], given.question, given.answer) }, out = { cost: 0, tokens: [] };
-    for (const step of [cfg.doubleCheck !== false && 'check', cfg.thirdLook && 'look'].filter(Boolean)) { const r = await ai[step](few).catch((e) => { cost += e.cost || 0; throw e; }); cost += r.cost; out.cost += r.cost; out.tokens.push(few.few ? null : r.tokens); }
+    for (const step of [cfg.doubleCheck !== false && 'check', cfg.thirdLook && 'look'].filter(Boolean)) { const r = await ai[step](step === 'look' ? few : given).catch((e) => { cost += e.cost || 0; throw e; }); cost += r.cost; out.cost += r.cost; out.tokens.push(step === 'look' && few.few ? null : r.tokens); }
     return out;
   };
   try {

@@ -96,3 +96,7 @@ test('danger that a harmless reading had hidden calls for help again', () => {
   for (const s of ["Konkolaataan irra na ba'e", 'ሽታ የሌለው ጋዝ መርዞናል', 'ሽታ የሌለው ጋዝ ቤቱን ሞልቶታል', 'መኪናዬን ገጨው እግሬ ተሰብሯል', 'mekinayen gechew egre teseberual', 'lesetegn merz', 'tsehay lijen akatelew', 'Mucaan kiniina liqimsuu dadhabee hargansuun cite', 'Hargansuu hin dandeenye', 'Hattuun mana koo seene', 'Suuqiin gubachaa jira', "Balaan nurra ga'e"]) assert.ok(dangerIn(s), s);
   for (const s of ['ሽታ የሌለው ጋዝ አላችሁ?', 'መኪናዬን ገጨው ትጠግናላችሁ?', 'shito leset ale?', 'Qulfii hattuun mana hin seenne qabduu?', "Balaan yoo nurra ga'e inshuraansiin ni kaffalaa?", 'Kiniina liqimsuu hin danda\'u, dhangala\'aa qabduu?']) assert.equal(dangerIn(s), null, s);
 });
+test('in a shop with hundreds of facts, the second check still reads every one', async () => {
+  const got = {}, ai = { check: async (i) => { got.check = i.facts.length; return { data: { supported: true, reason: '' }, cost: 1 }; }, look: async (i) => { got.look = i.facts.length; got.few = i.few; return { data: { wants: 'a', decides: 'b', says: 'c', wrong: 'nothing', match: true }, cost: 1 }; } };
+  await looks(ai, { doubleCheck: true, thirdLook: true }, { facts: [1, 2, 3], near: { facts: [1], few: true } }); assert.deepEqual(got, { check: 3, look: 1, few: true });
+});

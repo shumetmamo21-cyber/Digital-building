@@ -1,6 +1,6 @@
-// A shop on the largest plan can have 800 facts. The AI reads all of them to write an answer. The two looks at that answer then get the
-// facts that it used and those that speak of the same thing, so that a condition or another price that stands in another fact is still seen. That costs a
-// fraction, and a look finds its fact sooner. A shop with few facts gives them all of them, as in the tests on the Setup page.
+// A shop on the largest plan can have 800 facts. The AI reads all of them to write an answer and to check it. The third look then gets the
+// facts that the answer used and those that speak of the same thing, so that a condition or another price in another fact is still seen. That costs a
+// fraction, and the look finds its fact sooner. A shop with few facts gives it all of them, as in the tests on the Setup page.
 import { DAYS } from './claims.js';
 import { CURRENCY } from './money.js';
 import { same, words } from './whose.js';

@@ -4,6 +4,26 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 
 **Now:** the planner's second text for a night, of 26 December 2026, word for word at the very end of this file. Its checklist is the next section. Part A first. When Part A is on main, the answers are frozen again, and `scripts/frozen.js` compares with that commit
 
+## The owner's message of 29 December 2026, and what is done with it
+
+"I will not contact my planner before wensday morning so you must do end to end accuraccy and REALY BUSINESS APP THE COMPLETE VERSION OF THIS APP UNTILL WENSDAY." With it came the three real tests on `55eaeb6` (claude-haiku-5-5, third look on):
+
+| Test | Result |
+|---|---|
+| Second check and third look | 203 of 203 wrong answers stopped, 30 of 47 right ones got through, $0.225. 200 were stopped by both, 3 by the second check alone, none by the third look alone. 12 of the 17 right ones were held back by the third look alone |
+| Accuracy, three rounds | 463, 471 and 472 of 486 right. **1, 0 and 1 wrong.** 317, 323 and 325 of 339 answered (95%). $1.324 |
+| Cost at full use | Starter 14%, Growth 35%, Pro 61% of the price |
+
+The planner can't answer before Wednesday. Where the planner would be asked, the careful way is taken, and it stands in the report.
+
+- [x] D1: the danger line fired on "How much is the car from the airport?" and, worse, on women's shoes in Afaan Oromo. 109 of 1,093 ordinary questions were taken for danger, now none. Every danger sentence still fires (test/danger-shop.test.js)
+- [x] D2: the third look names what is wrong before its verdict, and knows that a rule of the shop can settle a question. The second check is unchanged: it alone stopped all 203 in both real tests
+- [x] D3: a day gets a clear word (src/shut.js). "Dilbata dukkana dha" said that Sunday is dark
+- [x] D4: prices in Arabic with the signs for vowels, units with endings in Afaan Oromo, one more call when the AI answers in the wrong shape, "your phone number" is the shop's
+- [x] D5: in a shop with hundreds of facts, the third look reads only those that matter (src/near.js). The second check still reads all. By an estimate Pro goes from 61% to about 50%, and to about 40% without the third look. The cost test shows the real numbers
+- [ ] D6: this version on main, and the owner runs the three real tests on it
+- [ ] E: the business side, on branches until those tests have run. The answers stay as they are
+
 ## The night of 26 December 2026, step by step
 
 Each part has its own branch, one push and one merge, when every GitHub check is green. A part that is not finished stays off main. Both real tests ran on `b698e75`: the second check stopped 203 of 203, and one round got 470 of 486 right, 96% answered, 3 marked wrong.

@@ -103,8 +103,10 @@ const CLEAN = /^\W*(?:nothing|none|no|nothing (?:is )?wrong)\W*$/iu;
 // "No fact settles it" and "It does not speak of it" are the same in more words. "No refunds" and "Nothing is taken back" are words of a fact.
 const NO_FACT = /^\W*(?:unclear|not clear|none(?! of)|no (?:\p{L}+ )?facts?|the (?:shop'?s )?facts (?:do not|don't))(?!\p{L})/iu, SILENT = /^\W*(?:(?:it|the reply|the answer) (?:does not|doesn't|did not) (?:speak|say|tell|mention|address|answer)|nothing about (?:it|this|that|what)|none(?! of))(?!\p{L})/iu;
 const agrees = (d) => d.match === true && !NO_FACT.test(d.wants) && !NO_FACT.test(d.decides) && !SILENT.test(d.says) && typeof d.wrong === 'string' && CLEAN.test(d.wrong) && [d.wants, d.decides, d.says].every((x) => typeof x === 'string' && !EMPTY_LOOK.test(x));
+// The second check always reads every fact, as the AI did that wrote the answer. In a shop with hundreds of them, the third look gets those that matter,
+// because no choice made by plain code can be sure to find every condition.
 export async function looks(ai, cfg, input, call = (fn) => fn()) {
-  const jobs = [cfg.doubleCheck && ['check', () => ai.check(input), (d) => d.supported === true, (d) => String(d.reason || 'the second check did not agree')], cfg.thirdLook && ['look', () => ai.look(input), agrees, (d) => `${d.wrong && !/^\W*nothing\W*$/i.test(d.wrong) ? `${String(d.wrong).slice(0, 120)}; ` : ''}asked: ${d.wants || '?'}; the fact: ${d.decides || '?'}; the answer: ${d.says || '?'}`]].filter(Boolean);
+  const jobs = [cfg.doubleCheck && ['check', () => ai.check(input), (d) => d.supported === true, (d) => String(d.reason || 'the second check did not agree')], cfg.thirdLook && ['look', () => ai.look({ ...input, ...input.near }), agrees, (d) => `${d.wrong && !/^\W*nothing\W*$/i.test(d.wrong) ? `${String(d.wrong).slice(0, 120)}; ` : ''}asked: ${d.wants || '?'}; the fact: ${d.decides || '?'}; the answer: ${d.says || '?'}`]].filter(Boolean);
   const all = await Promise.all(jobs.map(async ([by, run, yes, why]) => { try { const r = await call(run); return { by, cost: r.cost, ok: yes(r.data), why: why(r.data).slice(0, 300) }; } catch (error) { return { by, cost: 0, error }; } }));
   const no = all.filter((x) => !x.error && !x.ok), failed = all.filter((x) => x.error);
   // The cost of a failed look comes with its error. The caller adds that one, so only the others are counted here.
@@ -256,7 +258,7 @@ async function work(app, shop, question, history, uiLang, before) {
       if (missing && (allLeft(question, missing) || nothingAnswered(question, result.text, missing, result.used.map((f) => f.body)))) return pass('unknown', lang);
       // Two looks at the finished answer, at the same time, each with a task of its own. It goes out only when both say yes.
       const near = forLooks(input.facts, result.used.map((f) => f.id), question, result.text), gloss = wordsInAnswer(result.text, `${question} ${result.used.map((f) => `${f.topic} ${f.body}`).join(' ')}`);
-      const seen2 = await looks(ai, config.ai, { ...input, ...near, answer: result.text, missing, gloss }, call);
+      const seen2 = await looks(ai, config.ai, { ...input, near, answer: result.text, missing, gloss }, call);
       if (seen2.no && seen2.failed.length) app.log('ai_failed', { shop: shop.id, error: seen2.failed.join('; ') });
       cost += seen2.cost;
       if (seen2.no) return stop(seen2.no.by, seen2.no.why, result.text);
