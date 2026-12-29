@@ -100,7 +100,9 @@ const HEALTH = /\b(?:health|medical|medicine|medication|dos(?:e|es|age|ing)|preg
 const EMPTY_LOOK = /^\W*(?:|none|nothing|unclear|not clear|unknown|n\/?a|no fact|not (?:said|given|stated)|\?+)\W*$/iu;
 // A look that says "match" and names a fault contradicts itself too, and one that names no fault and says no is a no.
 const CLEAN = /^\W*(?:nothing|none|no|nothing (?:is )?wrong)\W*$/iu;
-const agrees = (d) => d.match === true && typeof d.wrong === 'string' && CLEAN.test(d.wrong) && [d.wants, d.decides, d.says].every((x) => typeof x === 'string' && !EMPTY_LOOK.test(x));
+// "No fact settles it" and "It does not speak of it" are the same in more words. "No refunds" and "Nothing is taken back" are words of a fact.
+const NO_FACT = /^\W*(?:unclear|not clear|none(?! of)|no (?:\p{L}+ )?facts?|the (?:shop'?s )?facts (?:do not|don't))(?!\p{L})/iu, SILENT = /^\W*(?:(?:it|the reply|the answer) (?:does not|doesn't|did not) (?:speak|say|tell|mention|address|answer)|nothing about (?:it|this|that|what)|none(?! of))(?!\p{L})/iu;
+const agrees = (d) => d.match === true && !NO_FACT.test(d.wants) && !NO_FACT.test(d.decides) && !SILENT.test(d.says) && typeof d.wrong === 'string' && CLEAN.test(d.wrong) && [d.wants, d.decides, d.says].every((x) => typeof x === 'string' && !EMPTY_LOOK.test(x));
 export async function looks(ai, cfg, input, call = (fn) => fn()) {
   const jobs = [cfg.doubleCheck && ['check', () => ai.check(input), (d) => d.supported === true, (d) => String(d.reason || 'the second check did not agree')], cfg.thirdLook && ['look', () => ai.look(input), agrees, (d) => `${d.wrong && !/^\W*nothing\W*$/i.test(d.wrong) ? `${String(d.wrong).slice(0, 120)}; ` : ''}asked: ${d.wants || '?'}; the fact: ${d.decides || '?'}; the answer: ${d.says || '?'}`]].filter(Boolean);
   const all = await Promise.all(jobs.map(async ([by, run, yes, why]) => { try { const r = await call(run); return { by, cost: r.cost, ok: yes(r.data), why: why(r.data).slice(0, 300) }; } catch (error) { return { by, cost: 0, error }; } }));

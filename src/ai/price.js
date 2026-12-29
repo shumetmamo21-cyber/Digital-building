@@ -16,8 +16,8 @@ export async function measurePrices(ai, cfg) {
   // Every look at the answer that is switched on, one after the other, so that each one's cost is counted.
   // Of very many facts, they get the few that the chat would give them.
   const seen = async (given) => {
-    const input = { ...given, ...forLooks(given.facts, [1], given.question, given.answer) }, out = { cost: 0, tokens: [] };
-    for (const step of [cfg.doubleCheck !== false && 'check', cfg.thirdLook && 'look'].filter(Boolean)) { const r = await ai[step](input).catch((e) => { cost += e.cost || 0; throw e; }); cost += r.cost; out.cost += r.cost; out.tokens.push(r.tokens); }
+    const few = { ...given, ...forLooks(given.facts, [1], given.question, given.answer) }, out = { cost: 0, tokens: [] };
+    for (const step of [cfg.doubleCheck !== false && 'check', cfg.thirdLook && 'look'].filter(Boolean)) { const r = await ai[step](few).catch((e) => { cost += e.cost || 0; throw e; }); cost += r.cost; out.cost += r.cost; out.tokens.push(few.few ? null : r.tokens); }
     return out;
   };
   try {
@@ -41,13 +41,14 @@ export async function measurePrices(ai, cfg) {
       const more = { shop, facts, question: ASK[0], history: [], now: 'Monday 2026-01-05 10:00 (Africa/Addis_Ababa)' }, a2 = await ai.answer({ ...more, again: { answer: FACT.body, why: 'the condition is missing' } }).catch((e) => { cost += e.cost || 0; throw e; });
       cost += a2.cost;
       const c2 = await seen({ ...more, answer: FACT.body });
-      const [one, ...later] = pairs, saved = one.answer ? one.answer.write5 + one.answer.write60 + one.answer.read : 0;
+      const [one, ...later] = pairs, held = (t) => (t?.read || 0) >= 0.9 * saved && saved > 0, saved = one.answer ? one.answer.write5 + one.answer.write60 + one.answer.read : 0;
       sizes[name] = {
         chars: facts.reduce((n, f) => n + f.topic.length + f.body.length, 0), facts: facts.length,
         // How many tokens the facts take, what the first question cost, and what each later one cost.
         tokens: saved || (one.answer ? one.answer.plain : 0), first: one.cost, later: Math.ceil(later.reduce((n, p) => n + p.cost, 0) / later.length), again: a2.cost + c2.cost,
+        // The rules are kept apart from the facts and are nearly always there, so it counts only when about all of it came from there.
         // Whether the facts really came from the AI's memory: for the looks at the answer, and for the next question.
-        checkReads: pairs.every((p) => p.looks.length > 0 && p.looks.every((l) => l?.read > 0)), laterReads: later.every((p) => p.answer?.read > 0),
+        checkReads: pairs.every((p) => p.looks.length > 0 && p.looks.every((l) => l === null || held(l))), laterReads: later.every((p) => held(p.answer)),
         // What it costs, on top, when the facts have to be put there again.
         again5: Math.ceil(saved * (WRITE_5M - READ) * cfg.priceIn), again60: Math.ceil(saved * (WRITE_1H - READ) * cfg.priceIn),
       };

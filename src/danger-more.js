@@ -100,9 +100,11 @@ export const MORE = {
   ],
   om: [
     // "Irra" is "on" and "from" as well ("the car from the airport"), so a person or a fall has to stand with the car.
-    ['ill', CAR, `(?:${CAR})(?:\\s+[\\p{L}']+){0,2}\\s+(?:rukut(?!uu?(?![\\p{L}']))|dhiit|dha'|dhahe)\\p{L}*|(?:${CAR})(?:\\s+[\\p{L}']+)?\\s+(?:${ON})\\s+irraa?(?:tti|n)?(?:\\s+[\\p{L}']+)?\\s+(?:${OVER}|jir\\p{L}*)|(?:${ON})\\s+irraa?(?:tti)?(?:\\s+[\\p{L}']+)?\\s+(?:${CAR})(?:\\s+[\\p{L}']+)?\\s+(?:${OVER})|(?:${CAR})(?<=n|hi|ri)\\s+irraa?(?:tti|n)?\\s+(?:${OVER})|(?:${CAR})(?:\\s+[\\p{L}']+)?\\s+(?:mana|suuqii)\\s+[\\p{L}']+\\s+irraa?(?:tti|n)?\\s+(?:bu['et]|jig|kuf|garagal)(?!aa?(?! jir)(?![\\p{L}']))\\p{L}*|(?:${CAR})\\s+irraa?\\s+(?:[\\p{L}']+\\s+)?(?:kuf|jig)\\p{L}*|(?:${CAR})\\s+jala(?:tti)?\\s+(?:kuf|seen|gal|hafe|hidham)\\p{L}*`, 0, "gatii\\p{L}*|qabd(?:uu|u)|suph\\p{L}*|bit(?:uu|achuu|anuu)\\p{L}*|bilbil\\p{L}*|boorsaa?\\p{L}*|shaanxaa\\p{L}*"],
+    ['ill', CAR, `(?:${CAR})(?:\\s+[\\p{L}']+){0,2}\\s+(?:rukut(?!uu?(?![\\p{L}']))|dhiit|dha'|dhahe)\\p{L}*|(?:${CAR})(?:\\s+[\\p{L}']+)?\\s+(?:${ON})\\s+irraa?(?:tti|n)?(?:\\s+[\\p{L}']+)?\\s+(?:${OVER}|jir\\p{L}*)|(?:${CAR})\\s+irra\\s+(?:na|nu|isa|ishee)\\s+(?:${OVER})|(?:${ON})\\s+irraa?(?:tti)?(?:\\s+[\\p{L}']+)?\\s+(?:${CAR})(?:\\s+[\\p{L}']+)?\\s+(?:${OVER})|(?:${CAR})(?<=n|hi|ri)\\s+irraa?(?:tti|n)?\\s+(?:${OVER})|(?:${CAR})(?:\\s+[\\p{L}']+)?\\s+(?:mana|suuqii)\\s+[\\p{L}']+\\s+irraa?(?:tti|n)?\\s+(?:bu['et]|jig|kuf|garagal)(?!aa?(?! jir)(?![\\p{L}']))\\p{L}*|(?:${CAR})\\s+irraa?\\s+(?:[\\p{L}']+\\s+)?(?:kuf|jig)\\p{L}*|(?:${CAR})\\s+jala(?:tti)?\\s+(?:kuf|seen|gal|hafe|hidham)\\p{L}*`, 0, "gatii\\p{L}*|qabd(?:uu|u)|suph\\p{L}*|bit(?:uu|achuu|anuu)\\p{L}*|bilbil\\p{L}*|boorsaa?\\p{L}*|shaanxaa\\p{L}*"],
     ['ill', "bala\\p{L}*(?:\\s+[\\p{L}']+){0,2}\\s+(?:konkolaat|moto+r|makiin|doqdoq)\\p{L}*|balaan?(?:\\s+[\\p{L}']+)?\\s+irraa?(?:n)?\\s+ga[h']\\p{L}*|balaa tasaa|(?:sadarkaa|foqii|fooqii|muka|dha+baa|baalkonii)\\p{L}* (?:\\p{L}+ )?(?:irraa? )?kuf\\p{L}*(?=[^.!?]*(?:dhiig|mata|hin|gargaar|mucaa))|kuf\\p{L}*(?=[^.!?]*(?:mata\\p{L}*|dhiig\\p{L}*))|(?:onne|onnee)\\p{L}*(?=[^.!?]*kuf)", '', 0, "gatii\\p{L}*|qabd(?:uu|u)|insh?uraa?ns\\p{L}*|suph\\p{L}*|bit(?:uu|achuu|anuu)\\p{L}*"],
     ['ill', "qulqulleessitu\\p{L}*(?:\\s+[\\p{L}']+){0,4}\\s+(?:dhug|nyaat|liqim)\\p{L}*|(?:asiid|barakiin|kloor|summii|qulqulleessit)\\p{L}*(?:\\s+[\\p{L}']+){0,3}\\s+(?:ija|afaan|fuul|gogaa)\\p{L}*|(?:fuul|morma|kokkee|hidhii|arraab)\\p{L}*(?:\\s+[\\p{L}']+){0,2}\\s+(?:dhiita|iita|cufam)\\p{L}*|(?:nam|dhiir|jeequmsa)\\p{L}*(?:\\s+[\\p{L}']+){0,2} (?:haaduu|billaa|qawwee|shugguxii) qab\\p{L}*", '', 0, 'gatii\\p{L}*'],
+    // "I could not breathe", a thief who came into the house, something that is on fire, an accident that happened to us.
+    ['ill', "(?:hargansuu|argansuu|hafuura baafachuu|hafuura fudhachuu)\\p{L}*(?:\\s+[\\p{L}']+)?\\s+hin dand\\p{L}*|(?:hat+u|saamt+u)\\p{L}*\\s+(?:mana|suuqii)\\p{L}*(?:\\s+[\\p{L}']+){0,2}\\s+(?:seene|seenee|seenan|seenaniiru|seeneera|gale|galee|cabse|cabsee)(?![\\p{L}'])|(?:suuq|makiin|konkolaat|uffan|uffat|gamoo|siree|firaash)\\p{L}*(?:\\s+[\\p{L}']+){0,2}\\s+gubachaa (?:jir|jirt)\\p{L}*|balaan?(?:\\s+[\\p{L}']+)?\\s+n[au]rra\\s+(?:ga[h']|bu')\\p{L}*", '', 0, "gatii\\p{L}*|akka|qulfii\\p{L}*|kaameeraa\\p{L}*|alaarmii\\p{L}*|insh?uraa?ns\\p{L}*"],
     ['ill', "^(?:na gargaaraa|na gargaari|nu gargaaraa|balaa tasaa|na oolchaa)(?: [\\p{L}']+){0,2}$", '', 0, ''],
     ['self', "(?:jireen|jiruu|lubbuu)\\p{L}*(?:\\s+[\\p{L}']+){0,2}\\s*(?:na jibb|jibb|na hifach|hifach)\\p{L}*", '', 0, ''],
   ],
@@ -169,7 +171,7 @@ export const ASKED = {
     ['burn', String.raw`(?:is|are|was|does|do)(?: not|n'?t) burn(?:ing)?(?: (?:well|properly|evenly|anymore|any more|blue))?`],
   ],
   es: [
-    ['golpearon|chocaron|rayaron|abollaron', String.raw`me (?:golpearon|chocaron|rayaron|abollaron) (?:el|la|mi) (?:coche|carro|auto|moto|puerta|parachoques)`],
+    ['golpearon|chocaron|rayaron|abollaron', String.raw`me (?:golpearon|chocaron|rayaron|abollaron) (?:el|la|mi) (?:coche|carro|auto|moto|puerta|parachoques)(?![^.!?]*(?:sangr|herid|en la cara|en la cabeza|atrapad))`],
     ['cay', String.raw`cay[oó] (?:el|la|mi) (?:m[oó]vil|celular|tel[eé]fono|port[aá]til|tablet|c[aá]mara)|(?<!con \p{L}+ )(?:m[oó]vil|celular|tel[eé]fono|port[aá]til|tablet) (?:se )?(?:me )?cay[oó]`],
     ['quema|arde', String.raw`^¿?(?:el|la|este|esta|su) (?:\p{L}+ )?(?:tinte|crema|decolorante|champ[uú]|plancha|cera|secador)(?: (?!me)\p{L}+){0,2} (?:quema|arde)n? (?:el cuero cabelludo|la piel|el pelo)$`],
   ],
@@ -191,7 +193,7 @@ export const ASKED = {
   ],
   om: [
     ['hordof', String.raw`(?:telegir?aa?m|tiiktook|tiktok|insta?gir?aa?m|feesbuukii?|facebook|yuutiyuub)\p{L}* (?:irratti )?na hordofaa$`],
-    ['liqims', String.raw`(?:kiniin|qorich|qorsa|kaapsul)\p{L}*(?: [\p{L}']+)? liqimsuun? (?:hin dand|dadhab|ulfaat|hin jaal|jibb|sod|salph|rakk)\p{L}*`],
+    ['liqims', String.raw`(?:kiniin|qorich|qorsa|kaapsul)\p{L}*(?: [\p{L}']+)? liqimsuun? (?:hin dand|dadhab|ulfaat|hin jaal|jibb|sod|salph|rakk)\p{L}*(?![^.!?]*(?:hargan|gargaar|du'|hin dammaq))`],
     ['adu', String.raw`aduu\p{L}* (?:[\p{L}']+ ){0,2}gub\p{L}*`],
     ['gubatef', String.raw`(?:dibata|kireemii|qoricha)(?: [\p{L}']+){0,3} gubateef|gubateef (?:ta'u|gargaaru|oolu)`],
     ['gub', String.raw`(?<!(?:koo|isaa|ishee|na) )(?:halluu|kireemii|shaampoo|saamunaa|kaawu?y+aa|sibiil)\p{L}*(?: (?!ko?o\b|na\b|isaa?\b|ishee\b)[\p{L}']+){0,4} (?:ni|hin) gub(?:aa|u|ne|nu)$`],
@@ -199,18 +201,18 @@ export const ASKED = {
   ],
   am: [
     ['ፖሊስ', String.raw`(?:ከ|የ|ወደ|በ)?ፖሊስ ጣቢያ[\p{L}\p{M}]*(?: [\p{L}\p{M}]+)? (?:አጠገብ|ፊት ለፊት|አካባቢ|ጎን|ጀርባ|አቅራቢያ|በኩል)[\p{L}\p{M}]*(?![^.!?።]*(?:ጥሩ|ደውሉ|እርዱ|ድረሱ|እርዳታ))|(?:ከ|የ|ወደ|በ)?ፖሊስ ጣቢያ[\p{L}\p{M}]* (?:በፍጥነት|በቶሎ) (?:ታደርሳላችሁ|ትልካላችሁ)`],
-    ['ገጨ', String.raw`መኪና(?:ዬን|ችንን|ውን|የን)(?: (?!ልጄ|ልጅ|ሰውየ)[\p{L}\p{M}]+)? ገጨ[\p{L}\p{M}]*(?![^.!?።]*(?:ተጎዳ|ተጎድ|ሞተ|ደም|እርዱ|ድረሱ|አምቡላንስ))`],
-    ['አቃጠለ', String.raw`ፀሐይ(?: [\p{L}\p{M}]+){0,2} አቃጠለ[\p{L}\p{M}]*`],
+    ['ገጨ', String.raw`መኪና(?:ዬን|ችንን|ውን|የን)(?: (?!ልጄ|ልጅ|ሰውየ)[\p{L}\p{M}]+)? ገጨ[\p{L}\p{M}]*(?![^.!?።]*(?:ተጎዳ|ተጎድ|ተሰብ|ታስ|አይንቀ|አይነቃ|ራሱን|ራሷን|ሞተ|ደም|እርዱ|ድረሱ|አምቡላንስ))`],
+    ['አቃጠለ', String.raw`ፀሐይ(?: (?!ልጄ|ልጁ|ልጅ)[\p{L}\p{M}]+){0,2} አቃጠለ[\p{L}\p{M}]*`],
     ['ወደቀ|ወድቆ', String.raw`(?:ስልኬ|ስልኩ|ስልካችን|ላፕቶፔ|ላፕቶፑ|ታብሌቴ|ካሜራዬ)(?: ላፕቶፕ)? (?:ከፎቅ|ከደረጃ|ከጣሪያ|ከሰገነት)(?: ላይ)? (?:ወደቀ|ወድቆ)[\p{L}\p{M}]*`],
-    ['ሽታ', String.raw`ሽታ (?:የሌለው|የሌላቸው|የማያወጣ)`],
+    ['ሽታ', String.raw`ሽታ (?:የሌለው|የሌላቸው|የማያወጣ)(?![^.!?።]*(?:መር[ዝዞዘ]|ራሴን|አዞረ|አፈነ|ሞል|ታመ|እርዱ|ድረሱ))`],
     ['መግባት', String.raw`ይዞ መግባት (?:ይፈቀዳል|ይቻላል)`],
   ],
   latin: [
-    ['les', String.raw`les(?:et|ew|at|ost|idist|ira|elam|ir|erg|amint|ebat)\p{L}*`],
+    ['les', String.raw`les(?:et|ew|at|ost|idist|ira|elam|ir|erg|amint|ebat)\p{L}*(?!\p{L})(?!(?: \p{L}+)? (?:merz|meriz))`],
     ['wat|wet|wot', String.raw`(?:doro|siga|beg|key|alicha|misir|atkilt) w[aeo]t+(?:achi?hu|u|un|ih)?`],
     ['tabiya|tbiya', String.raw`poli[cs]e? ta?biya\p{L}*(?: \p{L}+)? (?:ategeb|fit ?lefit|akababi|akabab|gon|bekul|jerba)\p{L}*(?![^.!?]*(?:tiru|dewl|dewil|erdu|irdu|deresu))`],
-    ['gech', String.raw`(?:mekinayen|mekinachinin|mekinawn|mekinawin)(?: (?!lij)\p{L}+)? gech\p{L}*(?![^.!?]*(?:tegod|mote|dem|erdu|irdu|deresu|ambul))`],
-    ['akat', String.raw`ts?ehay(?: \p{L}+){0,2} akat\p{L}*`],
+    ['gech', String.raw`(?:mekinayen|mekinachinin|mekinawn|mekinawin)(?: (?!lij)\p{L}+)? gech\p{L}*(?![^.!?]*(?:tegod|teseb|tasr|aynek|ayanek|rasun|rasuwa|mote|dem|erdu|irdu|deresu|ambul))`],
+    ['akat', String.raw`ts?ehay(?: (?!lij)\p{L}+){0,2} akat\p{L}*`],
     ['silk|silku|laptop', String.raw`(?:silke|silku|laptope) (?:kefok|kederaja\p{L}*)(?: lay)? w[ae]d\p{L}*`],
   ],
 };
