@@ -50,7 +50,7 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 
 > You can pay by telebirr or bank transfer when we offer it. Your plan starts when we have seen the money, and ends by itself. Nothing is taken from your account again.
 
-*For the owner to decide:* how a payment that came by mistake is paid back, and whether receipts for these payments are needed for your taxes. The app sends no receipt for them.
+*For the owner to decide:* how a payment that came by mistake is paid back, and whether receipts for these payments are needed for your taxes. The app sends an email and makes a page to print for each of them, and both say that they are no tax receipt.
 
 **For shops that are prepared for somebody (26 December 2026), a new part "If we prepared a shop for you"**
 

@@ -190,7 +190,7 @@ export function auth(app) {
     moveProblem: (a, email) => (!validEmail(email) ? T('Please check the email address.') : email === a.email ? T('This is your address already.') : adminHere(a.email) && !adminMoves(a.email) ? 'This address stands in ADMIN_EMAILS, in the settings of your server. Change it there first.' : ''),
     // Always ends the same way for whoever asks. If the address has an account, only its owner hears that, by email.
     askMove(a, email) {
-      if (taken(email)) return void app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone wanted to use this address for another account. It has an account already, so nothing was changed.\n\nSign in: ${config.baseUrl}/login\n\nIf this wasn't you, you can ignore this email.` });
+      if (taken(email)) return void withLang(db.get('SELECT lang FROM accounts WHERE email=?', email)?.lang || lang(), () => app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone wanted to use this address for another account. It has an account already, so nothing was changed.\n\nSign in: ${config.baseUrl}/login\n\nIf this wasn't you, you can ignore this email.` }));
       const t = makeToken(a.id, 'move', DAY, email);
       app.mail({ to: email, until: app.now() + DAY, subject: T`Your new address for ${config.appName}`, body: T`Open this link to use this address for your account:\n${config.baseUrl}/email?token=${t}\n\nThe link works once, for one day. Until then, your old address stays. If you didn't ask for this, you can ignore this email.` });
     },
