@@ -11,7 +11,7 @@ export function numbers(app) {
   const today = () => dayKey(app.now());
   // Real customers only: no test accounts, no practice money, not the app's owner.
   const real = (a) => !a.is_system && !a.free && a.tester !== 1 && !config.adminEmails.includes(a.email);
-  const handNow = (id, now) => db.all("SELECT plan, months, amount, currency FROM hand_plans WHERE account_id=? AND removed_at IS NULL AND ended_at IS NULL AND reason='paid' AND amount>0 AND starts_at<=? AND ends_at>?", id, now, now);
+  const handNow = (id, now) => db.all("SELECT plan, months, amount+credit amount, currency FROM hand_plans WHERE account_id=? AND removed_at IS NULL AND ended_at IS NULL AND reason='paid' AND amount>0 AND starts_at<=? AND ends_at>?", id, now, now);
   const pays = (a, now) => (a.plan_status !== 'none' && PAID.includes(a.plan) && a.polar_scope !== 'sandbox') || handNow(a.id, now).length > 0;
   const self = {
     add(what, n = 1, day = today()) { db.run('INSERT INTO counts(day,what,n) VALUES(?,?,?) ON CONFLICT(day,what) DO UPDATE SET n=n+excluded.n', day, what, n); },

@@ -50,7 +50,7 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 
 > You can pay by telebirr or bank transfer when we offer it. Your plan starts when we have seen the money, and ends by itself. Nothing is taken from your account again.
 
-*For the owner to decide:* how a payment that came by mistake is paid back, and whether receipts for these payments are needed for your taxes. The app sends no receipt for them.
+*For the owner to decide:* how a payment that came by mistake is paid back, and whether receipts for these payments are needed for your taxes. The app sends an email and makes a page to print for each of them, and both say that they are no tax receipt.
 
 **For shops that are prepared for somebody (26 December 2026), a new part "If we prepared a shop for you"**
 
@@ -67,3 +67,14 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 > A shop can write to you with its own phone, by SMS or another app. That message does not go through us.
 
 > A shop can write down an order that you made by phone. It is kept like one that you made here.
+**For a new email address and for payments (29 December 2026), under "If you have an account"**
+
+> When you change your email address, we send a link to the new one, and a message about the change to the old one. The old address is not kept on your account.
+
+> You can open and print a page about each payment that you made by telebirr, bank or another way than by card. It names your email address, the amount and the plan. Only you can open it.
+
+> When your free trial has ended, we send you at most two emails about it. The switch for helpful emails turns them off.
+
+**For the terms, under "Free trial and payment"**
+
+> When you pay by telebirr or bank, you can change to a larger plan at any time. The days that are left of the plan that you have are worth what you paid for them, by the day, and that is taken off the price. The plan that you had ends when the new one starts. A smaller plan starts after the one that you have.

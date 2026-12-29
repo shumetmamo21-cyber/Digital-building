@@ -111,7 +111,7 @@ export function bookings(app) {
             // Anybody can write anybody's address into a form. So one address gets two of these in a day at most, whatever was booked with it.
             const trial = entitlement(db.get('SELECT * FROM accounts WHERE id=?', o.account_id), now).key === 'trial', safe = (x) => (trial ? withoutLinks(x, '…') : x);
             // Nobody needs it once the day has begun, however long the mail had to wait.
-            if (app.limiter.ok(`remind:${o.email.toLowerCase()}`, 2, DAY) && app.limiter.ok(`remind-from:${o.account_id}`, trial ? MAILS.trial : MAILS.paid, DAY)) app.mail({ to: o.email, subject: fill(B.subject, safe(o.shop)), body: `${safe(text)}\n\n${B.see}\n${app.getpaid.link(o)}`, until: localToUtc(o.day, '00:00', o.timezone) });
+            if (app.limiter.ok(`remind:${o.email.toLowerCase()}`, 2, DAY) && app.limiter.ok(`remind-from:${o.account_id}`, trial ? MAILS.trial : MAILS.paid, DAY)) app.mail({ to: o.email, replyTo: null, subject: fill(B.subject, safe(o.shop)), body: `${safe(text)}\n\n${B.see}\n${app.getpaid.link(o)}`, until: localToUtc(o.day, '00:00', o.timezone) });
           });
         }
       }

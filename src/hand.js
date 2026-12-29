@@ -4,6 +4,7 @@ import { HttpError } from './http.js';
 import { PAID, PLANS } from './plans.js';
 import { showDay } from './time.js';
 import { T, withLang } from './i18n.js';
+import { receiptLines } from './receipt.js';
 
 const DAY = 24 * 3600000, SOON = 7;
 // The same day some months later. The 31st becomes the last day of a shorter month. `day` is the day it all began on, so that
@@ -27,7 +28,8 @@ export function hands(app) {
       if (!a) return;
       let at = now, day = new Date(now).getUTCDate();
       for (const r of list) {
-        if (r.starts_at > now) { r.starts_at = at; r.ends_at = addMonths(at, r.months, day); db.run('UPDATE hand_plans SET day=?, starts_at=?, ends_at=? WHERE id=?', day, r.starts_at, r.ends_at, r.id); } else day = r.day;
+        if (r.starts_at > now) { r.starts_at = at; r.ends_at = addMonths(at, r.months, day) - r.cut; db.run('UPDATE hand_plans SET day=?, starts_at=?, ends_at=? WHERE id=?', day, r.starts_at, r.ends_at, r.id); } else day = r.day;
+        if (r.cut) day = new Date(r.ends_at).getUTCDate();
         at = r.ends_at;
       }
       const first = list[0];
@@ -45,9 +47,23 @@ export function hands(app) {
     // Until when the customer has paid, without free months. And whether the time that runs last is a free month.
     paidUntil: (id) => Math.max(0, ...open(id, app.now()).filter((r) => r.reason === 'paid').map((r) => r.ends_at)),
     free(id) { const now = app.now(), r = open(id, now).at(-1) || rows(id).filter((x) => !x.ended_at).at(-1); return r?.reason === 'invite'; },
+    // What somebody really paid for a time that is left of a plan, in hundredths. By the day: today still counts whole, and it is never more than was paid.
+    worth(r, at) {
+      const all = Math.max(1, Math.round((r.ends_at - r.starts_at) / DAY)), left = Math.min(all, Math.max(0, Math.ceil((r.ends_at - Math.max(at, r.starts_at)) / DAY)));
+      return { left, worth: Math.floor(((r.amount + r.credit) * left) / all) };
+    },
+    // The plan that runs at `at`, with the time of the same plan that is paid right after it: how many days are left, what they are worth, and which rows
+    // that is. A free month is worth nothing, and one that has not begun stays. `unclear` when it was paid in another money, or nobody wrote down how much.
+    left(id, currency, at = app.now()) {
+      const list = open(id, at).filter((r) => r.created_at <= at), first = list[0]; if (!first || first.starts_at > at) return null;
+      const end = list.findIndex((r) => r.plan !== first.plan), run = (end < 0 ? list : list.slice(0, end)).filter((r, i) => !i || r.reason === 'paid'), each = run.map((r) => self.worth(r, at)), sum = (k) => each.reduce((n, x) => n + x[k], 0);
+      return { plan: first.plan, ids: run.map((r) => r.id), days: sum('left'), worth: sum('worth'), free: first.reason !== 'paid', unclear: run.some((r) => r.reason === 'paid' && (r.currency !== currency || !(r.amount + r.credit > 0))) };
+    },
     running: (id) => { const now = app.now(); return open(id, now).find((r) => r.starts_at <= now) || null; },
     // `once` comes from the form, so that a double press gives one plan and not two.
-    give(a, { plan, months, amount, currency, note = '', once, reason = 'paid' }) {
+    // `swap` are the times that end now, because this plan takes their place. `credit` is what they were worth, and `less` the part of it that was used up
+    // since the amount was worked out: the new plan ends that much earlier.
+    give(a, { plan, months, amount, currency, note = '', once, reason = 'paid', swap = [], credit = 0, less = 0 }) {
       if (!PAID.includes(plan) || !Number.isInteger(months) || months < 1 || months > 12) throw new HttpError(422, 'Pick a plan and 1 to 12 months.');
       const now = app.now();
       // The plan and the email about it are saved together, or neither is.
@@ -55,20 +71,25 @@ export function hands(app) {
         const old = db.get('SELECT * FROM hand_plans WHERE once=?', once);
         if (old && (old.account_id !== a.id || old.plan !== plan || old.months !== months || old.amount !== amount || old.currency !== currency)) throw new HttpError(422, 'This form was used already, so nothing was added. Open the page of the account again, and fill in a new one.');
         if (old) return false;
-        const last = open(a.id, now).at(-1), start = last ? last.ends_at : now, day = last ? last.day : new Date(now).getUTCDate();
-        db.run('INSERT INTO hand_plans(account_id,once,plan,months,amount,currency,note,reason,day,starts_at,ends_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', a.id, once, plan, months, amount, currency, note, reason, day, start, addMonths(start, months, day), now);
+        const was = swap.length ? self.running(a.id) : null; for (const x of swap) db.run('UPDATE hand_plans SET ended_at=? WHERE id=? AND account_id=? AND ends_at>? AND ended_at IS NULL AND removed_at IS NULL', now, x, a.id, now);
+        const last = swap.length ? null : open(a.id, now).at(-1), start = last ? last.ends_at : now, day = last ? (last.cut ? new Date(last.ends_at).getUTCDate() : last.day) : new Date(now).getUTCDate(), whole = addMonths(start, months, day), cut = less > 0 ? Math.floor((whole - start) * (less / (amount + credit))) : 0;
+        db.run('INSERT INTO hand_plans(account_id,once,plan,months,amount,currency,note,reason,day,starts_at,ends_at,created_at,credit,swap,cut) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', a.id, once, plan, months, amount, currency, note, reason, day, start, whole - cut, now, credit - less, swap.join(), cut);
         self.settle(a.id);
         if (amount > 0) app.payers.paid(a.id);
+        const row = db.get('SELECT * FROM hand_plans WHERE once=?', once), paper = reason === 'paid' && amount > 0 && row;
         const fresh = db.get('SELECT * FROM accounts WHERE id=?', a.id), end = open(a.id, now).at(-1), other = last && self.running(a.id)?.plan !== plan;
         withLang(a.lang, () => app.mail({ to: a.email, subject: other ? T`Your ${PLANS[plan].name} plan begins on ${showDay(end.starts_at, 'UTC')}` : T`Your ${PLANS[plan].name} plan is active`, replyTo: config.supportEmail || null,
-          body: [reason === 'invite' ? T('Thank you for bringing another shop. You get one free month.') : T('Thank you. We have your payment.'), other ? T`Your plan of now runs until ${showDay(end.starts_at, 'UTC')}. After that, your new one begins.` : '', T`Your ${PLANS[end.plan].name} plan works until ${showDay(end.ends_at, 'UTC')}. It ends by itself, and nothing is charged.`, `${T('See your plan:')} ${config.baseUrl}/app/billing`].filter(Boolean).join('\n\n') }));
+          body: [reason === 'invite' ? T('Thank you for bringing another shop. You get one free month.') : T('Thank you. We have your payment.'), paper && receiptLines(app, a, paper).map(([k, v]) => `${k}: ${v}`).join('\n'), was && was.plan !== plan ? T`It takes the place of your ${PLANS[was.plan].name} plan, which ended now.` : '', other ? T`Your plan of now runs until ${showDay(end.starts_at, 'UTC')}. After that, your new one begins.` : '', T`Your ${PLANS[end.plan].name} plan works until ${showDay(end.ends_at, 'UTC')}. It ends by itself, and nothing is charged.`, paper && `${T('This is not a tax receipt. A page to print:')} ${config.baseUrl}/app/billing/paid/${paper.id}`, `${T('See your plan:')} ${config.baseUrl}/app/billing`].filter(Boolean).join('\n\n') }));
         return fresh;
       });
     },
     // Ends one now. `mistake` takes it out of the numbers as well, as if it had never been written down.
     end(a, row, mistake) {
       const now = app.now();
-      db.tx(() => { db.run(mistake ? 'UPDATE hand_plans SET removed_at=? WHERE id=? AND removed_at IS NULL' : 'UPDATE hand_plans SET ended_at=? WHERE id=? AND ended_at IS NULL AND removed_at IS NULL', now, row.id); self.settle(a.id); });
+      db.tx(() => {
+        // What ended for a plan that was a mistake comes back.
+        if (mistake && row.swap) db.run('UPDATE hand_plans SET ended_at=NULL WHERE account_id=? AND ended_at=? AND id IN (SELECT value FROM json_each(?))', a.id, row.starts_at, `[${row.swap}]`);
+        db.run(mistake ? 'UPDATE hand_plans SET removed_at=? WHERE id=? AND removed_at IS NULL' : 'UPDATE hand_plans SET ended_at=? WHERE id=? AND ended_at IS NULL AND removed_at IS NULL', now, row.id); self.settle(a.id); });
       if (mistake) app.payers.undo(a.id);
     },
     // Somebody pays by card although time is left that they paid for another way. In the last days that is how it should be: their card
@@ -108,7 +129,7 @@ export function hands(app) {
         const day = showDay(a.hand_until, 'UTC'), name = PLANS[a.hand_plan].name, free = self.free(id);
         withLang(a.lang, () => app.mail({ to: a.email, replyTo: config.supportEmail || null, subject: level === 3 ? T`Your ${name} plan has ended` : T`Your ${name} plan ends on ${showDay(a.hand_until, 'UTC')}`,
           body: [level === 3 ? T('Your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.') : T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.'),
-            free ? T('To go on, pick a plan:') : app.transfers.open ? T('To go on, pay by telebirr or bank on this page. If you can pay by card, you find that there too:') : config.supportEmail ? T`To go on, pay the same way as before and write to ${config.supportEmail}. You can also pay by card:` : T('To go on, pay the same way as before. You can also pay by card:'), `${config.baseUrl}/app/billing`].join('\n\n') }));
+            free ? T('To go on, pick a plan:') : app.transfers.open && !app.billing.ready() ? T('To go on, pay by telebirr or bank on this page:') : app.transfers.open ? T('To go on, pay by telebirr or bank on this page. If you can pay by card, you find that there too:') : config.supportEmail ? T`To go on, pay the same way as before and write to ${config.supportEmail}. You can also pay by card:` : T('To go on, pay the same way as before. You can also pay by card:'), `${config.baseUrl}/app/billing`].join('\n\n') }));
         if (level === 1 && !free) for (const to of config.adminEmails) app.mail({ to, subject: `${a.email}: the plan ends on ${day}`, body: `${a.email} has ${name}, paid another way, until ${day}. They got a reminder. ${app.transfers.open ? 'When they pay again on their page, you hear of it. If they pay you in another way, add it here:' : 'When they have paid again, add it here:'}\n\n${config.baseUrl}/admin/account/${a.id}` });
       });
     },

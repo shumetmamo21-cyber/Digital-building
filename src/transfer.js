@@ -11,13 +11,16 @@ import { hmac, safeEqual } from './crypto.js';
 const DAY = 24 * 3600000, QUOTE_DAYS = 30, MOST_A_DAY = 5;
 export const TERMS = [1, 3, 6, 12];
 export const CURRENCY = 'ETB';
-const EMPTY = { on: false, ways: null, price: {}, rate: 0 };
+const EMPTY = { on: false, ways: null, price: {}, rate: 0, tax: '' };
 export function transfers(app) {
   const { db, config } = app;
   const row = (id) => (/^\d{1,15}$/.test(String(id)) ? db.get('SELECT t.*, a.email FROM transfers t LEFT JOIN accounts a ON a.id=t.account_id WHERE t.id=?', Number(id)) : null);
+  const rank = (k) => PAID.indexOf(k);
+  // What the days that are left of a smaller plan are worth at a moment, or 0.
+  const worthOf = (id, plan, at) => { const l = app.hands.left(id, CURRENCY, at); return l && !l.unclear && rank(l.plan) < rank(plan) ? l.worth : 0; };
   const self = {
     get: () => { try { return { ...EMPTY, ...JSON.parse(db.get("SELECT value FROM settings WHERE name='transfer'")?.value) }; } catch { return { ...EMPTY }; } },
-    save: (v) => db.run("INSERT INTO settings(name,value) VALUES('transfer',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ on: !!v.on, ways: v.ways, price: v.price, rate: v.rate })),
+    save: (v) => db.run("INSERT INTO settings(name,value) VALUES('transfer',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ on: !!v.on, ways: v.ways, price: v.price, rate: v.rate, tax: v.tax || '' })),
     // What part of the price in birr the AI of a plan costs at full use, with the dollar as the app's owner wrote it. Null when it is not known.
     share(k, v = self.get()) { const m = app.sale.month(k); return m && v.rate > 0 && v.price[k] > 0 ? ((m.full / 1e6) * v.rate) / (v.price[k] / 100) : null; },
     // Why a plan can't be paid this way, in plain words, or ''.
@@ -33,6 +36,16 @@ export function transfers(app) {
     // Why this account can't pay this way now: 'off', 'card' or 'free'.
     closed: (a) => (a.is_system || a.free ? 'free' : a.plan_status !== 'none' ? 'card' : !self.plans().length ? 'off' : ''),
     get open() { return self.plans().length > 0; },
+    // A larger plan can take the place of the one that runs now. What is left of that one is taken off the price. Null when there is no smaller plan to
+    // change from. `no` says why it can't be: 'unclear' (what was paid is not known in birr) or 'much' (more is left than the new time costs).
+    // The amount is a whole number of birr, rounded for the customer. A smaller plan always comes after the larger one, so nobody gains by going up and down.
+    change(a, plan, months, v = self.get()) {
+      const l = app.hands.left(a.id, CURRENCY); if (!l || a.plan_status !== 'none' || !v.price[plan] || rank(l.plan) >= rank(plan)) return null;
+      const total = v.price[plan] * months, pay = Math.floor((total - l.worth) / 100) * 100;
+      return { from: l.plan, days: l.days, worth: l.worth, free: l.free, total, pay, no: l.unclear ? 'unclear' : pay < 100 ? 'much' : '' };
+    },
+    // The next larger plan that this account can change to now, or nothing.
+    larger: (a) => (self.closed(a) ? null : self.plans().find((k) => self.change(a, k, 1)) || null),
     // How far ahead somebody may pay.
     tooFar: (a) => app.hands.paidUntil(a.id) - app.now() > 366 * DAY,
     waiting: (id) => db.get("SELECT * FROM transfers WHERE account_id=? AND status='waiting'", id),
@@ -45,10 +58,11 @@ export function transfers(app) {
     same: (t) => (t.ref_key ? db.all("SELECT t.*, a.email FROM transfers t LEFT JOIN accounts a ON a.id=t.account_id WHERE t.id!=? AND (t.ref_mark=? OR (t.ref_key!='' AND (instr(t.ref_key,?)>0 OR instr(?,t.ref_key)>0))) ORDER BY t.id", t.id, t.ref_mark, t.ref_key, t.ref_key) : []),
     // What stood on the page when somebody paid: the plan, the months and the amount. It holds for a month, also when the price has changed or
     // this way was switched off meanwhile. Nobody who paid what they were told is turned away.
-    quote(a, plan, months, sum) { const v = `${plan}.${months}.${sum}.${app.now().toString(36)}`; return `${v}.${hmac(config.secret, 'transfer', `${a.id}.${v}`)}`; },
+    // `credit` stands in it when a larger plan takes the place of the one that runs: what the days that were left were worth.
+    quote(a, plan, months, sum, credit = null) { const v = `${plan}.${months}.${sum}.${app.now().toString(36)}${credit === null ? '' : `.n${credit}`}`; return `${v}.${hmac(config.secret, 'transfer', `${a.id}.${v}`)}`; },
     readQuote(a, text) {
-      const m = /^(([a-z]+)\.(\d{1,2})\.(\d{1,15})\.([a-z\d]{1,12}))\.([\w-]{20,80})$/.exec(String(text || '')); if (!m || !safeEqual(m[6], hmac(config.secret, 'transfer', `${a.id}.${m[1]}`)) || !PAID.includes(m[2])) return null;
-      const at = parseInt(m[5], 36), now = app.now(); return at > now - QUOTE_DAYS * DAY && at <= now + 60000 ? { plan: m[2], months: Number(m[3]), sum: Number(m[4]) } : null;
+      const m = /^(([a-z]+)\.(\d{1,2})\.(\d{1,15})\.([a-z\d]{1,12})(?:\.n(\d{1,15}))?)\.([\w-]{20,80})$/.exec(String(text || '')); if (!m || !safeEqual(m[7], hmac(config.secret, 'transfer', `${a.id}.${m[1]}`)) || !PAID.includes(m[2])) return null;
+      const at = parseInt(m[5], 36), now = app.now(); return at > now - QUOTE_DAYS * DAY && at <= now + 60000 ? { plan: m[2], months: Number(m[3]), sum: Number(m[4]), at, credit: m[6] === undefined ? null : Number(m[6]) } : null;
     },
     // The number as telebirr and the banks write it: letters a to z and digits.
     readRef(v) { const r = readRef(v, [self.get().ways?.telebirr?.number]); return r.error || /^[a-z\d][a-z\d /_-]*$/i.test(r.ref) ? r : { error: 'badRef' }; },
@@ -60,7 +74,10 @@ export function transfers(app) {
         if (self.waiting(a.id)) return { error: 'waits' };
         // Said out loud, so that no payment gets lost in silence.
         if (db.get("SELECT count(*) n FROM transfers WHERE account_id=? AND status IN ('back','refused') AND made_at>?", a.id, app.now() - DAY).n >= MOST_A_DAY) return { error: 'often' };
-        const k = self.key(r.ref), id = Number(db.run("INSERT INTO transfers(account_id,plan,months,amount,currency,ref,ref_key,ref_mark,status,made_at) VALUES(?,?,?,?,?,?,?,?,'waiting',?)", a.id, q.plan, q.months, q.sum, CURRENCY, r.ref, k, self.mark(k), app.now()).lastInsertRowid);
+        // The amount that was shown holds here too. But whoever sends the number more than a day later has used up some of the days that were taken off the
+        // price, so the new plan ends earlier by what they were worth. Without that, a page from the first day would give a month away on the last one.
+        const now = app.now(), l = q.credit === null ? null : app.hands.left(a.id, CURRENCY), swap = l && rank(l.plan) < rank(q.plan) ? l.ids.join() : '', less = Math.max(0, (q.credit || 0) - worthOf(a.id, q.plan, now - q.at < DAY ? q.at : now));
+        const k = self.key(r.ref), id = Number(db.run("INSERT INTO transfers(account_id,plan,months,amount,currency,ref,ref_key,ref_mark,status,made_at,credit,less,swap) VALUES(?,?,?,?,?,?,?,?,'waiting',?,?,?,?)", a.id, q.plan, q.months, q.sum, CURRENCY, r.ref, k, self.mark(k), now, q.credit || 0, less, swap).lastInsertRowid);
         self.tell(row(id));
         return row(id);
       });
@@ -80,7 +97,7 @@ export function transfers(app) {
     tell(t, changed) {
       if (changed && !app.limiter.ok(`transfer:${t.account_id}`, MOST_A_DAY, DAY)) return;
       const title = changed ? `${t.email} corrected the number of a payment` : `${t.email} says they paid ${showPrice(t.amount, t.currency)}`, link = `${config.baseUrl}/admin/transfers`;
-      const text = `${PLANS[t.plan].name}, ${t.months} ${t.months === 1 ? 'month' : 'months'}, ${showPrice(t.amount, t.currency)}.\nThe number of the payment: ${t.ref}\n\nLook into your telebirr or bank account first. When the money is there, press "Received". The plan starts then, and not before.`;
+      const text = `${PLANS[t.plan].name}, ${t.months} ${t.months === 1 ? 'month' : 'months'}, ${showPrice(t.amount, t.currency)}.${t.swap ? ` It takes the place of the plan that they have now, and ${showPrice(t.credit, t.currency)} of that one were taken off the price.` : ''}\nThe number of the payment: ${t.ref}\n\nLook into your telebirr or bank account first. When the money is there, press "Received". The plan starts then, and not before.`;
       for (const to of config.adminEmails) app.mail({ to, subject: `${config.appName}: ${title}`, body: `${text}\n\n${link}` });
       const bot = app.setup.get().alertBot; if (bot?.chat && !app.held()) app.alerts.send(bot, `${title}\n\n${text}\n\n${link}`);
     },
@@ -98,7 +115,9 @@ export function transfers(app) {
       return db.tx(() => {
         t = row(id); if (t.status !== 'waiting') return { error: 'gone' };
         if (t.ref !== ref) return { error: 'changed' };
-        app.hands.give(a, { plan: t.plan, months: t.months, amount: t.amount, currency: t.currency, note: `Payment ${t.ref}`, once: `transfer-${t.id}` });
+        // A plan that was taken away as a mistake since then, or ended by hand, is worth nothing any more.
+        const swap = t.swap ? t.swap.split(',').map(Number) : [], gone = swap.map((x) => app.hands.get(a.id, x)).filter((r) => r && (r.removed_at || r.ended_at)).reduce((n, r) => n + app.hands.worth(r, t.made_at).worth, 0);
+        app.hands.give(a, { plan: t.plan, months: t.months, amount: t.amount, currency: t.currency, note: `Payment ${t.ref}`, once: `transfer-${t.id}`, swap, credit: t.credit, less: Math.min(t.credit, t.less + gone) });
         db.run("UPDATE transfers SET status='received', done_at=? WHERE id=?", app.now(), t.id);
         return row(id);
       });
