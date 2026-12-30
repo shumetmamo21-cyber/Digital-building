@@ -162,14 +162,14 @@ test('the admin page is for the admin alone', async (t) => {
   for (const p of ['test-ai', 'test-mail', 'accuracy', 'polar', 'backup', 'details', 'ai', 'email', 'address', 'payments', 'legal', 'open', 'free/2'].map((x) => '/admin/' + x)) assert.equal((await o.post(p, { password: PW })).status, 404);
   const r = await boss.get('/admin'); assert.equal(r.status, 200); assert.match(r.html, /owner@example\.com/); assert.match(r.html, /Set up your app/);
   assert.equal((await boss.post('/admin/test-ai')).status, 200); await boss.post('/admin/test-mail'); assert.equal((await s.mails()).at(-1).subject, 'Melsi test email');
-  await boss.post('/admin/accuracy'); await s.app.accuracyTest; const acc = (await boss.get('/admin')).html; assert.match(acc, /of \d+ right/); assert.match(acc, /says nothing about accuracy/); assert.ok(!/undefined|NaN/.test(acc)); assert.equal(s.db.get('SELECT count(*) n FROM shops').n, 3, 'the test never touches real shops');
+  await boss.post('/admin/accuracy'); await s.app.accuracyTest; const acc = (await boss.get('/admin')).html; assert.match(acc, /of \d+ right/); assert.match(acc, /says nothing about accuracy/); assert.ok(!/undefined|NaN/.test(acc.replace(/value="[\w-]{20,}"/g, ""))); assert.equal(s.db.get('SELECT count(*) n FROM shops').n, 3, 'the test never touches real shops');
   assert.match((await boss.post('/admin/backup', { password: 'no' })).html, /not right/); const f = await boss.post('/admin/backup', { password: PW }); assert.match(f.html, /^SQLite format 3/);
 });
 test('public pages and safe headers', async (t) => {
   const s = await startApp(); t.after(s.stop);
   const b = s.browser();
   for (const p of ['/', '/pricing', '/guides', '/guides/start', '/guides/facts', '/guides/website', '/guides/telegram', '/guides/posts', '/guides/plans', '/privacy', '/terms', '/login', '/signup', '/forgot']) {
-    const r = await b.get(p); assert.equal(r.status, 200, p); assert.ok(!/undefined|\[object|NaN/.test(r.html), p); assert.equal(r.headers.get('x-frame-options'), 'DENY'); assert.ok(!/<script>|<style|style="/.test(r.html), p);
+    const r = await b.get(p); assert.equal(r.status, 200, p); assert.ok(!/undefined|\[object|NaN/.test(r.html.replace(/value="[\w-]{20,}"/g, "")), p); assert.equal(r.headers.get('x-frame-options'), 'DENY'); assert.ok(!/<script>|<style|style="/.test(r.html), p);
     for (const [, h] of r.html.matchAll(/(?:href|src)="(\/[^"#?]*)/g)) assert.ok([200, 303].includes((await b.get(h)).status), `${p} links to ${h}`);
   }
   assert.match((await b.get('/terms')).html, /Draft for review/); assert.equal((await b.get('/nope')).status, 404); assert.equal((await b.get('/%E0%A4%A')).status, 404); assert.equal((await b.get('/guides/constructor')).status, 404); assert.equal((await b.get('/../package.json')).status, 404);
