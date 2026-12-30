@@ -107,7 +107,7 @@ export function otherTongue(text, lang, facts, asked = '') {
     // "La Livraison" may be a name, and so may a street.
     if (others.has(low) && !CAP.test(w) && !titles.has(low) && theirs) { out.push(w); continue; }
     if (lang === 'om' || (elsewhere.has(low) && !OM_DAY.test(low))) continue;
-    if (['es', 'pt', 'fr', 'de'].includes(lang) && ['lama', 'mana', 'bona', 'cina', 'mara', 'tola', 'fida', 'bara'].includes(low)) continue;
+    if (['es', 'pt', 'fr', 'de'].includes(lang) && ['lama', 'mana', 'bona', 'cina', 'mara', 'barata', 'tola', 'fida', 'bara'].includes(low)) continue;
     // The name of a product may be Oromo: "Buna qalaa". It stands in a short line of the facts, and is left alone.
     const what = oromoWord(low); if (what && (OM_DAY.test(low) || (!beside(i) && (what === 'small' || !titles.has(low))))) out.push(w);
   }
