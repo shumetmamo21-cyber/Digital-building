@@ -1,11 +1,11 @@
 // Shows that nothing which understands a question, gives facts to the AI or checks an answer changed after a commit.
-//   node scripts/frozen.js dcfed72
+//   node scripts/frozen.js 831bf38
 // It follows every file that the answers load, so that none is forgotten, and asks git about each.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const since = process.argv[2] || 'dcfed72', seen = new Set();
+const since = process.argv[2] || '831bf38', seen = new Set();
 // What the answers only pass things on to: words for the owner's pages, the plan's limits, numbers and mail.
 const OTHER = new Set(['src/i18n.js', 'src/html.js', 'src/crypto.js', 'src/usage.js', 'src/plans.js', 'src/words/am.js', 'src/words/om.js']);
 const follow = (file) => {

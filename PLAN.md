@@ -22,7 +22,7 @@ The planner can't answer before Wednesday. Where the planner would be asked, the
 - [x] D4: prices in Arabic with the signs for vowels, units with endings in Afaan Oromo, one more call when the AI answers in the wrong shape, "your phone number" is the shop's
 - [x] D5: in a shop with hundreds of facts, the third look reads only those that matter (src/near.js). The second check still reads all. By an estimate Pro goes from 61% to about 50%, and to about 40% without the third look. The cost test shows the real numbers
 - [x] D6: this version on main as `dcfed72`, six green checks
-- [ ] The owner runs the three real tests on `dcfed72`
+- [x] The three real tests on `dcfed72` were not run. One newer version with everything in it takes its place (see F)
 - [x] E: the business side, on the branch `stage-business` until those tests have run. The answers stay as they are: `node scripts/frozen.js` says "nothing changed" since `dcfed72`. The app was walked through from beginning to end as a shop owner, a customer and the owner of Melsi, and 24 gaps were found and built. Two strict reviews found about 30 weak spots in that, all with a test now
   - Requests: "Send it by SMS" or share from the owner's own phone; a customer can cancel or ask to cancel; "Money given back" and "Did not come"; a line for the customer; another time for a booking; an order that came by phone (test/orders-29.test.js)
   - Products: a new price list changes the prices that are there and adds nothing twice (src/price-list.js)
@@ -35,7 +35,18 @@ The planner can't answer before Wednesday. Where the planner would be asked, the
   - Admin: "Today", a message each morning, search by shop, support messages with answers, people who never confirmed, "Report this shop"
   - Help: "When something goes wrong"
 
-**Next step:** the results of the three real tests on `dcfed72` come. If an answer is wrong, its kind is fixed first. When the answers are settled, `stage-business` goes to main as one fast-forward, with green checks, and `node scripts/frozen.js` has to say "nothing changed".
+- [x] F: the night of 30 December, before the owner talks to the planner. Everything in one version
+  - Amounts (src/howmany.js): a price that the facts give for one kilo, night, person or piece can't go out for another number of them, in all eight languages
+  - Yes for no (src/yesno.js): ways to pay, money back, animals, breakfast, delivery to a place, sold out, open days and holidays, and the floor. Plain code stops the opposite of what the facts say without a condition
+  - Danger by kinds (src/danger-more.js): who fell, drowns, is shut in, lies there, is gone or was taken, in every language
+  - Second walk through the app: five faults on the Admin pages, and a line on the front pages while new accounts are closed (test/whole-30.test.js)
+  - 145 fresh answers and 96 fresh sentences at the end: 12 small faults found and fixed (test/answers-30.test.js, test/danger-30.test.js)
+  - The test of the second check has 191 wrong answers now, not 203: plain code stops 12 of them earlier, so the AI is not asked about them
+  - GitHub found that fifty people at once waited too long with the new checks. They read the facts of a big shop only once now
+  - The answers are frozen at `831bf38`: `node scripts/frozen.js` has to say "nothing changed"
+- [ ] The owner runs the three real tests on the version that the Setup page shows after this
+
+**Next step:** the results of the three real tests come. If an answer is wrong, its kind is fixed first. The planner decides about Pro and the third look.
 
 ## The night of 26 December 2026, step by step
 

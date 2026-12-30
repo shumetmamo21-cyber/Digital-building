@@ -40,7 +40,7 @@ test('on a phone, where the menu at the side is hidden, every page of Admin can 
 test('closing the app for new sign-ups again is no new setup: Today stays on top, and nobody who is in is locked out', async (t) => {
   const { s, boss, page } = await ready(t), heads = async () => [...doc(await page()).querySelectorAll('main h2')].map((x) => x.textContent), o = await s.owner('o@example.com');
   assert.equal(to(await boss.post('/admin/open', { open: 'no' })), '/admin?ok=shut'); let d = doc(await page()); assert.equal(d.querySelector('h1').textContent, 'Admin'); assert.equal((await heads())[0], 'Today'); assert.match(words(d), /New sign-ups are closed\. Open the steps/); assert.doesNotMatch(words(d), /Every step is done/); assert.ok(d.querySelector('form[action="/admin/open"] button[value="yes"]'));
-  assert.equal((await o.get(o.at(''))).status, 200); assert.match((await s.browser().get('/signup')).html, /not open right now/);
+  assert.equal((await o.get(o.at(''))).status, 200); for (const p of ['/signup', '/', '/pricing', '/how', '/for/salon', '/guides']) assert.match((await s.browser().get(p)).html, /not open right now/, p); assert.doesNotMatch((await s.browser().get('/login')).html, /not open right now/);
   // Something that is really missing brings the steps back to the top. So does an app that nobody uses yet.
   s.config.legalReviewed = false; assert.equal((await heads())[0], 'The steps'); s.config.legalReviewed = true; s.db.run("DELETE FROM accounts WHERE email='o@example.com'"); assert.equal((await heads())[0], 'The steps');
 });

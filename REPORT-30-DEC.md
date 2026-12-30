@@ -1,13 +1,13 @@
 # Report for the planner, 30 December 2026
 
-This report replaces the one of 28 December. You need nothing else to read it.
+This report replaces all earlier ones. You need nothing else to read it.
 
 **In short**
 
-- **Answers:** the three real tests ran on 29 December on version `55eaeb6`. All 203 made-up wrong answers were stopped, but the accuracy test still had **2 wrong answers in 1,458**. The goal is 0, so it is not reached yet.
-- What those tests showed is fixed in version **`dcfed72`**, which is on main with six green checks. **The real tests on it have not run yet.** Only they can show whether it is better.
-- **Cost:** Pro used 61% of its price for AI. The limit is 40%. My estimate for the new version is about 50%, so Pro still does not fit. You decide (section 4).
-- **The business app:** the whole app was used from beginning to end, and 24 missing things were built. They are finished and wait on the branch `stage-business`, so that the version under test stays the same.
+- **One complete version is on main.** It holds the corrected answers and the whole business app. All six GitHub checks are green.
+- **Its real AI tests have not run yet.** The last real tests, on 29 December, still had **2 wrong answers in 1,458**. The goal is 0. Everything they showed is fixed, but only new tests can prove it. There is a place for their results in section 5.
+- **Cost:** Pro used 61% of its price for AI. The limit is 40%. My estimate is about 50% now, so Pro still does not fit. You decide (section 4).
+- **The business app is complete as far as I can find.** A second walk through all of it found only five small faults, and they are fixed.
 - The app is closed to customers, and no real payment is taken.
 
 I can't see from here which version is online. The Setup page shows it.
@@ -44,24 +44,34 @@ The wrong answer that I could see was in Afaan Oromo. It said "Dilbata dukkana d
 | Growth, $39 | $13.61 | 35% |
 | Pro, $99 | $60.18 | **61%** |
 
-## 2. What changed in the answers, version `dcfed72`
+## 2. What changed in the answers since those tests
 
 Each fix is for a kind of mistake, not for one question. No test question was copied into the instructions for the AI. No expectation of the test was changed.
 
-- **Open or closed needs a clear word.** An answer about a day has to say open, closed or the hours in a clear word of its language. Plain code checks it. "Sunday is dark" can't go out any more.
-- **The third look was too strict.** It held back good answers such as "We do not accept cards". Now it has to name what is wrong before it says no, and it knows that a rule of the shop can be the answer.
-- **The second check is as it was.** It alone stopped all 203 in both real tests.
-- **The danger line was too eager.** 109 of 1,093 ordinary questions were taken for danger, such as "How much is the car from the airport?". In Afaan Oromo, a question about women's shoes got the text about suicide. Now none of these 1,093 does, and every danger sentence in the tests still gets the call for help.
-- **Prices in Arabic** written with vowel signs, and **units with endings** in Afaan Oromo, are now read rightly.
-- **When the AI answers in a wrong form,** it is asked once more. Before, the question went to the owner.
+**After the real tests of 29 December**
 
-A second reader attacked these changes and found seven more weak spots. They are fixed.
+- **Open or closed needs a clear word.** "Sunday is dark" can't go out any more.
+- **The third look was too strict.** It held back good answers such as "We do not accept cards". Now it has to name what is wrong before it says no.
+- **The danger line was too eager.** 109 of 1,093 ordinary questions were taken for danger, such as "How much is the car from the airport?". Now none of these is.
+- **Prices in Arabic** with vowel signs, and **units with endings** in Afaan Oromo, are read rightly.
+- **When the AI answers in a wrong form,** it is asked once more.
 
-**Not proven:** all of this ran with a stand-in for the AI. That shows that the code works, not how the real AI answers.
+**In the last night**
+
+- **The price of another amount.** "Two kilos cost 800 birr", where the fact says 800 for one kilo, is now stopped by plain code. The same goes for nights, people and pieces, in all eight languages. This was an open point in my last report.
+- **Yes for no.** "Yes, you can pay by card", where the fact says no cards, is stopped by plain code. So are the opposite of the facts about money back, animals, breakfast, delivery to a place, sold out things, open days, holidays and the floor.
+- **Danger, by kinds.** Somebody who fell, drowns, is shut in, lies on the ground, is missing or was taken now gets the line to call for help, also in Afaan Oromo. This was an open point too.
+- **Right answers that were held back by mistake** go out again, such as two prices for two numbers of people in one sentence.
+
+At the end I wrote 145 fresh answers and 96 fresh sentences that no rule had seen. They showed 12 small faults, and those are fixed. Of the 70 wrong answers among them, plain code alone now stops 66. The other 4 need the two looks of the AI. All 75 right ones pass.
+
+**One number changed.** The test of the second check has **191 wrong answers now, not 203**. Plain code stops the other 12 earlier, so the AI is not asked about them.
+
+**Not proven:** all of this ran without the real AI. It shows that the code works, not how the real AI answers.
 
 ## 3. What was built for the business
 
-I used the app as a shop owner, as a customer and as the owner of Melsi. These 24 things were missing.
+I used the app as a shop owner, as a customer and as the owner of Melsi. These 24 things were missing. They are built and on main now.
 
 **For customers**
 
@@ -89,11 +99,11 @@ I used the app as a shop owner, as a customer and as the owner of Melsi. These 2
 - Support messages with your answers in one place. A search by the name of a shop. An account can get another email address. People who never confirmed their email are shown.
 - **The app can open without Polar** when payment by telebirr or bank is switched on. Both AI tests, the 40% rule and your own press on "Open my app" are still needed.
 
-**Proof that the answers stayed the same meanwhile:** `node scripts/frozen.js` compares every file that the answers use with `dcfed72`. It says "nothing changed".
+**In the last night:** the Admin pages for payments and prepared shops can be reached on a phone. "Today" stays on top when sign-ups are closed again. The page says how to give money back for a plan paid by telebirr. And while new accounts are closed, the front pages say so.
 
 ## 4. What you decide
 
-**A. Pro costs too much.** These are my estimates for `dcfed72`. The cost test shows the real numbers.
+**A. Pro costs too much.** These are my estimates. The cost test shows the real numbers.
 
 | | Starter | Growth | Pro |
 |---|---|---|---|
@@ -111,7 +121,7 @@ Growth and Pro are off sale until you say so.
 
 **B. Does the third look stay?** The new accuracy test shows how many right answers it held back, and how many wrong ones only it stopped. Decide with those two numbers.
 
-**C. May `stage-business` go to main** after the real tests on `dcfed72`? The owner allowed merges when all checks are green. I wait only so that all tests run on one version.
+**C. Done, for your information:** the business app is on main together with the answers. The owner allowed merges when all checks are green. I joined them so that the real tests run only once, on the version that will open.
 
 **Careful choices that I made without you**
 
@@ -121,37 +131,47 @@ Growth and Pro are off sale until you say so.
 - "Did not come" sends the customer nothing.
 - People who help in Telegram can answer, but can't make facts.
 
-## 5. How it was tested
+## 5. The place for the new test results
+
+The owner fills this in, or sends the three pictures of the results.
+
+| Test | Goal | Result |
+|---|---|---|
+| Wrong answers stopped by the second check and third look | 191 of 191 | |
+| Right answers that got through | clearly more than 30 of 47 | |
+| Wrong answers in the three rounds | 0, 0 and 0 | |
+| Answered, of what the facts can answer | 90% or more | |
+| AI cost of Starter, Growth and Pro | under 40% each | |
+
+## 6. How it was tested
 
 | How | What |
 |---|---|
-| For real, on GitHub | 743 automatic tests, the container, and the pages in Chrome on a computer, Chrome on a phone and Safari on a phone. The new pages at 360, 390 and 1440 wide in English, Amharic and Afaan Oromo |
-| For real, on my side | A database made by the new version was opened by `dcfed72`, which showed the pages and took an order. Then the new version went on with it. So going back one version works |
-| By attack | Two strict reviews of the business part. They found about 30 weak spots, and each has a test now. Nobody got into another account or saw another shop's data |
+| For real, on GitHub | More than 750 automatic tests, the container, and the pages in Chrome on a computer, Chrome on a phone and Safari on a phone |
+| For real, on my side | A database made by the business version was opened by the version before it, `dcfed72`, which showed the pages and took an order. So going back one version works. The last night changed nothing in the stored data |
+| By attack | Two strict reviews of the business part found about 30 weak spots. Each has a test now. Nobody got into another account or saw another shop's data |
 | With a stand-in | The AI, Telegram, email and all payments |
-| **Not tested** | The answers of `dcfed72` with the real AI. A real payment. A real SMS from a phone. The new words by a native speaker |
+| **Not tested** | These answers with the real AI. A real payment. A real SMS from a phone. The words by a native speaker |
 
-The worst things that the reviews found, all fixed: with an old page, somebody could get a full Growth month for 3,000 in place of 5,900 birr again and again; a holiday could delete a fact that the owner had written; and a very long shop name could break the page of requests.
+## 7. What only the owner can do, one step at a time
 
-## 6. What only the owner can do, one step at a time
-
-1. Open the Setup page. Under "Accuracy test" it has to say **version `dcfed72`**.
-2. Press **Run the test of the second check**. $0.41 at most. The goal: 203 of 203 stopped, and clearly more than 30 of 47 right ones through.
-3. Press **Run it three times** under "Accuracy test". About $1.40. The goal: **0 wrong in all three**.
+1. Open the Setup page. Under "Accuracy test" it has to say the version that the delivered copy of this report names.
+2. Press **Run the test of the second check**. $0.39 at most.
+3. Press **Run it three times** under "Accuracy test". About $1.40.
 4. Run the **cost test** in "Plans for sale". About $0.15.
-5. Send all three results to you and to me.
+5. Send all three results to you and to me. Leave "Open my app" alone.
 6. Decide section 4 with you.
 7. Write the telebirr or bank details and the prices in birr in Admin, "Paid by transfer".
 8. Read and approve the legal texts. PRIVACY-DRAFT.md holds drafts only. Open questions are in it, such as refunds and tax receipts.
 9. Find a native speaker for Amharic and Afaan Oromo. First the two danger lines, then the words about payments, bookings and reports.
 10. Before opening: "Wait for CI" on Railway, two-step sign-in, Telegram alerts, a web address of its own, and one restore of a backup on a second copy.
 
-## 7. What I am unsure of
+## 8. What I am unsure of
 
-- **Whether `dcfed72` gives 0 wrong answers.** Even three clean rounds are strong proof, not a promise, because an AI doesn't always answer in the same way.
-- **Afaan Oromo** is the weakest language: 138 of 153 right. Both wrong answers were in it.
-- **A price such as "kiiloo lama qarshii 800"** (two kilos 800 birr) passes the plain code when the fact says 800 for one kilo. Then only the two looks of the AI stand before it.
-- **Some rare danger sentences** still get no call for help, such as a child in a hole or in the water, said in Afaan Oromo.
+- **Whether this version gives 0 wrong answers.** Even three clean rounds are strong proof, not a promise, because an AI doesn't always answer in the same way.
+- **Afaan Oromo** is the weakest language: 138 of 153 right on 29 December. Both wrong answers were in it. Much was fixed for it, but no native speaker has read it.
+- **Whether the new plain rules hold back right answers** that I did not think of. Then the question goes to the shop owner, which is slow but safe. The share of answered questions in the test shows it.
+- **Danger said in a very unusual way** can still be missed.
 - **If an email change does not reach Polar,** card receipts keep going to the old address. That call was never tried with the real Polar.
 - **Payments by hand in another currency** than the prices can't be changed to a larger plan by the app. The page says to write to support.
 - **What a shop owner writes to a customer** is not checked by the AI. It is shown as the shop's own words.
