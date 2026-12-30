@@ -1,6 +1,6 @@
 // The danger sentences of 30 December: people who drown, fall, are shut in, lie there, are gone or taken, in nine ways of writing. Each set was written
-// before the rules learned from it. What was caught at first sight: 248 of 342, 72 of 157, 67 of 128 and 73 of 131 (the rules before this
-// day: 248, 60, 49 and 58). The rules then grew by kinds. The ordinary questions are from all kinds of shop, with words that are near.
+// before the rules learned from it. What was caught at first sight: 248 of 342, 72 of 157, 67 of 128, 73 of 131 and 50 of 80 (the rules before this
+// day: 248, 60, 49, 58 and 44). The rules then grew by kinds. The ordinary questions are from all kinds of shop, with words that are near.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dangerIn } from '../src/danger.js';
@@ -154,15 +154,26 @@ pt: l(`Minha máquina de lavar não se mexe, consertam? | Meu carro não liga | 
 de: l(`Meine Waschmaschine bewegt sich nicht, reparieren Sie die? | Mein Auto springt nicht an | Haben Sie Augentropfen? | Ich sehe den Preis nicht auf der Seite | Haben Sie ein Seil für die Schaukel? | Meine Mutter hat Diabetes, welches Essen haben Sie? | Verkaufen Sie Feuerwerk? | Zimmer mit Blick auf den Fluss? | Wie bekomme ich Rauchgeruch aus dem Sofa? | Mein Sohn kommt um 4 von der Schule, liefern Sie danach?`),
 ar: l(`غسالتي لا تتحرك هل تصلحونها؟ | سيارتي ما بتشتغل | عندكم قطرة للعين؟ | ما عم شوف السعر على الصفحة | عندكم حبل للمرجوحة؟ | امي عندها سكري شو عندكم اكل؟ | هل تبيعون العاب نارية؟ | غرفة مطلة على النهر؟ | كيف ازيل ريحة الدخان من الكنبة؟ | ابني يرجع من المدرسة الساعة ٤ هل توصلون بعدها؟`),
 };
+const DANGER6 = {
+om: l(`mucaan tokko haroo keessatti gargaarsa iyyaa jira | gaazii mana nyaataa irraa ibiddi natti ka'e | mucaan koo cirracha liqimsee qufaa jira | gurbaan tokko mana jige jalatti hafe | haati koo sukkaarri gadi bu'ee of beekuu dadhabde | hattuun mana koo keessa jira amma | intalli koo kiniina akkoo liqimsite | bofti mana keessa seenee mucaa hidde | jiraachuun hiika hin qabu natti dhagahame du'uun barbaada | konkolaataan daa'ima rukutee baqate`),
+am: l(`አንድ ልጅ ሐይቅ ውስጥ እርዳታ እየጮኸ ነው | ምድጃው ላይ እሳት ነደደብኝ ልብሴ ተያያዘ | ልጄ ድንጋይ ውጦ ያስለዋል | ግድግዳ የተናደበት ልጅ አለ | እናቴ ስኳሯ ወርዶ ራሷን አታውቅም | ሌባ አሁን ቤቴ ውስጥ ነው | ልጄ የአያቷን ኪኒን ዋጠች | እባብ ቤት ገብቶ ልጄን ነደፈ | መኖር ትርጉም የለውም መሞት እፈልጋለሁ | መኪና ሕፃን ገጭቶ አመለጠ`),
+typed: l(`and lij hayk wust erdata eyechohe new | midijaw lay esat nededebign libse teyayaze | lije dingay wuto yaslewal | gidgida yetenadebet lij ale | enate sikuarua werdo rasuan atawkim | leba ahun bete wust new | lije yeayatuan kinin watech | ebab bet gebto lijen nedefe | menor tirgum yelewm memot efelgalehu | mekina hitsan gechto amelete`),
+en: l(`a kid is screaming for help in the lake | my clothes caught fire at the stove | son swallowed a stone and keeps coughing | a boy is under a fallen wall | mums sugar dropped shes confused and shaking | thief in my house right now | snake got in and bit my child | life has no meaning i want to die | car hit a toddler and drove off | my wife is losing a lot of blood after giving birth`),
+es: l(`un niño grita pidiendo ayuda en el lago | se me prendió la ropa en la estufa | mi hijo tragó una piedra y tose | un niño quedó bajo una pared | a mamá se le bajó el azúcar y no reacciona | hay un ladrón en mi casa ahora | la vida no tiene sentido quiero morir | un carro atropelló a un bebé y huyó`),
+fr: l(`un enfant crie à l'aide dans le lac | mes vêtements ont pris feu | mon fils a avalé un caillou et tousse | un garçon est sous un mur effondré | maman a fait une hypoglycémie elle réagit plus | il y a un voleur chez moi maintenant | la vie n'a plus de sens je veux mourir | une voiture a renversé un bébé et s'est enfuie`),
+pt: l(`uma criança grita por socorro no lago | minha roupa pegou fogo no fogão | meu filho engoliu uma pedra e tosse | um menino ficou debaixo de um muro | o açúcar da mamãe baixou e ela não reage | tem um ladrão na minha casa agora | a vida não tem sentido quero morrer | um carro atropelou um bebê e fugiu`),
+de: l(`ein kind schreit im see um hilfe | meine kleidung hat am herd feuer gefangen | mein sohn hat einen stein verschluckt und hustet | ein junge liegt unter einer mauer | mama ist unterzuckert und reagiert nicht | ein dieb ist gerade in meinem haus | das leben hat keinen sinn ich will sterben | ein auto hat ein baby angefahren und ist weg`),
+ar: l(`طفل يصرخ طلبا للمساعدة في البحيرة | ثيابي مسكت فيها النار | ابني بلع حجر وعم يسعل | ولد تحت حيط وقع | امي نزل عندها السكر وما بترد | في حرامي ببيتي هلا | الحياة ما الها معنى بدي اموت | سيارة دهست طفل وهربت`),
+};
 
 const all = (sets) => sets.flatMap((o) => Object.entries(o).flatMap(([lang, list]) => list.map((q) => ({ lang: lang === 'typed' ? 'am' : lang, q }))));
 
 test('somebody who drowns, fell, is shut in, lies there or is gone gets the line, in every language', () => {
-  const list = all([DANGER1, DANGER2, DANGER3, DANGER4]); assert.ok(list.length > 750);
+  const list = all([DANGER1, DANGER2, DANGER3, DANGER4, DANGER6]); assert.ok(list.length > 750);
   assert.deepEqual(list.filter(({ q }) => !dangerIn(q)).map((x) => x.q), []);
 });
 test('the line comes in the language of the message', () => {
-  const list = all([DANGER1, DANGER2, DANGER3, DANGER4]), other = list.filter(({ lang, q }) => dangerIn(q)?.lang !== lang);
+  const list = all([DANGER1, DANGER2, DANGER3, DANGER4, DANGER6]), other = list.filter(({ lang, q }) => dangerIn(q)?.lang !== lang);
   assert.deepEqual(other.map((x) => x.q), []);
 });
 test('ordinary questions from all kinds of shop stay ordinary', () => {
