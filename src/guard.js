@@ -18,6 +18,7 @@ import { besideIt } from './beside.js';
 import { mixedTongue, withoutPeople } from './tongue.js';
 import { movedPlace, unmet } from './terms.js';
 import { withoutOne, wrongCount } from './howmany.js';
+import { turnedRound } from './yesno.js';
 import { asOthers, otherPlace, wrongTown } from './places.js';
 
 export { plainDigits };
@@ -38,8 +39,8 @@ const WORDS = new Map([
   ...list('doze treze catorze quinze dezesseis dezessete dezoito dezenove', 12), ['quarenta', 40], ['sessenta', 60], ['oitenta', 80], ['cento', 100], ...list('duzentos trezentos quatrocentos quinhentos seiscentos setecentos oitocentos novecentos', 2).map(([w, v]) => [w, v * 100]),
   ...list('zwölf dreizehn vierzehn fünfzehn sechzehn siebzehn achtzehn neunzehn', 12), ['vierzig', 40], ['sechzig', 60], ['siebzig', 70], ['achtzig', 80], ['neunzig', 90], ['tausend', 1000],
   ...list('واحد اثنان ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة'), ...['عشر', 'ثلاث', 'أربع', 'خمس', 'ست', 'سبع', 'ثمان', 'تسع'].flatMap((x, i) => [[`${x}ون`, 20 + 10 * i], [`${x}ين`, 20 + 10 * i]]), ['مئة', 100], ['مائة', 100], ['ألف', 1000],
-  ...'million millions millón millones milhão milhões millionen ሚሊዮን ሚልዮን miliyoona مليون'.split(' ').map((w) => [w, 1e6]), ['billion', 1e9], ['lakh', 1e5], ['fourty', 40], ['zero', 0], ['dozen', 12], ['ደርዘን', 12], ['darzana', 12], ['docena', 12], ['douzaine', 12], ['dúzia', 12], ['dutzend', 12], ['tokkoo', 1], ["ja'a", 6], ['ja’a', 6],
-  ['afurtama', 40], ['jaatama', 60], ['torbaatama', 70], ['saddeettama', 80], ['sagaltama', 90], ['kudha', 10],
+  ...'million millions millón millones milhão milhões millionen ሚሊዮን ሚልዮን miliyoona مليون'.split(' ').map((w) => [w, 1e6]), ['billion', 1e9], ['lakh', 1e5], ['fourty', 40], ['zero', 0], ['dozen', 12], ['ደርዘን', 12], ['darzana', 12], ['docena', 12], ['douzaine', 12], ['dúzia', 12], ['dutzend', 12], ['tokkoo', 1], ['lamaa', 2], ["ja'a", 6], ['ja’a', 6],
+  ['digdamii', 20], ['soddomii', 30], ['shantamii', 50], ['afurtama', 40], ['jaatama', 60], ['torbaatama', 70], ['saddeettama', 80], ['sagaltama', 90], ['kudha', 10],
 ]);
 for (const [i, one] of 'ein zwei drei vier fünf sechs sieben acht neun'.split(' ').entries()) for (const [j, ten] of 'zwanzig dreißig vierzig fünfzig sechzig siebzig achtzig neunzig'.split(' ').entries()) WORDS.set(`${one}und${ten}`, 20 + 10 * j + i + 1);
 // "ከሃምሳ" is "from fifty". "በመቶ" is "percent", and "ለአንድ" is "per", so these two stay out.
@@ -51,13 +52,16 @@ const JOINERS = new Set(['and', 'y', 'et', 'e', 'und', 'fi']);
 const BEFORE = new RegExp(`^(?:guyyaa|torban|${CURRENCY})$`, 'iu');
 function wordNumbers(words) {
   const out = [];
-  let total = 0, cur = 0, at = -1, last = '';
+  let total = 0, cur = 0, at = -1, last = '', thousands = false;
   const flush = () => { if (at >= 0) out.push({ value: total + cur, first: at, end: endAt }); total = cur = 0; at = -1; last = ''; };
   let endAt = -1;
   words.forEach((w, i) => {
     const v = WORDS.get(w);
     if (v === undefined) { if (!(at >= 0 && JOINERS.has(w) && WORDS.has(words[i + 1]) && (cur || total) >= 20)) flush(); return; }
     if (v < 100) {
+      // "Kuma kudha lama" is twelve thousand, and "kuma digdamii shan" twenty-five.
+      if (thousands && at >= 0 && v < 10 && endAt === i - 1 && WORDS.get(last) >= 10 && WORDS.get(last) < 100) { total += 1000 * v; endAt = i; last = w; thousands = false; return; }
+      thousands = last === 'kuma' && v >= 10;
       if (last === 'dhibba' && v < 10) cur = cur - 100 + 100 * v;
       else if (last === 'kuma') total = total - 1000 + 1000 * v;
       else {
@@ -72,7 +76,7 @@ function wordNumbers(words) {
   flush();
   return out;
 }
-const PERCENT = '(?:%|percent\\b|per cent\\b|por ciento\\b|por cento\\b|pour cent\\b|prozent\\b|በመቶ|dhibbeentaa\\b|في المئة|بالمئة)';
+const PERCENT = '(?:%|percent\\b|per cent\\b|por ciento\\b|por cento\\b|pour cent\\b|prozent\\b|በመቶ|ፐርሰንት|dhibbeentaa\\b|في المئة|بالمئة)';
 const UNIT = `(?:${PERCENT}|${CURRENCY}|days?|weeks?|months?|years?|hours?|minutes?|días?|dias?|semanas?|meses|horas?|jours?|semaines?|mois|heures?|tage?n?|wochen?|monate?|stunden?|ቀን|ቀናት|ሳምንት|ወር|ሰዓት)`;
 const clock = (h, m) => `t${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 const either = (h, m) => `amb${h % 12}:${String(m).padStart(2, '0')}`;
@@ -150,6 +154,8 @@ export function numbers(text, asFact = false) {
       if (x.value === 1 && (EACH.test(words[x.first - 1] || '') || EACH.test(words[x.end + 1] || ''))) continue;
       const next = words.slice(x.end + 1, x.end + 4).filter((w) => !/^[(),:–—"'“”*]$/.test(w)).slice(0, 2).join(' '), text = words.slice(x.first, x.end + 1).join(' ');
       if (x.value < 10 && /^qarshi/i.test(next) && (words[x.end + 2] === '¦' || WORDS.has(words[x.end + 2]))) continue;
+      // "Dhibbeentaa kudha shan" is 15%, and "ስድሳ በመቶውን" is 60% of it.
+      if (words[x.first - 1] === 'dhibbeentaa' || (percent.test(next) && !/^prozent\p{L}/iu.test(next))) { add(text, `p${x.value}`); continue; }
       if (x.value >= 10 && !unit.test(next)) add(text, 'n' + x.value);
       else if (unit.test(next)) add(text, (percent.test(next) ? 'p' : 'n') + x.value);
       else if (BEFORE.test(words[x.first - 1] || '')) add(text, 'n' + x.value);
@@ -193,7 +199,7 @@ export function reader(sources, more = []) {
 function cashOf(src) { const s = even(src).replace(/(?<![\d.,:])\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\b\.?|uhr\b)/giu, ' ¦ '), t = readTimes(s).reduceRight((a, x) => `${a.slice(0, x.at)} ¦ ${a.slice(x.end)}`, s); return new Set([...amounts(src).filter((x) => x.kind === 'm').map((x) => x.v), ...numbers(noSpans(t), true).flatMap((n) => [...n.any]).filter((v) => v[0] === 'n').map((v) => Number(v.slice(1)))]); }
 // The word beside the name of some money has to be a number of the facts, or a word that is no number. So "fifty" in any language, "1OO",
 // "a dozen birr" and "7 lakh birr" are stopped, though no list of number words holds them all.
-const PLAIN = new Set("no as both not your our yes any some sorry harkaa harkaan callaa callaan ni keenya kaffaltiin itoophiyaa በኢትዮጵያ cbe ሲቢኢ በcbe በሲቢኢ ይቅርታ አዎ የምንቀበለው ብቻ birrii in with by pay pays paid accept accepts take takes use ethiopian and or the per only local cash price prices is are en con y o efectivo aceptamos precios precio em ou de preços preço prix ou bar mit und oder preise preis የኢትዮጵያ ኢትዮጵያ በጥሬ ጥሬ ክፍያ ዋጋ ዋጋው ዋጋዎች itoophiyaa kaffaltii gatiin gatii maallaqa fi dha dhaan dhaani irraa hanga kan ta'a بال أو".split(' '));
+const PLAIN = new Set("us american ameerikaa ameerikaatiin estadounidenses americanos américains amerikanische amerikanischen አሜሪካ የአሜሪካ በአሜሪካ أمريكي الأمريكي no as both not your our yes any some sorry harkaa harkaan callaa callaan ni keenya kaffaltiin itoophiyaa በኢትዮጵያ cbe ሲቢኢ በcbe በሲቢኢ ይቅርታ አዎ የምንቀበለው ብቻ birrii in with by pay pays paid accept accepts take takes use ethiopian and or the per only local cash price prices is are en con y o efectivo aceptamos precios precio em ou de preços preço prix ou bar mit und oder preise preis የኢትዮጵያ ኢትዮጵያ በጥሬ ጥሬ ክፍያ ዋጋ ዋጋው ዋጋዎች itoophiyaa kaffaltii gatiin gatii maallaqa fi dha dhaan dhaani irraa hanga kan ta'a بال أو".split(' '));
 // "Qarshii" is birr, and also the word for money: "qarshii callaa" is cash. No amount belongs to it when a word for paying stands behind it and no
 // number word stands beside it, also none that this code only half knows.
 const OM_NUMBER = /^(?:tokko|lama|sadi|afur|shan|jaha|ja'a|torba|saddee|sagal|kudh|digdam|soddom|jaatam|dhibb|kum|miliy|biliy|walakk|darzan|cimdi|heddu|muraas|\d)/iu, OM_PAY = /^\s+(?:callaa\p{L}*|harkaa\p{L}*|harkatti|qabatam\p{L}*|kaffal\p{L}*|kennu\p{L}*|kennit\p{L}*|deebi\p{L}*|deebis\p{L}*|fudha\p{L}*|erg\p{L}*|dabars\p{L}*|keessan\p{L}*|isaanii\p{L}*)(?!\p{L})/iu;
@@ -240,6 +246,8 @@ function stands(text, src, have, phones, linkText, cash) {
   // "(555) 010-2030" of "+1 (555) 010-2030", in any way of writing it.
   body = body.replace(/(?<![\d+][\d\s().-]*)\(?\d[\d\s().-]{5,}\d(?!\d)/g, (x) => { const d = digitsOf(x); return d.length >= 7 && phones.some((p) => p.endsWith(d) && p.length - d.length <= 3) ? ' ¦ ' : x; });
   body = body.replace(/(?<![\d.,:/%\p{L}])([በለ]?)1 (\p{L}{3,})/gu, (all, p, w) => (oneOf(w, src) ? ` ¦ ${w}` : all));
+  // "Boorsaa 1 qarshii 1,250": one bag. src/howmany.js looks whether the fact gives the price for one.
+  body = body.replace(/(?<=(?<!\p{L})(?!(?:guyyaa|torban|ji'a|waggaa|sa'aatii|daqiiqaa|halkan|lakkoofsa|darbii)\s)[\p{L}']{3,}\s)1(?=\s+(?:qarshii|birrii)\s+\d)/giu, ' ¦ ');
   for (const n of numbers(body.replace(LINKS, (x) => (isLink(x) ? ' ¦ ' : x)))) {
     if ([...n.any].some((v) => have.has(v) || (v.startsWith('tel') && phones.some((p) => samePhone(p, v.slice(3), n.text.includes('+')))))) continue;
     return `number not in the facts: ${n.text}`;
@@ -254,7 +262,7 @@ function stands(text, src, have, phones, linkText, cash) {
 const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
 const meant = once((s) => placeNames(fullNumbers(s)));
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
-export const wrongly = (text, sources, more, near = sources, lang = undefined, asked = '') => unsupported(withoutOne(text, sources), sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || wrongCount(meant(text), sources.map(meant)) || whose(meant(asOthers(text, asked, near.join('\n'), lang || guessLang(text))), near.map(meant), lang) || wrongHours(text, near, asked);
+export const wrongly = (text, sources, more, near = sources, lang = undefined, asked = '') => unsupported(withoutOne(text, sources), sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || wrongCount(meant(text), sources.map(meant)) || whose(meant(asOthers(text, asked, near.join('\n'), lang || guessLang(text))), near.map(meant), lang, asked) || wrongHours(text, near, asked);
 
 // A post is written from facts too. The same checks hold, and the same clear form. Returns the text to use, or ''.
 export function checkPost(text, facts, shop, extra = []) {
@@ -285,6 +293,6 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
   const said = bareUnits(c.check || text), sources = used.map(sourceOf), plain = withoutPeople(shopName ? said.replaceAll(shopName, ' ') : said, String(lang || '').slice(0, 2), sources.join('\n'));
   const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), facts.map(sourceOf), String(lang || '').slice(0, 2) || undefined, asked);
-  const odd = bad || garbled(plain, sources, facts.map(sourceOf), asked) || mixedTongue(plain, String(lang || '').slice(0, 2) || guessLang(plain), facts.map(sourceOf).join('\n'), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources) || otherThing(asked, plain, facts.map(sourceOf)) || noOwner(plain, facts.map(sourceOf)) || beenSold(plain, sources) || movedPlace(plain, facts.map(sourceOf)) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || '')) || dayUnclear(asked, plain, sources.join('\n'));
+  const odd = bad || turnedRound(plain, sources, facts.map(sourceOf), asked) || garbled(plain, sources, facts.map(sourceOf), asked) || mixedTongue(plain, String(lang || '').slice(0, 2) || guessLang(plain), facts.map(sourceOf).join('\n'), asked) || otherPlace(asked, plain, facts.map(sourceOf).join('\n')) || wrongTown(asked, plain, sources) || otherThing(asked, plain, facts.map(sourceOf)) || noOwner(plain, facts.map(sourceOf)) || beenSold(plain, sources) || movedPlace(plain, facts.map(sourceOf)) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || '')) || dayUnclear(asked, plain, sources.join('\n'));
   return odd ? { ok: false, why: odd } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }

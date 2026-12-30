@@ -32,7 +32,9 @@ export const EXCEPT = /(?<!\p{L})(?:except\p{L}*|excluded|excluding|apart from|(
 // "Except from 12 to 2" is a break, not a day.
 const PART = new RegExp(`(?:${EXCEPT.source})\\s+(?:from|between|at|during|for|von|de|entre|\\d)\\s*(?=.*\\d)`, 'iu');
 const BEFORE_EXCEPT = new RegExp(`[,፣،]\\s*(?=(?:${EXCEPT.source})|[\\p{L}\\p{M}]+\\s+exclu)`, 'giu');
-const clauses = (s) => s.replace(/(\d [AP]M) (?=[A-Z])/g, '$1. ').replace(BEFORE_EXCEPT, ' ').split(/[.!?።፣፤;؛,،\n]\s*|\s(?:and|(?<!(?:every ?day|all week|daily|a week) )but(?! not)|እና|fi|pero|y|mais|et|aber|und|mas|e|لكن)\s/iu);
+// "No domingo" is "on Sunday" in Portuguese, and "no cartão" is "by card".
+export const inPortuguese = (s) => (/(?<!\p{L})(?:não|você|pode(?:m)?|aceitamos|entregamos|fechad[oa]s?|fechamos|abert[oa]s?|estamos|às|das|em|uma)(?!\p{L})|ç(?:ão|ões)/iu.test(s) && !/(?<!\p{L})(?:el|los|las|del|cerrad[oa]s?|abiert[oa]s?)(?!\p{L})|ción/iu.test(s) ? s.replace(/(?<!\p{L})no(?=\s+(?:domingo|sábado|cartão|dinheiro|crédito|débito|nosso|bairro|mínimo|máximo|andar|primeiro|segundo|terceiro|centro|momento|Natal))/giu, 'em') : s);
+const clauses = (s) => inPortuguese(s).replace(/(\d [AP]M) (?=[A-Z])/g, '$1. ').replace(BEFORE_EXCEPT, ' ').split(/[.!?።፣፤;؛,،\n]\s*|\s(?:and|(?<!(?:every ?day|all week|daily|a week) )but(?! not)|እና|fi|pero|y|mais|et|aber|und|mas|e|لكن)\s/iu);
 // Whether a sentence gives hours for this day alone: "Every day except Sunday. On Sunday until 7 PM."
 const ownHours = (text, d) => text.split(/[.!?።;፤\n]\s*/).some((c) => !EXCEPT.test(c) && DAYS[d].test(c) && /\d/.test(c) && !SHUT.test(c));
 const WHEN = /^[\p{L}\p{M}]{0,3}\s*[,(፣]?\s*(?:when|where|only|just|until|till|we (?:close|open)|እስከ|ብቻ|hanga|qofa|cuando|quand|où|quando|wenn|wo|dann)(?!\p{L})[^.!?።]*\d/iu, otherwise = (text, d) => { const m = EXCEPT.exec(text); if (!m) return false; const rest = text.slice(m.index), at = DAYS[d].exec(rest); return !!at && WHEN.test(rest.slice(at.index + at[0].length)); };

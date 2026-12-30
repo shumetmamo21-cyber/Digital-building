@@ -14,8 +14,8 @@ medium|mid|middle|regular|m|መካከለኛ*|መለስተኛ*|giddu galees*|gidd
 large|larger|largest|big|bigger|biggest|l|ትልቅ|ትልቁ|ትልቋ|ትላልቅ|gudd*
 half|ግማሽ*|walakk*
 full|whole|ሙሉ|ሙሉው|ሙሉውን|guutuu*
-double|ደብል*|ባለ ሁለት አልጋ|ባለሁለት አልጋ|daabil*|dabal*
-single|ነጠላ*|ባለ አንድ አልጋ|ባለአንድ አልጋ|qeenxee*
+double|ደብል*|ባለ ሁለት አልጋ|ባለሁለት አልጋ|daabil*|dabal*|kutaan nama lamaa|kutaa nama lamaa|kutaan siree lamaa|kutaa siree lamaa
+single|ነጠላ*|ባለ አንድ አልጋ|ባለአንድ አልጋ|qeenxee*|kutaan nama tokkoo|kutaa nama tokkoo|kutaan siree tokkoo|kutaa siree tokkoo|kutaan nama tokko|kutaa nama tokko
 family|families|ቤተሰብ*|ለቤተሰብ|maatii*
 coffee|ቡና*|buna|bunni|bunaa|bunni*
 tea|ሻይ*|shaayii*|shaay*
@@ -72,8 +72,8 @@ colour|color|colouring|dye|ቀለም*|halluu*
 wash|washing|ማጠብ*|እጥበት*|መታጠብ*|ለማጠብ|dhiquu*|dhiqa*|dhiqannaa*|miicuu*
 dry|drying|ማድረቅ*|gogsuu*
 iron|ironing|ተኩስ*|መተኮስ*|ለመተኮስ|kaawiyyaa*
-manicure|ማኒኪ*|ማኒክ*|maanikii*|manikii*
-pedicure|ፔዲኪ*|ፔዲክ*|peedikii*|pedikii*
+manicure|ማኒኪ*|ማኒክ*|maanikii*|manikii*|maanikiy*|manikiy*|maanikuur*|manikuur*
+pedicure|ፔዲኪ*|ፔዲክ*|peedikii*|pedikii*|peedikiy*|pedikiy*|peedikuur*|pedikuur*
 straightening|straighten|ማቅናት*|መስተካከል*|qajeelch*
 nail|nails|ጥፍር*|qeensa*
 face|facial|ፊት|የፊት|fuulaaf
@@ -91,7 +91,7 @@ screen|display|ስክሪን*|iskiriinii*|shaashaa*
 battery|ባትሪ*|baatirii*
 charger|chargers|ቻርጀር*|chaarjarii*
 tv|television|televisions|smart tv|ቴሌቪዥን*|ቲቪ*|televizhinii*|televiziyoonii*|tiivii*
-power bank|powerbank|power banks|ፓወር ባንክ*|paawar baankii*
+power bank|powerbank|power banks|ፓወር ባንክ*|ፓወር ባንኩ*|paawar baankii*
 headphones|earphones|headphone|ማዳመጫ*
 printer|printers|ፕሪንተር*|piriintarii*
 fridge|refrigerator|ፍሪጅ*|firiijii*
@@ -364,6 +364,8 @@ export const plain = (w) => w.k[0] !== '=' && w.k[0] !== '#', group = (w) => (w.
 const WEAK = new Set([...KIN[1], at('night'), at('person')]), weak = (w) => WEAK.has(group(w));
 const OUT = new Set(['other cities', 'outside', 'elsewhere', 'around'].map(at)), away = (l) => l.some((w) => OUT.has(group(w)));
 const SIZE = (w) => w.k[0] === '#' || KIN[0].some((x) => w.k === `=${x}`) || w.k === `=${HALF}`;
+// "The gold one": a word that tells which of the same things is meant.
+const SERVED = /^(?:plates?|portions?|dish|dishes|servings?|saahinii|saanii|ሳህን|ሰሃን)$/iu, QUALITY = new Set(['white', 'black', 'red', 'blue', 'green', 'gold', 'silver', 'used', 'new', 'leather', 'cotton', 'wood', 'metal', 'roasted', 'raw', 'double', 'single'].map(at));
 // Afaan Oromo is told by its long vowels, also in a list with few words.
 const langOf = (s) => guessLang(s) || (/qarshi|(?:aa|ii|uu)\p{L}*[^\p{L}].*(?:aa|ii|uu|oo|ee)/iu.test(s) ? 'om' : 'en');
 const FREELY = new RegExp(FREE, 'iu'), IF = /(?<!\p{L})(?:if|when|with|for|over|above|yoo|si|wenn|quand)(?!\p{L})|(?<!\p{L})(?:ከ|ሲ|ካ)\p{L}+/iu;
@@ -383,8 +385,8 @@ function factPrices(src) {
     // "Now 1,900 birr, before 2,400 birr": one thing with two prices.
     if (prev && prev.kind === g.kind && (!own.length || (prev.x.old !== g.x.old && prev.sentence === g.sentence))) { prev.v.push(...g.v); prev.also.push(...own, ...g.maybe); continue; }
     // "Shirts: small 500 birr, large 700 birr": the second one is a shirt too.
-    const inherit = own.length && own.every(SIZE) ? noun : []; if (!inherit.length) noun = own.filter((w) => !SIZE(w) && !WEAK.has(group(w)));
-    out.push({ v: [...g.v], kind: g.kind, x: g.x, words: [...own, ...inherit, ...head], name: list.length < 2 ? [...own, ...head] : own, also: [...g.maybe], sentence: g.sentence, src, lang: langOf(src), over: g.x.over });
+    const inherit = own.length && own.every((w) => SIZE(w) || QUALITY.has(group(w))) ? noun : []; if (!inherit.length) noun = own.filter((w) => !SIZE(w) && !WEAK.has(group(w)) && !QUALITY.has(group(w)));
+    out.push({ v: [...g.v], kind: g.kind, x: g.x, words: [...own, ...inherit, ...head], name: list.length < 2 ? [...own, ...head] : own, also: [...g.maybe], inherit, sentence: g.sentence, src, lang: langOf(src), over: g.x.over });
   }
   // "Free in Adama, other towns 500 birr": for Adama the price is nothing, so 500 birr is not the price for Adama.
   if (out.length) for (const p of body.split(STOP).flatMap(parts)) if (givesFree(p)) { const own = words(p.replace(FREELY, ' ')); if (own.length) out.push({ v: [0], kind: 'm', x: {}, words: [...own, ...head], name: own, also: [], src, lang: langOf(src) }); }
@@ -452,7 +454,7 @@ export function otherThing(question, answer, all) {
   const said = words(answer), names = (i, w) => i.name.some((x) => same(w, x)), about = (i, w) => i.words.some((x) => same(w, x)), mineOf = (g) => items.filter((i) => i.kind === 'm' && g.v.some((v) => i.v.includes(v)));
   // "The large pot" and "5 litres": the price of the small one, or of 1 litre, is no answer when the answer never says the asked size.
   const sized = asked.filter((w) => ((RIVAL.has(group(w)) && !weak(w)) || /^#[\d.]+[a-z]+$/.test(w.k)) && !said.some((x) => x.k === w.k));
-  if (sized.some((w) => given.every((g) => { const mine = mineOf(g); return mine.length && mine.every((i) => !names(i, w) && items.some((o) => o !== i && names(o, w) && (o.src === i.src || o.name.some((x) => (thing(x) || plain(x)) && names(i, x))))); }))) return 'it gives the price of another size or kind than the one asked about';
+  if (sized.some((w) => given.every((g) => { const mine = mineOf(g); return mine.length && mine.every((i) => !names(i, w) && !i.inherit?.some((x) => same(w, x)) && items.some((o) => o !== i && names(o, w) && (o.src === i.src || o.name.some((x) => (thing(x) || plain(x)) && names(i, x))))); }))) return 'it gives the price of another size or kind than the one asked about';
   const size = otherSize(question, asked, owned(prices(answer, ['m']), (w) => !!measure(w) || [LARGE, SMALL].includes(group(w))), items); if (size) return size;
   const want = asked.filter((w) => (thing(w) || (plain(w) && w.k.length > 3)) && items.some((i) => about(i, w)));
   if (!want.length || said.some((w) => want.some((x) => same(x, w)))) return '';
@@ -469,10 +471,10 @@ export function otherThing(question, answer, all) {
   }) ? OTHER : '';
 }
 // Returns '' or whose price it is. `all` are the facts it is held against, also those that the AI did not name.
-export function whose(text, all, lang = guessLang(text) || 'en') {
+export function whose(text, all, lang = guessLang(text) || 'en', asked = '') {
   const said = prices(text, ['m', 'p']); if (!said.length) return '';
   const items = all.flatMap(factPrices); if (!items.length) return '';
-  const inside = (w, list) => list.some((x) => same(w, x)), known = (w) => items.some((i) => inside(w, i.words));
+  const question = words(asked), inside = (w, list) => list.some((x) => same(w, x)), known = (w) => items.some((i) => inside(w, i.words));
   for (const g of owned(said, known)) {
     if (g.x.over || g.x.old || g.x.upto) continue;
     const mine = items.filter((i) => i.kind === g.kind && g.v.some((v) => i.v.includes(v)));
@@ -484,6 +486,10 @@ export function whose(text, all, lang = guessLang(text) || 'en') {
     const wrong = mine.every((i) => {
       // Another size or another time than the one this price is for.
       if (g.sure.some((w) => { const l = RIVAL.get(group(w)); return l && !i.words.some((x) => x.k === w.k) && i.words.some((x) => l.includes(group(x)) || (l === KIN[1] && /^#(?!1mo)\d+mo$/.test(x.k))); })) return true;
+      // "The gold scarf" is not the plain one, and "half a kitfo" is not the whole one, when the same fact has a price for the gold one and for the half.
+      if (g.sure.some((w) => (SIZE(w) && w.k[0] === '=' || QUALITY.has(group(w))) && !inside(w, [...i.words, ...i.also]) && others.some((o) => o.src === i.src && inside(w, o.name) && o.name.every((x) => x === w || same(x, w) || SERVED.test(x.k) || inside(x, [...i.words, ...g.sure]))))) return true;
+      // "Shiro 120 birr, special shiro with meat 190 birr": 190 birr is no price for shiro alone. Every word of the answer has to be known, or it may be the word for "special".
+      if (g.sure.length && [...g.sure, ...g.maybe].every((w) => !weak(w)) && others.some((o) => o.src === i.src && o.name.length > 0 && !o.x.from && !i.x.unit && o.name.every((x) => inside(x, i.name)) && [...g.sure, ...g.maybe].every((w) => inside(w, o.name)) && i.name.some((x) => !inside(x, o.name) && !inside(x, question)) && question.every((w) => !plain(w) || ASKS.test(w.k) || inside(w, o.name)))) return true;
       // "Outside Jimma 600 birr" is no price for Jimma.
       const own0 = !far && away(i.words) ? (w) => !plain(w) : () => true, more = [...i.words, ...i.also], maybe = g.maybe.filter((w) => own0(w) && inside(w, more));
       return sets.some((sure) => others.some((o) => {

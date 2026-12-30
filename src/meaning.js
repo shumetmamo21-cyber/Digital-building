@@ -25,8 +25,8 @@ const PER = "(?:/|per\\s|an?\\s|for (?:an?|one|1)\\s|the\\s|በአንድ\\s|ለ�
 const FLOW = new Set(['person', 'night', 'hour', 'day', 'week', 'month']); // these need "per" or "a" in front, because "in 2 days" is no unit
 const unitAfter = UNITS.map(([k, v]) => [k, re(`^\\s*${PER}${FLOW.has(k) ? '' : '?'}\\s*(?:${v})(?:tti|itti|dhaan|tokkotti|tokkoof|f)?${E}`), re(`^\\s*(?:${v})\\s*(?:tokko|tokkoon|tokkootti|tokkotti|tokkoof|tokkoo|tti)${E}`)]);
 const unitBefore = UNITS.map(([k, v]) => [k, re(`(?:^|[\\s(,:])(?:(?:1|one|an?|per|በአንድ|ለአንድ|አንድ|የአንድ|በ|ለ|ein|eine|un|una|une|um|uma)\\s?)${FLOW.has(k) ? '' : '?'}(?:${v})(?:\\s?tokk?oo?(?:n|f|tti)?|tti|un|u|ን|ው)?\\s*(?:costs?|is|for|at|:|=|-|–|በ|cuesta|coûte|custa|kostet|بـ?)?\\s*${CUR}?\\s*$`)]);
-const FROM_B = re(`(?:${W}(?:from|start(?:s|ing)?(?: at| from)?|begin(?:s|ning)?(?: at| from)?|(?:empiezan?|comienzan?)(?: en| desde| a)?|començ\\p{L}+ (?:em|a|a partir de)|começ\\p{L}+ (?:em|a partir de|de)|(?:beginnt|beginnen|startet|starten)(?: bei| ab)?|commenc\\p{L}+ (?:à|de)|débute\\p{L}* à|beginning at|begin at|at least|minimum(?: of)?|desde|a partir de|à partir de|dès|ab|ابتداء من|ابتداءً من|يبدأ من|تبدأ من|تبدأ الأسعار من|من)|መነሻው?|መነሻ ዋጋው?)\\s*:?\\s*${CUR}?\\s*$`);
-const FROM_A = re(`^\\s*${CUR}?\\s*(?:ጀምሮ|ይጀምራል|ይጀምራሉ|የሚጀምር|irraa\\s+(?:eegala|eegalee|jalqaba|jalqabee|kaasee|ka'a)|and up|upwards?|onwards?|y más|et plus|\\+)`);
+const FROM_B = re(`(?:${W}(?:from|start(?:s|ing)?(?: at| from)?|begin(?:s|ning)?(?: at| from)?|(?:empiezan?|comienzan?)(?: en| desde| a)?|començ\\p{L}+ (?:em|a|a partir de)|começ\\p{L}+ (?:em|a partir de|de)|(?:beginnt|beginnen|startet|starten)(?: bei| ab)?|commenc\\p{L}+ (?:à|de)|débute\\p{L}* à|beginning at|begin at|at least|minimum(?: of)?|como mínimo|al menos|por lo menos|au moins|au minimum|no mínimo|pelo menos|mindestens|yoo xiqqaate|desde|a partir de|à partir de|dès|ab|ابتداء من|ابتداءً من|يبدأ من|تبدأ من|تبدأ الأسعار من|من)|ቢያንስ|መነሻው?|መነሻ ዋጋው?)\\s*:?\\s*${CUR}?\\s*$`);
+const FROM_A = re(`^\\s*${CUR}?\\s*(?:ጀምሮ|ይጀምራል|ይጀምራሉ|የሚጀምር|irraa\\s+(?:eegala|eegalee|jalqaba|jalqabee|kaasee|ka'a)|ka'a(?!\\p{L})|(?:بر )?على الأقل|como mínimo|au minimum|and up|upwards?|onwards?|y más|et plus|\\+)`);
 const UP_B = re(`(?:${W}(?:up to|at most|max(?:imum)?(?: \\p{L}+){0,3}|no more than|hasta|jusqu'à|até|bis zu|höchstens|maximal|hanga|حتى|تصل إلى|يصل إلى)|እስከ)\\s*${CUR}?\\s*$`);
 const OLD_B = re(`(?:${W}(?:was|were|previously|formerly|old price(?: was| is)?|original(?:ly| price)?(?: was)?|regular(?:ly| price)?|instead of|down from|reduced from|cut from|used to (?:be|cost)|before:?|duraan|kan duraa|antes(?: costaba| era)?|en vez de|en lugar de|costaba|costaban|eran|avant|au lieu de|ancien prix|coûtait|coûtaient|étaient|em vez de|custava|custavam|eram|früher|statt|vorher|kostete|kosteten|كان|كانت|بدلا من|بدلاً من|سابقا)|የቀድሞ ዋጋው?|የድሮ ዋጋው?|ቀድሞ|(?<!(?:^|\\s)ከ\\S+(?:\\s+\\S+)?\\s*)በፊት)\\s*:?\\s*(?:is|was|era|était)?\\s*${CUR}?\\s*$`);
 const OLD_A = re(`^\\s*${CUR}?\\s*(?:ይልቅ|ምትክ|ፋንታ|ነበር|ነበረ|ነበሩ|ነበረች|የነበረው|የነበረ|የነበሩ|የነበሩት|ture|turan|turte|before|previously|formerly|antes|avant|früher|vorher|سابقا|سابقاً)${E}`);
@@ -86,7 +86,7 @@ function wrongSpan(text, sources) {
 
 const NAMED = /(?<![\p{L}\p{M}])[a-z]{1,6}-?$/iu;
 const DROP = re(`^\\s*${CUR}?\\s*(?:(?:down )?to|ወደ|irraa gara|irraa|gara|a|à|auf|para|إلى|الى)\\s*${CUR}?\\s*$`);
-const JOINED = re(`^${JOIN}$`), ANDED = re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi|እና|و)\\s*${CUR}?\\s*$`), AFTER = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}`), MONEY = re(CUR), MONEY_A = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}|^\\s*\\p{Sc}`), MONEY_B = re(`${CUR}\\s*$`);
+const GIDDUU = /^\s*(?:tti\s+)?gidduu/iu, JOINED = re(`^${JOIN}$`), ANDED = re(`^\\s*${CUR}?\\s*(?:and|y|et|e|und|fi|እና|و)\\s*${CUR}?\\s*$`), AFTER = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}`), MONEY = re(CUR), MONEY_A = re(`^\\s*(?:-|/=)?\\s*${CUR}${E}|^\\s*\\p{Sc}`), MONEY_B = re(`${CUR}\\s*$`);
 // "Arat Kilo", "Sidist Kilo" and "Amist Kilo" are places in Addis Ababa. In numbers, or in Amharic, the same words can be four kilos too, so
 // there the sentence has to speak of a place. The name is written as one word, and no unit is left in it.
 const KILO_PLACE = /(?<!\p{L})(arat|aratt|sidist|siddist|amist|ammist)[ -]?(?:kilo|kiiloo|ኪሎ)(?!\p{L})/giu, KILO_MAYBE = /(?<![\p{L}\d.,])((?:[በለከየ]|ወደ\s?|እስከ\s?)?)(4|5|6|አራት|አምስት|ስድስት)[ -]?(?:kilo|ኪሎ)(ም|ና|ን)?(?![\p{L}\p{M}])/giu;
@@ -113,7 +113,7 @@ function readAmounts(text) {
     const y = all[i + 1], between = y && s.slice(x.end, y.at);
     // "Spark 20 - 14,200 birr" is a name and a price, not a range.
     if (!y || !(x.kind || y.kind) || x.name || y.v > 100 * x.v) return;
-    if (JOINED.test(between) || (BETWEEN.test(x.b) && ANDED.test(between))) { x.kind ||= y.kind; y.kind ||= x.kind; if (y.v > x.v) { x.hi = y.v; y.lo = x.v; } }
+    if (JOINED.test(between) || ((BETWEEN.test(x.b) || GIDDUU.test(y.a)) && ANDED.test(between))) { x.kind ||= y.kind; y.kind ||= x.kind; if (y.v > x.v) { x.hi = y.v; y.lo = x.v; } }
   });
   // "From $45 for short hair, up to $120" is a range as well.
   all.forEach((x, i) => { const y = all[i + 1]; if (y && x.kind === 'm' && y.kind === 'm' && x.hi === undefined && y.v > x.v && (FROM_B.test(x.b) || FROM_A.test(x.a)) && UP_B.test(y.b) && !/[.!?።]\s/.test(s.slice(x.end, y.at))) { x.hi = y.v; y.lo = x.v; x.wide = y.wide = true; } });
@@ -131,7 +131,7 @@ function readAmounts(text) {
   return out;
 }
 // "The smallest one is 600 birr", where the facts say "600 to 1,800 birr".
-const LEAST = /(?<!\p{L})(?:smallest|cheapest|lowest|inni xiqqaan|inni xiqqaa|isa xiqqaa\p{L}*|baay'ee xiqqaa\p{L}*|xixiqqaa\p{L}*|hundarra xiqqaa\p{L}*|hunda caalaa xiqqaa\p{L}*|gadi aanaa\p{L}*|le plus petit|la plus petite|moins cher|más pequeñ\p{L}*|más barat\p{L}*|menor|mais barat\p{L}*|kleinst\p{L}*|günstigst\p{L}*)(?!\p{L})|በጣም ትንሹ|ከሁሉም ትንሹ|ዝቅተኛው|በጣም ርካሹ/iu;
+const LEAST = /(?<!\p{L})(?:smallest|cheapest|lowest|rakas\p{L}*|moins chère?s?|inni xiqqaan|inni xiqqaa|isa xiqqaa\p{L}*|baay'ee xiqqaa\p{L}*|xixiqqaa\p{L}*|hundarra xiqqaa\p{L}*|hunda caalaa xiqqaa\p{L}*|gadi aanaa\p{L}*|le plus petit|la plus petite|moins cher|más pequeñ\p{L}*|más barat\p{L}*|menor|mais barat\p{L}*|kleinst\p{L}*|günstigst\p{L}*)(?!\p{L})|በጣም ትንሹ|ከሁሉም ትንሹ|ዝቅተኛው|በጣም ርካሹ|አነስተኛው ዋጋ|أرخص|أقل سعر|الأصغر/iu;
 const STOP = new Set('free with from over above orders order more than your you our the for and are is all it we get birr when what gratis kostenlos gratuit gratuita gratuite bilisa kan dha ነፃ ነጻ ነው ብር በላይ'.split(' '));
 const facts0 = (sources) => sources.flatMap((s) => even(s).split(/[.!?።፤\n;]\s*/)).map((l) => l.trim()).filter(Boolean);
 const stems = (s) => s.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu)?.filter((w) => !STOP.has(w)).map((w) => w.slice(0, 5)) || [];
