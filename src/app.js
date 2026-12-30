@@ -20,6 +20,7 @@ import { widgetRoutes } from './widget-api.js';
 import { langCookie, siteRoutes } from './pages/site.js';
 import { ownerRoutes } from './pages/owner.js';
 import { adminRoutes } from './pages/admin.js';
+import { adminDoor } from './pages/admin-tools.js';
 import { sitePage } from './pages/layout.js';
 import { GUIDES } from './pages/guides.js';
 import { KINDS } from './pages/kinds.js';
@@ -244,7 +245,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (!ctx?.account || !ctx.req?.sent || !/^\/app\/s\//.test(ctx.path)) return [];
     return [...new URLSearchParams(ctx.req.sent.toString('utf8'))].filter(([k, v]) => !/^_|token|password|key|code|photo|logo|cover|^(?:do|on|at|id|from|to|only|q|sure|timezone|language|look|side|color|shown|asks|kid|kstock|s|stock|onpage|learn|pick|again|other|trade|step|currency|channel|network|confirm)$/i.test(k) && v.trim()).map(([, v]) => v.trim()).slice(0, 1500);
   };
-  const errorPage = (status, message, ctx, to = null, typed = status === 303 ? [] : typedIn(ctx)) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? T('Not found') : T('Error: something is wrong'), index: false, body: html`<div class="lost"><div class="hem"></div><h1>${status === 404 ? T('Not found') : status === 429 ? T('Please wait') : status >= 500 ? T('Something went wrong') : T("That didn't work")}</h1><p class="lead">${T(message)}</p><p>${status === 401 && !to ? html`<a class="btn go" href="/login">Sign in</a>` : to ? html`<a class="btn go" href="${to}">${to === '/forgot' ? T('Ask for a new link') : T('Sign in')}</a>` : html`<a class="btn go" href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? T('Back to my shop') : T('Go to the front page')}</a>`}</p>${typed.length > 0 && html`<h2>What you typed</h2><p class="soft">It was not saved. Copy what you need.</p>${typed.map((v) => html`<pre class="typed" dir="auto">${v}</pre>`)}`}</div>` }), status));
+  const errorPage = (status, message, ctx, to = null, typed = status === 303 ? [] : typedIn(ctx)) => (status === 303 ? redirect(ctx.path === '/app' ? '/login' : `/login?next=${encodeURIComponent(ctx.path)}`) : page(sitePage(app, ctx || {}, { title: status === 404 ? T('Not found') : T('Error: something is wrong'), index: false, body: html`<div class="lost"><div class="hem"></div><h1>${status === 404 ? T('Not found') : status === 429 ? T('Please wait') : status >= 500 ? T('Something went wrong') : T("That didn't work")}</h1><p class="lead">${T(message)}</p><p>${status === 401 && !to ? html`<a class="btn go" href="/login">Sign in</a>` : to ? html`<a class="btn go" href="${to}">${to === '/forgot' ? T('Ask for a new link') : T('Sign in')}</a>` : html`<a class="btn go" href="${ctx?.account ? '/app' : '/'}">${ctx?.account ? T('Back to my shop') : T('Go to the front page')}</a>`}</p>${status === 404 && !ctx?.account && /^\/admin(?:\/|$)/.test(ctx?.path || '') && adminDoor(ctx)}${typed.length > 0 && html`<h2>What you typed</h2><p class="soft">It was not saved. Copy what you need.</p>${typed.map((v) => html`<pre class="typed" dir="auto">${v}</pre>`)}`}</div>` }), status));
 
   app.server = serve({ config, router, before, once, errorPage, log: app.log });
   app.close = async () => {

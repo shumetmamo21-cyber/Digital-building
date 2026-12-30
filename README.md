@@ -20,7 +20,7 @@ Open http://localhost:3000. With no settings, a stand-in replaces the AI and ema
 
 | Command | What it does |
 |---|---|
-| `npm test` | All automatic tests, under a minute |
+| `npm test` | All automatic tests, a few minutes |
 | `npm run test:browser` | The same app in real Chrome and Safari engines, on desktop and phone sizes. Run `npx playwright install` once first. |
 | `npm run eval` | The accuracy test. With a real AI key it costs about 25 cents for each round. |
 
@@ -30,7 +30,7 @@ GitHub runs the first two, and builds the container, at every change.
 
 1. The AI gets the shop's facts and the question, and must name the facts it used.
 2. Plain code checks that each number, time, price, currency, phone number and link in the answer stands in those facts.
-3. The AI checks the answer against the facts a second time.
+3. The AI checks the answer against the facts a second time. At the same moment it takes a third look in another way, unless that is switched off.
 4. If any step fails, the visitor is told that the question went to the shop, and the owner gets it.
 
 This makes wrong answers rare, not impossible.
@@ -55,6 +55,12 @@ This makes wrong answers rare, not impossible.
 | `src/pages/path.js` | The guided path of a new shop |
 | `src/setup.js`, `src/restore.js` | The Setup page, backup and restore |
 | `src/billing.js`, `src/plans.js`, `src/usage.js` | Plans, Polar, and the fair daily AI limit |
+| `src/transfer.js`, `src/pages/admin-transfer.js` | Plans that shops pay by telebirr or bank, and the page where the app's owner says that the money came |
+| `src/today.js`, `src/support.js` | What needs the app's owner today, and messages and reports with their answers |
+| `src/getpaid.js`, `src/bookings.js`, `src/pages/holiday.js` | How a shop gets paid by its customers, bookings with hours and rooms, and closed days |
+| `src/shop-page.js`, `src/truth.js` | The page of a shop, and where it and the facts say different things |
+| `src/danger.js` | Somebody in danger reads first to call for help |
+| `src/prepared.js`, `src/worth.js`, `src/push.js` | Shops that are filled for somebody, what the chat brought in, and notifications on a phone |
 | `src/hand.js`, `src/invites.js` | Plans that are paid another way, and a free month for an invitation |
 | `src/numbers.js`, `src/report.js` | The numbers for the app's owner, and the weekly report for each shop |
 | `src/jobs.js`, `src/email.js`, `src/limits.js` | Work in the background, emails that wait and try again, limits for each visitor |

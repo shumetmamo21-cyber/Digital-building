@@ -44,7 +44,7 @@ Your new app opens on its own setup page. Type your code, your email and a passw
 | **Email** | A free account at resend.com. It gives you a few records to add where you bought your web address. |
 | **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. Afterwards you sign in once more, at the new address. |
 | **Plans for sale** | Press **Run the cost test**, after the accuracy test. It costs about 15 cents, and shows what each plan costs you in AI. Growth and Pro start switched off. A plan can only be sold when its AI costs at most 40% of its price. |
-| **Payments** | An account at polar.sh. Paste one token, and the plans you have on sale are made for you. For practice, use a token from sandbox.polar.sh and tick the box for practice. Before you open, paste a token of your real Polar account in its place. Without Polar, you can also open when "Paid by transfer" on Admin is on, with your telebirr number or bank account and the price of a plan that is on sale. Then nobody can pay by card or from abroad, and the pages say so. |
+| **Payments** | One of two ways is enough. **By telebirr or bank:** open **Paid by transfer** on Admin, and write your telebirr number or bank account, what one US dollar costs in birr, and the price of each plan in birr. Tick the box and save. Shops then pay you directly, and nobody can pay by card or from abroad. The pages say so. **By card:** an account at polar.sh. Paste one token, and the plans you have on sale are made for you. For practice, use a token from sandbox.polar.sh and tick the box for practice. Before you open, paste a token of your real Polar account in its place. |
 | **Terms and privacy** | Read both pages, write your refund rule, and approve them. A lawyer's look is wise, because you sell worldwide. |
 | **Open to customers** | One press. It stays closed until all steps above are done, and says what is missing. The accuracy test must show 0 wrong answers, every question must have got a reply, and the two looks together must have stopped everything. Both tests count only for the setting of the third look that you use. |
 
@@ -59,42 +59,54 @@ If you ever lose both your phone and the recovery codes: in Railway, open **Vari
 Two things to check first:
 
 - **If you can't sign up for the AI:** open **Use another AI service** in the AI step. Any "OpenAI-compatible" service can be used.
-- **Polar in Ethiopia:** Polar lists Ethiopia, and pays out through Stripe Connect Express. Confirm in your account that payouts to your bank work. You can practise first at sandbox.polar.sh.
+- **Polar in Ethiopia** (only if you want payments by card)**:** Polar lists Ethiopia, and pays out through Stripe Connect Express. Confirm in your account that payouts to your bank work. You can practise first at sandbox.polar.sh.
 
 ## 4. Try it yourself before you open
 
-While the app is closed, open **Testers** on Admin to make a private sign-up link. It works once, for one person, and ends after 7 days. Testers can buy a plan only while practice payments are connected. Before you open, the app asks you to delete or keep each test account.
+While the app is closed, open **Testers** on Admin to make a private sign-up link. It works once, for one person, and ends after 7 days. Testers can buy a plan by card only while practice payments are connected. Before you open, the app asks you to delete or keep each test account.
 
 1. Make a test shop, go through its steps, and ask it things from your phone.
 2. Make a Telegram bot, connect it, and write to it as a customer would.
 3. Connect a private test channel, and post something.
 4. Read the Amharic and Afaan Oromo lines in the chat. No native speaker has checked them. Tell me what to change.
-5. With practice payments connected, buy a plan as a tester, check that it turns on, then cancel it. No real money moves.
+5. Try how a plan is paid. No real money moves.
+   - **By telebirr or bank:** as a tester, open **Plan**, press **Pay by telebirr or bank**, and send a made-up number, such as TEST12345. On Admin, open **Paid by transfer** and press **Received**. The plan of the tester starts.
+   - **By card:** with practice payments connected, buy a plan as a tester, check that it turns on, then cancel it.
 
 ## 5. Open
 
-1. In the step **Payments**, connect a token of your real Polar account in the place of the practice one. Practice plans end by themselves.
+1. Only if you take cards: in the step **Payments**, connect a token of your real Polar account in the place of the practice one. Practice plans end by themselves.
 2. On **Testers**, delete or keep each test account.
 3. In the last step, press **Open my app**. If something is missing, it says what.
-4. Open the front page on another phone, sign up with another address, and buy the smallest plan yourself. Then give that money back in Polar. Polar may keep its fee, about $1.50. This is the only way to know that real payments work.
+4. Open the front page on another phone, sign up with another address, and buy the smallest plan yourself. This is the only way to know that real payments work.
+   - **By telebirr:** let somebody else pay from their telebirr, look if the money and its number arrive, and press **Received**. Then send the money back. Open **Accounts**, pick that account, and press **It was a mistake** at the plan.
+   - **By card:** give the money back in Polar. Polar may keep its fee, about $1.50.
 
 After that:
 
 - Tell a few shops you know, and help the first five set up by hand. You learn what they ask. On **Admin**, open **Accounts**, pick one, and you can give it a free plan.
+- **Look at Admin each day.** What needs you stands at the top, under **Today**: a payment that waits, a message, a report about a shop, a trial that ends. In the morning you get it by email too, and nothing comes when nothing needs you. Are you signed out? Then the link in the email says "Not found", and below it stands **Sign in**.
+- **A shop paid by telebirr or bank:** you get an email with the number of the payment. Look into your own account first. Then open **Paid by transfer** on Admin and press **Received**, or **Not there**. The plan starts when you press **Received**, and not before. After a day, the app reminds you.
 - When something breaks, you get an email and a Telegram message. It also stands at the top of **Admin**.
 - Each week, press **Download a backup** on Admin and keep the file private. Then delete the older file. Your privacy page promises that backups are gone after 7 days. If the server is ever lost, a new copy of the app takes that file on its setup page, and everything is back except photos (of posts, products and shop pages). It then asks on Admin if it is your real app. If you only try out a backup, don't press that. With outside copies (step 6), the photos come back too.
-- **Somebody has no card that works abroad?** They can pay you another way. Your address stands beside the prices, so they write to you. When the money is there, open **Accounts** on Admin, pick theirs, and add the plan under **Paid another way**. It counts at once, and ends by itself.
+- **Somebody pays you in cash or in another way?** When the money is there, open **Accounts** on Admin, pick theirs, and add the plan under **Paid another way**. It counts at once, and ends by itself.
 - **Numbers** on Admin shows visits, sign-ups, shops that went live, payments, income and AI cost.
 - **Plans by the year** and **a free month for bringing another shop** are switched off. The switches are on Admin under **Plans for sale**. Read the two sentences that they add to the terms first.
+- **Prepared shops** on Admin: fill a shop for somebody, and give it to them with a private link.
 - **Better words** on Admin holds what readers of the translations sent you.
 - **Close new sign-ups** is in the last setup step. Everybody who has an account can go on.
-- **Pause an account:** on Admin, open **Accounts**, pick one, and write a reason. The customer sees it. A pause does not stop their payments. You do that in Polar.
-- **Important news:** on Admin, open **Email all account holders**. Use it for new prices or terms, never for advertising. Write at least 30 days before a price goes up.
+- **Pause an account:** on Admin, open **Accounts**, pick one, and write a reason. The customer sees it. A pause does not stop payments by card. You do that in Polar. A plan paid by telebirr ends by itself.
+- **Important news:** on Admin, open **Email all account holders**. Use it for new prices or terms, never for advertising. Your terms promise it at least 30 days before a price goes up. So write first, and change the price on that day: prices in birr under **Paid by transfer**.
 
 ### When a customer writes to you
 
 - **"Send me my data" or "delete everything":** they can do both themselves on their **Account** page. If a customer of a shop asks you, tell the shop. It can delete chats and requests on its own pages.
-- **"I want my money back":** look at your refund rule. In Polar, open the order and press **Refund**. Then look at the subscription there. If it still runs, cancel it too, or they are charged again next month.
+- **"I want my money back":** look at your refund rule.
+  - **Paid by telebirr or bank:** send the money back from your own account. On Admin, open **Accounts**, pick theirs, and press **It was a mistake** at that plan. It ends, and the payment no longer counts in your numbers. Write to them, because the app sends no email about it.
+  - **Paid by card:** in Polar, open the order and press **Refund**. Then look at the subscription there. If it still runs, cancel it too, or they are charged again next month.
+- **"I got no email to confirm":** on Admin, open **Accounts**, then **People who did not confirm their address yet**, and send the link again. Did they type the address wrong? Open them there, and give the account the right one under **Move to another address**.
+- **"I can't open my old email any more":** first make sure that it is really the owner, for example with a call to the number that the shop shows. Then use **Move to another address** on the page of the account.
+- **A shop cheats:** a report from a customer stands under **Support** on Admin, and you get an email. The app does nothing to the shop by itself. Look at the shop, and pause the account when it is true.
 - **A card failed:** the app writes to them on the first day and after 7 days. Then the plan is paused. You need to do nothing.
 - **A dispute** (their bank takes the money back): Polar writes to you. Answer it in time, because a dispute costs a fee. On Admin you can pause the account.
 
@@ -143,7 +155,7 @@ The app then sends you an alert. That is the time to pay two people. Until then,
 | Resend | $0 for 3,000 emails a month and 100 a day, then $20 |
 | AI | about $1 to $3 for each 1,000 answers. This is an estimate until you run it. It stops at $5 a day unless you change the limit. |
 | Web address | about $1, paid by the year |
-| Polar | 5% and 50 cents for each payment, and 1.5% more for cards from outside the US |
+| Polar, only if you take cards | 5% and 50 cents for each payment, and 1.5% more for cards from outside the US |
 
 So a start costs roughly **$6 to $10 a month**. From a $19 plan, about $17 is left after Polar's fee, before AI cost and your own taxes. No sales are promised: the app only earns when shops buy it.
 
