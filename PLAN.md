@@ -44,9 +44,15 @@ The planner can't answer before Wednesday. Where the planner would be asked, the
   - The test of the second check has 191 wrong answers now, not 203: plain code stops 12 of them earlier, so the AI is not asked about them
   - GitHub found that fifty people at once waited too long with the new checks. They read the facts of a big shop only once now
   - The answers are frozen at `831bf38`: `node scripts/frozen.js` has to say "nothing changed"
-- [ ] The owner runs the three real tests on the version that the Setup page shows after this
+- [ ] The owner runs the three real tests on `32a702e`
+- [x] G: the evening of 30 December, one more round from A to Z, on the branch `stage-az`. It is not on main, so that `32a702e` stays the version under test. No file that the answers use was changed: `node scripts/frozen.js` says "nothing changed", so the results count for this branch too
+  - A test follows every link and sends every form, as a visitor, a shop owner and the owner of the app, and tries all of it as somebody else too (test/every-page.test.js)
+  - A lost server, for real: two processes, an empty disk and the downloaded backup (test/drill.test.js)
+  - Four months of one shop, hour by hour, with every email read. A plan paid by telebirr doesn't renew itself, so its reminder now says what the last month brought and leads to paying again
+  - One press copies the number to pay to. Products stand in the order of their numbers. A voice message in Telegram gets a clear answer. Nobody without a shop hears of "your chat", and who runs the app gets no tips. The Setup page says what the accuracy test really costs
+  - The photo test no longer depends on the date, and two tests no longer trip over a random code. The test with fifty people runs alone, because it measures time
 
-**Next step:** the results of the three real tests come. If an answer is wrong, its kind is fixed first. The planner decides about Pro and the third look.
+**Next step:** the results of the three real tests on `32a702e` come. If they are good, `stage-az` goes to main as one fast-forward with green checks. If an answer is wrong, its kind is fixed first. The planner decides about Pro and the third look.
 
 ## The night of 26 December 2026, step by step
 

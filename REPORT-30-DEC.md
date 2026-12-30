@@ -4,10 +4,10 @@ This report replaces all earlier ones. You need nothing else to read it.
 
 **In short**
 
-- **One complete version is on main.** It holds the corrected answers and the whole business app. All six GitHub checks are green.
+- **One complete version is on main: `32a702e`.** It holds the corrected answers and the whole business app. All six GitHub checks are green.
 - **Its real AI tests have not run yet.** The last real tests, on 29 December, still had **2 wrong answers in 1,458**. The goal is 0. Everything they showed is fixed, but only new tests can prove it. There is a place for their results in section 5.
 - **Cost:** Pro used 61% of its price for AI. The limit is 40%. My estimate is about 50% now, so Pro still does not fit. You decide (section 4).
-- **The business app is complete as far as I can find.** A second walk through all of it found only five small faults, and they are fixed.
+- **The business app is complete as far as I can find.** A third round from A to Z, on the evening of 30 December, found eight small things. They are fixed or built, and wait beside main (section 3).
 - The app is closed to customers, and no real payment is taken.
 
 I can't see from here which version is online. The Setup page shows it.
@@ -101,6 +101,28 @@ I used the app as a shop owner, as a customer and as the owner of Melsi. These 2
 
 **In the last night:** the Admin pages for payments and prepared shops can be reached on a phone. "Today" stays on top when sign-ups are closed again. The page says how to give money back for a plan paid by telebirr. And while new accounts are closed, the front pages say so.
 
+**The last round, from A to Z. It waits on the branch `stage-az`.** Main stays as it is, so that the real tests run on one version. No file that the answers use was changed, so their results count for this branch too.
+
+What was tried:
+
+- **Every page and every form.** About 180 pages were opened and 109 forms were sent: filled in, empty, and with odd things in them. Nothing broke, and no link leads nowhere.
+- **The same as somebody else.** Another shop owner and a visitor tried every page and form of a shop and of Admin. Nothing opened and nothing changed.
+- **A lost server.** The app ran for real, was stopped hard, and came back on an empty disk from the downloaded backup.
+- **Four months of one shop,** hour by hour, and every email read.
+
+What was fixed or built:
+
+1. A plan paid by telebirr does not renew by itself. Its reminder now says what the chat did in the last 30 days, and one link leads to paying again.
+2. Whoever pays can copy the telebirr or bank number with one press: customers of a shop, and shop owners who pay for Melsi.
+3. A voice message in Telegram gets a clear answer in the customer's language: the bot only reads text.
+4. Products stand in the order of their numbers. "Pot 2" comes before "Pot 10".
+5. Somebody who never added a shop no longer gets emails about "your chat".
+6. The owner of Melsi gets no tips and trial emails about their own app.
+7. The Setup page said that one round of the accuracy test costs 25 cents. It is about 45.
+8. One email said "you used 1 AI answers".
+
+Three tests that depended on the date or on chance are repaired.
+
 ## 4. What you decide
 
 **A. Pro costs too much.** These are my estimates. The cost test shows the real numbers.
@@ -121,7 +143,9 @@ Growth and Pro are off sale until you say so.
 
 **B. Does the third look stay?** The new accuracy test shows how many right answers it held back, and how many wrong ones only it stopped. Decide with those two numbers.
 
-**C. Done, for your information:** the business app is on main together with the answers. The owner allowed merges when all checks are green. I joined them so that the real tests run only once, on the version that will open.
+**C. When may `stage-az` go to main?** I would do it right after the real tests.
+
+**D. Done, for your information:** the business app is on main together with the answers. The owner allowed merges when all checks are green. I joined them so that the real tests run only once, on the version that will open.
 
 **Careful choices that I made without you**
 
@@ -135,7 +159,7 @@ Growth and Pro are off sale until you say so.
 
 The owner fills this in, or sends the three pictures of the results.
 
-| Test | Goal | Result |
+| Test on `32a702e` | Goal | Result |
 |---|---|---|
 | Wrong answers stopped by the second check and third look | 191 of 191 | |
 | Right answers that got through | clearly more than 30 of 47 | |
@@ -147,15 +171,15 @@ The owner fills this in, or sends the three pictures of the results.
 
 | How | What |
 |---|---|
-| For real, on GitHub | More than 750 automatic tests, the container, and the pages in Chrome on a computer, Chrome on a phone and Safari on a phone |
-| For real, on my side | A database made by the business version was opened by the version before it, `dcfed72`, which showed the pages and took an order. So going back one version works. The last night changed nothing in the stored data |
+| For real, on GitHub | 759 automatic tests on main and more on `stage-az`, the container, and the pages in Chrome on a computer, Chrome on a phone and Safari on a phone |
+| For real, on my side | A database made by the business version was opened by the version before it, `dcfed72`, which showed the pages and took an order. So going back one version works. Nothing in the stored data changed since |
 | By attack | Two strict reviews of the business part found about 30 weak spots. Each has a test now. Nobody got into another account or saw another shop's data |
 | With a stand-in | The AI, Telegram, email and all payments |
 | **Not tested** | These answers with the real AI. A real payment. A real SMS from a phone. The words by a native speaker |
 
 ## 7. What only the owner can do, one step at a time
 
-1. Open the Setup page. Under "Accuracy test" it has to say the version that the delivered copy of this report names.
+1. Open the Setup page. Under "Accuracy test" it has to say **version `32a702e`**.
 2. Press **Run the test of the second check**. $0.39 at most.
 3. Press **Run it three times** under "Accuracy test". About $1.40.
 4. Run the **cost test** in "Plans for sale". About $0.15.
