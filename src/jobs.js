@@ -90,10 +90,11 @@ export function jobs(app) {
         });
       }
     },
+    // Both speak of a chat, so somebody who never added a shop gets neither.
     trialMail() {
       const now = app.now();
-      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND plan_status='none' AND coalesce(hand_next_until,hand_until,0)<=? AND trial_ends_at BETWEEN ? AND ?", now, now, now + 3 * DAY)) {
-        if (db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND EXISTS(SELECT 1 FROM shops WHERE account_id=accounts.id) AND plan_status='none' AND coalesce(hand_next_until,hand_until,0)<=? AND trial_ends_at BETWEEN ? AND ?", now, now, now + 3 * DAY)) {
+        if (config.adminEmails.includes(a.email) || db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
         // The mark that it was sent, and the email itself, are saved together.
         db.tx(() => {
           db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
@@ -109,9 +110,9 @@ export function jobs(app) {
     trialOverMail() {
       const now = app.now();
       if (!app.billing.ready() && !app.transfers.open && !config.supportEmail) return;
-      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND tips_off=0 AND plan='trial' AND plan_status='none' AND hand_plan IS NULL AND paid_at IS NULL AND trial_ends_at<=? AND trial_ends_at>? AND trial_ends_at>verified_at+?", now, now - 10 * DAY, DAY)) {
+      for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND EXISTS(SELECT 1 FROM shops WHERE account_id=accounts.id) AND tips_off=0 AND plan='trial' AND plan_status='none' AND hand_plan IS NULL AND paid_at IS NULL AND trial_ends_at<=? AND trial_ends_at>? AND trial_ends_at>verified_at+?", now, now - 10 * DAY, DAY)) {
         const gone = now - a.trial_ends_at, turn = gone < 3 * DAY ? 1 : gone >= 7 * DAY ? 2 : 0, key = (n) => `trial_over_${a.id}_${n}`, sent = (n) => !!db.get('SELECT 1 FROM settings WHERE name=?', key(n));
-        if (!turn || sent(turn) || (turn === 2 && !sent(1)) || app.transfers.waiting(a.id) || !app.tips.awake(a, now)) continue;
+        if (config.adminEmails.includes(a.email) || !turn || sent(turn) || (turn === 2 && !sent(1)) || app.transfers.waiting(a.id) || !app.tips.awake(a, now)) continue;
         db.tx(() => {
           db.run('INSERT INTO settings(name,value) VALUES(?,?)', key(turn), String(now));
           const passed = turn === 2 ? db.get("SELECT count(*) n FROM questions q JOIN shops s ON s.id=q.shop_id WHERE s.account_id=? AND q.reason='ended' AND q.created_at>=?", a.id, a.trial_ends_at).n : 0;

@@ -1,7 +1,8 @@
 // The secret link to a shop that was prepared for its owner: look at it, ask it something, and take it over with one press.
 import { html, raw } from '../html.js';
 import { HttpError, cookies, page, redirect } from '../http.js';
-import { productsOf, currencyOf, showPrice, withUnit } from '../products.js';
+import { currencyOf, showPrice, withUnit } from '../products.js';
+import { shelf } from '../shelf.js';
 import { MOST_QUESTIONS } from '../prepared.js';
 import { readyFor } from '../ready.js';
 import { TRIAL_DAYS, entitlement } from '../plans.js';
@@ -25,7 +26,7 @@ export function readyRoutes(app, router) {
   const taken = (ctx) => show(ctx, T('This shop has its owner'), html`<h1>${T('This shop has its owner')}</h1><p>${T('Somebody took it over with this link. Is it you? Then sign in.')}</p><p><a class="btn go" href="/login">Sign in</a></p>`);
   const find = (ctx) => { if (!app.limiter.ok(`ready:${ctx.ip}`, 120, 600000)) throw new HttpError(429, 'Please wait a minute, then try again.'); return app.prepared.find(ctx.params.token); };
   const view = (ctx, { p, shop }, { q = '', r = null, error = '' } = {}, status) => {
-    const at = `/ready/${ctx.params.token}`, facts = db.all('SELECT topic, body FROM facts WHERE shop_id=? AND kind_id IS NULL ORDER BY id', shop.id), goods = productsOf(db, shop.id), cur = currencyOf(shop), kinds = goods.flatMap((g) => g.kinds.map((k) => ({ name: k.name ? `${g.name}, ${k.name}` : g.name, k, unit: g.unit })));
+    const at = `/ready/${ctx.params.token}`, facts = db.all('SELECT topic, body FROM facts WHERE shop_id=? AND kind_id IS NULL ORDER BY id', shop.id), goods = shelf(db, shop.id), cur = currencyOf(shop), kinds = goods.flatMap((g) => g.kinds.map((k) => ({ name: k.name ? `${g.name}, ${k.name}` : g.name, k, unit: g.unit })));
     const asks = readyFor(shop).filter((x) => facts.some((f) => x.re.test(f.topic))).slice(0, 3).map((x) => x.ask), open = app.setup.canSignUp(), mine = ctx.account, sale = kinds[0] && T`What does ${kinds[0].name} cost?`, hints = [...new Set([...(sale ? [sale] : []), ...asks])].slice(0, 3);
     return show(ctx, shop.name, html`<h1 dir="auto">${shop.name}</h1><p class="lead">${T`We prepared a chat for this shop, as you agreed. It answers customers only from what stands below. Try it, and take it over if you like it.`}</p>
 <section class="card" aria-labelledby="ask"><h2 id="ask">${T('Ask it what a customer would ask')}</h2>${note('bad', error)}${r && html`<div class="talk" data-said><div class="visitor" dir="auto">${q}</div><div class="${r.status}" dir="auto" lang="${r.lang}">${r.text}</div></div>${r.status === 'passed' && !r.danger && html`<p class="note small">${T('This is only a try, so nobody got this question. Later such a question goes to the owner, who answers it once. Do you want something changed? Write to the person who sent you this link.')}</p>`}`}

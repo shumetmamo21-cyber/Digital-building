@@ -80,11 +80,11 @@ export function worth(app) {
       const rest = open.filter((q) => !gone.has(q.id)), wish = (q) => NOTHING_FOUND.includes(q.reason) && WANTS.test(q.body) && !NO_THING.test(q.body);
       return { sold: [...out.values()].filter((x) => x.times > 0).sort((a, b) => b.times - a.times).slice(0, 5), wanted: rest.filter(wish).slice(0, 5), open: rest.filter((q) => !wish(q)).slice(0, 5), count };
     },
-    // The real numbers of a whole account since it began, for the end of its free trial.
-    trial(a) {
-      const now = app.now(), shops = db.all('SELECT * FROM shops WHERE account_id=? ORDER BY id', a.id), from = a.created_at, o = { answered: 0, passed: 0, closed: 0, requests: 0, asked: [], paid: [], days: 0 };
+    // The real numbers of a whole account since it began, for the end of its free trial, or since a day.
+    trial(a, from = a.created_at) {
+      const now = app.now(), shops = db.all('SELECT * FROM shops WHERE account_id=? ORDER BY id', a.id), o = { answered: 0, passed: 0, closed: 0, requests: 0, asked: [], paid: [], days: 0 };
       for (const s of shops) {
-        for (const m of db.all("SELECT m.status, count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.status IN ('answered','partial','passed') GROUP BY 1", s.id)) o[m.status === 'passed' ? 'passed' : 'answered'] += m.n;
+        for (const m of db.all("SELECT m.status, count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.role='bot' AND m.created_at>=? AND m.status IN ('answered','partial','passed') GROUP BY 1", s.id, from)) o[m.status === 'passed' ? 'passed' : 'answered'] += m.n;
         o.closed += self.whileClosed(s, from, now) || 0; const w = self.money(s.id, from, now, true); o.requests += w.requests; for (const x of w.asked) add(o.asked, x.currency, x.total); for (const x of w.paid) add(o.paid, x.currency, x.total);
       }
       const began = Math.min(...shops.map((s) => s.created_at), now); o.days = Math.max(1, Math.ceil((now - began) / DAY)); o.shops = shops.length;

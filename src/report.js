@@ -63,11 +63,18 @@ export function daily(db, shop, now, many = 14) {
   return days.map((d) => ({ ...sum.get(d), label: shortDay(d) }));
 }
 
+// What the last month brought, for the email before a paid plan ends. A plan that is paid by hand doesn't go on by itself, so this is when people decide.
+export function monthLines(app, a) {
+  const t = app.worth.trial(a, app.now() - 30 * 86400000), money = (list) => list.map((x) => showPrice(x.total, x.currency, a.lang || 'en')).join(' + '), out = [];
+  if (t.answered) out.push(`${N(t.answered, 'In the last 30 days, the chat answered one question of your customers.', 'In the last 30 days, the chat answered {1} questions of your customers.')}${t.closed > 0 ? ` ${N(t.closed, 'One of them came while you were closed.', '{1} of them came while you were closed.')}` : ''}`);
+  if (t.requests) out.push([N(t.requests, 'Customers sent one request.', 'Customers sent {1} requests.'), t.asked.length && T`Those with a price are worth ${money(t.asked)}.`, t.paid.length && T`You marked ${money(t.paid)} as paid.`].filter(Boolean).join(' '));
+  return out;
+}
 // What the free trial brought, for the email and the page of the plan at its end. Only what was really counted, and the plan that is large enough.
 export function trialLines(app, a) {
   const t = app.worth.trial(a), f = app.worth.fits(a), money = (list) => list.map((x) => showPrice(x.total, x.currency, a.lang || 'en')).join(' + '), out = [];
   if (t.answered) out.push(`${N(t.answered, 'So far, the chat answered one question of your customers.', 'So far, the chat answered {1} questions of your customers.')}${t.closed > 0 ? ` ${N(t.closed, 'One of them came while you were closed.', '{1} of them came while you were closed.')}` : ''}`);
   if (t.requests) out.push([N(t.requests, 'Customers sent one request.', 'Customers sent {1} requests.'), t.asked.length && T`Those with a price are worth ${money(t.asked)}.`, t.paid.length && T`You marked ${money(t.paid)} as paid.`].filter(Boolean).join(' '));
-  if (f) out.push(f.used ? T`${PLANS[f.key].name} is the smallest plan that is large enough for you: you used ${f.used} AI answers in ${f.days} days, and it has ${PLANS[f.key].answers.toLocaleString('en-US')} a month.` : T`${PLANS[f.key].name} is the smallest plan, and large enough for what you have now.`);
+  if (f) out.push(f.used ? (f.used === 1 ? T`${PLANS[f.key].name} is the smallest plan that is large enough for you: you used one AI answer in ${f.days} days, and it has ${PLANS[f.key].answers.toLocaleString('en-US')} a month.` : T`${PLANS[f.key].name} is the smallest plan that is large enough for you: you used ${f.used} AI answers in ${f.days} days, and it has ${PLANS[f.key].answers.toLocaleString('en-US')} a month.`) : T`${PLANS[f.key].name} is the smallest plan, and large enough for what you have now.`);
   return out;
 }

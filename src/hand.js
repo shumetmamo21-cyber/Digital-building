@@ -5,6 +5,7 @@ import { PAID, PLANS } from './plans.js';
 import { showDay } from './time.js';
 import { T, withLang } from './i18n.js';
 import { receiptLines } from './receipt.js';
+import { monthLines } from './report.js';
 
 const DAY = 24 * 3600000, SOON = 7;
 // The same day some months later. The 31st becomes the last day of a shorter month. `day` is the day it all began on, so that
@@ -131,10 +132,10 @@ export function hands(app) {
         if (!level || a.hand_told >= level || self.then(id) || app.transfers.waiting(id)) return;
         db.run('UPDATE accounts SET hand_told=? WHERE id=?', level, id);
         if (a.plan_status !== 'none' || a.free || a.is_system || now - a.hand_until > SOON * DAY) return;
-        const day = showDay(a.hand_until, 'UTC'), name = PLANS[a.hand_plan].name, free = self.free(id);
+        const day = showDay(a.hand_until, 'UTC'), name = PLANS[a.hand_plan].name, free = self.free(id), pay = !free && app.transfers.open && !app.billing.ready() && app.transfers.plans().includes(a.hand_plan);
         withLang(a.lang, () => app.mail({ to: a.email, replyTo: config.supportEmail || null, subject: level === 3 ? T`Your ${name} plan has ended` : T`Your ${name} plan ends on ${showDay(a.hand_until, 'UTC')}`,
-          body: [level === 3 ? T('Your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.') : T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.'),
-            free ? T('To go on, pick a plan:') : app.transfers.open && !app.billing.ready() ? T('To go on, pay by telebirr or bank on this page:') : app.transfers.open ? T('To go on, pay by telebirr or bank on this page. If you can pay by card, you find that there too:') : config.supportEmail ? T`To go on, pay the same way as before and write to ${config.supportEmail}. You can also pay by card:` : T('To go on, pay the same way as before. You can also pay by card:'), `${config.baseUrl}/app/billing`].join('\n\n') }));
+          body: [...(level < 3 ? monthLines(app, a) : []), level === 3 ? T('Your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.') : T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.'),
+            free ? T('To go on, pick a plan:') : app.transfers.open && !app.billing.ready() ? T('To go on, pay by telebirr or bank on this page:') : app.transfers.open ? T('To go on, pay by telebirr or bank on this page. If you can pay by card, you find that there too:') : config.supportEmail ? T`To go on, pay the same way as before and write to ${config.supportEmail}. You can also pay by card:` : T('To go on, pay the same way as before. You can also pay by card:'), `${config.baseUrl}/app/billing${pay ? `/transfer?plan=${a.hand_plan}&months=1` : ''}`].join('\n\n') }));
         if (level === 1 && !free) for (const to of config.adminEmails) app.mail({ to, subject: `${a.email}: the plan ends on ${day}`, body: `${a.email} has ${name}, paid another way, until ${day}. They got a reminder. ${app.transfers.open ? 'When they pay again on their page, you hear of it. If they pay you in another way, add it here:' : 'When they have paid again, add it here:'}\n\n${config.baseUrl}/admin/account/${a.id}` });
       });
     },

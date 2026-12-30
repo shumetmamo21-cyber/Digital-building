@@ -4,7 +4,8 @@ import { HttpError, page, redirect } from '../http.js';
 import { isDemo, isPaused } from '../answer.js';
 import { cleanPhone, localTime } from '../orders.js';
 import { entitlement } from '../plans.js';
-import { currencyOf, productsOf, showPrice, withUnit } from '../products.js';
+import { currencyOf, showPrice, withUnit } from '../products.js';
+import { shelf } from '../shelf.js';
 import { coverage } from '../ready.js';
 import { PARTS, EMPTY, card, hasHours, isDate, isTime, hasBreak, openNow, readTime, week } from '../shop-page.js';
 import { localParts, shortDay } from '../time.js';
@@ -51,7 +52,7 @@ export function shopPage(app, ctx, shop, p, { preview = false } = {}) {
   // What the facts tell otherwise is left out until the owner has said which one is right.
   const { db, config } = app, me = at(shop), { hide } = truth(db, shop, p, app.now()), shows = (part) => p.shown.includes(part) && !hide.has(part), asks = shop.chat_on ? app.orders.open(shop) : [], now = openNow(hide.has('hours') ? { ...p, hours: EMPTY.hours } : p, app.now(), shop.timezone);
   const pic = (name) => (preview ? `/app/s/${shop.id}/photos/${name}` : `${me}/pic/${name}`), goodsPic = (name) => (preview ? pic(name) : `/w/v1/${shop.key}/photo/${name}`);
-  const goods = shows('products') ? productsOf(db, shop.id).filter((x) => x.on_page) : [], q = String(ctx.query.get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 60), low = q.toLowerCase();
+  const goods = shows('products') ? shelf(db, shop.id).filter((x) => x.on_page) : [], q = String(ctx.query.get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 60), low = q.toLowerCase();
   const fits = (low ? goods.filter((x) => `${x.name}\n${x.about}\n${x.kinds.map((k) => k.name).join('\n')}`.toLowerCase().includes(low)) : goods).map((x) => [x, x.kinds.some((k) => k.stock) ? 0 : 1]).sort((a, b) => a[1] - b[1]).map(([x]) => x);
   const away = p.shown.includes('hours') && p.closed_from && (p.closed_to || p.closed_from) >= localParts(app.now(), shop.timezone).date;
   const n = Math.min(Math.max(STEP, Number(/^\d{1,5}$/.exec(ctx.query.get('n') || '')?.[0] || 0)), 1000), list = fits.slice(0, n).map((x) => (x.photo && !app.posts.hasPhoto(shop.id, x.photo) ? { ...x, photo: null } : x)), more = fits.length - list.length, here = preview ? `/app/s/${shop.id}/page/preview` : me, find = (o) => `${here}?${new URLSearchParams({ ...(q ? { q } : {}), ...o })}`;

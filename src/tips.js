@@ -66,6 +66,7 @@ export const tips = (app) => {
       if (config.email.provider === 'none') return;
       const now = app.now(), whole = TRIAL_DAYS * DAY;
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND paused_at IS NULL AND free=0 AND plan_status='none' AND tips_off=0 AND trial_ends_at>? AND trial_ends_at<=?", now, now + whole - TIP_DAYS[0] * DAY)) {
+        if (config.adminEmails.includes(a.email)) continue; // Whoever runs the app needs no tips about it.
         const age = (now - (a.trial_ends_at - whole)) / DAY, day = TIP_DAYS.filter((d) => age >= d).at(-1);
         if (!day || pays(a, now) || a.tip_day >= day || age >= day + LATE) continue;
         if (!self.awake(a, now)) continue;

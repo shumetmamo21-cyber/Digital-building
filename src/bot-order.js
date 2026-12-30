@@ -6,7 +6,8 @@ import { pw, refund } from './pay-words.js';
 import { bw } from './book-words.js';
 import { MOST_THINGS, cleanPhone, hasCard, localDay, localTime, modesOf, short } from './orders.js';
 import { STRINGS } from './lang.js';
-import { currencyOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
+import { currencyOf, showPrice, unitOf, withUnit } from './products.js';
+import { shelf } from './shelf.js';
 import { ethiopianDate, readDate } from './calendar.js';
 import { randomToken } from './crypto.js';
 import { localParts } from './time.js';
@@ -28,7 +29,7 @@ export function botOrders(app, { say, call }) {
   const cartOf = (row) => { const c = db.get('SELECT * FROM carts WHERE chat_id=?', row.id); return c && { step: c.step, ...JSON.parse(c.data) }; };
   const keep = (row, { step, ...data }) => db.run('INSERT INTO carts(chat_id,step,data,at) VALUES(?,?,?,?) ON CONFLICT(chat_id) DO UPDATE SET step=excluded.step, data=excluded.data, at=excluded.at', row.id, step, JSON.stringify(data), app.now());
   const forget = (row) => db.run('DELETE FROM carts WHERE chat_id=?', row.id);
-  const kindsNow = (shop) => productsOf(db, shop.id).flatMap((p) => p.kinds.filter((k) => k.stock).map((k) => ({ id: k.id, price: k.price, unit: p.unit, name: k.name ? `${p.name}, ${k.name}` : p.name })));
+  const kindsNow = (shop) => shelf(db, shop.id).flatMap((p) => p.kinds.filter((k) => k.stock).map((k) => ({ id: k.id, price: k.price, unit: p.unit, name: k.name ? `${p.name}, ${k.name}` : p.name })));
   // With everything sold out, a list to order from would hold nothing but Stop.
   const openNow = (shop) => app.orders.open(shop).filter((m) => m !== 'order' || kindsNow(shop).length);
   const whole = (s) => s.replace(/[\uD800-\uDBFF]$/, ''), btn = (text, data) => ({ text: whole(String(text).slice(0, 60)), callback_data: data }), rows = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));

@@ -14,7 +14,8 @@ import { AHEAD, MOST_NIGHTS } from './bookings.js';
 import { isDate } from './shop-page.js';
 import { validEmail } from './auth.js';
 import { entitlement } from './plans.js';
-import { WAY, amount, currencyOf, nameOf, productsOf, showPrice, unitOf, withUnit } from './products.js';
+import { WAY, amount, currencyOf, nameOf, showPrice, unitOf, withUnit } from './products.js';
+import { shelf } from './shelf.js';
 import { localParts, showDay } from './time.js';
 import { N, T, later, pageLang, withLang } from './i18n.js';
 
@@ -92,7 +93,7 @@ export function orders(app) {
       const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date, modes = self.open(shop);
       return {
         modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup } : {}), ...(modes.length ? { says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask, lost }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask, lost }))(pw(lang, modes.includes('order') ? 'order' : 'visit')) } : {}), book: { visit: modes.includes('visit') && app.bookings.picks(shop, 'visit'), stay: modes.includes('stay') && app.bookings.picks(shop, 'stay') ? app.bookings.rooms(shop.id).map((s) => s.id) : null }, ...(modes.some((m) => m !== 'order') ? { ask: (({ room, looking, none, email, atOnce }) => ({ room, looking, none, email, atOnce: app.bookings.get(shop.id)?.auto ? atOnce : '' }))(bw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
-        products: (modes.length ? productsOf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, lang: guessLang(p.name) || undefined, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
+        products: (modes.length ? shelf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, lang: guessLang(p.name) || undefined, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
       };
     },
     // The picked things with today's names and prices. gone is true when one of them is sold out or no longer there.

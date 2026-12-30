@@ -18,7 +18,7 @@ async function busy(t) {
   db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: s.config.ai.thirdLook, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}` }));
   await boss.post('/admin/transfers', { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Yuii', bank0: '', number0: '', name0: '', rate: '150', price_starter: '2900', price_growth: '5900', price_pro: '', password: PW });
   assert.equal((await boss.post('/admin/open', { open: 'yes' })).headers.get('location'), '/admin?ok=opened');
-  await two(x); await x.on('order', 'visit', 'stay'); await o.post(o.at('/page'), { page_on: 'yes', about: 'Handmade things' });
+  await two(x); await x.on('order', 'visit', 'stay'); db.run("DELETE FROM facts WHERE topic='Opening hours' AND shop_id=?", o.shopId); await o.post(o.at('/page'), { line: 'Handmade things', phone: '0911 23 45 67', place: 'Bole Road', shown: ['products', 'hours', 'place', 'phone'], from1: '08:30', to1: '18:00', listed: 'yes', do: 'save' }); await o.post(o.at('/page/turn'), { on: 'yes' }); assert.equal(db.get('SELECT count(*) n FROM pages').n, 1);
   for (let i = 0; i < 4; i++) await x.order({ total: 80050, lines: [{ kind: x.kind('Coffee').id, count: 1 }], idem: IDEM(), phone: `0911 23 45 6${i}`, email: 'c@example.com' });
   await x.order({ kind: 'visit', place: '', day: '2026-12-23', time: '15:00', lines: [] }); await x.order({ kind: 'stay', place: '', day: '2026-12-24', nights: 2, people: 2, lines: [] });
   const ids = db.all('SELECT id FROM orders ORDER BY id').map((r) => r.id); await o.post(o.at(`/requests/${ids[0]}`), { from: 'new', to: 'confirmed' }); await o.post(o.at(`/requests/${ids[1]}`), { from: 'new', to: 'cancelled' }); await o.post(o.at(`/requests/${ids[2]}`), { from: 'new', to: 'confirmed' }); await o.post(o.at(`/requests/${ids[2]}`), { from: 'confirmed', to: 'done' });
@@ -39,7 +39,7 @@ async function walk(who, start, { most = 400 } = {}) {
     if (!/text\/html/.test(r.headers.get('content-type'))) continue;
     const d = doc(r.html); pages.push({ u, d });
     const shown = d.body.cloneNode(true); shown.querySelectorAll('script,textarea,pre,code').forEach((e) => e.remove()); if (ODD.test(shown.textContent)) bad.push(`${u} shows ${ODD.exec(shown.textContent)[0]}`);
-    if (!d.querySelector('h1') && !/^\/c\//.test(u)) bad.push(`${u}: no heading`);
+    if (!d.querySelector('h1') && !/^\/c\/[\w-]+\/chat/.test(u)) bad.push(`${u}: no heading`);
     const twice = [...d.querySelectorAll('[id]')].map((e) => e.id).filter((id, i, a) => a.indexOf(id) !== i); if (twice.length) bad.push(`${u}: the id ${twice[0]} stands there twice`);
     for (const a of d.querySelectorAll('a[href]')) { const h = a.getAttribute('href'); if (h.startsWith('#')) { if (h.length > 1 && !d.getElementById(h.slice(1))) bad.push(`${u}: ${h} is not on the page`); } else if (h.startsWith('/')) { const [p, hash] = h.split('#'); if (p !== '/logout') todo.push([p || u, u]); if (hash && p === u && !d.getElementById(hash)) bad.push(`${u}: #${hash} is not on the page`); } }
   }

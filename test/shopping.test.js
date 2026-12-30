@@ -169,3 +169,8 @@ test('a phone number, a year and the number of a model are never taken for a pri
   assert.deepEqual(one('Candy 5 birr', 'iPhone 13', 'Shoes 42').map((x) => x[0]), ['Candy', 'iPhone 13', 'Shoes 42']); assert.deepEqual(one('Mouse 1500 birr', 'Toyota Vitz 2008', 'Dell 7490').map((x) => x[0]), ['Mouse', 'Toyota Vitz 2008', 'Dell 7490']);
   assert.deepEqual(one('Shiro 80 birr', 'Tibs 250 per kg', 'Beef 420 / kg', 'Lamb 700 each', 'Eggs 65/piece', 'Nails - 150/=', 'Wash 150/-', 'Cut 90 only', 'ቁርጥ 90 ብቻ', 'Tibs 250 sold out').map((x) => x.slice(0, 2)), [['Shiro', 80], ['Tibs', 250], ['Beef', 420], ['Lamb', 700], ['Eggs', 65], ['Nails', 150], ['Wash', 150], ['Cut', 90], ['ቁርጥ', 90], ['Tibs', 250]]);
 });
+test('products stand in the order of their numbers, wherever they are listed', async (t) => {
+  const x = await shop(t, { owner: { facts: [] } }), { s, o } = x; for (const name of ['Pot 10', 'pot 2', 'Pot 1', 'ማር 5 ኪሎ', 'ማር 1 ኪሎ']) await x.add({ name, kprice: '5' }); await x.on('order'); await o.post(o.at('/page'), { shown: ['products'], do: 'save' });
+  const want = ['Pot 1', 'pot 2', 'Pot 10', 'ማር 1 ኪሎ', 'ማር 5 ኪሎ'], inOrder = (h) => want.map((n) => h.search(new RegExp(`>\\s*${n}\\s*<`))), rising = (h, what) => { const at = inOrder(h); assert.ok(at.every((v, i) => v >= 0 && (!i || v > at[i - 1])), `${what}: ${at}`); };
+  rising((await o.get(o.at('/products'))).html, 'the page Products'); rising((await o.get(o.at('/page/preview'))).html, 'the page of the shop'); assert.deepEqual((await s.widget(o.shop(), 'menu')).data.products.map((p) => p.name), want);
+});

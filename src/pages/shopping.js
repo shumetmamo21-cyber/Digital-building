@@ -7,7 +7,8 @@ import { has, isPhone, sift, wordsOf } from '../find.js';
 import { XLSX, tableFile } from '../table-file.js';
 import { plainDigits } from '../digits.js';
 import { readCsv, readSheet, SheetError } from '../sheet.js';
-import { MOST_KINDS, amount, currencies, currencyOf, factsOf, kindsOf, nameOf, otherMoney, productsOf, readList, readPrice, saveProduct, setStock, showPrice, syncAll, withUnit } from '../products.js';
+import { MOST_KINDS, amount, currencies, currencyOf, factsOf, kindsOf, nameOf, otherMoney, readList, readPrice, saveProduct, setStock, showPrice, syncAll, withUnit } from '../products.js';
+import { shelf } from '../shelf.js';
 import { joinList } from '../price-list.js';
 import { MODES, MOST_SAID, WAITS, hasCard, isWritten, localDay, localTime, modesOf, stateOf } from '../orders.js';
 import { anyWay } from '../getpaid.js';
@@ -51,7 +52,7 @@ export function shoppingRoutes(app, router, { own, row, show, back, text, plan, 
 
   // ---- The list
   const productsPage = (ctx, shop, error = '', status) => {
-    const every = productsOf(db, shop.id), paged = !!app.pages.get(shop.id), on = modesOf(shop), at = `/app/s/${shop.id}/products`;
+    const every = shelf(db, shop.id), paged = !!app.pages.get(shop.id), on = modesOf(shop), at = `/app/s/${shop.id}/products`;
     const picks = [['out', T('Sold out')], ['noprice', T('Without a price')], ['nophoto', T('Without a photo')], ...(paged ? [['off', T('Not on your page')]] : [])], s = sought(ctx, picks), words = wordsOf(s.q);
     const PICK = { out: (p) => p.kinds.some((k) => !k.stock), noprice: (p) => p.kinds.some((k) => k.price === null), nophoto: (p) => !p.photo, off: (p) => !p.on_page };
     const all = s.on ? every.filter((p) => has(words, p.name, p.about, ...p.kinds.map((k) => k.name)) && (!s.only || PICK[s.only](p))) : every, from = queryOf({ q: s.q, only: s.only }).slice(1);
@@ -160,7 +161,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     if (!app.limiter.ok(`list:${shop.id}`, 120, 3600000)) throw new HttpError(429, 'Please wait a minute, then try again.');
     const all = readList(list, readCsv, currencyOf(shop)).map((x) => ({ ...x, name: x.name.slice(0, 80), kind: x.kind.slice(0, 40) }));
     if (!all.length) return manyPage(ctx, shop, { list, error: T('No product was found in that. Write one on each line, with its price.') }, 422);
-    const some = all.slice(0, MOST_ROWS), { of } = joinList(productsOf(db, shop.id), some);
+    const some = all.slice(0, MOST_ROWS), { of } = joinList(shelf(db, shop.id), some);
     // A product that is sold out stays so until the owner says something else, because a price list seldom tells.
     return checkPage(ctx, shop, some.map((x, i) => (of[i].stock === 0 ? { ...x, stock: 0 } : x)), { more: all.length - MOST_ROWS, of });
   });
@@ -168,11 +169,11 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
   router.post('/app/s/:shop/products/save', inTurn(async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), get = (k) => f.getAll(k), on = new Set(get('on')), stock = new Set(get('s')), [ks, ps, us, as] = ['k', 'p', 'u', 'a'].map(get), one = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
     const items = get('n').slice(0, MOST_ROWS).map((name, i) => { const typed = one(ps[i], 20), price = readPrice(typed, currencyOf(shop)); return { name: one(name, 80), kind: one(ks[i], 40), typed, price: Number.isNaN(price) ? null : price, bad: Number.isNaN(price), unit: one(us[i], 20), about: one(as[i], 300), stock: stock.has(String(i)) ? 1 : 0, off: !on.has(String(i)) }; });
-    const use = items.filter((x) => !x.off), again = (error) => { const { of } = joinList(productsOf(db, shop.id), use), at = new Map(use.map((x, i) => [x, of[i]])); return checkPage(ctx, shop, items.map((x) => ({ ...x, check: !x.off && x.bad })), { error, of: items.map((x) => at.get(x)) }, 422); };
+    const use = items.filter((x) => !x.off), again = (error) => { const { of } = joinList(shelf(db, shop.id), use), at = new Map(use.map((x, i) => [x, of[i]])); return checkPage(ctx, shop, items.map((x) => ({ ...x, check: !x.off && x.bad })), { error, of: items.map((x) => at.get(x)) }, 422); };
     if (!use.length) return again(T('Tick at least one product.'));
     if (use.some((x) => !x.name)) return again(T('Each product needs a name. Take the tick away from empty lines.'));
     const unclear = use.find((x) => x.bad); if (unclear) return again(notClear(unclear.typed, shop));
-    const { changed, fresh, of } = joinList(productsOf(db, shop.id), use), which = of.findIndex((w) => w.is === 'which');
+    const { changed, fresh, of } = joinList(shelf(db, shop.id), use), which = of.findIndex((w) => w.is === 'which');
     if (which >= 0) return again(T`“${use[which].name}” has several sizes or kinds. Write which one the price is for, or take the tick away.`);
     const all = [...changed, ...fresh], full = await noRoom(ctx, shop, all.flatMap((p) => factsOf(shop, p, p.kinds)), changed.map((p) => p.id));
     if (full) return again(full);
@@ -180,7 +181,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     return back(shop, 'products', 'saved');
   }));
   router.get('/app/s/:shop/products/table', (ctx) => {
-    const shop = own(ctx), rows = productsOf(db, shop.id).flatMap((p) => p.kinds.map((k) => [p.name, k.name, k.price === null ? null : k.price / 100, currencyOf(shop), p.unit, k.stock ? T('Yes') : T('No'), p.about]));
+    const shop = own(ctx), rows = shelf(db, shop.id).flatMap((p) => p.kinds.map((k) => [p.name, k.name, k.price === null ? null : k.price / 100, currencyOf(shop), p.unit, k.stock ? T('Yes') : T('No'), p.about]));
     return table(shop, T('Products'), 'products', { head: [T('Name'), T('Size or kind'), T('Price'), T('Currency'), T('Unit'), T('In stock'), T('About')], rows, wide: [32, 18, 12, 9, 12, 10, 50] });
   });
   // After the pages with a name of their own, so that "new" and "many" are never taken for a number.
@@ -263,7 +264,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
   // ---- An order that came by phone
   const ORDERED = later({ pick: 'Please write a number beside at least one product.', count: 'Please check the numbers. Each one is between 1 and 99.', many: 'At most 30 different products fit into one order.', gone: 'One of these is sold out now, or no longer in your list. Please look at it again.', name: 'Please write the name.', phone: 'Please check the phone number, or leave it empty.', goes: 'Please pick where it goes.', card: 'This looks like the number of a bank card. Leave it out.' });
   const writePage = (ctx, shop, v = {}, error = '', bad = '', status) => {
-    const at = `/app/s/${shop.id}/requests/write`, all = productsOf(db, shop.id), goods = all.map((p) => ({ ...p, kinds: p.kinds.filter((k) => k.stock) })).filter((p) => p.kinds.length), areas = app.getpaid.choices(shop, currencyOf(shop), pageLang()).filter((a) => !a.no), field = (id, label, more, hint = '') => html`<div class="field"><label for="${id}">${label}${hint && html` <span class="hint">${hint}</span>`}</label><input id="${id}" name="${id}" value="${v[id] || ''}"${raw(more)}${wrong(bad === id)}></div>`;
+    const at = `/app/s/${shop.id}/requests/write`, all = shelf(db, shop.id), goods = all.map((p) => ({ ...p, kinds: p.kinds.filter((k) => k.stock) })).filter((p) => p.kinds.length), areas = app.getpaid.choices(shop, currencyOf(shop), pageLang()).filter((a) => !a.no), field = (id, label, more, hint = '') => html`<div class="field"><label for="${id}">${label}${hint && html` <span class="hint">${hint}</span>`}</label><input id="${id}" name="${id}" value="${v[id] || ''}"${raw(more)}${wrong(bad === id)}></div>`;
     return show(ctx, { title: T('Write down an order'), shop, tab: 'requests', body: html`<h1>${T('Write down an order')}</h1>${note('bad', error)}<p class="lead">${T('One that came by phone or in your shop. It is confirmed at once, and it counts in your report. The customer gets no message by itself.')}</p>${goods.length ? html`<form class="mid" method="post" action="${at}">${csrf(ctx)}<div class="card"><h2>${T('What do they want?')}</h2>${goods.length > 12 && html`<div class="field" data-filter="#goods" hidden><label for="look">${T('Search your products')}</label><input id="look" type="search" autocomplete="off"></div>`}<ul class="lines written" id="goods">${goods.flatMap((p) => p.kinds.map((k) => html`<li><label for="k${k.id}"><b dir="auto">${nameOf(p, k)}</b><br><span class="soft small">${k.price === null ? T('No price yet') : withUnit(money(k.price, shop), p.unit)}</span></label><input id="k${k.id}" name="k${k.id}" type="number" min="0" max="99" inputmode="numeric" value="${v.counts?.get(k.id) || ''}"${wrong(['pick', 'count', 'many'].includes(bad) && v.counts?.has(k.id))}></li>`))}</ul><p class="soft small">${T('Write how many of each. Leave the others empty.')}${goods.length < all.length || goods.some((p) => p.kinds.length < all.find((x) => x.id === p.id).kinds.length) ? ` ${T('What is sold out is not in this list.')}` : ''}</p></div>
 <div class="card"><h2>${T('Who is it for?')}</h2>${field('name', T('Name'), ' maxlength="80" required')}${field('phone', T('Phone'), ' type="tel" maxlength="25" dir="ltr"', T('Optional. With it, you can send an SMS'))}${areas.length > 0 && html`<div class="field"><label for="goes">${T('Where does it go?')}</label><select id="goes" name="goes" required${wrong(bad === 'goes')}><option value="">…</option>${areas.map((a) => html`<option value="${a.id}"${String(a.id) === v.goes && raw(' selected')}>${a.shown}</option>`)}${shop.pickup ? html`<option value="pickup"${v.goes === 'pickup' && raw(' selected')}>${T('They pick it up')}</option>` : ''}</select></div>`}${field('place', T('Place'), ' maxlength="200"', T('Optional'))}${field('note', T('Note'), ' maxlength="300"', T('Optional. Only you see it'))}<button class="go">${T('Write it down')}</button></div></form>` : empty('bag', 'Nothing to pick from', 'Add a product first, or mark one as in stock again.', html`<a class="btn go" href="/app/s/${shop.id}/products">${T('Open products')}</a>`)}<p><a href="/app/s/${shop.id}/requests">${T('Back to the requests')}</a></p>` }, status);
   };
