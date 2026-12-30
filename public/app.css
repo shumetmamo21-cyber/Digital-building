@@ -372,3 +372,4 @@ details form+form{margin-top:var(--s3)}.lines>li>.row,.lines>li>form{margin-top:
 .written{list-style:none;padding:0}.written>li{display:flex;gap:14px;align-items:center;justify-content:space-between}.written label{flex:1;min-width:0;overflow-wrap:anywhere;margin:0}.written input{width:84px;flex:none}
 /* The answer to a request, and what goes to the customer with the owner's own phone */
 .reach{margin:var(--s3) 0 var(--s2)}.items .note .row form{margin:0}.tell+.note,form+.note{margin-top:var(--s3)}.written label b,.written label .small{display:block;margin:0}.written label br{display:none}.items .reply{margin:0 0 var(--s2)}.items .reply .field,.cancels .field{max-width:480px;margin-bottom:10px}.items .cancels{margin:6px 0 0}.items .note form{margin-top:8px}.slip .cancels{border-top:1px solid var(--line);margin:var(--s3) 0 0;padding-bottom:6px}
+.copy{display:block;margin-top:10px}@media print{.copy{display:none}}

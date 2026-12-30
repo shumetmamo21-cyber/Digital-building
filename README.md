@@ -22,7 +22,7 @@ Open http://localhost:3000. With no settings, a stand-in replaces the AI and ema
 |---|---|
 | `npm test` | All automatic tests, a few minutes |
 | `npm run test:browser` | The same app in real Chrome and Safari engines, on desktop and phone sizes. Run `npx playwright install` once first. |
-| `npm run eval` | The accuracy test. With a real AI key it costs about 25 cents for each round. |
+| `npm run eval` | The accuracy test. With a real AI key it costs about 45 cents for each round. |
 
 GitHub runs the first two, and builds the container, at every change.
 

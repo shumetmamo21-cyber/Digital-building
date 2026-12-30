@@ -11,7 +11,8 @@
   // The phone's own sheet for sharing, where the browser has one. Otherwise the same button copies the text.
   for (const b of $$('[data-share]')) { b.hidden = false; if (!navigator.share) b.textContent = w('Copy the text'); }
   for (const b of $$('[data-copy]')) b.addEventListener('click', async () => {
-    const from = $(b.dataset.copy), text = 'value' in from ? from.value : from.textContent, old = b.textContent;
+    // The app of a bank takes no spaces in a number.
+    const from = $(b.dataset.copy), all = 'value' in from ? from.value : from.textContent, text = 'bare' in b.dataset ? all.replace(/[\s-]/g, '') : all, old = b.textContent;
     if ('share' in b.dataset && navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); b.textContent = b.dataset.saidCopy || w('Copied'); say(b.textContent); } catch {
       from.hidden = false; const r = document.createRange(); r.selectNodeContents(from); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = w('Selected. Now copy it'); say(w('Selected. Now copy it'));

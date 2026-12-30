@@ -2642,4 +2642,5 @@ export default {
   "In the last 30 days, the chat answered one question of your customers.": "Guyyoota 30 darban keessatti haasaan gaaffii maamiltoota keessanii tokko deebiseera.",
   "In the last 30 days, the chat answered {1} questions of your customers.": "Guyyoota 30 darban keessatti haasaan gaaffiiwwan maamiltoota keessanii {1} deebiseera.",
   "{1} is the smallest plan that is large enough for you: you used one AI answer in {2} days, and it has {3} a month.": "{1} paakeejii isiniif ga'u keessaa isa xiqqaa dha: guyyaa {2} keessatti deebii AI tokko fayyadamtaniittu, inni immoo ji'atti {3} qaba.",
+  "Copy the number": "Lakkoofsa koppii godhaa",
 };

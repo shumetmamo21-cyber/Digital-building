@@ -2642,4 +2642,5 @@ export default {
   "In the last 30 days, the chat answered one question of your customers.": "ባለፉት 30 ቀናት ውይይቱ የደንበኞችዎን አንድ ጥያቄ መልሷል።",
   "In the last 30 days, the chat answered {1} questions of your customers.": "ባለፉት 30 ቀናት ውይይቱ የደንበኞችዎን {1} ጥያቄዎች መልሷል።",
   "{1} is the smallest plan that is large enough for you: you used one AI answer in {2} days, and it has {3} a month.": "{1} ለእርስዎ የሚበቃው ትንሹ ጥቅል ነው: በ{2} ቀናት ውስጥ አንድ የAI መልስ ተጠቅመዋል፤ እሱም በወር {3} አለው።",
+  "Copy the number": "ቁጥሩን ይቅዱ",
 };

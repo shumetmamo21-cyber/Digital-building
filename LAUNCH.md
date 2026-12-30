@@ -39,7 +39,7 @@ Your new app opens on its own setup page. Type your code, your email and a passw
 |---|---|
 | **Your name and details** | The app's name, your name or company, country, and an email address for customers |
 | **AI** | A key from platform.claude.com, with a little credit on the account. Set a monthly limit there too. The most the app spends in one day is on the same step, and you can change it at any time. |
-| **Accuracy test** | Press **Run it three times**. It asks 486 questions about eight made-up shops each time, takes a few minutes, and costs about 25 cents each time. It shows each language apart, where the misses came from, and how many answers needed a second try. **Don't open if any answer told the visitor something wrong,** or if it answered less than 90% of what the facts can answer. Tell me what it shows, and I can fix it. |
+| **Accuracy test** | Press **Run it three times**. It asks 486 questions about eight made-up shops each time, takes a few minutes, and costs about 45 cents each time, so about $1.40 for three. It shows each language apart, where the misses came from, and how many answers needed a second try. **Don't open if any answer told the visitor something wrong,** or if it answered less than 90% of what the facts can answer. Tell me what it shows, and I can fix it. |
 | **Test of the second check** | Press it once. It sends the made-up wrong answers that plain code can't stop to the two looks that your AI takes at each answer (the second check and the third look), such as a burger with the price of a coffee. The price stands beside the button, about 40 cents at most with both. **The app opens only when all of them were stopped.** If one got through, copy the result and send it to me. |
 | **Email** | A free account at resend.com. It gives you a few records to add where you bought your web address. |
 | **Web address** | Add it in Railway first, under Networking, then type it on the Setup page. Afterwards you sign in once more, at the new address. |
@@ -159,4 +159,4 @@ The app then sends you an alert. That is the time to pay two people. Until then,
 
 So a start costs roughly **$6 to $10 a month**. From a $19 plan, about $17 is left after Polar's fee, before AI cost and your own taxes. No sales are promised: the app only earns when shops buy it.
 
-Prices were read on 22 to 24 December 2026. Check them when you sign up.
+Prices of other services were read on 22 to 24 December 2026. Check them when you sign up.

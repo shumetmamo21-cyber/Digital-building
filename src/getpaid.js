@@ -35,6 +35,8 @@ export const onAccount = (w) => !!w && (!!w.telebirr || w.banks.length > 0);
 const read = (s) => { try { const w = JSON.parse(s); return w && Array.isArray(w.banks) ? { telebirr: w.telebirr || null, banks: w.banks, cash: !!w.cash } : null; } catch { return null; } };
 // The ways to pay, one line each, in the customer's language.
 export const wayLines = (w, lang) => { const P = pw(lang); return [w.telebirr && `telebirr: ${w.telebirr.number} (${w.telebirr.name})`, ...w.banks.map((b) => `${b.bank}: ${P.account} ${b.number} (${b.name})`), w.cash && P.cash].filter(Boolean).map(keepNumbers); };
+// The numbers that belong to those lines, for a button that copies one.
+export const wayNumbers = (w) => [w.telebirr?.number, ...w.banks.map((b) => b.number)].filter(Boolean);
 
 // The number of a payment, as telebirr and the banks write it. A card, a PIN and a code that came by message are turned away.
 // phones: the numbers that stand on the same page, which are easily taken for the number of the payment.
