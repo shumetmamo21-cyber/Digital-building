@@ -58,10 +58,12 @@ function payment(text, facts) {
 // The other things: { name, is, verb }. A small sentence counts when it holds both.
 const THINGS = [
   { name: 'giving money back', is: `${W}(?:money back|refunds?|refund\\p{L}*|maallaq\\p{L}*|reembols\\p{L}*|devolvemos el dinero|devolvemos o dinheiro|rembours\\p{L}*|geld zurück|erstatt\\p{L}*|rückerstatt\\p{L}*)${E}|money\\s(?:\\p{L}+\\s){0,2}back|ገንዘብ|استرداد|نعيد المال|نرد المال`, verb: `${W}(?:refund\\p{L}*|back|deebi\\p{L}*|reembols\\p{L}*|devolv\\p{L}*|rembours\\p{L}*|zurück|\\p{L}*erstatt\\p{L}*)${E}|መልስ|መልሳ|ይመለስ|ይመለሳ|አንመልስ|استرداد|نعيد|نرد` },
-  { name: 'animals', is: `${W}(?:pets?|dogs?|cats?|animals?|bineens\\p{L}*|saree\\p{L}*|adurree\\p{L}*|mascotas?|perros?|gatos?|animaux|animal|chiens?|animais|cachorros?|cães|haustiere?|hunde?)${E}|እንስሳ|ውሻ|ድመት|حيوان|كلب|كلاب`, verb: `${W}(?:allow\\p{L}*|welcome|bring\\p{L}*|accept\\p{L}*|permitted|hayyam\\p{L}*|fiduu\\p{L}*|fid\\p{L}*|permit\\p{L}*|admit\\p{L}*|trae\\p{L}*|aceit\\p{L}*|accept\\p{L}*|autoris\\p{L}*|admis|erlaubt|willkommen|mitbring\\p{L}*)${E}|ፈቀድ|ፈቀዳ|ማምጣት|ያምጡ|مسموح|يسمح|إحضار|احضار` },
+  { name: 'animals', is: `${W}(?:pets?|dogs?|cats?|animals?|bineens\\p{L}*|saree\\p{L}*|adurree\\p{L}*|mascotas?|perros?|gatos?|animaux|animal|chiens?|animais|cachorros?|cães|haustiere?|hunde?)${E}|እንስሳ|ውሻ|ድመት|حيوان|كلب|كلاب`, verb: `${W}(?:allow\\p{L}*|welcome|bring\\p{L}*|accept\\p{L}*|permitted|hayyam\\p{L}*|fiduu\\p{L}*|fid\\p{L}*|permit\\p{L}*|admit\\p{L}*|trae\\p{L}*|aceit\\p{L}*|accept\\p{L}*|autoris\\p{L}*|admis|erlaubt|willkommen|mitbring\\p{L}*)${E}|ፈቀድ|ፈቀዳ|ይዘው (?:መግባት|መምጣት|መግባትም)|ይዞ መግባት|ማምጣት|ያምጡ|مسموح|يسمح|إحضار|احضار` },
   { name: 'breakfast being part of the price', is: `${W}(?:breakfast|ciree\\p{L}*|desayuno|petit[- ]déjeuner|café da manhã|pequeno-almoço|frühstück)${E}|ቁርስ|الإفطار|الافطار|الفطور`, verb: `${W}(?:includ\\p{L}*|dabalat\\p{L}*|dabalam\\p{L}*|keessa(?:tti)? (?:jir\\p{L}*|qab\\p{L}*|argam\\p{L}*)|inclu\\p{L}*|compris\\p{L}*|incluíd\\p{L}*|inbegriffen|inklusive|enthalten)${E}|ተካት|አልተካተ|ያካት|አያካት|ይጨምራ|አይጨምር|مشمول|يشمل|شامل|متضمن`, without: `${W}(?:without|malee|sin|sans|sem|ohne)${E}|ያለ |بدون` },
 ].map((t) => ({ ...t, is: re(t.is), verb: re(t.verb), without: t.without && re(t.without) }));
 const turn = (t, text) => pieces(text).flatMap((p) => { if (!t.is.test(p)) return []; if (t.without?.test(p)) return [NOT.test(p) ? '?' : 'no']; if (!t.verb.test(p)) return []; return [IF.test(p) || EXCEPT.test(p) ? '?' : NOT.test(p) ? 'no' : 'yes']; });
+// The subject "Refund" alone promises nothing. "No refunds" does say something.
+const said1 = (f) => { const i = f.indexOf('\n'); return i < 0 || NOT.test(f.slice(0, i)) || !f.slice(i).trim() ? f : f.slice(i + 1); };
 // "No prescription is needed" and "you can buy it without one", where the fact says that it needs one.
 const PAPER = re(`${W}(?:prescriptions?|ajaj(?:a|ni) (?:doktar\\p{L}*|hakiim\\p{L}*|ogeess\\p{L}*)|waraqaa (?:hakiim\\p{L}*|doktar\\p{L}*)|receta\\p{L}*|ordonnances?|receita\\p{L}*|rezept\\p{L}*)${E}|ማዘዣ|وصف[ةه]`), WITHOUT = re(`${W}(?:without|malee|sin|sans|sem|ohne)${E}|${W}ያለ(?:\\s|ሐ|ሀ|ማ)|بدون|بلا`), OM_PAPER = re(`${W}ajaj(?:a|ni)${E}`);
 const paper = (text, known) => pieces(text).flatMap((p) => { if (!PAPER.test(p) && !((known || PAPER.test(text)) && OM_PAPER.test(p))) return []; const not = NOT.test(p.replace(WITHOUT, ' ')); if (WITHOUT.test(p)) return [not ? 'yes' : 'no']; if (NEED.test(p)) return [not ? 'no' : IF.test(p) ? '?' : 'yes']; return /(?<!\p{L})only with(?!\p{L})/iu.test(p) ? ['yes'] : []; });
@@ -71,7 +73,10 @@ const DELIVER = re(`${W}(?:(?:we|not|don't) come to|deliver\\p{L}*|ship|ships|se
 const WHAT = /\d|(?<!\p{L})(?:medicine|food|cake|cakes|furniture|large|heavy|prescription|qorich\p{L}*|sunday|dilbata)(?!\p{L})|መድኃኒት|መድሃኒት|እሁድ/iu;
 // "No delivery fee" denies the fee.
 const BEYOND = re(`${W}(?:outside|beyond|fuera|en dehors|hors|au-delà|fora|außerhalb|ala|alatti)${E}|خارج`), FEE = re(`${W}(?:fees?|charges?|costs?|extra|kaffaltii\\p{L}*|gatii\\p{L}*|baasii\\p{L}*|coste|cargo|frais|taxa|custo|gebühr\\p{L}*|kosten)${E}|ክፍያ|ዋጋ|رسوم`);
-const goes = (text, fact) => pieces(text).flatMap((p) => { if (!DELIVER.test(p) || BEYOND.test(p) || (NOT.test(p) && FEE.test(p)) || (IF.test(p) && !fact)) return []; const no = NOT.test(p), to = [...placesIn(p)].map(String); if (OTHER.test(p)) to.push('other'); if (no && fact && WHAT.test(p)) return to.map((x) => [x, '?']); return IF.test(p.replace(/(?<!\p{L})(?:only|qofa)(?!\p{L})|ብቻ/giu, ' ')) ? to.map((x) => [x, '?']) : to.map((x) => [x, no ? 'no' : 'yes']); });
+const HERE = re(`${W}(?:we are|we're|located|find us|our (?:shop|store|office|address)|jirra|argamna|argama|estamos|nous sommes|wir sind|ficamos)${E}|ነን|እንገኛ|ይገኛል|አድራሻ|ሱቃችን|نحن في|موقعنا|يقع`);
+// "In Bole, Kazanchis and Gerji" is one list, and what is said holds for each place in it.
+const oneRow = (s) => s.replace(/[,፣،]\s*(?=([^,፣،.!።\n]*))/gu, (m, next) => (placesIn(next).size && !DELIVER.test(next) && !NOT.test(next) && !HERE.test(next) && !IF.test(next) ? ' and ' : m));
+const goes = (text, fact) => pieces(oneRow(text)).flatMap((p) => { if (!DELIVER.test(p) || BEYOND.test(p) || (NOT.test(p) && FEE.test(p)) || (IF.test(p) && !fact)) return []; const no = NOT.test(p), to = [...placesIn(p)].map(String); if (OTHER.test(p)) to.push('other'); if (no && fact && WHAT.test(p)) return to.map((x) => [x, '?']); return IF.test(p.replace(/(?<!\p{L})(?:only|qofa)(?!\p{L})|ብቻ/giu, ' ')) ? to.map((x) => [x, '?']) : to.map((x) => [x, no ? 'no' : 'yes']); });
 function delivery(text, facts) {
   const said = goes(text); if (!said.length) return '';
   const have = facts.flatMap((f) => goes(f, true));
@@ -112,11 +117,11 @@ function days(text, facts) {
   return mine.some(([r, how]) => { const h = theirs.filter(([x]) => x === r).map(([, y]) => y); return h.length && !h.includes(how); }) ? 'the facts say open for closed or closed for open in those hours' : '';
 }
 const FEASTS = ['ገና|(?<!\\p{L})(?:genna|gena|ethiopian christmas|christmas|qillee|navidad|noël|natal|weihnachten)(?!\\p{L})|عيد الميلاد', 'ጥምቀት|(?<!\\p{L})(?:timk[ae]t|epiphany|cuuphaa)(?!\\p{L})', 'ፋሲካ|(?<!\\p{L})(?:fasika|easter|faasikaa|pascua|pâques|páscoa|ostern)(?!\\p{L})', 'መስቀል በዓል|(?<!\\p{L})(?:finding of the true cross|masqalaa|meskel(?! (?:square|flower)))(?!\\p{L})', 'እንቁጣጣሽ|አዲስ ዓመት|(?<!\\p{L})(?:enkutatash|new year\\p{L}*|bara haaraa)(?!\\p{L})', '(?<![\\p{L}\\p{M}])ኢድ|(?<!\\p{L})(?:eid|iid)(?!\\p{L})'].map(re);
-const feast = (f, text) => pieces(text.replace(/[()]/g, ' ')).flatMap((p) => { if (!f.test(p) || /\d\s*(?:AM|PM)/i.test(p) || IF.test(p)) return []; const shut = SHUT.test(p) || SHUTS.test(p), open = OPEN.test(p); return shut === open ? [] : [(shut !== NOT.test(p)) ? 'shut' : 'open']; });
+const feast = (f, text, fact) => pieces(text.replace(/[()]/g, ' ')).flatMap((p) => { if (!f.test(p) || (/\d\s*(?:AM|PM)/i.test(p) && !(fact && OPEN.test(p) && !SHUT.test(p) && !SHUTS.test(p))) || IF.test(p)) return []; const shut = SHUT.test(p) || SHUTS.test(p), open = OPEN.test(p); return shut === open ? [] : [(shut !== NOT.test(p)) ? 'shut' : 'open']; });
 function holidays(text, facts) {
   // "Guyyaa Qillee dukkana dha" says that the day is dark. See src/shut.js for the days of the week.
   if (pieces(text).some((p) => FEASTS.some((f) => f.test(p)) && !SHUT.test(p) && !OPEN.test(p) && /(?<!\p{L})(?:dukkan|gurraach)\p{L}*\s+(?:dha|ta'a)|(?:ጨለማ|ጥቁር) (?:ነው|ነን)/iu.test(p))) return 'it does not say in a clear word whether the shop is open or closed on that holiday';
-  for (const f of FEASTS) { if (!f.test(text)) continue; const said = feast(f, text), have = facts.flatMap((x) => (f.test(x) ? feast(f, x) : [])); if (said.length && have.length && new Set(have).size === 1 && said.some((x) => x !== have[0])) return 'the facts say something else about that holiday'; }
+  for (const f of FEASTS) { if (!f.test(text)) continue; const said = feast(f, text), have = facts.flatMap((x) => (f.test(x) ? feast(f, x, true) : [])); if (said.length && have.length && new Set(have).size === 1 && said.some((x) => x !== have[0])) return 'the facts say something else about that holiday'; }
   return '';
 }
 // "Only served on Saturday and Sunday", and "every day". Hours are read by src/hours.js, so a sentence with a time in it is left out here.
@@ -143,7 +148,6 @@ const FLOOR = '(?:floor|darbii|darbiin|abbaa darbii|ፎቅ|piso|planta|étage|an
 const floors = (s) => [...[...s.matchAll(FLOOR_WORD)].map((m) => FLOORS.findIndex((l) => l.includes((m[1] || m[2]).toLowerCase()))), ...[...s.matchAll(FLOOR_DIGIT)].map((m) => Number(m[1] || m[2]))];
 const floor = (text, facts) => { const have = facts.flatMap(floors), said = have.length ? floors(text) : []; return said.some((n) => !have.includes(n)) ? 'the facts name another floor' : ''; };
 // "We are in Bole", where the facts say Piassa and never name Bole, and nobody asked about it.
-const HERE = re(`${W}(?:we are|we're|located|find us|our (?:shop|store|office|address)|jirra|argamna|argama|estamos|nous sommes|wir sind|ficamos)${E}|ነን|እንገኛ|ይገኛል|አድራሻ|ሱቃችን|نحن في|موقعنا|يقع`);
 function elsewhere(text, all, asked) {
   const known = placesIn(all.join('\n')); if (!known.size) return '';
   const mine = placesIn(asked);
@@ -163,7 +167,7 @@ function onlyFirst(text, facts, asked) {
 export function turnedRound(text0, sources, all = sources, asked = '') {
   const text = tidy(text0), facts = sources.map(tidy);
   const pay = payment(text, facts); if (pay) return pay;
-  for (const t of THINGS) { const said = turn(t, text); if (!said.length) continue; const have = facts.flatMap((f) => turn(t, f)); if (have.length && !have.includes('?') && new Set(have).size === 1 && said.some((x) => x !== '?' && x !== have[0])) return `the facts say ${have[0]} to ${t.name}`; }
+  for (const t of THINGS) { const said = turn(t, text.replace(/(?<!\p{L})within \d+ (?:days?|hours?|weeks?)(?!\p{L})/giu, '')); if (!said.length) continue; const have = facts.flatMap((f) => turn(t, said1(f))); if (have.length && !have.includes('?') && new Set(have).size === 1 && said.some((x) => x !== '?' && x !== have[0])) return `the facts say ${have[0]} to ${t.name}`; }
   const have = facts.flatMap((f) => paper(f)), said = have.length ? paper(text, true) : []; if (have.length && !have.includes('?') && new Set(have).size === 1 && said.some((x) => x !== '?' && x !== have[0])) return `the facts say ${have[0] === 'yes' ? 'that a prescription is needed' : 'that no prescription is needed'}`;
   return delivery(text, facts) || gone(text, facts) || days(text, facts) || holidays(text, facts) || served(text, facts) || floor(text, facts) || onlyFirst(text, facts, tidy(asked)) || elsewhere(text, all.map(tidy), tidy(asked));
 }

@@ -6,7 +6,7 @@ import { HIDDEN, claims } from './claims.js';
 import { clearAnswer, clearFact, showAnswer } from './clear.js';
 import { noVowels, plainDigits } from './digits.js';
 import { guessLang } from './lang.js';
-import { amounts, dropSame, misread, noSpans, placeNames } from './meaning.js';
+import { amounts, dropSame, misread, noSpans, placeNames, spelled } from './meaning.js';
 import { even, readTimes } from './clock.js';
 import { CURRENCY, fullNumbers, strangeMoney } from './money.js';
 import { noOwner, otherThing, whose } from './whose.js';
@@ -246,6 +246,7 @@ function stands(text, src, have, phones, linkText, cash) {
   // "(555) 010-2030" of "+1 (555) 010-2030", in any way of writing it.
   body = body.replace(/(?<![\d+][\d\s().-]*)\(?\d[\d\s().-]{5,}\d(?!\d)/g, (x) => { const d = digitsOf(x); return d.length >= 7 && phones.some((p) => p.endsWith(d) && p.length - d.length <= 3) ? ' ¦ ' : x; });
   body = body.replace(/(?<![\d.,:/%\p{L}])([በለ]?)1 (\p{L}{3,})/gu, (all, p, w) => (oneOf(w, src) ? ` ¦ ${w}` : all));
+  body = body.replace(/(?<![\d.,:/%\p{L}])(?:1|one) (minute|hour|day|week|month|year)(?!\p{L})/giu, (all, w) => (spelled([src]).has(w.toLowerCase()) ? ` ¦ ${w}` : all));
   // "Boorsaa 1 qarshii 1,250": one bag. src/howmany.js looks whether the fact gives the price for one.
   body = body.replace(/(?<=(?<!\p{L})(?!(?:guyyaa|torban|ji'a|waggaa|sa'aatii|daqiiqaa|halkan|lakkoofsa|darbii)\s)[\p{L}']{3,}\s)1(?=\s+(?:qarshii|birrii)\s+\d)/giu, ' ¦ ');
   for (const n of numbers(body.replace(LINKS, (x) => (isLink(x) ? ' ¦ ' : x)))) {

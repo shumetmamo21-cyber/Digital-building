@@ -464,9 +464,11 @@ export function otherThing(question, answer, all) {
   const fits = (i) => want.some((w) => about(i, w) || (words(i.src).some((x) => same(w, x)) && (top(i.src).some((x) => same(w, x)) || !items.some((o) => o !== i && o.src === i.src && names(o, w)))));
   // "What does it cost to have a dress sewn?" asks for something that stands in no price here under that name. The second check looks at it.
   const open = asked.some((w) => plain(w) && w.k.length > 3 && !ASKS.test(w.k) && !items.some((i) => about(i, w)));
+  // "A car is 3,500 birr per day. Per week 21,000 birr.": the second price names no thing of its own, so it belongs to the car.
+  const bare = (i) => !i.name.some((w) => (thing(w) || plain(w)) && !said.some((x) => same(x, w))) && items.some((o) => o !== i && o.src === i.src && names(o, want[0])) && asked.some((w) => w.k[0] === '=' && names(i, w) && said.some((x) => same(x, w)));
   return given.some((g) => {
     const mine = mineOf(g);
-    if (!mine.length || mine.some(fits)) return false;
+    if (!mine.length || mine.some(fits) || mine.some(bare)) return false;
     return !told.length || told.some((w) => (thing(w) || (plain(w) && !open)) && mine.some((i) => about(i, w)));
   }) ? OTHER : '';
 }

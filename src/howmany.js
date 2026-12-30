@@ -73,6 +73,8 @@ function amountsOf(s, money) {
 const SENTENCE = /[.!?።؟;]\s+|\n+/gu, OF = { kilo: ['weight', 1000], gram: ['weight', 1], litre: ['volume', 1000], metre: ['length', 100], night: ['time', 30], day: ['time', 30], hour: ['time', 1.25], week: ['time', 210], month: ['time', 900], person: ['people', 1] };
 const PARTS = new RegExp(`(?<![\\p{L}\\p{M}])[ለየበከ]?(?:\\d|(?:${[...NUM.keys(), ...OM.keys()].join('|')})${OM_END}${E})`, 'iu');
 // Each price of a text with the amounts that stand with it: in front of it, or behind it when the first price of the sentence has its amount there.
+const CLAUSE = /[,;:.!?()\n፣።፤،؛](?:\s|$)|\n|\s(?:and|but|or|እና|ግን|ወይም|fi|garuu|yookiin|y|pero|et|mais|e|mas|und|aber|و|لكن)\s/giu;
+const cuts = (t) => { CLAUSE.lastIndex = 0; const r = CLAUSE.test(t); CLAUSE.lastIndex = 0; return r; };
 const kept = new Map();
 function read(text) {
   const old = kept.get(text); if (old) return old;
@@ -81,7 +83,11 @@ function read(text) {
   const ofPrice = money.map((x, i) => {
     const a = from(x.at), b = to(x.end - 1), row = money.filter((y) => y.at >= a && y.at < b), prev = money[i - 1]?.end > a ? money[i - 1].end : a, next = money[i + 1]?.at < b ? money[i + 1].at : b;
     const inside = (p, q) => found.filter((f) => f.at >= p && f.end <= q), first = row[0], firstEnd = row[1] ? row[1].at : b, front = inside(a, first.at).length > 0;
-    const mine = row.length < 2 ? inside(a, b) : front && inside(prev, x.at).length ? inside(prev, x.at) : !front && inside(x.end, next).length && inside(first.end, firstEnd).length ? inside(x.end, next) : [...inside(prev, x.at), ...inside(x.end, next)];
+    // The words behind a price up to the next one. "280 birr, and a plate for 4 people is 950": the 4 people belong to the price after them. And
+    // "2,300 birr for 3 kg, and there is one for 420 birr": the 3 kg belong to the price before them.
+    const behind = (end, stop, last) => inside(end, stop).filter((f) => last || !cuts(s.slice(end, f.at)) || cuts(s.slice(f.end, stop))), last = x === row.at(-1);
+    const before = inside(prev, x.at).filter((f) => x === first || cuts(s.slice(prev, f.at)) || !cuts(s.slice(f.end, x.at)));
+    const mine = row.length < 2 ? inside(a, b) : front && inside(prev, x.at).length ? inside(prev, x.at) : !front && behind(x.end, next, last).length && behind(first.end, firstEnd, false).length ? behind(x.end, next, last) : [...before, ...behind(x.end, next, last)];
     const unit = OF[x.unit]; if (unit && !mine.some((m) => m.fam === unit[0])) mine.push({ fam: unit[0], n: unit[1], lo: unit[1], at: -1, end: -1, bare: true, text: x.unit });
     return { ...x, of: mine.filter((m) => !m.when), s, from: a, to: b, prev, next, row };
   });
@@ -96,7 +102,6 @@ const close = (a, b, fam) => Math.abs(a - b) <= (fam === 'time' ? 0.08 : 0.001) 
 const THINGS = re(`(?<![\\p{L}\\p{M}\\d.,:-])(?:[ለየበ])?${NUMS}\\s+(?:de\\s)?([\\p{L}\\p{M}'’]+)(?:\\s+([\\p{L}\\p{M}'’]+))?`), THINGS_OM = re(`([\\p{L}'’]{3,})\\s+(?:([\\p{L}'’]{3,})\\s+)?${OM_NUM}${E}`), TWO_AR = /(?<!\p{L})(\p{L}{3,})(?:ين|ان)(?!\p{L})/gu;
 const EACH = /(?<![\p{L}\p{M}])(?:each|per|apiece|a piece|every|one|single|cada|uno|una|un|unidad|chacune?|chaque|pièce|une|jede\p{L}*|je|pro|stück|ein\p{L}*|cada|um|uma|unidade|tokko\p{L}*|hundi|hundaa?|or|both|whole|instead)(?![\p{L}\p{M}])|እያንዳንድ|እያንዳንዱ|እያንዳንዳቸው|አንድ|አንዱ|አንዷ|ወይም|واحد|لكل|للواحد|القطعة/iu;
 const POINT = /(?:(?<!\p{L})(?:the|these|those|our|all|of|size|room|shop|number|floor|los|las|les|des|die|os|as|age|level|class|grade)|ባለ|ቁጥር|darbii|lakkoofsa|kutaa)\s*$/iu;
-const CLAUSE = /[,;:.!?()\n፣።፤،؛](?:\s|$)|\n|\s(?:and|but|or|እና|ግን|ወይም|fi|garuu|yookiin|y|pero|et|mais|e|mas|und|aber|و|لكن)\s/giu;
 const clause = (x) => { const cut = [...x.s.matchAll(CLAUSE)].map((m) => [m.index, m.index + m[0].length]), a = Math.max(x.prev, ...cut.filter(([, e]) => e <= x.at).map(([, e]) => e)), b = Math.min(x.next, ...cut.filter(([p]) => p >= x.end).map(([p]) => p)); return { before: x.s.slice(a, x.at), after: x.s.slice(x.end, b), all: x.s.slice(a, b) }; };
 // A kilo or a person is no piece. The other part of this file reads those.
 const UNIT_WORD = re(`^(?:${UNITS.map(([, , w, o]) => `${w}|(?:${o})\\p{L}{0,4}`).join('|')})$`, 'iu');

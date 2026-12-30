@@ -125,6 +125,8 @@ function pieces(text) {
   const out = [];
   let at = null, open = [];
   for (const s of text.split(/[.!?;።፤\n](?!\d)|,(?!\d)|፣|\s(?:and|እና|fi|but|while)\s/iu)) {
+    // "We do not deliver to other areas. It takes 45 minutes": the 45 minutes are not for the other areas.
+    if (OUT.test(s) && ONLY.test(s) && !/\d/.test(s) && !placesIn(s).size) continue;
     const named = [...placesIn(s)], here = OUT.test(s) ? ['out'] : named.length ? named : null, n = nums(s);
     // "Addis Ababa and Adama cost 100 birr": the number is for both.
     if (here) { at = here; if (n.length) { at = [...open, ...here]; open = []; } else open.push(...here); } else if (n.length) { if (open.length) at = [...open]; open = []; }

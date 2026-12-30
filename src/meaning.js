@@ -77,9 +77,13 @@ const ONE = { day: '1d', week: '1w', month: '1mo', hour: '1h', night: '1n' };
 const AGE = /(?<!\p{L})(?:ages?|aged|years|child\p{L}*|kids?|bab(?:y|ies)|umrii|umurii|ijoollee\p{L}*|mucaa\p{L}*|daa'im\p{L}*|niñ\p{L}*|enfant\p{L}*|crianç\p{L}*|kind\p{L}*)(?!\p{L})|ዕድሜ|እድሜ|ልጅ|ልጆች|ሕፃን|ሕፃና|ህፃን|ህፃና|ህጻና/iu;
 const AGED = /(?<!\p{L})(?:ages?(?: of)?|aged|under|over|below|above|up to|from|until|to|and|hanga|-|–)\s*(\d{1,2})(?![\d.,:%]\d|\s*(?:%|(?:am|pm|birr|minutes?|days?|weeks?|months?|hours?|people|persons?)(?!\p{L})))|(?:ከ|እስከ\s?)(\d{1,2})(?=\s*(?:እስከ|ዓመት|አመት|በታች|በላይ))/giu;
 const ages = (sources) => sources.flatMap((s) => even(s).split(/[.!?።\n;]\s*/)).filter((l) => AGE.test(l)).flatMap((l) => [...l.matchAll(AGED)].map((m) => Number(m[1] || m[2])));
+// "Book one day before" says what "book a day before" says. "24 hours a day" and "500 birr an hour" are no length of time.
+const SPELL = /(?<!(?:\d|\p{L}s|birr|once|twice|etb|usd|dollar|ብር)[\s)]{0,2}(?:for |per )?)(?<!\p{L})an? (minute|hour|day|week|month|year)(?=\s+(?:before|in advance|ahead|earlier|later|after)|\s*(?:[.,;!]|$))/giu;
+export const spelled = (sources) => new Set(sources.flatMap((s) => [...s.matchAll(SPELL)].map((m) => m[1].toLowerCase())));
 function wrongSpan(text, sources) {
   const have = new Set(sameSpans(sources.flatMap(spans))); if (!have.size) return '';
   for (const s of sources) for (const x of amounts(s)) if (ONE[x.unit]) for (const y of sameSpans([ONE[x.unit]])) have.add(y);
+  for (const u of spelled(sources)) for (const y of sameSpans([{ minute: '1min', year: '1y', ...ONE }[u]])) have.add(y);
   for (const n of ages(sources)) have.add(`${n}y`);
   const bad = spans(text).find((x) => !have.has(x)); return bad ? `a length of time that is not in the facts: ${bad}` : '';
 }

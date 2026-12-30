@@ -186,3 +186,7 @@ test('the rules stay quick on a message made to be slow', () => {
     const at = performance.now(); dangerIn(w.repeat(2000).slice(0, 2000)); assert.ok(performance.now() - at < 1000, w);
   }
 });
+test('who fell into the water, said with the plainest words', () => {
+  for (const q of ["Mucaan koo bishaan keessa bu'e", "Ilmi koo bishaan keessa bu'ee jira", "Intalli koo bishaan keessa buute", 'ابني سقط في الماء', 'ابنتي سقطت في الماء']) assert.ok(dangerIn(q), q);
+  for (const q of ["Bilbilli koo bishaan keessa bu'e ni suphtuu?", "Mucaan koo bishaan keessa bu'uu danda'aa?", 'سقط هاتفي في الماء', 'هل يستطيع ابني السباحة في الماء؟']) assert.ok(!dangerIn(q), q);
+});
