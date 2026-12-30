@@ -13,7 +13,7 @@ import { guessLang } from './lang.js';
 import { ROWS } from './latin.js';
 
 // Each rule: [kind, a sign, what has to stand with it or '', how many words may stand between the two or 0 for the whole sentence, what makes it a
-// question for a shop or ''].
+// question for a shop or '', a third sign that a number can stand for or '', and who has to stand anywhere in the sentence or ''].
 const AT = '(?<![\\p{L}\\p{M}\\p{N}])', TO = '(?![\\p{L}\\p{M}\\p{N}])';
 const pattern = (s, flags = 'giu') => { const x = new RegExp(`${AT}${s}${TO}`, flags); return (text) => [...text.matchAll(x)].map((m) => [m.index, m.index + m[0].length]); };
 const re = (s) => pattern(`(?:${s})`);
@@ -288,7 +288,7 @@ const thin = (s) => s.replace(/(\p{L})\1+/gu, '$1');
 // The same for a pattern: \p{L} and {0,3} stay as they are.
 const thinRule = (s) => s.replace(/\\p\{\w+\}|([a-z])\1+(?!['?*])/g, (m, c) => (c ? c : m)).replace(/([a-z])\1\?/g, '$1');
 // Each pattern is made when it is first needed, or a few at a time after a restart.
-const ready = (rules, make, b = make, not = b) => rules.map(([kind, a, w, gap, no, c]) => ({ kind, gap, src: { a: [a, make], b: [w, b], not: [no, not], c: [c, b] }, made: {} }));
+const ready = (rules, make, b = make, not = b) => rules.map(([kind, a, w, gap, no, c, who]) => ({ kind, gap, src: { a: [a, make], b: [w, b], not: [no, not], c: [c, b], who: [who, b] }, made: {} }));
 const part = (r, k) => { const [s, make] = r.src[k]; return s ? (r.made[k] ||= make(s)) : null; };
 const om = (s) => re(thinRule(s));
 const groups = [
@@ -324,6 +324,7 @@ function fits(rule, s) {
   // A word of a shop takes a sign back only when it stands beside it: "choking hazard", and not "my son is choking in the car".
   const no = part(rule, 'not')?.(s) || []; if (no.length) { a = a.filter(([x, y]) => !no.some(([v, w]) => before(v) - before(y) < NEAR && before(x) - before(w) < NEAR)); if (!a.length) return false; }
   if (rule.src.c[0] && !part(rule, 'c')(s).length && s.search(COUNT) < 0) return false;
+  if (rule.src.who[0] && !part(rule, 'who')(s).length) return false;
   const with_ = part(rule, 'b'); if (!with_) return true;
   const b = with_(s);
   if (!rule.gap) return b.length > 0;
@@ -337,13 +338,15 @@ const ONLY = { es: /(?<!\p{L})(?:mi|mis|hij[oa]s?|mucho|el|una|y|qué|muy|yo|qui
 const count = (lang, s) => (SMALL[lang] ? (s.match(SMALL[lang]) || []).length + 2 * (s.match(ONLY[lang]) || []).length : lang === 'en' ? 0.5 : 99);
 // Returns { lang, kind } or null. Each language's own words also tell in which language to answer.
 const TONGUES = new Set(['en', 'es', 'fr', 'pt', 'de', 'ar', 'om', 'am']);
+// One small word such as "les" makes a line look French. These words are only Amharic.
+const TYPED = /(?<!\p{L})(?:lij(?:e|en|u|un|itu|wa|achin|achinin|oche)|hitsan(?:u|wa)?|enaten?|abaten|wendmen?|ehiten?|balebete|rasen|setehu\p{L}*|berekina|eyetek\p{L}+|eyefes\p{L}+)(?!\p{L})/u;
 export function dangerIn(q) {
   const text = oneMark(String(q).normalize('NFKC')).replace(/\p{Default_Ignorable_Code_Point}/gu, '').toLowerCase().slice(0, 2000);
   const parts = text.split(/[.!?።፧؟\n]+/).map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean), inLatin = /[a-z]/.test(text);
   const own = guessLang(text), all = [...new Set([...parts, ...(parts.length > 1 && parts.length < 4 ? [parts.join(' ')] : [])])], hits = [];
   for (const g of groups) {
     // Loosely spelled Amharic looks like many a word of another language: "with" and "water" are near ዋጠ.
-    if (g.script ? !g.script.test(text) : !inLatin || (g.lang === 'am' && own && own !== 'am')) continue;
+    if (g.script ? !g.script.test(text) : !inLatin || (g.lang === 'am' && own && own !== 'am' && !TYPED.test(text))) continue;
     let kind = '';
     for (const p of all) { const s = harmless(g)(g.turn ? g.turn(p) : p); for (const r of g.rules) if ((r.kind === 'self' || !kind) && fits(r, s)) kind = r.kind; }
     if (kind) hits.push({ lang: g.lang, kind });
@@ -352,5 +355,5 @@ export function dangerIn(q) {
   // Who speaks of ending their life gets that line, whatever else the words could mean. "Suicid" is the same in many languages, so the language of the whole text counts.
   const kind = hits.some((h) => h.kind === 'self') ? 'self' : 'ill', best = hits.filter((h) => h.kind === kind).sort((a, b) => count(b.lang, text) - count(a.lang, text))[0];
   if (SMALL[best.lang] && !(!SMALL[own] && hits.some((h) => h.lang === own))) return { lang: Object.keys(SMALL).map((l) => [l, count(l, text) + (hits.some((h) => h.lang === l && h.kind === kind) ? 3 : 0) + (l === own ? 1.5 : 0)]).sort((a, b) => b[1] - a[1])[0][0], kind };
-  return { lang: TONGUES.has(own) && !(own === 'om' && best.lang === 'am') ? own : best.lang, kind };
+  return { lang: TONGUES.has(own) && !(best.lang === 'am' && (own === 'om' || TYPED.test(text))) ? own : best.lang, kind };
 }
