@@ -26,8 +26,8 @@ async function busy(t) {
   await o.post(o.at('/posts/new'), { text: 'New pots are here', when: '2026-12-25T10:00', channels: ['telegram'], do: 'plan' });
   await o.post('/app/billing/transfer', { quote: /name="quote" value="([^"]+)"/.exec((await o.get('/app/billing/transfer?plan=starter&months=1')).html)[1], ref: 'CIF8K2M9QX' });
   await o.post('/support', { message: 'How do I change my price list?', email: 'owner@example.com' });
-  await s.owner('new@example.com', { shop: 'Second', website: '' }); s.clock.t += 2 * DAY; await s.app.jobs.tick?.();
-  return { ...x, boss };
+  const other = await s.owner('new@example.com', { shop: 'Second', website: '' }); s.clock.t += 2 * DAY; await s.app.jobs.tick?.();
+  return { ...x, boss, other };
 }
 async function walk(who, start, { most = 400 } = {}) {
   const seen = new Set(), pages = [], todo = start.map((u) => [u, 'the start']), bad = [];
@@ -94,4 +94,15 @@ for (const lang of ['en', 'am', 'om']) test(`every link leads somewhere, and no 
     if (lang === 'en') { const p = await press(s, who, w.pages, role); all.push(...p.bad); if (process.env.SAY) console.log(role, p.n, 'forms'); }
   }
   assert.deepEqual([...new Set(all)], []);
+});
+
+test('nobody opens a page or sends a form of somebody else: not another shop owner, not a visitor, and only the owner of the app gets into Admin', async (t) => {
+  const x = await busy(t), { s, o, boss, other } = x, out = s.browser(), before = () => JSON.stringify([s.db.all("SELECT * FROM shops WHERE id=?", o.shopId), ...['facts', 'products', 'orders', 'questions', 'chats', 'posts', 'channels', 'pages'].map((n) => s.db.all(`SELECT * FROM ${n} WHERE shop_id=?`, o.shopId)), s.db.all('SELECT name,value FROM settings ORDER BY name'), s.db.all('SELECT id,email,free,paused_at,hand_plan FROM accounts ORDER BY id'), s.db.all('SELECT id,status FROM transfers')]);
+  const mine = (await walk(o, ['/app', o.at('')])).pages.filter(({ u }) => u.startsWith(`/app/s/${o.shopId}`)), admin = (await walk(boss, ['/admin'])).pages.filter(({ u }) => u.startsWith('/admin')), was = before(), bad = []; let n = 0;
+  assert.ok(mine.length > 40 && admin.length > 15, `${mine.length} ${admin.length}`);
+  for (const [who, name, pages] of [[other, 'another owner', mine], [other, 'a shop owner', admin], [out, 'a visitor', mine], [out, 'a visitor', admin]]) for (const { u, d } of pages) {
+    const shut = (r) => [401, 403, 404].includes(r.status) || ([302, 303].includes(r.status) && /^\/login/.test(r.headers.get('location'))), r = await who.get(u); n++; if (!shut(r)) bad.push(`${name} opens ${u}: ${r.status}`); if (/0911 23 45 6|umbrellas/.test(r.html)) bad.push(`${name} reads something on ${u}`);
+    for (const f of d.querySelectorAll('form')) { const a = f.getAttribute('action') || u; if ((f.getAttribute('method') || '').toLowerCase() !== 'post' || !/^\/(?:app\/s|admin)\//.test(a)) continue; const q = await who.post(a, fill(f, 'filled')); n++; if (!shut(q)) bad.push(`${name} sends ${a}: ${q.status}`); }
+  }
+  assert.deepEqual(bad, []); assert.equal(before(), was, 'nothing changed'); assert.ok(n > 250, `${n}`);
 });
