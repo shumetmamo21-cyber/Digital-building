@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { costTest, startApp } from './helpers.js';
 import { JSDOM } from 'jsdom';
-import { shop, two } from './shop.js';
+import { bot, shop, two } from './shop.js';
 
 const PW = 'correct horse battery', DAY = 86400000;
 const SET = { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Yuii', bank0: '', number0: '', name0: '', rate: '150', price_starter: '2900', price_growth: '5900', price_pro: '', password: PW };
@@ -34,4 +34,8 @@ test('whoever pays copies the bare number with one press: a customer of a shop, 
   // What the press puts on the clipboard has no spaces, because the app of a bank takes none.
   const { window } = new JSDOM((await o.get('/app/billing/transfer?plan=starter&months=1')).html, { url: 'https://app.example/', runScripts: 'outside-only' }), got = []; Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (v) => { got.push(v); } } });
   window.eval(fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8')); const b = window.document.querySelector('button.copy'); b.click(); await new Promise((r) => { setTimeout(r, 20); }); assert.deepEqual(got, ['0911223344']); assert.equal(b.textContent, 'Copied'); window.close();
+});
+test('who sends a voice message to the bot reads that it only knows text, in their own language', async (t) => {
+  const x = await bot(t), send = async (id, lang, what) => (await x.write(id, undefined, { lang, ...what })).at(-1).text;
+  assert.match(await send(5, 'en', { voice: { file_id: 'v' } }), /^I can only read text\. .*voice messages.*Please type your question\.$/); assert.match(await send(6, 'am', { voice: { file_id: 'v' } }), /የድምፅ መልእክት/); assert.match(await send(7, 'om', { video_note: { file_id: 'p' } }), /Ergaa sagalee/); assert.match((await x.write(5, '/something')).at(-1).text, /Type your question/);
 });

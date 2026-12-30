@@ -201,7 +201,7 @@ export function bots(app) {
       if ((wantsOrder(text) || isStop(text) || db.get('SELECT 1 FROM carts k JOIN chats c ON c.id=k.chat_id WHERE c.shop_id=? AND c.tg_chat=?', shopId, chat)) && (await asking.message(b, shop, chatRow(shop, chat, isOwner), m, text, lang))) return;
       // A picture of the payment helps nobody, because nobody sees it here.
       if (!text && (m.photo || m.document)) { const o = app.orders.toPay(chatRow(shop, chat, isOwner)); if (o) { await say(b, chat, `${pw(lang).noPhoto}\n${app.getpaid.link(o)}`); return; } }
-      if (!text || text.startsWith('/')) { await say(b, chat, C.placeholder); return; }
+      if (!text || text.startsWith('/')) { await say(b, chat, !text && (m.voice || m.audio || m.video_note) ? pw(lang).onlyText : C.placeholder); return; }
       if ([...text].length > 500) { await say(b, chat, C.long); return; }
       if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, C.slow); return; }
       app.telegram.call(tokenOf(b), 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
