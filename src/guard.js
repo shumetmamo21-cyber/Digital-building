@@ -17,6 +17,7 @@ import { beenSold } from './sold.js';
 import { besideIt } from './beside.js';
 import { mixedTongue, withoutPeople } from './tongue.js';
 import { movedPlace, unmet } from './terms.js';
+import { withoutOne, wrongCount } from './howmany.js';
 import { asOthers, otherPlace, wrongTown } from './places.js';
 
 export { plainDigits };
@@ -253,7 +254,7 @@ function stands(text, src, have, phones, linkText, cash) {
 const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
 const meant = once((s) => placeNames(fullNumbers(s)));
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
-export const wrongly = (text, sources, more, near = sources, lang = undefined, asked = '') => unsupported(text, sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || whose(meant(asOthers(text, asked, near.join('\n'), lang || guessLang(text))), near.map(meant), lang) || wrongHours(text, near, asked);
+export const wrongly = (text, sources, more, near = sources, lang = undefined, asked = '') => unsupported(withoutOne(text, sources), sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || wrongCount(meant(text), sources.map(meant)) || whose(meant(asOthers(text, asked, near.join('\n'), lang || guessLang(text))), near.map(meant), lang) || wrongHours(text, near, asked);
 
 // A post is written from facts too. The same checks hold, and the same clear form. Returns the text to use, or ''.
 export function checkPost(text, facts, shop, extra = []) {

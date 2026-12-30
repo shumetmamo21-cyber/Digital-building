@@ -159,7 +159,7 @@ export function misread(answer0, sources0) {
       if (f.lo !== undefined && !has(f.lo) && !x.upto) return `the price starts at ${f.lo}`;
       if (f.from && !x.from && !x.over && x.hi === undefined && !LEAST.test(x.line)) return `${x.v} is the lowest price, not the price`;
       if (f.upto && !x.upto) return `${x.v} is the most, not the exact number`;
-      if (f.unit && !whole(f, x) && (!unitIn(text, f.unit) || (x.count?.unit === f.unit && x.count.n !== 1 && said.length === 1 && !f.count))) return `${x.v} is a price per ${f.unit}`;
+      if (f.unit && !whole(f, x) && (!unitIn(text, f.unit) || (x.count?.unit === f.unit && x.count.n !== 1 && x.unit !== f.unit && said.length === 1 && !f.count))) return `${x.v} is a price per ${f.unit}`;
       if (!f.unit && f.count && !counted(text, f.count)) return `${x.v} is the price of ${f.count.n} ${f.count.unit}`;
       if (!f.unit && x.unit && !(unitIn(f.line, x.unit) && !otherCount(f.line, x.unit)) && !(x.count?.n === 1 && ofOne(f.src, x.unit))) return `the facts don't say that ${x.v} is per ${x.unit}`;
       return '';
