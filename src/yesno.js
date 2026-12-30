@@ -148,8 +148,13 @@ const FLOOR = '(?:floor|darbii|darbiin|abbaa darbii|ፎቅ|piso|planta|étage|an
 const floors = (s) => [...[...s.matchAll(FLOOR_WORD)].map((m) => FLOORS.findIndex((l) => l.includes((m[1] || m[2]).toLowerCase()))), ...[...s.matchAll(FLOOR_DIGIT)].map((m) => Number(m[1] || m[2]))];
 const floor = (text, facts) => { const have = facts.flatMap(floors), said = have.length ? floors(text) : []; return said.some((n) => !have.includes(n)) ? 'the facts name another floor' : ''; };
 // "We are in Bole", where the facts say Piassa and never name Bole, and nobody asked about it.
+// Which places each fact names. It is remembered, because it takes a moment and the facts are the same for each question.
+const NAMED = new Map();
+const namedIn = (f) => { let p = NAMED.get(f); if (!p) { if (NAMED.size > 5000) NAMED.clear(); NAMED.set(f, p = placesIn(f)); } return p; };
 function elsewhere(text, all, asked) {
-  const known = placesIn(all.join('\n')); if (!known.size) return '';
+  // A shop can have 800 facts, so they are only read when the answer does say that the shop is somewhere.
+  if (!HERE.test(text) || !placesIn(text).size) return '';
+  const known = new Set(all.flatMap((f) => [...namedIn(f)])); if (!known.size) return '';
   const mine = placesIn(asked);
   for (const p of text.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(/\n+|[.!።]+(?:\s|$)/u)) if (HERE.test(p) && !NOT.test(p) && !DELIVER.test(p) && !/\d{2}/.test(p)) for (const x of placesIn(p)) if (!known.has(x) && !mine.has(x)) return 'it names a place that is not in the facts';
   return '';
@@ -169,5 +174,5 @@ export function turnedRound(text0, sources, all = sources, asked = '') {
   const pay = payment(text, facts); if (pay) return pay;
   for (const t of THINGS) { const said = turn(t, text.replace(/(?<!\p{L})within \d+ (?:days?|hours?|weeks?)(?!\p{L})/giu, '')); if (!said.length) continue; const have = facts.flatMap((f) => turn(t, said1(f))); if (have.length && !have.includes('?') && new Set(have).size === 1 && said.some((x) => x !== '?' && x !== have[0])) return `the facts say ${have[0]} to ${t.name}`; }
   const have = facts.flatMap((f) => paper(f)), said = have.length ? paper(text, true) : []; if (have.length && !have.includes('?') && new Set(have).size === 1 && said.some((x) => x !== '?' && x !== have[0])) return `the facts say ${have[0] === 'yes' ? 'that a prescription is needed' : 'that no prescription is needed'}`;
-  return delivery(text, facts) || gone(text, facts) || days(text, facts) || holidays(text, facts) || served(text, facts) || floor(text, facts) || onlyFirst(text, facts, tidy(asked)) || elsewhere(text, all.map(tidy), tidy(asked));
+  return delivery(text, facts) || gone(text, facts) || days(text, facts) || holidays(text, facts) || served(text, facts) || floor(text, facts) || onlyFirst(text, facts, tidy(asked)) || elsewhere(text, all, tidy(asked));
 }
