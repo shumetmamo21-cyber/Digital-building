@@ -71,6 +71,7 @@ function amountsOf(s, money) {
   return out;
 }
 const SENTENCE = /[.!?።؟;]\s+|\n+/gu, OF = { kilo: ['weight', 1000], gram: ['weight', 1], litre: ['volume', 1000], metre: ['length', 100], night: ['time', 30], day: ['time', 30], hour: ['time', 1.25], week: ['time', 210], month: ['time', 900], person: ['people', 1] };
+const PARTS = new RegExp(`(?<![\\p{L}\\p{M}])[ለየበከ]?(?:\\d|(?:${[...NUM.keys(), ...OM.keys()].join('|')})${OM_END}${E})`, 'iu');
 // Each price of a text with the amounts that stand with it: in front of it, or behind it when the first price of the sentence has its amount there.
 const kept = new Map();
 function read(text) {
@@ -84,6 +85,8 @@ function read(text) {
     const unit = OF[x.unit]; if (unit && !mine.some((m) => m.fam === unit[0])) mine.push({ fam: unit[0], n: unit[1], lo: unit[1], at: -1, end: -1, bare: true, text: x.unit });
     return { ...x, of: mine.filter((m) => !m.when), s, from: a, to: b, prev, next, row };
   });
+  // "Single room 1,100 birr per night, double room 1,700 birr": the night is meant for both.
+  for (const x of ofPrice) if (!x.of.length && !PARTS.test(s.slice(x.prev, x.at) + s.slice(x.end, x.next))) { const from = ofPrice.findLast((y) => y.at < x.at && y.from === x.from && y.of.length); if (from) x.of = from.of.filter((q) => q.bare || (q.fam === 'time' && q.n === 30)).map((q) => ({ ...q, bare: true })); }
   if (kept.size > 5000) kept.clear(); kept.set(text, ofPrice); return ofPrice;
 }
 const topicOf = (src) => { const i = src.indexOf('\n'); return i < 0 ? '' : even(oneMark(src.slice(0, i))); };
@@ -98,7 +101,7 @@ const clause = (x) => { const cut = [...x.s.matchAll(CLAUSE)].map((m) => [m.inde
 // A kilo or a person is no piece. The other part of this file reads those.
 const UNIT_WORD = re(`^(?:${UNITS.map(([, , w, o]) => `${w}|(?:${o})\\p{L}{0,4}`).join('|')})$`, 'iu');
 const counted = (t, om) => { const out = []; for (const m of t.matchAll(THINGS)) { const n = many(m[1]); if (n >= 1 && n <= 10 && !POINT.test(t.slice(0, m.index))) out.push({ n, nouns: [m[2], m[3]], at: m.index, end: m.index + m[0].length }); } if (om) for (const m of t.matchAll(THINGS_OM)) { const n = many(m[3]); if (n >= 1 && n <= 10 && !POINT.test(t.slice(0, m.index + m[1].length))) out.push({ n, nouns: [m[2] || m[1], m[1]], at: m.index, end: m.index + m[0].length }); } for (const m of t.matchAll(TWO_AR)) out.push({ n: 2, nouns: [m[1]], at: m.index, end: m.index + m[0].length, dual: true }); return out; };
-const hasNumber = (src, n) => { const t = even(oneMark(src)).toLowerCase(); return new RegExp(`(?<![\\d.,])${n}(?![\\d]|[.,]\\d)`).test(t) || [...NUM, ...OM].some(([w, v]) => v === n && new RegExp(`(?<![\\p{L}\\p{M}])[ለየበከ]?${w}`, 'iu').test(t)); };
+const hasNumber = (src, n) => { const t = even(oneMark(src)).toLowerCase(); return new RegExp(`(?<![\\d.,])${n}(?![\\d]|[.,]\\d)`).test(t) || [...NUM, ...OM].some(([w, v]) => v === n && new RegExp(`(?<![\\p{L}\\p{M}])[ለየበከ]?${w}${OM.has(w) ? OM_END : ''}${E}`, 'iu').test(t)); };
 const CUR = CURRENCY, SET_B = re(`(?:^|[\\s,(])${NUMS}\\s+(?:for|por|pour|für|بـ?)\\s*(?:${CUR})?\\s*$|(?<!\\p{L})(?:buy|take|get|compra|achetez|compre|kaufen sie)\\s+${NUMS}\\s*(?:\\p{L}+\\s+)?(?:and|for|y|et|e|und)\\s+(?:pay|paga|payez|pague|zahlen sie)?\\s*(?:only\\s)?(?:${CUR})?\\s*$`, 'iu');
 const setOf = (x) => { const m = SET_B.exec(x.s.slice(Math.max(x.prev, x.at - 60), x.at)); return m ? many(m[1] || m[2]) : 0; };
 function wrongThings(x, facts) {
@@ -125,7 +128,7 @@ export function wrongCount(text, sources) {
       const asked = x.of.filter((q) => q.fam === fam); if (asked.some((q) => q.over || Number.isNaN(q.n))) continue;
       const bases = mine.map((f) => { const own = f.of.filter((q) => q.fam === fam); if (own.length) return own; const top = topicOf(f.src); return top ? amountsOf(top, []).filter((q) => q.fam === fam && !q.when && !(q.bare && fam === 'time')) : []; });
       if (!bases.every((b) => b.length && !b.some((q) => q.over || Number.isNaN(q.n)))) continue;
-      const fits = (q) => bases.some((b) => b.some((f) => close(q.n, f.n, fam) || (q.n >= f.lo && q.n < f.n) || (fam === 'people' && f.n > 1 && q.n > 1 && q.n < f.n) || (fam === 'people' && f.n > 1 && q.n === 1 && !q.head)));
+      const fits = (q) => bases.some((b) => b.some((f) => close(q.n, f.n, fam) || (!q.head && q.n >= f.lo && q.n < f.n) || (fam === 'people' && f.n > 1 && q.n > 1 && q.n < f.n) || (fam === 'people' && f.n > 1 && q.n === 1 && !q.head)));
       // In people, a unit without a number says little: "People pay 700 birr".
       if (asked.some((q) => fits(q) || (fam === 'people' && q.bare))) continue;
       return `the facts give ${x.v} for ${bases[0][0].bare ? `one ${bases[0][0].text}` : bases[0][0].text}, and the answer gives it for ${asked[0].text}`;

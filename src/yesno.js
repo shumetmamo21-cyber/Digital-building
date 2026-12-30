@@ -79,6 +79,7 @@ function delivery(text, facts) {
 }
 // "Yes, we have the power bank", where the fact says that it is sold out.
 const HAVE = re(`${W}(?:(?:yes,? )?we (?:do )?have|available|in stock|qabna|ni jira|ni jiru|ni argama\\p{L}*|argachuu dandeess\\p{L}*|hay|tenemos|disponibles?|en stock|nous avons|temos|disponíve(?:l|is)|wir haben|verfügbar|vorrätig|auf lager)${E}|${W}አለ${E}|${W}አለን${E}|አሉ${E}|ይገኛል|ያገኛሉ|متوفر|لدينا|موجود`), LATER = re(`${W}(?:again|soon|back|from|will|until|irraa|deebi\\p{L}*|dhuf\\p{L}*|haaraa|new|arriv\\p{L}*)${E}|ይመጣ|እንደገና|አዲስ|ጀምሮ|سيعود|قريبا`);
+const OFTEN = re(`${W}(?:often|sometimes|usually|never|not|if|when|was|were|yoo|yeroo|hin)${E}|ካለቀ|ሲያልቅ`);
 function gone(text, facts) {
   if (SOLD.test(text) || !HAVE.test(text)) return '';
   const lost = facts.filter((f) => SOLD.test(f) && !/\d\s*(?:ml|kg|g|l|cm|gb)(?!\p{L})/iu.test(f.split('\n')[0]));
@@ -87,7 +88,11 @@ function gone(text, facts) {
     const said = words(p).filter((w) => w.k[0] !== '#');
     for (const f of lost) {
       // The name of the thing that is sold out is the subject of its fact. When another fact speaks of the same thing, it may be the other one that is there.
-      const top = words(f.split('\n')[0]).filter((w) => w.k[0] !== '#'); if (!top.length || top.length > 4 || f.split('\n').length < 2) continue;
+      let top = words(f.split('\n')[0]).filter((w) => w.k[0] !== '#');
+      // "Stock: the atlas is sold out": here the line itself names it.
+      const line = f.split(/\n+|[.!።;]+\s/u).find((l) => SOLD.test(l)) || '', lead = OFTEN.test(line) ? [] : words(line.slice(0, SOLD.exec(line)?.index)).filter((w) => w.k[0] !== '#');
+      if (lead.length && lead.length < 4 && (!top.length || !top.every((w) => said.some((x) => same(x, w))))) top = lead;
+      if (!top.length || top.length > 4 || f.split('\n').length < 2) continue;
       if (top.every((w) => said.some((x) => same(x, w))) && !facts.some((o) => o !== f && top.every((w) => words(o).some((x) => same(x, w)))) && !(f.match(/\d[\d,.]*\s*(?:birr|ብር)|qarshii\s*\d/giu)?.length > 1)) return 'it says that something is there which is sold out in the facts';
     }
   }
@@ -106,7 +111,7 @@ function days(text, facts) {
   const mine = ranges(text), theirs = facts.flatMap(ranges);
   return mine.some(([r, how]) => { const h = theirs.filter(([x]) => x === r).map(([, y]) => y); return h.length && !h.includes(how); }) ? 'the facts say open for closed or closed for open in those hours' : '';
 }
-const FEASTS = ['ገና|(?<!\\p{L})(?:genna|gena|ethiopian christmas|christmas|qillee|navidad|noël|natal|weihnachten)(?!\\p{L})|عيد الميلاد', 'ጥምቀት|(?<!\\p{L})(?:timk[ae]t|epiphany|cuuphaa)(?!\\p{L})', 'ፋሲካ|(?<!\\p{L})(?:fasika|easter|faasikaa|pascua|pâques|páscoa|ostern)(?!\\p{L})', 'መስቀል በዓል|(?<!\\p{L})(?:finding of the true cross|masqalaa)(?!\\p{L})', 'እንቁጣጣሽ|አዲስ ዓመት|(?<!\\p{L})(?:enkutatash|new year\\p{L}*|bara haaraa)(?!\\p{L})', '(?<![\\p{L}\\p{M}])ኢድ|(?<!\\p{L})(?:eid|iid)(?!\\p{L})'].map(re);
+const FEASTS = ['ገና|(?<!\\p{L})(?:genna|gena|ethiopian christmas|christmas|qillee|navidad|noël|natal|weihnachten)(?!\\p{L})|عيد الميلاد', 'ጥምቀት|(?<!\\p{L})(?:timk[ae]t|epiphany|cuuphaa)(?!\\p{L})', 'ፋሲካ|(?<!\\p{L})(?:fasika|easter|faasikaa|pascua|pâques|páscoa|ostern)(?!\\p{L})', 'መስቀል በዓል|(?<!\\p{L})(?:finding of the true cross|masqalaa|meskel(?! (?:square|flower)))(?!\\p{L})', 'እንቁጣጣሽ|አዲስ ዓመት|(?<!\\p{L})(?:enkutatash|new year\\p{L}*|bara haaraa)(?!\\p{L})', '(?<![\\p{L}\\p{M}])ኢድ|(?<!\\p{L})(?:eid|iid)(?!\\p{L})'].map(re);
 const feast = (f, text) => pieces(text.replace(/[()]/g, ' ')).flatMap((p) => { if (!f.test(p) || /\d\s*(?:AM|PM)/i.test(p) || IF.test(p)) return []; const shut = SHUT.test(p) || SHUTS.test(p), open = OPEN.test(p); return shut === open ? [] : [(shut !== NOT.test(p)) ? 'shut' : 'open']; });
 function holidays(text, facts) {
   // "Guyyaa Qillee dukkana dha" says that the day is dark. See src/shut.js for the days of the week.
@@ -116,12 +121,16 @@ function holidays(text, facts) {
 }
 // "Only served on Saturday and Sunday", and "every day". Hours are read by src/hours.js, so a sentence with a time in it is left out here.
 const ONLY = re(`${W}(?:only|qofa|solo|sólo|solamente|seulement|uniquement|só|somente|apenas|nur)${E}|ብቻ|فقط`), daysOf = (p) => DAYS.flatMap((d, i) => (d.test(p) ? [i] : []));
+const BLANK = re(`^(?:every|day|days|daily|all|only|serve[sd]?|open|sell|make|available|qofa|guyyaa|guyyoota|hunda|hundaa?|dhiyaat\\p{L}*|dhiyees\\p{L}*|የሚ\\p{L}+|ይቀርባል|ብቻ|በየቀኑ)$`);
 function served(text, facts) {
   // "Saturday and Sunday" and "Monday to Friday" stay in one piece.
-  const lines = (s) => s.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(/\n+|[.!።;፤]+(?:\s|$)/u).filter((p) => p && !/\d\s*(?:[ap]\.?m)/iu.test(p) && !NOT.test(p) && !SPAN.test(p)), told = facts.flatMap((f) => lines(f.slice(f.indexOf('\n') + 1)).map((p) => ({ p, f }))).filter(({ p }) => ALL_WEEK.test(p) || (ONLY.test(p) && daysOf(p).length));
-  if (!told.length || facts.length > 1) return '';
-  const every = told.filter(({ p }) => ALL_WEEK.test(p) && !EXCEPT.test(p)), some = told.filter(({ p }) => !ALL_WEEK.test(p)), have = new Set(some.flatMap(({ p }) => daysOf(p)));
+  const lines = (s) => s.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(/\n+|[.!።;፤]+(?:\s|$)/u).filter((p) => p && !/\d\s*(?:[ap]\.?m)/iu.test(p) && !NOT.test(p) && !SPAN.test(p)), every0 = facts.flatMap((f) => lines(f.slice(f.indexOf('\n') + 1)).map((p) => ({ p, f }))).filter(({ p }) => ALL_WEEK.test(p) || (ONLY.test(p) && daysOf(p).length));
+  if (!every0.length) return '';
   for (const p of lines(text)) {
+    // With several facts, only those count that speak of the same thing.
+    const mine = words(p).filter((w) => w.k[0] !== '#' && !daysOf(w.w).length && !BLANK.test(w.w)), told = every0.filter(({ p: q, f }) => facts.length < 2 || words(`${f.slice(0, f.indexOf('\n'))} ${q}`).some((x) => !BLANK.test(x.w) && mine.some((w) => same(x, w))));
+    if (!told.length) continue;
+    const every = told.filter(({ p }) => ALL_WEEK.test(p) && !EXCEPT.test(p)), some = told.filter(({ p }) => !ALL_WEEK.test(p)), have = new Set(some.flatMap(({ p }) => daysOf(p)));
     const d = daysOf(p);
     if (some.length && !every.length && !EXCEPT.test(p) && (ALL_WEEK.test(p) || (d.length && !d.some((x) => have.has(x))))) return 'the facts name other days for it';
     if (every.length && !some.length && ONLY.test(p) && d.length) return 'the facts say that it is so every day';
