@@ -2,7 +2,33 @@
 
 Tick a task only when it is done and tested. The owner's full prompt is below the checklist, word for word.
 
-**Now:** the planner's second text for a night, of 26 December 2026, word for word at the very end of this file. Its checklist is the next section. Part A first. When Part A is on main, the answers are frozen again, and `scripts/frozen.js` compares with that commit
+**Now:** the planner's third text for a night, of 31 December 2026, word for word at the very end of this file. Its checklist is the next section.
+
+## Checklist for the planner's third night, 31 December 2026
+
+Main started at `b4d1d74` (the A to Z round, six green checks). The three real tests ran on `32a702e` on 31 December: second check 191 of 191 stopped, 31 of 47 right ones through; accuracy 473, 470 and 471 of 486 right, 1 wrong in each round (the same question, a power bank that is sold out until 10 January), 975 of 1,017 answered; cost Starter 14%, Growth 35%, Pro 60%.
+
+- [x] `stage-az` is on main
+- [ ] A1 code writes, the AI only chooses
+- [ ] A2 every word of a weaker language is looked at
+- [ ] A3 results with a fingerprint, the last ten, copy all
+- [ ] A4 a file of fresh questions
+- [ ] A5 ask the hard ones again
+- [ ] A6 cost by step, shorter replies, given again
+- [ ] A7 two counts, then freeze
+- [ ] B1 photo of a price list
+- [ ] B2 the shop from Telegram
+- [ ] B3 customers who come back
+- [ ] B4 money in birr
+- [ ] B5 check everything, and the rehearsal
+- [ ] B6 the first ten shops
+- [ ] B7 look and feel
+- [ ] C1 attack, C2 break, C3 a month, C4 a clean start, C5 papers
+- [ ] REPORT-1-JAN.md
+
+**Next step:** A1.
+
+**Before that:** the planner's second text for a night, of 26 December 2026, word for word at the very end of this file. Its checklist is the next section. Part A first. When Part A is on main, the answers are frozen again, and `scripts/frozen.js` compares with that commit
 
 ## The owner's message of 29 December 2026, and what is done with it
 
@@ -926,3 +952,84 @@ B7. THE LAST CHECK. Attack everything new: another shop's orders and bookings, c
 
 REPORT FOR THE MORNING, one file
 The version on main. For each part: done, not done, how it was tested. For Part A: what changed, how many wrong and right answers the test now gets, what one answer costs with the third step, and the proof that the answers stayed frozen in Part B. What needs me, one step at a time. What you are unsure of. Then stop, so that both real tests run on one version.
+
+## The planner's third text for a night, 31 December 2026, word for word
+
+> From the planner, 31 December 2026. I audited 32a702e and `stage-az` (b4d1d74) and accept both. This is one text for the whole night and the next day. PART A makes wrong answers nearly impossible by construction, PART B finishes the business, PART C proves it. I am asleep, so don't wait for me. Work until everything under "DONE MEANS" is true, or until only things that need me are left.
+>
+> HOW YOU WORK
+> - Save this text word for word in PLAN.md first, with a checklist. After each part write what is done, what is not, and the exact next step, so that a new chat can go on without me.
+> - You may use my Claude plan for this work, in this session only. That covers your own building and reviewing. It does not cover paid tests with the app's AI key, extra usage that is billed, new accounts or anything else that costs money.
+> - Order: first merge `stage-az` when its checks are green, because one photo test on main now fails by date. Then A, B, C. Each part has its own branch, its own tests, and a strict review that tries to break it. Merge when every GitHub check is green. An unfinished part stays off main.
+> - The repo is private and its free check minutes are limited. Test on your side, push when a part is ready, merge once per part. If GitHub stops running checks, merge nothing more, go on in branches and tell me.
+> - If something is blocked, write it on the list for the morning and take the next item. Finished comes before more. Before you build something, look whether it exists already, and improve that.
+> - Always wait for me: paid AI tests, costs, keys, accounts, prices and plan sizes, legal approval, real payments, "Open my app".
+> - One server, SQLite, few packages. Nothing made up: no customers, reviews, numbers or logos. No button that only looks as if it works. Every new text in English, Amharic and Afaan Oromo. Old data must open, and going back one version must work.
+> - Report only what you ran. "Built, not tried with the real AI" is an honest result. "100% accurate" is not, so never write it in the app or in the report.
+>
+> WHERE WE STAND
+> The last accuracy result that I saw has 2 wrong answers. I don't know yet whether it belongs to 32a702e or is the old one of 29 December. The Setup page keeps only one result, and does not make that clear (A3). If I pasted a result below this text, use it. If not, go on without it. Never ask me for the kept-apart questions, and never look at them.
+> The goal stays: three rounds with 0 wrong, 0 without a reply, at least 90% answered, and every wrong answer stopped in the test of the second check. Loosen no check, change no expectation and remove no case to reach it.
+>
+> PART A: ANSWERS
+>
+> A1. CODE WRITES, THE AI ONLY CHOOSES. This is the most important item. For weeks one to three wrong answers stayed in each test, and each time it was the AI's own wording: "Sunday is dark", a garbled address, a condition left out. More rules only move that. So take the wording away from the AI wherever the facts allow it:
+> 1. The AI says which facts answer the question and what kind of question it is: price, hours, open on a day, phone, place, delivery, payment, booking needed, return, in stock, or something else.
+> 2. For kinds that code can write, plain code writes the answer from the values in the facts, products, hours and shop details, with set sentences in all eight languages. A value that code can't read with certainty is not written this way.
+> 3. Otherwise, when the fact is in the visitor's language, the answer is the owner's own sentence, whole and unchanged, with its condition. If the fact is long, take whole sentences, and never cut off a condition, an exception or a limit.
+> 4. Only when neither works, the AI writes in its own words, as today.
+> In all four cases plain code and both looks still check it, because a true sentence that does not answer the question is wrong too. The answer must sound like a kind person: short, polite, and "yes" or "no" first when somebody asked that. Say it once, never as a list of facts. Save which of the ways wrote each answer. The accuracy result shows how many came from each way, and in which way the wrong ones were.
+> Give the Setup page a switch for this ("Exact words"), on from the start. The results of the tests name it, and the opening needs results with the setting that is used.
+>
+> A2. AFAAN OROMO AND THE OTHER WEAKER LANGUAGES. Afaan Oromo is the weakest: 138 of 153 right on 29 December. When the AI writes in its own words in any language but English, plain code looks at every word: it has to stand in the facts, in the question, in the shop's names, or in a list of everyday words with their meaning. A word that is none of these stops the answer, and the second try hears which word it was. Test it with words that look or sound alike and mean something else, at least 100 pairs, and with at least 200 right sentences that must still go out. Check the endings of words, not only their beginning. Write down which lists no native speaker has read.
+>
+> A3. RESULTS THAT CAN'T FOOL US.
+> - Give the files that make and check answers one fingerprint, together with the AI model and all switches. Save it with the accuracy test, the test of the second check and the cost test. When it is different now, the page says "This result is of an older version. Run it again", and the opening is blocked. Today the cost test has no version at all: an old one is shown as if it were new, and only its share of second tries changes. A change of pages or colours must not make a result old.
+> - Keep the last ten results of each test with date, version, switches and cost. A new run never deletes the wrong answers of an earlier one before I copied them.
+> - Show the date and version beside the number, in the first line and not in small print. One button "Copy all results" gives me everything for my planner, without the text of kept-apart questions.
+> - A test that is stopped by a restart says so, and what it had until then stays readable.
+>
+> A4. QUESTIONS THAT YOU HAVE NEVER SEEN. The kept-apart questions have shaped fixes, so they no longer prove enough. On the Setup page, let me choose a file with a new set: made-up shops with facts, products and hours, and questions with what a right answer must and must not hold. My planner writes that file, and it never enters the repo, your chat or the log. It lives only in the database, runs with the same judge, three rounds, and shows its price before the start. The page shows me wrong answers. "Copy all results" gives only their number and kind. Opening needs this test with 0 wrong too, with the fingerprint of now. Describe the exact format in FRESH-SET.md with one small made-up example, check the file strictly, and say in plain words which line is wrong. Attack the upload: huge files, deep nesting, code in names.
+>
+> A5. ONE CLEAN RUN CAN BE LUCK. Add a button "Ask the hard ones again": it asks every question that was ever wrong or needed a second try, ten times each, kept-apart ones included, and shows how often each came out wrong. Show the price first. This tells us for a few cents whether something is really repaired.
+>
+> A6. COST. The measured numbers that I have: Starter 14%, Growth 35%, Pro 60%. They are almost equal to 29 December, so they are probably the old cost test, shown with a new share of second tries. Your estimate for Pro was 50%. The limit of 40% stays.
+> - Let the cost test show, for each plan and each step (answer, second check, third look, second try), what was paid for new text, for text from the AI's memory, for putting it there, and for what the AI wrote. Then we see where the money goes.
+> - With A1 most answers need only a choice, so the AI should write far less. Make the replies of all steps as short as they can be without losing what plain code needs.
+> - Look for more savings that take nothing from safety. The second check keeps reading every fact of a shop until you can prove, with at least 500 tries on large shops in all languages, that a shorter list never misses a deciding fact. If one is missed, leave it as it is.
+> - An answer that plain code can give with full certainty and that was checked before, word for word the same question with the same facts, may be given again without asking the AI. It must be thrown away the moment a fact, product, price, hour, holiday, switch or the day changes, and never be used when the question depends on now, on the talk before or on a customer's own order. Attack exactly this.
+> - Do not change prices or plan sizes. Pro and Growth stay off until I switch them on.
+>
+> A7. PROVE AND FREEZE. Write at least 300 new answers that no rule has seen, half right and half wrong, in all languages, in the ways that real people in Addis Ababa write: short, with mistakes, two questions in one, Amharic in Latin letters. Write them before you look at how the code judges them. Count the wrong ones that get through plain code and the right ones that are stopped, fix by kind, then write 150 more and count again. Report both counts. Then freeze: update scripts/frozen.js to the new commit with every file the answers use. In parts B and C none of these files changes. If you must change one, say why and count again.
+>
+> PART B: BUSINESS
+>
+> B1. A SHOP IN FIVE MINUTES FROM A PHONE. Many shops have a paper menu or price list. Let the owner take a photo of it. The AI reads products, prices and sizes, and the owner sees each line beside the photo and confirms it. Nothing is saved unseen, a price that is hard to read stays empty, and the photo is deleted afterwards. It counts as AI use in the plan's limits and the cost rules. Keep it switched off until I have tried it with the real AI. Then time the whole way from "Start free" to the first answered question, with the fewest taps you can reach, and cut what is not needed.
+>
+> B2. THE OWNER RUNS THE SHOP FROM TELEGRAM. Owners live there. Look at what exists and fill the gaps: see a new request and confirm or refuse it, mark it paid, answer a question, change one price, mark something sold out or back, and close for today. Every change is repeated in clear words and needs one press to confirm, and can be undone. Only people the owner allowed can do it. Changing payment details never works there.
+>
+> B3. CUSTOMERS WHO COME BACK. For something sold out, the customer can choose "Tell me when it is back", by Telegram or email, only for that one message. The owner sees how many wait for it. Give the owner a simple list of customers with their requests, bookings and what is still unpaid, with search and a private note. A customer can be deleted completely with one press. No messages to people who did not ask for them.
+>
+> B4. MONEY IN BIRR. When payment by telebirr or bank is on, the price page, the plan page and the emails show the price in birr first. Who gets the money, how to renew and what happens at the end stands there in one sentence each. A plan that is not on sale is not offered anywhere. Check every sentence about Polar: it must not stand where Polar has no part.
+>
+> B5. ONE PRESS TELLS ME IF THE APP IS READY. On the Setup page, "Check everything" tries for real what is free: storage and its free space, memory, a backup that is made and opened again beside the running app, email, Telegram alerts, web address and its certificate, the clock, the AI key, the last test results, the legal pages, the way of payment. Each line is green, or says in one sentence what I must do, with the button that leads there. At the top stands only the one next step. Then a REHEARSAL: with a tester account, the page leads me in ten minutes through signing up, asking, ordering, confirming, paying and renewing, and deletes everything afterwards.
+>
+> B6. FIND MY FIRST TEN SHOPS. Look at what exists for prepared shops, print pages and invitations, and make one short path on Admin out of it: whom I visited, what I prepared, who tried it, who pays, and what to do next. Prepare honest texts that I can send by hand in three languages. The app sends nothing to strangers.
+>
+> B7. LOOK AND FEEL. The base is good, so keep the style. Look at every screen at 360, 390, 768 and 1440 pixels, light and dark, in all three languages, with long words, with no data and with very much data. Three rounds: note every weak spot, fix it, look again. Be hard on: too many words, more than one main button, text that is cut off, wide empty areas on computers, waiting without a sign, and errors that don't say what to do. The chat and the shop page must be usable within 2 seconds on a slow 3G phone. Check with a keyboard only and with a screen reader.
+>
+> PART C: PROOF
+>
+> C1. ATTACK EVERYTHING NEW, and the old parts it touches: another shop's data, Telegram commands from a stranger, a forged button, the photo and the file upload, a saved answer after a price changed, "Tell me when it is back" used to annoy somebody, amounts, links and codes.
+> C2. BREAK IT ON PURPOSE. With 0.5 GB of memory and 0.5 GB of disk: a full disk, a stop in the middle of an order and of a migration, the AI away for an hour, Telegram and email away, a clock change, two presses at once. No order, payment or question may be lost or counted twice, and the owner must hear of it.
+> C3. A MONTH IN ONE HOUR. Play 30 days with 50 shops on all plans: customers, orders, bookings, payments, trials that end, renewals, holidays. Then compare every number on every page and in every email with what really happened.
+> C4. A CLEAN START. Use the whole app from start to end as a new shop owner, a salon, a Telegram shop, an Amharic customer, an Afaan Oromo customer and me on Admin. Fix what you find and do it once more.
+> C5. PAPERS. Bring LAUNCH.md, README.md and PRIVACY-DRAFT.md in line with the app as it is. Everything new that touches people's data (photos, customer list, waiting for a product, the file of questions) gets a sentence in the draft for me to approve.
+>
+> DONE MEANS
+> 1. One version on main, every GitHub check green, and its number in the report.
+> 2. A1 to C5 are each "done" or "not done, because", with how it was tested.
+> 3. The two counts of A7, and the proof that the answer files stayed frozen afterwards.
+> 4. No known fault that a customer or owner can meet, or a list of those that are left.
+> 5. The Setup page shows me exactly one next step.
+> Then write REPORT-1-JAN.md: the version, the results, what you are unsure of, what you chose without me, and what I must do, one small step at a time, beginning with the real tests and their prices. Then stop and change main no more, so that all real tests run on one version.
