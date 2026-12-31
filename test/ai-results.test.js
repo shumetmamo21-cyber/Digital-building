@@ -71,3 +71,8 @@ test('the results of an older app move over, and an older version still finds th
   const { openDb } = await import('../src/db.js'), dir = fs.mkdtempSync('/tmp/old-'), old = openDb(`${dir}/a.db`, 27); old.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?),('cost_test','null')", JSON.stringify({ at: 5, right: 1, total: 1 })); old.close(); const db = openDb(`${dir}/a.db`); t.after(() => db.close());
   assert.deepEqual(db.all('SELECT kind, at FROM runs').map((r) => ({ ...r })), [{ kind: 'accuracy', at: 5 }]); assert.ok(db.get("SELECT value FROM settings WHERE name='accuracy_test'")); assert.ok(db.all('PRAGMA table_info(messages)').some((c) => c.name === 'way'));
 });
+test('a switch that was changed and changed back while a test ran makes its result count for nothing', async (t) => {
+  const s = await startApp(); t.after(s.stop); const r = s.app.runs.start('accuracy'), good = { right: 5, total: 5, unsafe: 0, down: 0 };
+  s.app.setup.save({ exact: false }); s.app.setup.save({ exact: true }); r.done(good); const a = s.app.setup.accuracy(); assert.match(a.error, /changed while the test ran/); assert.equal(a.cut, true); assert.equal(a.right, 5); assert.equal(s.app.setup.accuracyOk(), false);
+  s.app.runs.start('accuracy').done(good); assert.equal(s.app.setup.accuracy().error, undefined);
+});

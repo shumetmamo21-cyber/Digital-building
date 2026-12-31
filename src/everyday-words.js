@@ -3,7 +3,20 @@
 // Nobody who grew up with these languages has read the lists yet.
 
 // meaning | Spanish | French | Portuguese | German | Arabic
-const FIVE = `the|el la los las lo|le la les l|o a os as|der die das den dem des|ال
+const FIVE = `bake|horne+ horneado horneada horneados|enfourn+ four|asso~ assado assada assados|back+ gebacken backt|نخبز يخبز خبزنا يخبزون
+freshly|recién|fraîchement|recém|frischgebacken|طازجا
+as you like|prefiera prefiere preferir como|comme préférez|prefira prefere|wunsch|كما تفضل
+do not worry, welcome|preocupe preocupen|inquiétez hésitez souci|preocupe|sorgen keine|اهلا وسهلا بك
+pleasure|gusto placer|plaisir|prazer|gern gerne freude|سرور بكل
+pay before|adelantar adelanto adelanta|verser versement avance|adiantar adiantamento|anzahlen anzahlung vorab|مقدما
+till slip|tique|caisse ticket tickets|talão|kassenbon beleg|فاتوره
+within|en|sous|em|binnen|خلال
+count, enough|basta calcule|comptez suffit|basta conte|reicht rechnen|يكفي
+will be|será serán|sera seront|será serão|wird werden|سيكون ستكون
+directly|directamente|directement|diretamente|direkt|مباشره
+wait for you|esperamos|attendons|si esperamos|erwarten|ننتظرك ننتظركم
+mornings|mañanas|matins|manhãs|vormittags|صباحا
+the|el la los las lo|le la les l|o a os as|der die das den dem des|ال
 a|un una unos unas|un une des|um uma uns umas|ein eine einen einem einer eines|
 one, two, three|uno dos tres cuatro cinco seis siete ocho nueve diez|deux trois quatre cinq six sept huit neuf dix|dois duas três quatro cinco seis sete oito nove dez|eins zwei drei vier fünf sechs sieben acht neun zehn|واحد واحده اثنان اثنين ثلاثه ثلاث اربعه اربع خمسه خمس سته ست سبعه سبع ثمانيه ثماني تسعه تسع عشره عشر
 eleven and up|once doce quince veinte treinta cien ciento mil|onze douze quinze vingt trente cent cents mille|onze doze quinze vinte trinta cem cento mil|elf zwölf fünfzehn zwanzig dreißig hundert tausend|عشرين ثلاثين مئه مائه الف

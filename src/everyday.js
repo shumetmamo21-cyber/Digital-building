@@ -64,7 +64,7 @@ function latin(lang, list) {
   if (lang === 'ar') { const re = new RegExp(`^${AR_PRE}`); return (w) => one(w) || [w.replace(/^[وف]/, ''), w.replace(/^[وف]?[بلك]/, ''), w.replace(/^[وف]?[بك]?ال/, ''), w.replace(/^[وف]?لل/, ''), w.replace(re, ''), w.replace(/^[وف]?س/, '')].some((x) => x.length > 1 && x !== w && one(x)); }
   // German puts words together: "Lieferpreis". Both parts have to be known.
   if (lang === 'om') return (w) => one(w) || w.split('-').every((x) => one(x) || oromoNoun(x, open['~']) || oromoVerb(x, open['+']));
-  if (lang === 'de') return (w) => { if (one(w)) return true; for (let i = 3; i < w.length - 2; i++) if ((one(w.slice(0, i)) || one(w.slice(0, i).replace(/s$/, ''))) && one(w.slice(i))) return true; return false; };
+  if (lang === 'de') return (w) => { if (one(w)) return true; if (w.length > 45) return false; for (let i = 3; i < w.length - 2; i++) if ((one(w.slice(0, i)) || one(w.slice(0, i).replace(/s$/, ''))) && one(w.slice(i))) return true; return false; };
   if (['fr', 'es', 'pt'].includes(lang)) return (w) => one(w) || w.replace(/^(?:l|d|j|n|s|c|m|t|qu|jusqu|lorsqu|puisqu)'/, '').split(/[-']/).filter(Boolean).every((x) => one(x));
   return one;
 }
@@ -141,4 +141,14 @@ export function strangeWords(answer, lang, known) {
   return out;
 }
 export const strangeWord = (answer, lang, known) => strangeWords(answer, lang, known)[0] || '';
-export const wordNotKnown = (text, lang, facts, question, shop) => (lang === 'en' ? '' : strangeWord(text, lang, `${facts.map((f) => `${f.topic}\n${f.body}`).join('\n')}\n${question}\n${shop?.name || ''}`));
+// Words that are right in some shops, and one letter away from a word that is right in all of them. They pass only where the facts or the question speak of that.
+const NEED = {
+  am: [[/(?<![\p{L}\p{M}])\p{L}{0,2}[ደድ]ር[ቃቅቀቆ]/u, /\bdry|dried|dries|laundr|ደረቅ|ማድረቅ|ይደርቃ|gogs/iu]],
+  ar: [[/(?<!\p{L})[وبل]?(?:ال)?شعر(?!\p{L})/u, /hair|barber|braid|شعر|ፀጉር|ጸጉር|rifeens/iu]],
+  om: [[/(?<!\p{L})bita(?:a|n|te|nii)?(?!\p{L})/iu, /\bb(?:uy|ought)|\bsell|\bleft\b|\bbit|ግዛ|ገዛ|ግራ/iu]],
+};
+export function wordNotKnown(text, lang, facts, question, shop) {
+  if (lang === 'en') return '';
+  const known = `${facts.map((f) => `${f.topic}\n${f.body}`).join('\n')}\n${question}\n${shop?.name || ''}`;
+  return strangeWord(text, lang, known) || (NEED[lang] || []).map(([w, by]) => !by.test(known) && w.exec(text)?.[0].trim()).find(Boolean) || '';
+}

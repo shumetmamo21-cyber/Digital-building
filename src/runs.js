@@ -20,16 +20,20 @@ export function runs(app) {
     const old = db.all("SELECT id, seen, data FROM runs WHERE kind=? AND state!='running' ORDER BY id DESC LIMIT -1 OFFSET ?", kind, KEEP);
     old.forEach((r, i) => { const d = read(r.data), bad = d?.unsafe > 0 || d?.missed?.length > 0; if (!bad || r.seen || i >= MOST - KEEP) db.run('DELETE FROM runs WHERE id=?', r.id); });
   };
+  // The AI or a switch was changed while a test ran, even if it was changed back: then part of it was made in another way.
+  let moves = 0;
+  const MOVED = 'The AI or a switch was changed while the test ran, so it counts for nothing. Run it again. What it had until then is below';
   const self = {
+    moved: () => { moves++; },
     print: () => fingerprint(app.ai.name, config.ai),
     // Everything a result has to say about how it was made.
     stamp: () => ({ at: app.now(), version: config.version, model: app.ai.name === 'standin' ? '' : `${app.ai.name}/${config.ai.model}`, third: config.ai.thirdLook, exact: config.ai.exact, switches: switches(config.ai), print: self.print(), questions: questionsCode() }),
     start(kind) {
-      const stamp = self.stamp(), id = Number(db.run("INSERT INTO runs(kind,at,state,print,data) VALUES(?,?,'running',?,?)", kind, stamp.at, stamp.print, JSON.stringify(stamp)).lastInsertRowid);
+      const from = moves, stamp = self.stamp(), id = Number(db.run("INSERT INTO runs(kind,at,state,print,data) VALUES(?,?,'running',?,?)", kind, stamp.at, stamp.print, JSON.stringify(stamp)).lastInsertRowid);
       const end = (state, d) => { if (app.closed) return; db.tx(() => { db.run('UPDATE runs SET state=?, data=? WHERE id=?', state, JSON.stringify(d), id); put(PLACE[kind], d); prune(kind); }); };
       return {
         progress: (d) => { if (!app.closed) db.run('UPDATE runs SET data=? WHERE id=?', JSON.stringify({ ...stamp, ...d }), id); },
-        done: (d) => end('done', { ...stamp, ...d }),
+        done: (d) => (moves !== from || self.print() !== stamp.print ? end('failed', { ...stamp, ...d, error: MOVED, cut: true }) : end('done', { ...stamp, ...d })),
         // Somebody changed the AI or a switch while it ran: then what was measured is not what is used now, and the result keeps the code it began with.
         failed: (e, d = {}) => end('failed', { ...read(db.get('SELECT data FROM runs WHERE id=?', id)?.data), ...stamp, ...d, error: String(e?.message || e).slice(0, 200) }),
       };

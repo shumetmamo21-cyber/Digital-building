@@ -60,3 +60,7 @@ test('an answer that was made before a change is not kept after it', () => {
   const old = key(1), now = key(2); assert.equal(g.keep(old, r), false, 'the AI was thinking while the shop changed'); assert.equal(g.keep(now, r), true); assert.ok(g.find(now, by)); key(1); assert.equal(g.find(key(2), by), null, 'it does not come back with the old price');
   for (let i = 0; i < 5100; i++) g.keep(key(2, `q${i}`), r); assert.equal(g.size, 5000); assert.equal(g.find(key(2, 'q1'), by), null); assert.ok(g.find(key(2, 'q5000'), by)); assert.equal(g.find(key(2, 'q5000'), new Map()), null, 'its fact is gone');
 });
+test('an answer that was called wrong stays wrong when its chat is deleted', async (t) => {
+  const { ask, db, s, one } = await shop(t); await ask(); const a = await ask(); assert.equal(a.ai, 0); const m = db.get("SELECT max(id) id FROM messages WHERE role='bot'").id, token = a.token || a.chat;
+  const r = await s.widget(one, 'rate', { chat: token, id: m, helpful: false }); assert.equal(r.status, 200, JSON.stringify(r.data)); db.run('DELETE FROM messages'); db.run('DELETE FROM chats'); assert.ok((await ask()).ai >= 1); assert.ok((await ask()).ai >= 1);
+});

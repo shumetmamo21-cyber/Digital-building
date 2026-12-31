@@ -227,6 +227,7 @@ export function widgetRoutes(app, router) {
     if (m.helpful === null) {
       db.run('UPDATE messages SET helpful=? WHERE id=?', b.helpful ? 1 : 0, m.id);
       if (!b.helpful) {
+        app.given?.wrong(shop.id, m.body);
         if (!chat.is_test && !isDemo(db, shop)) app.numbers.add('wrong', 1, dayKey(m.created_at));
         const q = db.get("SELECT body FROM messages WHERE chat_id=? AND role='visitor' AND id<? ORDER BY id DESC LIMIT 1", chat.id, m.id);
         if (q) passToOwner(app, shop, chat, q.body, 'wrong', { wrongAnswer: m.body });

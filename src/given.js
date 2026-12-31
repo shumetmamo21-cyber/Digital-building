@@ -31,6 +31,8 @@ const mayKeep = (r) => r.status === 'answered' && !r.missing && !r.reason && !r.
 export function given() {
   // For each shop: what it was made of when its answers were kept, and the answers. When that is not the same any more, all of them go.
   const shops = new Map(), PASSING = ['seen_at', 'seen_origin', 'notified_at', 'reported_week', 'tried_at', 'live_at'], code = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
+  // What somebody called wrong stays called wrong, also when that chat is deleted later.
+  const bad = new Set(), sign = (shop, text) => createHash('sha256').update(`${shop}\n${text}`).digest('base64').slice(0, 24);
   let size = 0; const drop = (id) => { size -= shops.get(id)?.kept.size || 0; shops.delete(id); };
   return {
     key({ db, config, ai }, shop, own, question, uiLang, before, now) {
@@ -45,16 +47,17 @@ export function given() {
     // Somebody said that this answer is wrong. Then it is never given again by itself.
     find(key, byId, wrong = () => false) {
       const s = shops.get(key?.shop), k = s && s.state === key.state && s.kept.get(key.q); if (!k || !k.ids.every((id) => byId.has(id))) return null;
-      if (wrong(k.text)) { s.kept.delete(key.q); size--; return null; }
+      if (bad.has(sign(key.shop, k.text)) || wrong(k.text)) { s.kept.delete(key.q); size--; return null; }
       return { status: 'answered', way: k.way, about: k.about, missing: '', text: k.text, lang: k.lang, factIds: [...k.ids], used: k.ids.map((id) => byId.get(id)), given: true };
     },
     keep(key, r, wrong = () => false) {
-      const s = shops.get(key?.shop); if (!s || s.state !== key.state || !mayKeep(r) || wrong(r.text)) return false;
+      const s = shops.get(key?.shop); if (!s || s.state !== key.state || !mayKeep(r) || bad.has(sign(key.shop, r.text)) || wrong(r.text)) return false;
       if (!s.kept.has(key.q)) size++; s.kept.set(key.q, { way: r.way, about: r.about, text: r.text, lang: r.lang, ids: [...r.factIds] });
       // Never more than so many: the shop that was asked first goes first.
       while (size > MOST) { const [id, old] = shops.entries().next().value; if (shops.size > 1) drop(id); else { old.kept.delete(old.kept.keys().next().value); size--; } }
       return true;
     },
+    wrong(shop, text) { bad.add(sign(shop, text)); if (bad.size > MOST) bad.delete(bad.values().next().value); },
     get size() { return size; },
   };
 }
