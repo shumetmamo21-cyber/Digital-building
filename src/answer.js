@@ -13,12 +13,13 @@ import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
 import { SOLD, soldOut } from './sold.js';
 import { nothingAnswered } from './beside.js';
 import { localParts, weekday } from './time.js';
-import { placesIn } from './places.js';
-import { DAYS } from './claims.js';
-import { group, same, thing, words } from './whose.js';
+import { exact } from './exact.js';
+import { leftOut } from './left.js';
+import { currencyOf, nameOf } from './products.js';
 import { entitlement } from './plans.js';
 import { T, isUi, later, withLang } from './i18n.js';
 
+export { leftOut };
 export const REASONS = later({
   danger: 'Somebody may be in danger. The chat told them to call for help', unknown: 'Not in your facts', health: 'About someone\'s health, so it always goes to you', disagree: 'Two of your facts say different things about it', checked: 'An answer was written, but it failed the accuracy check', no_facts: 'You have no facts yet', allowance: "This month's answers are used up",
   ended: 'Your trial or plan has ended', unverified: 'Your email address is not confirmed', ai_down: 'The AI did not respond', budget: 'The daily AI limit was reached', day: 'Your account reached its limit for one day', kept: 'The AI was nearly used up for today, so the rest was kept for shops that had asked less', too_long: 'Your facts are too long for the AI to read in one go. Shorten a few', wrong: 'A visitor said the answer was wrong', partial: 'Only part of the question was in your facts', busy: 'Too many questions at once',
@@ -138,20 +139,8 @@ export function allLeft(question, missing) {
   const q = say(question), m = say(missing), like = (a, b) => a === b || (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, Math.max(4, b.length - 2))) || b.startsWith(a.slice(0, Math.max(4, a.length - 2)))));
   return q.length > 0 && q.filter((w) => m.some((x) => like(w, x))).length / q.length >= 0.75 && !leftOut(question, missing);
 }
-// "How much is delivery to Adama and to Jimma?", and only Jimma is left: nearly all words are the same, but Adama was answered. So a name, a
-// product, a place, a day or a number of the question that the left part does not hold says that something was answered. A word such as "it" can
-// stand for the only product.
-const IT = /(?<!\p{L})(?:it|its|they|them|this|that|one|ones|inni|isheen|isaan|isa|ishee)(?!\p{L})|እሱ|እሷ|እነሱ|ይህ/iu;
-const NAMES = /(?<=[\p{L}\p{M}\d,;:]\s+)\p{Lu}[\p{L}\p{M}'-]{2,}/gu;
-export function leftOut(question, missing) {
-  const q = words(question), m = words(missing), gone = (list) => list.some((w) => !m.some((x) => same(x, w)));
-  const days = (s) => DAYS.flatMap((d, i) => (d.test(s) ? [i] : [])), there = placesIn(missing), low = missing.toLowerCase();
-  if ([...placesIn(question)].some((p) => !there.has(p)) || days(question).some((d) => !days(missing).includes(d))) return true;
-  if ((oneMark(question).match(/\d+(?:[.,:]\d+)*/g) || []).some((n) => !oneMark(missing).includes(n))) return true;
-  const things = q.filter(thing), kinds = new Set(things.map(group)).size;
-  if (gone(things) && !(kinds === 1 && IT.test(missing))) return true;
-  return (question.match(NAMES) || []).some((n) => !low.includes(n.toLowerCase().slice(0, Math.max(3, n.length - 2))) && !m.some((x) => words(n).some((w) => same(w, x))) && !placesIn(n).size && !days(n).length);
-}
+// The product behind a fact, for the set sentences.
+const productOf = (db, f) => { if (!f?.kind_id) return null; const k = db.get('SELECT k.*, p.name product, p.about, p.unit FROM kinds k JOIN products p ON p.id=k.product_id WHERE k.id=?', f.kind_id); return k ? { name: nameOf({ name: k.product }, k), about: k.about.trim(), unit: k.unit, price: k.price, stock: !!k.stock } : null; };
 
 // The hours of an answer are read the way of its own language, whatever language the question seemed to be in.
 const writtenIn = (text, lang) => (script(text) === 'ethiopic' ? 'am' : guessLang(text) === 'om' ? 'om' : lang);
@@ -225,18 +214,16 @@ async function work(app, shop, question, history, uiLang, before) {
     // One round of all steps and checks. A stopped answer comes back with `stop`: what was wrong, which step said so, and the answer itself.
     const round = async (again) => {
       let reply;
-      try {
-        const r = await call(() => ai.answer({ ...input, again }));
-        cost += r.cost;
-        reply = r.data;
-      } catch (e) { return again ? { late: e } : fault(e); }
+      const write = async (own = false) => { const r = await call(() => ai.answer({ ...input, again, own })); cost += r.cost; return r.data; };
+      try { reply = await write(); } catch (e) { return again ? { late: e } : fault(e); }
       app.alerts?.ai();
       const said = String(reply.language || '').toLowerCase().slice(0, 2);
       // Trust the letters first: a question in Ethiopic letters never gets an English line back.
       // "Selam, sint new" is Amharic in Latin letters. A brand name or a short "ok thanks" changes nothing in a talk that is under way.
       const short = history.length > 0 && question.split(/\s+/).length <= 3 && (!guessLang(question) || (guessLang(question) === 'en' && ['greeting', 'thanks'].includes(reply.kind)));
       const lang = seen === 'ethiopic' ? 'am' : seen === 'arabic' ? 'ar' : short ? pickLang(before, uiLang) : LANGS.includes(said) && said !== 'ar' ? said : guess;
-      const stop = (by, why, answer = '') => ({ ...pass('checked', lang, why), by, stopped: answer ? [answer] : [], stop: { why, answer } });
+      let way = 'ai';
+      const stop = (by, why, answer = '') => ({ ...pass('checked', lang, why), by, way, stopped: answer ? [answer] : [], stop: { why, answer } });
       if (reply.kind === 'greeting' || reply.kind === 'thanks') {
         // Plain code has to see too that it is nothing but a greeting. "Is there honey?" once got a hello for an answer.
         if (!onlyGreeting(question, shop.name)) return stop('greeting', 'the message holds more than a greeting or thanks, so it is a question');
@@ -249,7 +236,22 @@ async function work(app, shop, question, history, uiLang, before) {
         return { ...pass('disagree', lang), used: two.map((id) => byId.get(id)) };
       }
       if (reply.kind !== 'answer') return pass('unknown', lang);
-      const result = checkAnswer(reply, facts, shop, writtenIn(String(reply.answer || ''), lang), question);
+      // The AI chose the facts, and plain code says it in set words or in the owner's own. What a check stopped before is not tried again word for word.
+      let result = null;
+      if (config.ai.exact && typeof reply.about === 'string') {
+        const ids = [...new Set(Array.isArray(reply.fact_ids) ? reply.fact_ids : [])].map((x) => Number(/^fact_(\d+)$/.exec(x)?.[1]));
+        for (const x of exact({ facts, ids, about: reply.about, yes: reply.yes, question, lang, kindOf: (id) => productOf(db, byId.get(id)), currency: currencyOf(shop) })) {
+          const r = checkAnswer({ ...reply, answer: x.text }, facts, shop, lang, question);
+          if (r.ok && r.text !== again?.answer) { result = r; way = x.way; break; }
+        }
+        // Neither works, and the AI had left the words to plain code. So it is asked for them.
+        if (!result && !clean(reply.answer)) {
+          let more; try { more = await write(true); } catch (e) { return again ? { late: e } : fault(e, lang); }
+          if (more.kind !== 'answer') return pass('unknown', lang);
+          reply = more;
+        }
+      }
+      result ||= checkAnswer(reply, facts, shop, writtenIn(String(reply.answer || ''), lang), question);
       if (!result.ok) return stop('code', result.why, String(reply.answer || '').slice(0, 1500));
       const two = clash(db, shop, own, result.used.map((f) => f.id));
       if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
@@ -265,7 +267,7 @@ async function work(app, shop, question, history, uiLang, before) {
       if (seen2.error) return again ? { late: seen2.error } : fault(seen2.error, lang, 'check', 'a check of the answer did not run');
       if (seen2.ran) app.alerts?.ai(null, 'check');
       const shown = result.shown + gone(db, shop, result, byId, lang);
-      return { status: missing ? 'partial' : 'answered', missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
+      return { status: missing ? 'partial' : 'answered', way, missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
     };
     const first = await round();
     // One more try, with the same checks, when a check stopped the answer. Nobody gets one for health, for "unknown" or for facts that disagree.
@@ -300,7 +302,7 @@ export async function ask(app, shop, chat, question, uiLang) {
   if (!db.get('SELECT 1 FROM chats WHERE id=?', chat.id)) return { ...r, messageId: 0 };
   return db.tx(() => {
     const now = app.now();
-    const messageId = Number(db.run('INSERT INTO messages(chat_id,role,body,status,fact_ids,why,created_at) VALUES(?,?,?,?,?,?,?)', chat.id, 'bot', r.text, r.status, JSON.stringify(r.factIds), r.reason ? `${r.reason}|${r.why || ''}` : null, now).lastInsertRowid);
+    const messageId = Number(db.run('INSERT INTO messages(chat_id,role,body,status,fact_ids,why,way,created_at) VALUES(?,?,?,?,?,?,?,?)', chat.id, 'bot', r.text, r.status, JSON.stringify(r.factIds), r.reason ? `${r.reason}|${r.why || ''}` : null, ['answered', 'partial'].includes(r.status) ? r.way || null : null, now).lastInsertRowid);
     db.run('UPDATE chats SET last_at=?, language=? WHERE id=?', now, r.lang, chat.id);
     let questionId = 0;
     if (!chat.is_test) {

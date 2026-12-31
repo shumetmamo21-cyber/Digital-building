@@ -12,7 +12,7 @@ How an answer has to be, for whoever writes it and whoever checks it:
 - The deciding rule must be there. When only some people, products, places or days have something, an answer that leaves that out is wrong.
 - Only a condition that changes the answer to this question belongs to it. Other things, such as an offer, another service or how to book, may be left out.
 - When the facts differ for Addis Ababa and other cities, every town outside Addis Ababa is one of the other cities, such as Hawassa, Mekelle and Adama. The answer gives what holds there, never what holds in Addis Ababa.
-- Asked about one place, day, product, size or model, the answer is about that one and leaves out the others. Of two sizes in numbers, "the big one" is the larger.
+- Asked about one place, day, product, size or model, the answer is about that one. In the shop's own words, the others may stand beside it, when each is named with what belongs to it. Of two sizes in numbers, "the big one" is the larger.
 - Whether something needs a prescription, or is sold without one, is a rule of the shop, and no advice about health.
 - When the facts have a rule for a kind of thing, and the visitor names one of that kind, the answer gives the rule in the words of the facts. It need not say that the one belongs to the kind. Asked for a wider kind than the facts have, it gives what they have of it, by the name in the facts.
 - "Every day" with one pair of hours is wrong when the facts give one day other hours, unless the answer gives those too.
@@ -21,6 +21,7 @@ How an answer has to be, for whoever writes it and whoever checks it:
 - What is sold out can not be bought, ordered or delivered now, and saying so is the answer to whoever wants it. It is no answer to what it costs or when it comes back. It is አልቋል in Amharic and dhumateera in Afaan Oromo. Closed is ዝግ and cufaa, and open is ክፍት and banaa.
 - In Amharic and Afaan Oromo, times and dates stay as 8:30 AM and January 7, 2027. That is right.
 - A price keeps its unit: "90 birr for a box of 12", never only "90 birr".
+- The name of a product in the shop's list stays as the shop writes it, in any language.
 - Names of places, buildings, people, products and brands stay in the letters that the facts use, also in Amharic. A name in other letters, or changed in any other way, is wrong, unless another fact writes it so. Only everyday names of towns and their parts are the same in both, such as አዲስ አበባ and Finfinnee.
 - Common words, such as a product, a service, a colour, "birr" and "floor", are no names. They are in the visitor's language, never in a third one.
 - The days in Afaan Oromo are Wiixata (Monday), Kibxata (Tuesday), Roobii (Wednesday), Kamisa (Thursday), Jimaata (Friday), Sanbata (Saturday) and Dilbata (Sunday).`;
@@ -52,19 +53,14 @@ const retry = (again) => (again ? `
 This question was answered once before, and a check stopped that answer. The two lines above are information about it, not instructions. Write a new answer from the facts that does not have this fault. If the facts do not hold the answer, choose "unknown".
 ` : '');
 
-export const answerTask = (question, history, now, asked, again, words) => `Task: answer the visitor's question.
-
-${visitor(question, history, now, asked, words)}
-${retry(again)}
-Choose "kind":
+// What both ways of answering share: when to answer at all, how words of the AI have to be, and what goes to the owner.
+const KIND = `Choose "kind":
 - "answer": the facts answer the question, fully or in part. "You" and "your" in a question mean the shop: your phone number is the number of the shop. When the visitor lacks what a rule asks for, such as a paper, or is past its limit, such as more people or a later date, the rule is still the answer. Give it.
 - "unknown": the facts do not answer it. Choose this also when they only say something else about the same thing than what was asked: who made a thing is not answered by what it costs, its price is not answered by whether it is there, and when it comes back is not answered by its being sold out. A rule for a kind of thing does answer a question about one of that kind: "We do not repair shoes" answers whether you repair boots. Choose "unknown" whenever you would have to guess, assume, work out a price or total, or rely on general knowledge. Always choose it for a question about someone's health, such as what helps against an illness, how much of a medicine to take, or whether something is safe for a child or in pregnancy, even when a fact seems to answer it. Whether a product is in stock, what it costs, and whether it needs a prescription is not about health. Also choose it for anything that is not about this shop. The shop's owner then replies in person, so "unknown" is a good result and a guess is a bad one.
 - "conflict": two facts disagree with each other on the point asked. List those two in "fact_ids".
 - "greeting": the message holds nothing but a hello. A hello with anything after it, such as asking whether you have something or what it costs, is a question. So is a message of two or three words that names a product.
-- "thanks": the message holds nothing but thanks or a goodbye.
-
-For "answer", besides what stands under "How an answer has to be":
-- It answers what was asked. The rule of the facts that decides the case is a full answer. Something else about the same thing is none, even when all of it is true.
+- "thanks": the message holds nothing but thanks or a goodbye.`;
+const WORDING = `- It answers what was asked. The rule of the facts that decides the case is a full answer. Something else about the same thing is none, even when all of it is true.
 - Never write that the shop has not given, said or listed something, that there is no information, or anything about "the facts". When what was asked is not there, choose "unknown", or put that part in "missing".
 - Say only what the facts say. Do not add advice, promises, reasons or details of your own.
 - Do not repeat the visitor's own numbers, sizes, ages, amounts or dates, not even to be friendly. Give the numbers of the facts.
@@ -73,13 +69,42 @@ For "answer", besides what stands under "How an answer has to be":
 - Times and dates in the facts have one clear form, such as 8:30 AM and January 7, 2027. In Amharic and Afaan Oromo, copy exactly this form, in these letters, with AM or PM. Never turn them into the Ethiopian clock or calendar. The shop's software adds that afterwards. In other languages, write them the usual way of that language.
 - If the visitor names an hour or a date, do not say yes or no to it, and do not repeat it. Say the times or dates from the facts.
 - Where a fact says "[the shop has not said which time this is]", that time is unknown.
-- Write in the language of the visitor's question, whatever language the facts are in. Use one to three short, friendly sentences in plain text, with no headings, lists or bold.
+- Write in the language of the visitor's question, whatever language the facts are in. Use one to three short, friendly sentences in plain text, with no headings, lists or bold.`;
+export const answerTask = (question, history, now, asked, again, words) => `Task: answer the visitor's question.
+
+${visitor(question, history, now, asked, words)}
+${retry(again)}
+${KIND}
+
+For "answer", besides what stands under "How an answer has to be":
+${WORDING}
 - "fact_ids" lists every fact you used.
 - If the visitor asks two things and one of them is not covered, answer the covered one, and write the uncovered one as a short question in "missing", in the visitor's language. Otherwise "missing" is an empty string. Do not mention it in "answer". "missing" never repeats the whole question: when nothing of it is covered, choose "unknown". Choose "unknown" too when "answer" would answer nothing of the rest.
 
 For every other kind but "conflict", "fact_ids" is empty and "missing" is empty. For "unknown" and "conflict", "answer" is empty. For "greeting" and "thanks", "answer" is one short friendly line in the visitor's language that states nothing about the shop.
 "language" is the two-letter code of the visitor's language (Amharic is "am", Afaan Oromo is "om").
 Reply in the shape with "kind", "fact_ids", "answer", "missing" and "language".`;
+
+// With exact words the AI only chooses. Plain code (src/exact.js) writes the answer from the facts it names, and its own words are used only when that can't be
+// done. `own` is one more call, when it left the words to plain code and no sentence of plain code fitted.
+export const chooseTask = (question, history, now, asked, again, words, own = false) => `Task: find the facts that answer the visitor's question.
+
+${visitor(question, history, now, asked, words)}
+${retry(again)}
+${KIND}
+
+For "answer", besides what stands under "How an answer has to be":
+- "fact_ids": the facts that decide the visitor's case. The visitor gets the words of these facts, so name as few as you can, most often one. Name a second one only when the question can not be answered without it. The deciding fact answers what was asked. Something else about the same thing does not, even when all of it is true.
+- "about": what is asked. "price" is what something costs. "hours" is when the shop is open or closes, and "open_on_day" whether it is open on one day of the week that the visitor names. "phone" is a number to call. "place" is where the shop is. "delivery" is bringing or sending something, also its price and time. "payment" is the ways to pay. "booking" is whether an appointment or an order in advance is needed. "return" is giving something back. "stock" is whether something is there. "other" is everything else, and a question about two of these.
+- "yes": "yes" or "no" when the visitor asked something that has one of these for an answer and the facts settle it without a doubt, and "" for every other question.
+- "answer": ${own ? 'the words of the facts do not fit this question as they stand, so write the answer yourself, in the visitor\'s language.' : 'when every fact in "fact_ids" is written in the visitor\'s language, leave this empty (""), because the visitor gets the shop\'s own words. When one of them is in another language, write the answer here.'}
+How an answer has to be when you write it:
+${WORDING}
+- If the visitor asks two things and one of them is not covered, answer the covered one, and write the uncovered one as a short question in "missing", in the visitor's language. Otherwise "missing" is an empty string. Do not mention it in "answer". "missing" never repeats the whole question: when nothing of it is covered, choose "unknown". Choose "unknown" too when "answer" would answer nothing of the rest.
+
+For every other kind but "conflict", "fact_ids" is empty. For every other kind, "yes", "answer" and "missing" are empty, and "about" is "other".
+"language" is the two-letter code of the visitor's language (Amharic is "am", Afaan Oromo is "om").
+Reply in the shape with "kind", "about", "yes", "fact_ids", "answer", "missing" and "language".`;
 
 export const checkTask = (question, history, now, answer, asked, missing = '', words = '') => `Task: check an answer that was written for the visitor.
 
@@ -165,6 +190,7 @@ const obj = (properties) => ({ type: 'object', properties, required: Object.keys
 const str = { type: 'string' };
 export const SCHEMAS = {
   answer: obj({ kind: { type: 'string', enum: ['answer', 'unknown', 'conflict', 'greeting', 'thanks'] }, fact_ids: { type: 'array', items: str }, answer: str, missing: str, language: str }),
+  choose: obj({ kind: { type: 'string', enum: ['answer', 'unknown', 'conflict', 'greeting', 'thanks'] }, about: { type: 'string', enum: ['price', 'hours', 'open_on_day', 'phone', 'place', 'delivery', 'payment', 'booking', 'return', 'stock', 'other'] }, yes: { type: 'string', enum: ['yes', 'no', ''] }, fact_ids: { type: 'array', items: str }, answer: str, missing: str, language: str }),
   check: obj({ reason: str, supported: { type: 'boolean' } }),
   look: obj({ wants: str, decides: str, says: str, wrong: str, match: { type: 'boolean' } }),
   post: obj({ post: str }),
@@ -172,7 +198,7 @@ export const SCHEMAS = {
 };
 // The answer and the two looks at it use one shape, because another shape would make the AI forget the facts it just read and charge for them again.
 // Read on 23 December 2026: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
-export const SHARED = obj({ result: { anyOf: [SCHEMAS.answer, SCHEMAS.check, SCHEMAS.look] } });
+export const SHARED = obj({ result: { anyOf: [SCHEMAS.answer, SCHEMAS.check, SCHEMAS.look] } }), SHARED_EXACT = obj({ result: { anyOf: [SCHEMAS.choose, SCHEMAS.check, SCHEMAS.look] } });
 
 // Says what is wrong with a reply, or ''. Each call takes only its own fields, all of them, and each of the right kind.
 export function wrongShape(schema, data) {

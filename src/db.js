@@ -320,6 +320,14 @@ UPDATE accounts SET last_day=(SELECT date(max(created_at)/1000,'unixepoch') FROM
 `CREATE TABLE bot_helpers(shop_id INTEGER NOT NULL REFERENCES bots(shop_id) ON DELETE CASCADE, chat TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', since INTEGER NOT NULL, PRIMARY KEY(shop_id, chat));
 ALTER TABLE bots ADD COLUMN helper_code TEXT NOT NULL DEFAULT '';
 CREATE TABLE holidays(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, day_from TEXT NOT NULL, day_to TEXT NOT NULL);
+`,
+// way: who wrote an answer: a set sentence of plain code, the owner's own words, or the AI. runs: the last ten results of each test of the AI. One that is
+// under way is kept as far as it got, so that a restart loses nothing. The last result of each kind moves over from the settings, where an older version of
+// the app still finds it.
+`ALTER TABLE messages ADD COLUMN way TEXT;
+CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'done', print TEXT NOT NULL DEFAULT '', data TEXT NOT NULL);
+CREATE INDEX runs_kind ON runs(kind, id);
+INSERT INTO runs(kind,at,data) SELECT CASE name WHEN 'accuracy_test' THEN 'accuracy' WHEN 'second_check' THEN 'second' ELSE 'cost' END, coalesce(json_extract(value,'$.at'),0), value FROM settings WHERE name IN ('accuracy_test','second_check','cost_test') AND json_valid(value) AND json_type(value)='object';
 `];
 
 export const VERSION = MIGRATIONS.length;

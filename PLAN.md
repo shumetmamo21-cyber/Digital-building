@@ -26,7 +26,16 @@ Main started at `b4d1d74` (the A to Z round, six green checks). The three real t
 - [ ] C1 attack, C2 break, C3 a month, C4 a clean start, C5 papers
 - [ ] REPORT-1-JAN.md
 
-**Next step:** A1.
+**Next step (paused on 31 December about 22:00 UTC, because the plan's weekly figure rose; the work is on the branch `n3-a`, not finished, not on main):**
+
+A1 is built and runs: `src/exact.js` (set sentences in eight languages, the owner's own sentences), `src/left.js`, `chooseTask` in `src/ai/prompts.js`, migration 28 (`messages.way`, table `runs`), `src/fingerprint.js` (for A3, not used by a page yet), the setting `exact` (AI_EXACT_WORDS). Left for A1, in this order:
+1. test/setup.test.js 5 and 6 fail: the setup's AI test (`tryAi` in src/pages/admin.js) expects the old shape of a reply. test/beside.test.js "gets the meaning of its words" failed once in the full run: look alone.
+2. Eval and test of the second check: pass `exact` through (`run({ exact })`), count the ways (`code`, `quote`, `ai`) and the wrong ones of each, show them in the result.
+3. The switch "Exact words" on the Setup page, and its name in every result.
+4. A test file for exact words: weeks in eight languages read back by `weekIn`, payment, phone, products, cutting of long facts, yes and no, a stopped sentence is not tried again word for word.
+5. Try it with `/tmp/n3/oracle.mjs` (an AI that always picks the right fact): 156 of 402 questions that are not kept apart got a sentence of the shop or of plain code, and none of them was wrong by itself (the one marked wrong had a wrong fact picked by the script).
+Two lines of the rules for the AI changed: the shop's own words may name other things beside the one asked about, and a product's name stays as the shop writes it. Tell the planner.
+Then A2.
 
 **Before that:** the planner's second text for a night, of 26 December 2026, word for word at the very end of this file. Its checklist is the next section. Part A first. When Part A is on main, the answers are frozen again, and `scripts/frozen.js` compares with that commit
 

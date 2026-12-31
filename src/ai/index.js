@@ -1,7 +1,7 @@
 // One small interface over the AI: answer, check, post. Each returns { data, cost } with the cost in millionths of a dollar.
 import Anthropic from '@anthropic-ai/sdk';
 import { READ, WRITE_1H, WRITE_5M } from './cache.js';
-import { HELPER, RULES, SCHEMAS, SHARED, wrongShape, answerTask, checkTask, factBlock, factsTask, lookTask, postTask, writeTask } from './prompts.js';
+import { HELPER, RULES, SCHEMAS, SHARED, SHARED_EXACT, wrongShape, answerTask, checkTask, chooseTask, factBlock, factsTask, lookTask, postTask, writeTask } from './prompts.js';
 import { standin } from './standin.js';
 import { wordsInFacts } from '../gloss.js';
 import { sha256 } from '../crypto.js';
@@ -48,7 +48,7 @@ function anthropic(cfg, options) {
   // `system` is one text, or two: the rules, which every shop shares, and the facts of one shop. `few` says that the facts were picked for this one question.
   const send = async ({ system: given, user, schema, long, shared, keep, few }) => {
     const parts = [given].flat(), system = parts.join('');
-    if (shared) schema = SHARED;
+    if (shared) schema = cfg.exact ? SHARED_EXACT : SHARED;
     // Nothing is ever left out to make it fit. What doesn't fit is not sent, and the shop's owner hears why.
     if (hasLine(cfg.model) && bytes(system) + bytes(user) + SPARE > LINE && (await countFacts(system)) + bytes(user) + SPARE > LINE && (await count(system, user, schema)) + SPARE > LINE) throw new TooLong();
     const r = await client.messages.create({
@@ -111,7 +111,7 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
       if (typeof data?.kind === 'string') data.kind = data.kind.toLowerCase();
       const bad = wrongShape(schema, data);
       // Another shape of the three is allowed for the AI, but never right here. Only a question that asks for it brings it about.
-      if (bad) throw Object.assign(new Error(bad), shared && both && [SCHEMAS.answer, SCHEMAS.check, SCHEMAS.look].some((s) => s !== schema && !wrongShape(s, data)) ? { byQuestion: true, odd: true, shape: true } : {});
+      if (bad) throw Object.assign(new Error(bad), shared && both && [SCHEMAS.answer, SCHEMAS.choose, SCHEMAS.check, SCHEMAS.look].some((s) => s !== schema && !wrongShape(s, data)) ? { byQuestion: true, odd: true, shape: true } : {});
       return { data, cost, tokens };
     } catch (e) {
       throw Object.assign(new AiError(`The AI reply could not be read: ${e.message}`), { cost, byQuestion: e.byQuestion, odd: e.odd, shape: e.shape });
@@ -124,7 +124,7 @@ export function createAi(cfg, { fetch: fetchFn = fetch, anthropicOptions } = {})
     fits: async ({ shop, facts }) => (send.fits ? send.fits(`${RULES}\n\n${allFacts(shop, facts)}`) : true),
     // How many tokens the largest set of facts takes in Amharic. Counting is free of charge.
     largest: async (facts) => (send.count ? send.count(`${RULES}\n\n${allFacts({ name: 'ሱቅ' }, facts)}`) : null),
-    answer: ({ shop, facts, question, history, now, hour, asked, again, words }) => ask(facts2(shop, facts), answerTask(question, history, now, asked, again, words), SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
+    answer: ({ shop, facts, question, history, now, hour, asked, again, words, own }) => ask(facts2(shop, facts), cfg.exact ? chooseTask(question, history, now, asked, again, words, own) : answerTask(question, history, now, asked, again, words), cfg.exact ? SCHEMAS.choose : SCHEMAS.answer, { shared: true, keep: hour ? '1h' : '5m' }),
     check: ({ shop, facts, question, history, now, answer, hour, asked, missing, words, few }) => ask(facts2(shop, facts), checkTask(question, history, now, answer, asked, missing, words), SCHEMAS.check, { shared: true, keep: hour ? '1h' : '5m', few }),
     look: ({ shop, facts, question, history, now, answer, hour, asked, missing, words, few, gloss }) => ask(facts2(shop, facts), lookTask(question, history, now, answer, asked, missing, words, gloss), SCHEMAS.look, { shared: true, keep: hour ? '1h' : '5m', few }),
     post: ({ shop, fact, language, note }) => ask(`${RULES}\n\n${factBlock(shop, [fact])}`, postTask(fact, language, note), SCHEMAS.post),

@@ -23,6 +23,7 @@ const FIELDS = {
   resendKey: ['RESEND_API_KEY', (c, v) => { c.email.resendKey = v; c.email.provider = 'resend'; }],
   emailFrom: ['EMAIL_FROM', (c, v) => { c.email.from = v; }],
   thirdLook: ['AI_THIRD_LOOK', (c, v) => { c.ai.thirdLook = v; }],
+  exact: ['AI_EXACT_WORDS', (c, v) => { c.ai.exact = v; }],
   polarToken: ['POLAR_ACCESS_TOKEN', (c, v) => { c.polar.token = v; }],
   polarSandbox: ['POLAR_SERVER', (c, v) => { if (!c.fromEnv.has('POLAR_API_URL')) c.polar.apiUrl = v ? 'https://sandbox-api.polar.sh' : 'https://api.polar.sh'; }],
 };
