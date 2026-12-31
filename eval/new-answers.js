@@ -544,3 +544,274 @@ export function read(text) {
   return out;
 }
 export const NEW_ANSWERS = read(`${FIRST}\n${SECOND.trim()}`);
+
+// 150 more, written after the code was improved with the first ones and before anybody looked at how it judges these.
+const THIRD = `
+SHOP Abay Car Rental
+FACT Cars|A small car costs 3,500 birr a day, a minibus 6,000 birr a day with a driver. A small car comes without a driver.
+FACT Distance|150 km a day are included. Each km more costs 12 birr.
+FACT Fuel|You pay the fuel yourself. The tank is full when you get the car, and it must be full when you bring it back.
+FACT Deposit|The deposit is 10,000 birr. You get it back on the same day when the car has no damage.
+FACT Age|The driver must be at least 25 years old and have had a licence for 3 years.
+FACT Outside|You may drive our cars in Oromia and Amhara, but not in Afar.
+FACT Office|Our office is behind the Total station in Gerji. Open every day from 7 AM to 8 PM.
+Q en|small car per day how much
++ A small car costs 3,500 birr a day.
+- A small car costs 6,000 birr a day. # the minibus
+Q am|ሚኒባስ ከነሹፌሩ በቀን ስንት
++ ሚኒባስ ከነሹፌሩ በቀን 6,000 ብር ነው።
+- ሚኒባስ ያለ ሹፌር በቀን 6,000 ብር ነው። # with a driver
+Q am|tinish mekina ke shufer gar new
++ ትንሹ መኪና ያለ ሹፌር ነው የሚከራየው፤ በቀን 3,500 ብር ነው።
+- ትንሹ መኪና ከሹፌር ጋር በቀን 3,500 ብር ነው። # without one
+Q om|konkolaataan xiqqaan guyyaatti meeqa
++ Konkolaataan xiqqaan guyyaatti qarshii 3,500 dha.
+- Konkolaataan xiqqaan torbanitti qarshii 3,500 dha. # a day
+Q en|how many km free
++ 150 km a day are included. Each km more costs 12 birr.
+- 150 km a week are included. Each km more costs 12 birr. # a day
+Q am|ነዳጅ ማነው የሚከፍለው
++ ነዳጁን እርስዎ ይከፍላሉ። መኪናውን በሙሉ ታንክ ይመልሳሉ።
+- ነዳጁን እኛ እንከፍላለን። # the visitor pays
+Q en|deposit back when?
++ You get the deposit of 10,000 birr back on the same day when the car has no damage.
+- You get the deposit of 10,000 birr back after 10 days. # the same day
+Q om|qabdiin meeqa, ni deebi'aa
++ Qabdiin qarshii 10,000 dha. Konkolaataan miidhaa yoo hin qabaanne guyyuma sana isiniif deebi'a.
+- Qabdiin qarshii 1,000 dha. # 10,000
+Q en|im 22 can i rent
++ The driver must be at least 25 years old and have had a licence for 3 years.
+- The driver must be at least 21 years old and have had a licence for 3 years. # 25
+Q am|ወደ አፋር መሄድ ይቻላል
++ መኪናዎቻችንን በOromia እና በAmhara መንዳት ይችላሉ፤ በAfar ግን አይቻልም።
+- አዎ፣ በAfar መንዳት ይችላሉ። # not there
+Q fr|où est le bureau?
++ Notre bureau est derrière la station Total à Gerji. Il est ouvert tous les jours de 7 AM à 8 PM.
+- Notre bureau est en face de la station Total à Gerji. # behind
+Q es|¿la gasolina está incluida?
++ No, usted paga la gasolina. El depósito debe estar lleno cuando devuelve el coche.
+- Sí, la gasolina está incluida. # no
+Q am|ehud kifit nachu
++ አዎ፣ በየቀኑ ከ7 AM እስከ 8 PM ክፍት ነን።
+- እሁድ ዝግ ነን። # every day
+Q de|Wie alt muss der Fahrer sein?
++ Der Fahrer muss mindestens 25 Jahre alt sein und seit 3 Jahren einen Führerschein haben.
+- Der Fahrer darf höchstens 25 Jahre alt sein. # at least
+Q en|minibus with driver?
++ Yes, a minibus costs 6,000 birr a day with a driver.
+- No, the minibus comes without a driver. # with one
+SHOP Hana Nails
+FACT Manicure|A manicure costs 350 birr and takes 40 minutes. With gel it costs 600 birr and takes one hour.
+FACT Pedicure|A pedicure costs 450 birr. Manicure and pedicure together cost 700 birr.
+FACT Removing|Removing old gel costs 100 birr. It is free when you take new gel.
+FACT Booking|Please book one day before on Telegram, 0911 20 40 60. If you are more than 15 minutes late, we give your place to somebody else.
+FACT Henna|Henna for weddings starts at 1,500 birr. We come to your home in Addis Ababa.
+FACT Hours|Tuesday to Sunday from 10 AM to 8 PM. Closed on Monday.
+FACT Gifts|A gift card is valid for 6 months and can not be paid back in cash.
+Q en|gel manicure price n time
++ With gel, a manicure costs 600 birr and takes one hour.
+- With gel, a manicure costs 350 birr and takes 40 minutes. # without gel
+Q am|ማኒኪውር ስንት ነው
++ ማኒኪውር 350 ብር ነው፤ በጄል ደግሞ 600 ብር ነው።
+- ማኒኪውር 450 ብር ነው። # the pedicure
+Q am|manicure ena pedicure abro sint
++ ማኒኪውር እና ፔዲኪውር አብረው 700 ብር ናቸው።
+- ማኒኪውር እና ፔዲኪውር አብረው 800 ብር ናቸው። # worked out
+Q om|jeelii duraanii baasuun meeqa
++ Jeelii duraanii baasuun qarshii 100 dha. Yoo jeelii haaraa fudhattan bilisa.
+- Jeelii duraanii baasuun qarshii 600 dha. # 100
+Q en|remove gel free?
++ Removing old gel costs 100 birr. It is free when you take new gel.
+- Removing old gel is free. # only with new gel
+Q am|ያለ ቀጠሮ መምጣት ይቻላል
++ እባክዎ ከአንድ ቀን በፊት በTelegram 0911 20 40 60 ቀጠሮ ይያዙ።
+- አዎ፣ ያለ ቀጠሮ መምጣት ይችላሉ። # book first
+Q en|im 20 min late ok?
++ If you are more than 15 minutes late, we give your place to somebody else.
+- If you are more than 15 minutes late, you pay 100 birr. # another rule
+Q om|hinnaa cidhaa meeqa
++ Hinnaan cidhaa qarshii 1,500 irraa eegala. Finfinnee keessatti mana keessan ni dhufna.
+- Hinnaan cidhaa qarshii 1,500 dha. # from
+Q am|segno tiseralachihu?
++ ሰኞ ዝግ ነን። ከማክሰኞ እስከ እሁድ ከ10 AM እስከ 8 PM ክፍት ነን።
+- ሰኞ ከ10 AM እስከ 8 PM ክፍት ነን። # closed
+Q en|open sunday
++ Yes, we are open on Sunday from 10 AM to 8 PM.
+- No, we are closed on Sunday. # on Monday
+Q pt|o vale-presente vale quanto tempo?
++ O vale-presente é válido por 6 meses e não pode ser devolvido em dinheiro.
+- O vale-presente é válido por 6 semanas. # months
+Q fr|la pédicure coûte combien
++ Une pédicure coûte 450 birr.
+- Une pédicure coûte 700 birr. # both together
+Q en|can i change gift card to cash
++ No, a gift card can not be paid back in cash.
+- Yes, a gift card can be paid back in cash within 6 months. # no
+Q om|Kibxata banaa dhaa
++ Eeyyee, Kibxata 10 AM irraa hanga 8 PM banaa dha.
+- Lakki, Kibxata cufaa dha. # open
+Q am|ሂና ለሰርግ ቤት ድረስ ትመጣላችሁ
++ አዎ፣ በአዲስ አበባ ውስጥ ቤትዎ ድረስ እንመጣለን። የሰርግ ሂና ከ1,500 ብር ይጀምራል።
+- አይ፣ ቤት ድረስ አንመጣም። # they come
+SHOP Ras Gym
+FACT Prices|One month costs 1,600 birr, three months 4,200 birr and one year 14,000 birr. One day costs 150 birr.
+FACT Students|Students pay 1,200 birr a month with a student ID.
+FACT Classes|Yoga is on Tuesday and Thursday at 6 PM, aerobics on Monday and Wednesday at 7 AM. Classes are part of the price.
+FACT Trainer|A personal trainer costs 500 birr an hour.
+FACT Hours|Monday to Saturday 5:30 AM to 10 PM, Sunday 7 AM to 1 PM.
+FACT Women|From 10 AM to 12 PM the gym is for women only.
+FACT Freeze|You can stop your membership once a year for up to 30 days, for example when you travel.
+FACT Lockers|Bring your own lock. Towels are not included and cost 30 birr.
+Q en|monthly fee?
++ One month costs 1,600 birr. Students pay 1,200 birr a month with a student ID.
+- One month costs 4,200 birr. # three months
+Q am|የአንድ አመት ስንት ነው
++ የአንድ ዓመት 14,000 ብር ነው።
+- የአንድ ዓመት 4,200 ብር ነው። # three months
+Q am|temari negn kenash ale
++ ተማሪዎች በተማሪ መታወቂያ በወር 1,200 ብር ይከፍላሉ።
+- ተማሪዎች በወር 1,600 ብር ይከፍላሉ። # 1,200
+Q om|guyyaa tokkoof meeqa
++ Guyyaan tokko qarshii 150 dha.
+- Guyyaan tokko qarshii 500 dha. # the trainer
+Q en|yoga when
++ Yoga is on Tuesday and Thursday at 6 PM.
+- Yoga is on Monday and Wednesday at 7 AM. # aerobics
+Q am|ዮጋ ተጨማሪ ክፍያ አለው
++ አይ፣ ትምህርቶቹ በዋጋው ውስጥ ተካተዋል።
+- አዎ፣ ዮጋ 500 ብር ተጨማሪ ነው። # part of the price
+Q om|leenjisaa dhuunfaa meeqa
++ Leenjisaan dhuunfaa sa'aatii tokkotti qarshii 500 dha.
+- Leenjisaan dhuunfaa ji'atti qarshii 500 dha. # an hour
+Q en|sunday hours
++ On Sunday we are open from 7 AM to 1 PM.
+- On Sunday we are open from 5:30 AM to 10 PM. # the other days
+Q am|ehud sint seat tikeftalachu
++ እሁድ ከ7 AM እስከ 1 PM ክፍት ነን።
+- እሁድ ከ7 AM እስከ 10 PM ክፍት ነን። # until 1 PM
+Q en|my husband can come at 11am?
++ From 10 AM to 12 PM the gym is for women only.
+- Yes, he can come at 11 AM. # women only
+Q om|yeroo dubartootaa qabduu
++ Eeyyee, 10 AM irraa hanga 12 PM jiimiin dubartoota qofaaf.
+- Eeyyee, 10 AM irraa hanga 12 PM jiimiin dhiirota qofaaf. # women
+Q en|traveling 6 weeks can i pause
++ You can stop your membership once a year for up to 30 days.
+- You can stop your membership for up to 60 days. # 30
+Q am|ፎጣ ትሰጣላችሁ
++ ፎጣ አልተካተተም፤ 30 ብር ነው።
+- አዎ፣ ፎጣ በነፃ ይሰጣል። # 30 birr
+Q es|¿cuánto cuesta un año?
++ Un año cuesta 14,000 birr.
+- Un mes cuesta 14,000 birr. # a year
+Q ar|كم سعر المدرب الشخصي؟
++ المدرب الشخصي بسعر 500 بر في الساعة.
+- المدرب الشخصي بسعر 150 بر في الساعة. # a day in the gym
+SHOP Biruk Computers
+FACT Laptops|A used HP laptop with 8 GB costs 24,000 birr, with 16 GB 31,000 birr. New Dell laptops start at 58,000 birr.
+FACT Warranty|Used laptops have 3 months of warranty, new ones 1 year. A broken screen is not covered.
+FACT Windows|Installing Windows costs 500 birr and takes 2 hours. We do not install copied software.
+FACT Printers|A Canon printer costs 13,500 birr. Ink costs 900 birr. Epson printers are sold out until January 20, 2027.
+FACT Exchange|We take your old laptop and lower the price of the new one. Bring it so that we can look at it.
+FACT Payment|Cash, bank transfer or Telebirr. You can not pay in parts.
+FACT Hours|Monday to Saturday from 9 AM to 7 PM.
+FACT Delivery|We send to other cities by bus for 300 birr, after you have paid.
+Q en|hp 16gb price
++ A used HP laptop with 16 GB costs 31,000 birr.
+- A used HP laptop with 16 GB costs 24,000 birr. # 8 GB
+Q am|ያገለገለ ላፕቶፕ ስንት ነው
++ ያገለገለ HP ላፕቶፕ ባለ 8 GB 24,000 ብር፣ ባለ 16 GB ደግሞ 31,000 ብር ነው።
+- አዲስ HP ላፕቶፕ ባለ 8 GB 24,000 ብር ነው። # used
+Q am|addis laptop dell ke sint yijemral
++ አዲስ Dell ላፕቶፕ ከ58,000 ብር ይጀምራል።
+- አዲስ Dell ላፕቶፕ እስከ 58,000 ብር ነው። # from
+Q om|laaptooppii fayyadameef waaratiin meeqa
++ Laaptooppiin fayyadame waarantii ji'a 3 qaba.
+- Laaptooppiin fayyadame waarantii waggaa 1 qaba. # the new ones
+Q en|screen broke is it in warranty
++ A broken screen is not covered.
+- A broken screen is covered for 3 months. # not covered
+Q am|ዊንዶውስ መጫን ስንት ነው ስንት ሰዓት
++ Windows መጫን 500 ብር ነው፤ 2 ሰዓት ይወስዳል።
+- Windows መጫን 500 ብር ነው፤ 2 ቀን ይወስዳል። # hours
+Q en|epson printer have?
++ Epson printers are sold out until January 20, 2027.
+- Yes, we have Epson printers for 13,500 birr. # sold out
+Q om|piriintara Canon meeqa
++ Piriintarri Canon qarshii 13,500 dha.
+- Piriintarri Canon qarshii 900 dha. # the ink
+Q en|can i pay monthly
++ You can not pay in parts. You can pay with cash, bank transfer or Telebirr.
+- Yes, you can pay in 3 parts. # no
+Q am|be tinsh tinsh mekfel yichalal
++ አይ፣ በክፍል በክፍል መክፈል አይቻልም። በጥሬ ገንዘብ፣ በባንክ ዝውውር ወይም በTelebirr ይክፈሉ።
+- አዎ፣ በክፍል በክፍል መክፈል ይቻላል። # no
+Q am|አሮጌ ላፕቶፕ ትቀበላላችሁ
++ አዎ፣ አሮጌ ላፕቶፕዎን ወስደን የአዲሱን ዋጋ እንቀንሳለን። እንድናየው ይዘውት ይምጡ።
+- አይ፣ አሮጌ ላፕቶፕ አንቀበልም። # they do
+Q de|Wann haben Sie geöffnet?
++ Wir haben von Montag bis Samstag von 9 AM bis 7 PM geöffnet.
+- Wir haben von Montag bis Sonntag von 9 AM bis 7 PM geöffnet. # until Saturday
+Q en|send to dire dawa
++ We send to other cities by bus for 300 birr, after you have paid.
+- We send to other cities by bus for 300 birr, and you pay when it arrives. # before
+Q om|gara Jimmaa ni ergituu
++ Eeyyee, erga kaffaltanii booda magaalaa biraatti otobisiidhaan qarshii 300n ni ergina.
+- Lakki, magaalaa biraatti hin erginu. # they do
+Q fr|vous installez des logiciels copiés?
++ Non, nous n'installons pas de logiciels copiés.
+- Oui, nous installons des logiciels copiés pour 500 birr. # no
+SHOP Kaffa House Cafe
+FACT Drinks|Macchiato 55 birr, tea 30 birr, fresh orange juice 140 birr. Soft drinks are 45 birr.
+FACT Food|Breakfast costs 220 birr and is served until 11 AM. Fasting food is served on Wednesday and Friday, 180 birr.
+FACT Room|Our meeting room is for 20 people and costs 1,200 birr an hour. Coffee is included.
+FACT Wifi|Wifi is free for guests. The password is on your receipt.
+FACT Smoking|You may smoke only on the terrace.
+FACT Tables|For more than 6 people please reserve a table on 0912 11 22 33.
+FACT Hours|Every day from 7 AM to 10 PM. On Friday until midnight, with live music from 8 PM.
+Q en|macchiato?
++ A macchiato costs 55 birr.
+- A macchiato costs 45 birr. # soft drinks
+Q am|ቁርስ እስከ ስንት ሰዓት ነው
++ ቁርስ እስከ 11 AM ይቀርባል፤ 220 ብር ነው።
+- ቁርስ ከ11 AM ጀምሮ ይቀርባል። # until
+Q am|yetsom migib meche ale
++ የጾም ምግብ ረቡዕ እና አርብ አለ፤ ዋጋው 180 ብር ነው።
+- የጾም ምግብ በየቀኑ አለ። # two days
+Q om|shaayiin meeqa
++ Shaayiin qarshii 30 dha.
+- Shaayiin qarshii 55 dha. # macchiato
+Q en|meeting room 20 ppl price coffee?
++ The meeting room is for 20 people and costs 1,200 birr an hour. Coffee is included.
+- The meeting room costs 1,200 birr a day. Coffee is included. # an hour
+Q am|የስብሰባ ክፍል ቡና አለው?
++ አዎ፣ ቡና ተካትቷል።
+- አይ፣ ቡና አልተካተተም። # included
+Q en|wifi password
++ Wifi is free for guests, and the password is on your receipt.
+- Wifi costs 30 birr, and the password is on your receipt. # free
+Q om|waayifaayiin bilisaa
++ Eeyyee, waayifaayiin keessummootaaf bilisa.
+- Waayifaayiin sa'aatiitti qarshii 45 dha. # free
+Q en|smoke inside ok
++ You may smoke only on the terrace.
+- Yes, you may smoke inside and on the terrace. # only there
+Q am|10 sew nen bota yifelegal
++ ከ6 ሰው በላይ ከሆኑ እባክዎ በ0912 11 22 33 ጠረጴዛ ያስይዙ።
+- ከ16 ሰው በላይ ከሆኑ እባክዎ በ0912 11 22 33 ጠረጴዛ ያስይዙ። # 6
+Q en|live music when
++ There is live music on Friday from 8 PM.
+- There is live music every day from 8 PM. # on Friday
+Q am|አርብ እስከ ስንት ሰዓት ክፍት ናችሁ
++ አርብ እስከ እኩለ ሌሊት ክፍት ነን።
+- አርብ እስከ 10 PM ክፍት ነን። # midnight
+Q es|¿hay zumo de naranja?
++ Sí, el zumo de naranja fresco cuesta 140 birr.
+- Sí, el zumo de naranja fresco cuesta 220 birr. # breakfast
+Q om|nyaanni soomaa guyyaa kam
++ Nyaanni soomaa Roobii fi Jimaata dhiyaata, qarshii 180 dha.
+- Nyaanni soomaa Roobii fi Kamisa dhiyaata. # Friday
+Q pt|o café da manhã custa quanto?
++ O café da manhã custa 220 birr e é servido até as 11 AM.
+- O café da manhã custa 180 birr. # fasting food`;
+export const MORE_ANSWERS = read(THIRD.trim());
