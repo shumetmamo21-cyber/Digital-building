@@ -17,7 +17,7 @@ export const currencyOf = (shop) => shop.currency || HERE[shop.timezone] || (/^A
 
 export const WAY = { de: 'de-DE', es: 'es-ES', pt: 'pt-BR', fr: 'fr-FR' };
 export const amount = (minor, lang = 'en') => (minor / 100).toLocaleString(WAY[lang] || 'en-US', minor % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).replace(/[\u202f\u00a0]/g, ' ');
-export const showPrice = (minor, currency, lang = 'en') => (currency === 'ETB' && lang === 'am' ? '# ብር' : currency === 'ETB' && lang === 'om' ? 'qarshii #' : MONEY[currency] || `# ${currency}`).replace('#', () => amount(minor, lang));
+export const showPrice = (minor, currency, lang = 'en') => (currency === 'ETB' && lang === 'am' ? '# ብር' : currency === 'ETB' && lang === 'om' ? 'qarshii #' : currency === 'ETB' && lang === 'ar' ? '# بر' : MONEY[currency] || `# ${currency}`).replace('#', () => amount(minor, lang));
 const EACH = /^(?:each|piece|pcs?|one|item|unit|ፍሬ|እያንዳንዱ|አንዱ|tokko|tokkoon)\.?$/iu;
 export const unitOf = (unit) => (unit && !EACH.test(unit) ? unit : '');
 export const withUnit = (price, unit) => (!unit || EACH.test(unit) ? price : `${price} / ${unit}`);

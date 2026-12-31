@@ -12,7 +12,7 @@ import { STRINGS } from '../src/lang.js';
 import { clearFact } from '../src/clear.js';
 import { readList } from '../src/products.js';
 import { afterRestore } from '../src/restore.js';
-import { startApp } from './helpers.js';
+import { startApp, stamp } from './helpers.js';
 
 const DAY = 86400000, setup = async (t, o) => { const s = await startApp(o); t.after(s.stop); return s; };
 
@@ -203,7 +203,7 @@ test('a copy that is brought back takes nothing over until its owner says that i
 test('nobody pays for a plan that is free, and one round of the accuracy test is not enough', async (t) => {
   const s = await setup(t), o = await s.owner(), boss = await s.owner('boss@example.com', { shop: null }), id = o.account().id;
   s.db.run("UPDATE accounts SET plan='starter', plan_status='active' WHERE id=?", id); const r = await boss.post(`/admin/free/${id}`, { give: 'yes' }); assert.equal(r.status, 422); assert.match(r.html, /This customer pays you\. End that plan first/); assert.equal(o.account().free, 0); s.db.run("UPDATE accounts SET plan_status='none' WHERE id=?", id); assert.equal((await boss.post(`/admin/free/${id}`, { give: 'yes' })).status, 303); assert.equal(o.account().free, 1);
-  s.app.ai = { ...s.app.ai, name: 'anthropic' }; const save = (x) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: true, right: 9, total: 10, unsafe: 0, down: 0, cost: 0, problems: [], can: 10, answered: 9, rounds: [1, 2, 3].map(() => ({ right: 9, total: 10, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}`, ...x }));
+  s.app.ai = { ...s.app.ai, name: 'anthropic' }; const save = (x) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: true, right: 9, total: 10, unsafe: 0, down: 0, cost: 0, problems: [], can: 10, answered: 9, rounds: [1, 2, 3].map(() => ({ right: 9, total: 10, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}`, ...x }));
   save({}); assert.equal(s.app.setup.accuracyOk(), true); save({ rounds: [] }); assert.equal(s.app.setup.accuracyOk(), false); assert.match((await boss.get('/admin')).html, /Not good enough yet<\/b> Press &quot;Run it three times&quot;/); save({ answered: 8 }); assert.equal(s.app.setup.accuracyOk(), false); assert.match(s.app.setup.missing().join(' '), /answered only 80%/);
   // Another service has its own prices, so none are filled in for the owner.
   s.app.setup.aiLocked = () => false;   assert.match((await boss.get('/admin')).html, /id="priceIn" name="priceIn" value=""/);

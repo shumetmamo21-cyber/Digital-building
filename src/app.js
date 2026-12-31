@@ -40,6 +40,8 @@ import { today } from './today.js';
 import { places } from './answer.js';
 import { payers } from './payers.js';
 import { rhythm } from './ai/cache.js';
+import { runs } from './runs.js';
+import { fresh } from './fresh.js';
 import { sale } from './sale.js';
 import { testers } from './testers.js';
 import { letters } from './letters.js';
@@ -77,6 +79,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.setup = setup(app);
   app.setup.apply();
   app.ai = ai || app.makeAi();
+  app.runs = runs(app);
+  app.fresh = fresh(app);
   app.mailer = mailer(app);
   app.held = () => isHeld(db);
   app.mail = (m) => app.mailer.queue(m);

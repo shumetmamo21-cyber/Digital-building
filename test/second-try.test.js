@@ -10,7 +10,7 @@ import { judge, langOf, run } from '../eval/run.js';
 import { ALSO, FAIR, MORE_TRUE } from '../eval/fair.js';
 import { ALL } from '../eval/all.js';
 import { loadConfig } from '../src/config.js';
-import { costTest, startApp } from './helpers.js';
+import { costTest, startApp, stamp } from './helpers.js';
 
 const yes = { supported: true, reason: '' }, no = (reason) => ({ supported: false, reason });
 // `replies` and `checks` are used up one by one. The last one stays.
@@ -81,7 +81,7 @@ test('the cost of a second try stands in the price of a plan', async (t) => {
   const plan = { answers: 1000, shops: 1 }, size = { first: 0, later: 1000, laterReads: true, again5: 0, again60: 0, again: 800 }; assert.equal(monthOf(plan, size).full, 1000000); assert.equal(monthOf(plan, size, 0.1).full, 1080000); assert.equal(monthOf(plan, size, 0.1).worst, 1800000);
   // A cost test from before counts it as a whole first try.
   assert.equal(monthOf(plan, { ...size, again: undefined }, 0.5).full, 1500000); const { s } = await shop(t); s.app.ai.name = 'fake'; costTest(s, 0.2); assert.equal(s.app.sale.again(), 0.25);
-  s.db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ total: 200, again: { total: 20 }, model: `fake/${s.config.ai.model}`, third: s.config.ai.thirdLook })); assert.equal(s.app.sale.again(), 0.1);
+  s.db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ ...stamp(s), total: 200, again: { total: 20 }, model: `fake/${s.config.ai.model}`, third: s.config.ai.thirdLook })); assert.equal(s.app.sale.again(), 0.1);
   // It counts only for the looks that are used now.
   s.config.ai.thirdLook = !s.config.ai.thirdLook; assert.equal(s.app.sale.again(), 0.25);
 });

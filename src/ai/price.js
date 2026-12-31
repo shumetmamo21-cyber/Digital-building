@@ -16,8 +16,8 @@ export async function measurePrices(ai, cfg) {
   // Every look at the answer that is switched on, one after the other, so that each one's cost is counted.
   // Of very many facts, they get the few that the chat would give them.
   const seen = async (given) => {
-    const few = { ...given, ...forLooks(given.facts, [1], given.question, given.answer) }, out = { cost: 0, tokens: [] };
-    for (const step of [cfg.doubleCheck !== false && 'check', cfg.thirdLook && 'look'].filter(Boolean)) { const r = await ai[step](step === 'look' ? few : given).catch((e) => { cost += e.cost || 0; throw e; }); cost += r.cost; out.cost += r.cost; out.tokens.push(step === 'look' && few.few ? null : r.tokens); }
+    const few = { ...given, ...forLooks(given.facts, [1], given.question, given.answer) }, out = { cost: 0, tokens: [], by: {} };
+    for (const step of [cfg.doubleCheck !== false && 'check', cfg.thirdLook && 'look'].filter(Boolean)) { const r = await ai[step](step === 'look' ? few : given).catch((e) => { cost += e.cost || 0; throw e; }); cost += r.cost; out.cost += r.cost; out.by[step] = { cost: r.cost, tokens: r.tokens }; out.tokens.push(step === 'look' && few.few ? null : r.tokens); }
     return out;
   };
   try {
@@ -35,12 +35,17 @@ export async function measurePrices(ai, cfg) {
         const a = await ai.answer(input).catch((e) => { cost += e.cost || 0; throw e; });
         cost += a.cost;
         const c = await seen({ ...input, answer: FACT.body });
-        pairs.push({ cost: a.cost + c.cost, answer: a.tokens, looks: c.tokens, kind: a.data.kind });
+        pairs.push({ cost: a.cost + c.cost, answer: a.tokens, looks: c.tokens, by: c.by, looksCost: c.cost, kind: a.data.kind });
       }
       // A stopped answer gets one more try, with the facts still in the AI's memory. This is what such a try costs on top.
       const more = { shop, facts, question: ASK[0], history: [], now: 'Monday 2026-01-05 10:00 (Africa/Addis_Ababa)' }, a2 = await ai.answer({ ...more, again: { answer: FACT.body, why: 'the condition is missing' } }).catch((e) => { cost += e.cost || 0; throw e; });
       cost += a2.cost;
       const c2 = await seen({ ...more, answer: FACT.body });
+      // What each step costs in a busy shop, and for what. The first question is the one that puts the facts into the memory.
+      const money = (list, cost) => { const t = list.filter(Boolean).reduce((a, x) => { for (const k of ['plain', 'write5', 'write60', 'read', 'out']) a[k] += x[k] || 0; return a; }, { plain: 0, write5: 0, write60: 0, read: 0, out: 0 }), n = Math.max(1, list.length); return { cost: Math.ceil(cost / n), plain: (t.plain * cfg.priceIn) / n, write: ((t.write5 * WRITE_5M + t.write60 * WRITE_1H) * cfg.priceIn) / n, read: (t.read * READ * cfg.priceIn) / n, out: (t.out * cfg.priceOut) / n }; };
+      const busy = pairs.slice(1), stepOf = (name) => money(busy.map((p) => p.by[name]?.tokens), busy.reduce((n, p) => n + (p.by[name]?.cost || 0), 0)), names = ['check', 'look'].filter((k) => busy[0]?.by[k]);
+      const steps = { answer: money(busy.map((p) => p.answer), busy.reduce((n, p) => n + p.cost - p.looksCost, 0)), ...Object.fromEntries(names.map((k) => [k, stepOf(k)])), again: money([a2.tokens, ...names.map((k) => c2.by[k]?.tokens)], a2.cost + c2.cost) };
+      steps.again = Object.fromEntries(Object.entries(steps.again).map(([k, v]) => [k, k === 'cost' ? a2.cost + c2.cost : v * (1 + names.length)]));
       const [one, ...later] = pairs, held = (t) => (t?.read || 0) >= 0.9 * saved && saved > 0, saved = one.answer ? one.answer.write5 + one.answer.write60 + one.answer.read : 0;
       sizes[name] = {
         chars: facts.reduce((n, f) => n + f.topic.length + f.body.length, 0), facts: facts.length,
@@ -48,7 +53,7 @@ export async function measurePrices(ai, cfg) {
         tokens: saved || (one.answer ? one.answer.plain : 0), first: one.cost, later: Math.ceil(later.reduce((n, p) => n + p.cost, 0) / later.length), again: a2.cost + c2.cost,
         // The rules are kept apart from the facts and are nearly always there, so it counts only when about all of it came from there.
         // Whether the facts really came from the AI's memory: for the looks at the answer, and for the next question.
-        checkReads: pairs.every((p) => p.looks.length > 0 && p.looks.every((l) => l === null || held(l))), laterReads: later.every((p) => held(p.answer)),
+        steps, checkReads: pairs.every((p) => p.looks.length > 0 && p.looks.every((l) => l === null || held(l))), laterReads: later.every((p) => held(p.answer)),
         // What it costs, on top, when the facts have to be put there again.
         again5: Math.ceil(saved * (WRITE_5M - READ) * cfg.priceIn), again60: Math.ceil(saved * (WRITE_1H - READ) * cfg.priceIn),
       };

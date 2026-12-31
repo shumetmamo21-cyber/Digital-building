@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { costTest, secondTest } from './helpers.js';
+import { costTest, secondTest, stamp } from './helpers.js';
 import { bot, IDEM, two } from './shop.js';
 
 const PW = 'correct horse battery', DAY = 86400000, ODD = /undefined|\[object |\bNaN\b|\$\{|Invalid Date/;
@@ -15,7 +15,7 @@ const kindOf = (u) => { const x = new URL(u, 'http://a'); return x.pathname.repl
 async function busy(t) {
   const x = await bot(t, { app: { plans: ['starter', 'growth'], env: { SUPPORT_EMAIL: 'help@me.example', COMPANY_NAME: 'Yuii', LEGAL_COUNTRY: 'Ethiopia' } } }), { s, o, db } = x, boss = await s.owner('boss@example.com', { shop: null });
   s.app.ai = { ...s.app.ai, name: 'anthropic' }; s.app.setup.ownAddress = () => true; s.config.legalReviewed = true; s.app.setup.save({ baseUrl: s.base }); costTest(s); secondTest(s);
-  db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: s.config.ai.thirdLook, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}` }));
+  db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: s.config.ai.thirdLook, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}` }));
   await boss.post('/admin/transfers', { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Yuii', bank0: '', number0: '', name0: '', rate: '150', price_starter: '2900', price_growth: '5900', price_pro: '', password: PW });
   assert.equal((await boss.post('/admin/open', { open: 'yes' })).headers.get('location'), '/admin?ok=opened');
   await two(x); await x.on('order', 'visit', 'stay'); db.run("DELETE FROM facts WHERE topic='Opening hours' AND shop_id=?", o.shopId); await o.post(o.at('/page'), { line: 'Handmade things', phone: '0911 23 45 67', place: 'Bole Road', shown: ['products', 'hours', 'place', 'phone'], from1: '08:30', to1: '18:00', listed: 'yes', do: 'save' }); await o.post(o.at('/page/turn'), { on: 'yes' }); assert.equal(db.get('SELECT count(*) n FROM pages').n, 1);

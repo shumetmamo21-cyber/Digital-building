@@ -325,7 +325,7 @@ CREATE TABLE holidays(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE
 // under way is kept as far as it got, so that a restart loses nothing. The last result of each kind moves over from the settings, where an older version of
 // the app still finds it.
 `ALTER TABLE messages ADD COLUMN way TEXT;
-CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'done', print TEXT NOT NULL DEFAULT '', data TEXT NOT NULL);
+CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'done', print TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL);
 CREATE INDEX runs_kind ON runs(kind, id);
 INSERT INTO runs(kind,at,data) SELECT CASE name WHEN 'accuracy_test' THEN 'accuracy' WHEN 'second_check' THEN 'second' ELSE 'cost' END, coalesce(json_extract(value,'$.at'),0), value FROM settings WHERE name IN ('accuracy_test','second_check','cost_test') AND json_valid(value) AND json_type(value)='object';
 `];

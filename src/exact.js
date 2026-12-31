@@ -12,7 +12,7 @@ import { moreThanHours, weekIn } from './hours.js';
 import { guessLang, script } from './lang.js';
 import { showPrice, unitOf } from './products.js';
 import { SOLD } from './sold.js';
-import { SAME, same } from './whose.js';
+import { SAME, same, words } from './whose.js';
 
 // What a question can be about. The AI picks one.
 export const ABOUT = ['price', 'hours', 'open_on_day', 'phone', 'place', 'delivery', 'payment', 'booking', 'return', 'stock', 'other'];
@@ -162,13 +162,18 @@ export function priceOf(f) {
 // ---- The owner's own sentences
 const LONGEST = 420;
 export const langOfText = (s) => { const w = script(s); return w === 'ethiopic' ? 'am' : w === 'arabic' ? 'ar' : guessLang(s); };
-const NOT = /(?<![\p{L}\p{M}])(?:not|no|never|cannot|can't|don't|doesn't|won't|miti|hin\p{L}*|nicht|kein\p{L}*|pas|aucun\p{L}*|não|nunca|only|if|unless|when|within|before|after|until|over|above|under|at least|up to|must|need\p{L}*|requir\p{L}*|depends?|but|however|minimum|maximum|qofa|yoo|malee|garuu|hanga|si|solo|sólo|salvo|sauf|seulement|se|só|apenas|wenn|nur|außer)(?![\p{L}\p{M}])|ብቻ|በስተቀር|ከሆነ|ግን|በላይ|በታች|እስከ|አ[ንይልት][\p{L}\p{M}]{1,8}ም|የለ|فقط|إلا|إذا|لا /iu;
+// A short English sentence shows its language only by its small words. Without one of them, it is not taken for English.
+const EN = /(?<![\p{L}\p{M}])(?:the|is|are|we|you|your|our|it|and|or|for|with|from|to|of|in|on|at|per|not|no|do|can|have|has|costs?|open|closed|free|shop|days?|hours?|each|only|yes|by|sold|call|near|next|floor|street)(?![\p{L}\p{M}])/iu;
+const isIn = (s, lang) => { const l = langOfText(s); return l === lang || (!l && lang === 'en' && script(s) === 'latin' && EN.test(s)); };
+const NOT = /(?<![\p{L}\p{M}])(?:not|no|never|cannot|can't|don't|doesn't|won't|miti|hin\p{L}*|nicht|kein\p{L}*|pas|aucun\p{L}*|não|nunca|only|if|unless|when|within|before|after|until|over|above|under|at least|up to|must|need\p{L}*|requir\p{L}*|depends?|but|however|minimum|maximum|first|advance|deposit|please|half|bring|show|book\p{L}*|dursaa|qofa|yoo|malee|garuu|hanga|si|solo|sólo|salvo|sauf|seulement|se|só|apenas|wenn|nur|außer)(?![\p{L}\p{M}])|ብቻ|በስተቀር|ከሆነ|ግን|በቅድሚያ|ቅድሚያ|ግማሽ|በላይ|በታች|እስከ|አ[ንይልት][\p{L}\p{M}]{1,8}ም|የለ|فقط|إلا|إذا|لا /iu;
 const HANGS = /^(?:it|they|both|this|that|these|those|there|each|all|the (?:first|second|other|rest)|its|their|he|she|half|እሱ|እሷ|ሁለቱም|ይህ|እነዚህ|inni|isheen|isaan|lamaanuu|kun|sun|él|ella|ambos|il|elle|ils|elles|les deux|ele|ela|er|sie|es|beide|dies\p{L}*)(?!\p{L})/iu;
 const told = (s) => s.split(/(?<=[.!።؟?])\s+(?=[\p{Lu}\p{Lo}\d"'“(])|\n+/u).map((x) => x.trim()).filter(Boolean);
 // The words of a question that say what it is about. The words for asking are no part of it.
 const ASKING = new Set('how much many what which when where who why does did you your can could would will have has had there any some the and are for with get got need want like please price prices cost costs pay long take takes tell about know give from this that these those them they its his her our out all not now just only also buy sell offer offers open close closed much money birr hello hi hey dear sir madam okay ok thanks thank more less good is it do my me we us to of in on at by or if be an a i u r ur pls plz ነው ነው? ስንት ምን የት መቼ እንዴት አለ አላችሁ አለህ ብር ዋጋ ዋጋው ይቻላል እችላለሁ እና ወይም ናቸው ያስፈልጋል እባክዎ ሰላም meeqa maal eessa yoom akkam jira jiraa gatii gatiin dha qabdu qabduu ni kan fi nan maaloo'.split(' '));
 const asksFor = (q) => [...new Set((q.toLowerCase().normalize('NFKC').match(/[\p{L}\p{M}\d]+(?:['’][\p{L}]+)?/gu) || []).filter((w) => (w.length > 2 || /\d/.test(w)) && !ASKING.has(w)))];
-const like = (a, b) => a === b || same(a, b) || (Math.min(a.length, b.length) > 3 && a.slice(0, Math.max(4, Math.min(a.length, b.length) - 2)) === b.slice(0, Math.max(4, Math.min(a.length, b.length) - 2)));
+// The dictionary of goods knows "honey", "ማር" and "damma" as one thing.
+const known = new Map(), asThing = (w) => { let x = known.get(w); if (!x) { if (known.size > 20000) known.clear(); known.set(w, (x = words(w)[0] || { k: w })); } return x; };
+const like = (a, b) => a === b || same(asThing(a), asThing(b)) || (Math.min(a.length, b.length) > 3 && a.slice(0, Math.max(4, Math.min(a.length, b.length) - 2)) === b.slice(0, Math.max(4, Math.min(a.length, b.length) - 2)));
 const ELSE = /(?<![\p{L}\p{M}])(?:other\p{L}*|others|otherwise|else|rest|instead|besides|extra|more|biraa|kaan|hafe|otr\p{L}*|autres?|outr\p{L}*|ander\p{L}*)(?![\p{L}\p{M}])|ሌላ|ሌሎች|የቀረ|ተጨማሪ|أخرى/iu;
 // A sentence may be left out only when it speaks of something else than the question for certain: every word of the question that says what it is about stands
 // in the fact, this sentence holds none of those that tell the sentences apart, and it holds no condition and no "other". All else stays, so that no
@@ -181,7 +186,7 @@ export function ofFact(f, question) {
   const apart = hits.filter((h) => h.includes(true) && h.includes(false)); if (!apart.length) return all;
   const keep = all.map((s, i) => apart.some((h) => h[i]) || NOT.test(s) || EXCEPT.test(s) || SOLD.test(s) || SHUT.test(s) || ELSE.test(s) || FREE.test(s));
   // "It is made by hand" goes with the sentence before it, and "Both are new" with all of them.
-  for (let i = 0; i < all.length; i++) if (HANGS.test(all[i])) { if (BOTH.test(all[i])) { if (keep[i]) return all; } else keep[i] = i > 0 ? keep[i - 1] || keep[i] : true; if (keep[i] && i > 0) keep[i - 1] = true; }
+  for (let i = 0; i < all.length; i++) if (HANGS.test(all[i])) { if (BOTH.test(all[i])) { if (keep[i]) return all; keep[i] = !keep.slice(0, i).includes(false); } else keep[i] = i > 0 ? keep[i - 1] || keep[i] : true; if (keep[i] && i > 0) keep[i - 1] = true; }
   return all.filter((_, i) => keep[i]);
 }
 const BOTH = /^(?:both|these|those|they|all|each|ሁለቱም|እነዚህ|lamaanuu|ambos|les deux|beide)/iu, FREE = /(?<!\p{L})(?:free|gratis|gratuit\p{L}*|kostenlos|bilisa\p{L}*|tola)(?!\p{L})|ነፃ|ነጻ|مجان/iu;
@@ -203,7 +208,7 @@ export function quoteOf(f, question) {
   if (takesSides(question, f.body)) return '';
   const s = ofFact(f, question).join(' ').trim(); if (!s) return '';
   const end = /[.!?።؟]$/.test(s) ? s : `${s}${script(s) === 'ethiopic' ? '።' : '.'}`;
-  if (VERB.test(s) || /[?？፧؟]/.test(f.topic) || !f.topic) return end;
+  if (VERB.test(s) || /^(?:we|you|it|they|there|our|your|the|all|every|please|no|yes)\s/iu.test(s) || /[?？፧؟]/.test(f.topic) || !f.topic) return end;
   return `${f.topic}: ${end}`;
 }
 
@@ -216,8 +221,8 @@ export function exact({ facts, ids, about, yes = '', question, lang, kindOf = ()
   const byCode = (f) => {
     const k = kindOf(f.id);
     if (k) {
-      if (k.about && langOfText(k.about) !== lang && COND.test(k.about)) return '';
-      const more = k.about && langOfText(k.about) === lang && (COND.test(k.about) || !['price', 'stock'].includes(about)) ? ` ${k.about}${/[.!?።]$/.test(k.about) ? '' : lang === 'am' ? '።' : '.'}` : '';
+      if (k.about && !isIn(k.about, lang) && COND.test(k.about)) return '';
+      const more = k.about && isIn(k.about, lang) && (COND.test(k.about) || !['price', 'stock'].includes(about)) ? ` ${k.about}${/[.!?።]$/.test(k.about) ? '' : lang === 'am' ? '።' : '.'}` : '';
       if (about !== 'price' && about !== 'stock' && !more) return '';
       const name = k.name, price = k.price === null ? '' : showPrice(k.price, currency, lang) + (unitOf(k.unit) ? t.per(k.unit) : '');
       if (!k.stock) return t.gone(name) + (about === 'price' && price ? ` ${t.price(name, price)}` : '') + more;
@@ -226,10 +231,10 @@ export function exact({ facts, ids, about, yes = '', question, lang, kindOf = ()
     if (about === 'hours' || about === 'open_on_day') { const w = weekOf(f); if (w) return sayWeek(w, lang, about === 'open_on_day' && used.length === 1 ? dayAsked(question) : -1, question); }
     if (about === 'payment') { const p = payOf(f); if (p) return sayPay(p, lang, question); }
     if (about === 'phone') { const n = phoneOf(f); if (n) return t.phone(n); }
-    if (about === 'price' && langOfText(`${f.topic}. ${f.body}`) !== lang) { const p = priceOf(f), name = p && nameIn(p.name, lang, question); if (name) return t.price(lang === 'en' ? name[0].toUpperCase() + name.slice(1) : name, showPrice(p.price * 100, 'ETB', lang)); }
+    if (about === 'price' && !isIn(f.body, lang)) { const p = priceOf(f), name = p && nameIn(p.name, lang, question); if (name) return t.price(lang === 'en' ? name[0].toUpperCase() + name.slice(1) : name, showPrice(p.price * 100, 'ETB', lang)); }
     return '';
   };
-  const byOwner = (f) => (!kindOf(f.id) && langOfText(f.body) === lang ? quoteOf(f, question) : '');
+  const byOwner = (f) => (!kindOf(f.id) && isIn(f.body, lang) ? quoteOf(f, question) : '');
   const out = [], put = (way, parts) => { if (parts.some((x) => !x)) return; const text = [...new Set(parts)].join(' '); if (text.length <= LONGEST) out.push({ way, text }); };
   const code = used.map(byCode), own = used.map(byOwner);
   put('code', code);

@@ -101,6 +101,16 @@
     } catch (e) { note.textContent = e.message || w('That did not work. Please try again.'); }
     table.value = '';
   });
+  // A text file that the server reads and keeps. Its page then opens again.
+  for (const f of $$('input[type=file][data-text]')) f.addEventListener('change', async () => {
+    const note = $(`#${f.id.replace('-file', '-note')}`); if (!f.files[0]) return;
+    note.textContent = w('Reading the file…');
+    try {
+      const r = await fetch(f.dataset.text, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': f.dataset.csrf }, body: f.files[0] }), d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      location.href = '/admin?ok=freshset';
+    } catch (e) { note.textContent = e.message || w('That did not work. Please try again.'); f.value = ''; }
+  });
   const back = $('form[data-restore]');
   if (back) back.addEventListener('submit', async (e) => {
     e.preventDefault();

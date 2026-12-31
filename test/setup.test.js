@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { costTest, secondTest, startApp } from './helpers.js';
+import { costTest, secondTest, startApp, stamp } from './helpers.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
@@ -14,7 +14,7 @@ const fresh = async (t, { code = 'my-own-code', risk = false } = {}) => {
 };
 const claimed = async (t, o) => { const s = await fresh(t, o), b = s.browser(); await b.raw('/setup', { code: 'my-own-code', email: 'me@example.com', password: PW }); return { s, b, h: async () => (await b.get('/admin')).html }; };
 // A small Claude and a small "other AI", which answer the two trial questions well.
-const goodAi = (body) => { const q = JSON.stringify(body); const data = q.includes('bicycles') ? { kind: 'unknown', fact_ids: [], answer: '', missing: '', language: 'en' } : { kind: 'answer', fact_ids: ['fact_1'], answer: 'Delivery costs 150 birr.', missing: '', language: 'en' }; return JSON.stringify(data); };
+const goodAi = (body) => { const q = JSON.stringify(body); const data = q.includes('bicycles') ? { kind: 'unknown', about: 'other', yes: '', fact_ids: [], answer: '', missing: '', language: 'en' } : { kind: 'answer', about: 'price', yes: '', fact_ids: ['fact_1'], answer: '', missing: '', language: 'en' }; return JSON.stringify(data); };
 const world = (s, answers) => { const real = s.app.fetch; s.app.fetch = async (u, o) => { for (const [part, f] of Object.entries(answers)) if (String(u).includes(part)) { const r = f(o?.body ? JSON.parse(o.body) : null, o, String(u)); return new Response(typeof r.body === 'string' ? r.body : JSON.stringify(r.body), { status: r.status || 200, headers: { 'content-type': 'application/json', ...r.headers } }); } return real(u, o); }; };
 
 test('a new app leads to its setup page, and only the code opens it', async (t) => {
@@ -55,7 +55,7 @@ test('every step of the setup works, is kept, and survives a restart', async (t)
   assert.equal((await b.post('/admin/legal', { refunds: 'Money back in 14 days', hosting: 'Railway' })).status, 422); await post('/admin/legal', { refunds: 'Money back in 14 days', hosting: 'Railway, in the Netherlands', read: 'yes' }); const terms = (await s.browser().get('/terms')).html; assert.match(terms, /Money back in 14 days/); assert.ok(!/Draft|\[/.test(terms.replace(/<!--.*?-->/g, ''))); assert.ok(!/\[/.test((await s.browser().get('/privacy')).html.split('<main')[1]));
   // Two things are still missing: an own address, and a clean accuracy test. The app says so, and stays closed.
   const shut = await b.post('/admin/open', { open: 'yes' }); assert.equal(shut.status, 422); assert.match(shut.html, /Use a web address of your own\. Run the cost test with the AI you use now, to see what Starter costs you\./); assert.match(shut.html, /Run the accuracy test/); assert.equal(s.config.signupsOpen, false);
-  const own = s.config.baseUrl; s.config.baseUrl = 'https://me.example'; s.db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: true, right: 5, unsafe: 0, total: 5, down: 0, cost: 0, problems: [], model: `anthropic/${s.config.ai.model}`, can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })) })); costTest(s); assert.deepEqual(s.app.setup.missing(), ['Run the test of the second check with the AI you use now.']); secondTest(s); assert.deepEqual(s.app.setup.missing(), []);
+  const own = s.config.baseUrl; s.config.baseUrl = 'https://me.example'; s.db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: true, right: 5, unsafe: 0, total: 5, down: 0, cost: 0, problems: [], model: `anthropic/${s.config.ai.model}`, can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })) })); costTest(s); assert.deepEqual(s.app.setup.missing(), ['Run the test of the second check with the AI you use now.', 'Choose the file with fresh questions, and run that test.']); secondTest(s); assert.deepEqual(s.app.setup.missing(), []);
   s.app.setup.save({ signupsOpen: true }); s.config.baseUrl = own; assert.match((await s.browser().get('/signup')).html, /Create my account/); await s.browser().post('/signup', { email: 'cust@example.com', password: PW, agree: 'yes' }); await s.app.mailer.flush(); assert.equal(sent.at(-1).to[0], 'cust@example.com');
   const page = await h(); for (const x of ['sk-ant-good', 're_goodkey', 'polar_oat_x_1']) { assert.ok(!page.includes(x), 'keys are never shown again'); assert.ok(!JSON.stringify(s.db.all('SELECT * FROM settings')).includes(x), 'and never stored in plain text'); }
   // The same data folder, started again with no settings at all.

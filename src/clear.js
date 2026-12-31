@@ -100,7 +100,7 @@ export function clearAnswer(text, lang, facts) {
     const e = spokenHours(even(text)), list = readTimes(e, { et: false, strict: true }), got1 = settle(list, { both: false, opening: OPENING.test(e) }).got;
     const told = facts.map((f) => `${f.topic}\n${f.body}`).join('\n');
     for (const [i, t] of list.entries()) if (got1[i] === null ? !t.loose && !t.maybeLong && !t.std.some((m) => have.includes(m)) && !told.includes(t.raw) : (t.word || t.named || t.part || t.said) && !have.includes(got1[i]) && !facts.some((f) => rawTimes(f).includes(t.raw.toLowerCase()))) return { bad: `time not in the facts: ${t.raw}` };
-    list.forEach((t, i) => { const m = got1[i] !== null && have.includes(got1[i]) ? got1[i] : [...new Set(t.std.filter((x) => have.includes(x)))]; const v = Array.isArray(m) ? (m.length === 1 ? m[0] : null) : m; if (v !== null && !t.word) swaps.push([t.at, t.end, showMinutes(v)]); });
+    list.forEach((t, i) => { const m = got1[i] !== null && have.includes(got1[i]) ? got1[i] : [...new Set(t.std.filter((x) => have.includes(x)))]; const v = Array.isArray(m) ? (m.length === 1 ? m[0] : null) : m; if (v !== null && !t.word) swaps.push([t.at, t.end, showMinutes(v) + (/\d ?[AP]M\.$/.test(e.slice(t.at, t.end)) && !/^\s+\p{Ll}/u.test(e.slice(t.end)) ? '.' : '')]); });
     dates.forEach((d, i) => { if (d.name === 'num' && got[i]) swaps.push([d.at, d.end, joinDays(got[i].map((x) => showDate(readDate(x), !!d.y)), d)]); });
     if (swaps.length) check = swaps.sort((a, b) => b[0] - a[0]).reduce((t, [a, b, v]) => `${t.slice(0, a)}${v}${/[\p{L}\d]/u.test(t[b] || '') ? ' ' : ''}${t.slice(b)}`, e);
     return { text: s, check, known };

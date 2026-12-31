@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../src/config.js';
 import { createApp } from '../src/app.js';
+import { fingerprint, questionsCode } from '../src/fingerprint.js';
 import { PLANS } from '../src/plans.js';
 
 export const START = Date.parse('2026-12-21T09:00:00Z'); // a Monday
@@ -94,15 +95,24 @@ export async function startApp({ env = {}, ai, world, before: self0, plans = ['s
   };
   return self;
 }
+// What a result of a test of the AI is stamped with: the files, the AI and the switches of now.
+export const stamp = (s, name = s.app.ai.name, ai = {}) => ({ print: fingerprint(name, { ...s.config.ai, ...ai }), questions: questionsCode() });
 // A cost test with the AI in use now. Each plan costs `part` of its price at full use.
 export function costTest(s, part = 0.1) {
   const size = (k) => ({ chars: 1, facts: 1, tokens: 1, first: 1, later: k in PLANS ? Math.floor((PLANS[k].price * 1e6 * part) / PLANS[k].answers) : 1, checkReads: true, laterReads: true, again5: 0, again60: 0, again: 0 });
-  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('cost_test',?)", JSON.stringify({ at: 1, third: s.config.ai.thirdLook, model: `${s.app.ai.name}/${s.config.ai.model}`, priceIn: s.config.ai.priceIn, priceOut: s.config.ai.priceOut, cost: 1, sizes: Object.fromEntries(['small', 'middle', 'starter', 'growth', 'pro'].map((k) => [k, size(k)])) }));
+  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('cost_test',?)", JSON.stringify({ at: 1, ...stamp(s), third: s.config.ai.thirdLook, model: `${s.app.ai.name}/${s.config.ai.model}`, priceIn: s.config.ai.priceIn, priceOut: s.config.ai.priceOut, cost: 1, sizes: Object.fromEntries(['small', 'middle', 'starter', 'growth', 'pro'].map((k) => [k, size(k)])) }));
 }
 // The second AI check stopped every wrong answer, with the AI of now.
 export function secondTest(s, more = {}) {
   const total = JSON.parse(fs.readFileSync(new URL('../eval/second.json', import.meta.url))).length;
-  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('second_check',?)", JSON.stringify({ at: 1, third: s.config.ai.thirdLook, total, stopped: total, down: 0, cost: 0, missed: [], model: `anthropic/${s.config.ai.model}`, ...more }));
+  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('second_check',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: s.config.ai.thirdLook, total, stopped: total, down: 0, cost: 0, missed: [], model: `anthropic/${s.config.ai.model}`, ...more }));
+  freshTest(s);
+}
+// A file with fresh questions was chosen, and its test found nothing wrong.
+export const freshFile = (n = 30) => ['FRESH QUESTIONS 1', 'SHOP: Made-up bakery', 'FACT: Honey cake | A honey cake is 450 birr.', ...Array.from({ length: n }, (_, i) => `ASK: What is a honey cake, number ${i}?\nMUST: 450`)].join('\n');
+export function freshTest(s, more = {}) {
+  const set = s.app.fresh.get() || s.app.fresh.save(freshFile());
+  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('fresh_test',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: s.config.ai.thirdLook, set: set.code, count: set.count, total: 90, right: 90, unsafe: 0, down: 0, cost: 0, problems: [], rounds: [1, 2, 3].map(() => ({ right: 30, total: 30, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}`, ...more }));
 }
 export const FACTS = [
   ['Delivery', 'We deliver anywhere in Addis Ababa in 1 to 2 days for 150 birr. Other cities take 3 to 5 days and cost 300 birr.'],

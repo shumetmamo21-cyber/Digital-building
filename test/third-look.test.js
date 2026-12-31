@@ -1,7 +1,7 @@
 // The third look at each answer: at the same time as the second check, with another task, and an answer goes out only when both say yes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { startApp, costTest, scriptedAi } from './helpers.js';
+import { startApp, costTest, scriptedAi, stamp } from './helpers.js';
 import { looks } from '../src/answer.js';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), look = (match) => ({ wants: 'the price of delivery', decides: '150 birr', says: '150 birr', wrong: 'nothing', match });
@@ -37,6 +37,6 @@ test('switched off, only the second check looks, and the setting is kept after a
 test('the cost test, the accuracy test and the price rule count only for the setting that is in use', async (t) => {
   const s = await startApp(); t.after(s.stop); s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s); assert.equal(s.app.sale.problem('starter'), ''); s.config.ai.thirdLook = false; assert.match(s.app.sale.problem('starter'), /Run the cost test/); s.config.ai.thirdLook = true; assert.equal(s.app.sale.problem('starter'), '');
   const acc = { at: 1, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], model: `anthropic/${s.config.ai.model}`, can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })) };
-  const put = (more) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ ...acc, ...more })), missing = () => s.app.setup.missing().join(' ');
+  const put = (more) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ ...acc, ...stamp(s, 'anthropic', { thirdLook: more.third }), ...more })), missing = () => s.app.setup.missing().join(' ');
   put({}); assert.equal(s.app.setup.accuracyOk(), false, 'a result of before the third look'); assert.match(missing(), /Run the accuracy test again: the last one ran with the third look switched off/); put({ third: true }); assert.equal(s.app.setup.accuracyOk(), true); put({ third: false }); assert.equal(s.app.setup.accuracyOk(), false); s.config.ai.thirdLook = false; assert.equal(s.app.setup.accuracyOk(), true);
 });

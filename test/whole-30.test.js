@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { costTest, secondTest, startApp } from './helpers.js';
+import { costTest, secondTest, startApp, stamp } from './helpers.js';
 
 const PW = 'correct horse battery', to = (r) => r.headers.get('location'), doc = (h) => new JSDOM(h).window.document, words = (d) => d.querySelector('main').textContent.replace(/\s+/g, ' ');
 const SET = { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Yuii', bank0: '', number0: '', name0: '', rate: '150', price_starter: '2900', price_growth: '5900', price_pro: '', password: PW };
@@ -11,7 +11,7 @@ const SET = { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Yuii', bank0:
 const ready = async (t) => {
   const s = await startApp({ plans: ['starter', 'growth'], env: { SUPPORT_EMAIL: 'help@me.example', COMPANY_NAME: 'Yuii', LEGAL_COUNTRY: 'Ethiopia' } }); t.after(s.stop); const boss = await s.owner('boss@example.com', { shop: null });
   s.app.ai = { ...s.app.ai, name: 'anthropic' }; s.app.setup.ownAddress = () => true; s.config.legalReviewed = true; s.app.setup.save({ baseUrl: s.base }); costTest(s); secondTest(s);
-  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: s.config.ai.thirdLook, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}` }));
+  s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: s.config.ai.thirdLook, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })), model: `anthropic/${s.config.ai.model}` }));
   assert.equal((await boss.post('/admin/transfers', SET)).status, 303); assert.deepEqual(s.app.setup.missing(), []); assert.equal(to(await boss.post('/admin/open', { open: 'yes' })), '/admin?ok=opened');
   return { s, boss, page: async (p = '/admin') => (await boss.get(p)).html };
 };

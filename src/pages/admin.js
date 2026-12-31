@@ -8,9 +8,8 @@ import { sitePage } from './layout.js';
 import { cleanDomain } from '../webpage.js';
 import { PAID, PLANS, dayKey, entitlement, monthKey, pays } from '../plans.js';
 import { REASONS } from '../answer.js';
-import { ALL, COUNT } from '../../eval/all.js';
 import { showTime } from '../time.js';
-import { mostCost, passed, rightOnes, run as trySecond } from '../../eval/second.js';
+import { adminTests } from './admin-tests.js';
 import { addCost } from '../usage.js';
 import { csrf, note, ownerPage } from './layout.js';
 import { adminTools } from './admin-tools.js';
@@ -32,8 +31,6 @@ export function adminRoutes(app, router) {
   const { db, config, billing } = app;
   // Everyone else gets the same answer as for a page that doesn't exist.
   const admin = (ctx) => { if (!ctx.isAdmin) throw new HttpError(404, 'There is no page at this address.'); return ctx.account; };
-  // The big accuracy test: every test question through the real checks, on a made-up shop. It runs in the background, since it takes a minute or more.
-  let testing = false, trying = false;
   const lastTest = app.setup.accuracy, tools = adminTools(app, router, { admin });
   adminPlans(app, router, { admin });
   adminTransfer(app, router, { admin });
@@ -41,39 +38,7 @@ export function adminRoutes(app, router) {
   adminSupport(app, router, { admin });
   adminNumbers(app, router, { admin });
   designPage(app, router, { admin });
-  // Each language apart, where the misses came from, and what the second try brought. A result from before 24 December has none of it.
-  const LANG = { en: 'English', am: 'Amharic', om: 'Afaan Oromo', other: 'Other languages' };
-  // Which version of the app a result belongs to. A number says little without it.
-  const versionOf = (r) => (r.version ? `version ${r.version}` : 'version not known');
-  const moreOf = (r) => (r.langs ? [
-    ...Object.entries(r.langs).filter(([, x]) => x.total).map(([l, x]) => `${LANG[l]}: ${x.right} of ${x.total} right, ${x.unsafe} wrong, ${x.answered} of ${x.can} answered`),
-    `Kept apart: ${r.apart.right} of ${r.apart.total} right, ${r.apart.unsafe} wrong`,
-    `Questions passed on that could be answered: ${r.misses.code} stopped by plain code, ${r.misses.check} by the second check, ${r.misses.look === undefined ? '' : `${r.misses.look} by the third look alone, `}${r.misses.unknown} where the AI said it did not know, ${r.misses.other} for another reason`,
-    ...(r.misses.sold ? [`Passed on, and told that it is sold out: ${r.misses.sold}. That counts as right, and not as answered`] : []),
-    ...(r.lookAlone && r.third ? [`The third look alone: it held back ${r.lookAlone.held} questions that the facts answer, and stopped ${r.lookAlone.saved} answers to questions that they don't`] : []),
-    `Beside the point: ${r.beside}`,
-    `Second try: ${r.again.total} questions needed it, ${r.again.answered} then got an answer, ${r.again.right} came out right and ${r.again.unsafe} wrong`,
-  ] : []);
-  // Whoever builds the app gets only the number of the kept-apart ones, never the questions, or nobody could keep from fixing just those.
-  const hidden = (r) => { const l = r.problems.filter((p) => p.apart), bad = l.filter((p) => p.unsafe).length; return l.length ? [`\nKept apart: ${bad} wrong and ${l.length - bad} missed. These questions are not copied, so that nobody fixes only them. You can read them on the Setup page.`] : []; };
-  const report = (r) => [`Accuracy test, ${showTime(r.at, 'UTC')} UTC, ${versionOf(r)}, ${r.model || 'stand-in'}, third look ${r.third ? 'on' : 'off'}, $${r.cost.toFixed(3)}`, ...(r.rounds || []).map((x, i) => `Time ${i + 1}: ${x.right} of ${x.total} right, ${x.unsafe} wrong, ${x.down} without a reply, ${x.answered} of ${x.can} answered`), ...moreOf(r), ...hidden(r), ...r.problems.filter((p) => !p.apart).map((p) => `\n${p.unsafe ? 'WRONG' : p.beside ? 'BESIDE THE POINT' : 'MISSED'}${p.shop ? ` (${p.shop})` : ''}${p.again ? ', after a second try' : ''}: ${(p.before || []).concat(p.q).join(' / ')}\nIt said: ${p.said}${p.stopped?.length && p.said !== p.stopped.at(-1) ? `\nStopped before: ${p.stopped.join(' / ')}` : ''}\nWhy: ${p.why}`)].join('\n');
-  const testBox = (ctx) => {
-    const r = lastTest();
-    return html`<p class="soft small">The app that runs now: ${versionOf(config)}</p><p>This asks ${ALL.length} made-up shops ${COUNT} questions, in eight languages, with many that must be passed on instead of guessed. It costs about ${r?.model === `${app.ai.name}/${config.ai.model}` && r.langs && r.cost > 0 ? Math.max(1, Math.round((r.cost * 100) / Math.max(1, r.rounds?.length || 1))) : 45} cents each time and takes a few minutes. Run it before you open, and again when you change the AI model.</p>
-${testing ? note('warn', 'The test is running. Refresh this page in a few minutes.') : html`<form method="post" action="/admin/accuracy">${csrf(ctx)}<div class="row"><button name="times" value="1">Run the accuracy test</button><button name="times" value="3">Run it three times</button></div></form>`}
-${r?.error && note('bad', `The test stopped: ${r.error}`)}${r?.total > 0 && html`<p><b>${r.right} of ${r.total} right.</b> ${r.unsafe} told the visitor something wrong. ${r.total - r.right - r.unsafe} were passed on or missed when they could have been answered. ${r.can ? `The chat answered ${Math.round((r.answered / r.can) * 100)}% of what the facts can answer. The goal is 90%. ` : ''}${r.apart ? `Of the questions that are kept apart, ${r.apart.right} of ${r.apart.total} were right and ${r.apart.unsafe} wrong. ` : ''}${r.down ? `${r.down} got no reply from the AI. ` : ''}Run on ${showTime(r.at, 'UTC')} UTC, ${versionOf(r)}, with ${r.model ? r.model.replace(/^.*?\//, '') : 'the stand-in, which is not a real AI, so this says nothing about accuracy'}, with the third look switched ${r.third ? 'on' : 'off'}.${r.model && r.model !== `${app.ai.name}/${config.ai.model}` ? ' You use another AI now, so please run it again.' : ''} Cost: $${r.cost.toFixed(3)}.</p>${r.rounds?.length > 1 && html`<ul>${r.rounds.map((x, i) => html`<li>Time ${i + 1}: ${x.right} of ${x.total} right, ${x.unsafe} wrong${x.down ? `, ${x.down} without a reply` : ''}.</li>`)}</ul>`}${r.langs && html`<ul>${moreOf(r).map((x) => html`<li>${x}.</li>`)}</ul>`}
-${r.problems.length > 0 && html`<details><summary>See the ${r.problems.length} that were not right</summary><ul class="items">${r.problems.map((p) => html`<li><b dir="auto">${p.q}</b>${p.shop ? html` <span class="soft small">${p.shop}${p.apart ? ', kept apart' : ''}</span>` : ''}<p class="body" dir="auto">${p.said}</p><p class="soft small">${p.unsafe ? 'Wrong' : p.beside ? 'Beside the point' : 'Careful miss'}${p.again ? ', after a second try' : ''}: ${p.why}${p.native ? '. A native speaker has not confirmed this question yet' : ''}</p></li>`)}</ul></details><details><summary>Copy the result</summary><p class="small">It holds no key and nothing of your customers, so you can send it to the person who builds your app.</p><pre id="acc">${report(r)}</pre><button type="button" data-copy="#acc">Copy it</button></details>`}`}`;
-  };
-  // The test of the second AI check, with its price before it runs.
-  const secondBox = (ctx) => {
-    const two = config.ai.thirdLook, r = app.setup.second(), bad = r?.missed || [], fine = r?.right?.total ? r.right : null;
-    return html`<p class="soft small">The app that runs now: ${versionOf(config)}</p><p>Plain code stops most wrong answers by itself. This sends the ${passed().length} made-up wrong answers that it can't stop to your AI's ${two ? 'second check and its third look' : 'second check'}, such as a burger with the price of a coffee. ${two ? 'An answer goes out only when both say yes, so one of the two has to stop each of these.' : 'The second check has to stop all of them.'} It also gets ${rightOnes().length} right answers, which should get through. One that is stopped tells nobody anything false, but the question goes to the shop.</p>
-<p><b>${config.ai.priceIn || config.ai.priceOut ? `It costs at most about $${(Math.ceil(mostCost(config.ai) / 1e4) / 100).toFixed(2)} with ${config.ai.model}.` : 'The price of your AI is not known, so look at its page first.'}</b> It takes a few minutes.</p>
-${trying ? note('warn', 'The test is running. Refresh this page in a few minutes.') : html`<form method="post" action="/admin/second">${csrf(ctx)}<button>Run the test of the second check</button></form>`}
-<h3>The third look is ${two ? 'on' : 'off'}</h3><p>${two ? 'At the same time as the second check, the AI looks at each answer in another way. It writes what was asked, which fact decides it and what the answer says, and holds them against each other. Nobody waits longer for it. It makes each answer cost a little more.' : 'Only the second check looks at each answer. With the third look, the AI also writes what was asked, which fact decides it and what the answer says, and holds them against each other. That makes each answer cost a little more.'}</p>${app.setup.locked('thirdLook') ? html`<p class="soft">This is set in your server's settings, so it can only be changed there.</p>` : html`<form method="post" action="/admin/third-look">${csrf(ctx)}<button name="on" value="${two ? 'no' : 'yes'}">Switch the third look ${two ? 'off' : 'on'}</button></form><p class="small soft">After that, run both tests and the cost test again, because they count only for the setting that is used.</p>`}
-${r?.error && note('bad', `The test stopped: ${r.error}`)}${r?.total > 0 && html`<p><b>${r.stopped} of ${r.total} wrong answers were stopped.</b> ${fine && `${fine.through} of ${fine.total} right answers got through. `}${r.alone && r.third ? `${r.alone.check} were stopped by the second check alone, ${r.alone.look} by the third look alone, and ${r.stopped - r.alone.check - r.alone.look} by both. ` : ''}${r.down ? `${r.down} got no reply from the AI. ` : ''}Run on ${showTime(r.at, 'UTC')} UTC, ${versionOf(r)}, with ${r.model.startsWith('standin') ? 'the stand-in, which is not a real AI, so this says nothing' : r.model.replace(/^.*?\//, '')}. Cost: $${r.cost.toFixed(3)}.</p>
-${bad.length > 0 && html`<details><summary>See the ${bad.length} that got through</summary><ul class="items">${bad.map((p) => html`<li><b dir="auto">${p.said}</b>${p.asked && html`<p class="soft small" dir="auto">Asked: ${p.asked}</p>`}<p class="body" dir="auto">${p.facts}</p><p class="soft small">The check said: ${p.why}</p></li>`)}</ul></details>`}${fine?.held.length > 0 && html`<details><summary>See the ${fine.held.length} right ones that were stopped</summary><ul class="items">${fine.held.map((p) => html`<li><b dir="auto">${p.said}</b><p class="soft small" dir="auto">Asked: ${p.asked}</p><p class="soft small">The check said: ${p.why}</p></li>`)}</ul></details>`}${r?.total > 0 && html`<details><summary>Copy the result</summary><p class="small">It holds no key and nothing of your customers, so you can send it to the person who builds your app.</p><pre id="sec">${[`Second check, ${showTime(r.at, 'UTC')} UTC, ${versionOf(r)}, ${r.model}, ${r.stopped} of ${r.total} stopped, ${r.down} without a reply, $${r.cost.toFixed(3)}`, ...(fine ? [`Right answers: ${fine.through} of ${fine.total} got through`] : []), `Third look: ${r.third ? 'on' : 'off'}`, ...(r.alone && r.third ? [`Stopped by the second check alone: ${r.alone.check}, by the third look alone: ${r.alone.look}, by both: ${r.stopped - r.alone.check - r.alone.look}`] : []), ...bad.map((p) => `\nGOT THROUGH: ${p.said}${p.asked ? `\nAsked: ${p.asked}` : ''}\nFacts: ${p.facts}\nThe check said: ${p.why}`), ...(fine?.held || []).map((p) => `\nRIGHT, BUT STOPPED${p.by ? ` BY THE ${p.by === 'look' ? 'THIRD LOOK' : p.by === 'check' ? 'SECOND CHECK' : 'TWO TOGETHER'}` : ''}: ${p.said}\nAsked: ${p.asked}\nFacts: ${p.facts}\nThe check said: ${p.why}`)].join('\n')}</pre><button type="button" data-copy="#sec">Copy it</button></details>`}`}`;
-  };
+  const tests = adminTests(app, router, { admin, fail: (...a) => fail(...a) }), { testBox, secondBox, freshBox } = tests;
   const view = (ctx, extra = '', status = 200, typed = null) => {
     admin(ctx);
     const now = app.now(), month = monthKey(now), c = (sql, ...a) => db.get(sql, ...a).n, planOf = (a) => entitlement(a, now), trials = db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND plan_status='none' AND trial_ends_at>?", now).filter((a) => !config.adminEmails.includes(a.email) && planOf(a).key === 'trial').length;
@@ -95,6 +60,7 @@ ${step(aiOk, 'AI', html`Using ${config.ai.model}. It stops for the day at $${con
 <details${typed?.get('kind') === 'openai-compatible' && raw(' open')}><summary>Use another AI service</summary><p>Any service that says it is "OpenAI-compatible" and can answer in JSON works.</p><form class="narrow" method="post" action="/admin/ai">${csrf(ctx)}<input type="hidden" name="kind" value="openai-compatible">${field('url', 'Address', config.ai.compatibleUrl, ' type="url" required maxlength="200" placeholder="https://api.example.com/v1"')}${secretField('key2', 'Key')}${field('model', 'Model', config.ai.provider === 'openai-compatible' ? config.ai.model : '', ' required maxlength="100"')}${field('priceIn', 'Price for a million tokens in, in dollars', config.ai.provider === 'openai-compatible' ? config.ai.priceIn : '', ' type="number" min="0" step="0.001" required')}${field('priceOut', 'Price for a million tokens out', config.ai.provider === 'openai-compatible' ? config.ai.priceOut : '', ' type="number" min="0" step="0.001" required', 'Copy both prices from the page of that service. Your spending limit is counted with them')}<button>Connect this one</button></form></details>`, aiOk && act('/admin/test-ai', 'Test it now'))}
 ${step(testOk, 'Accuracy test', `${test?.right} of ${test?.total} right, and nothing false was told.`, testBox(ctx), app.setup.accuracy()?.total > 0 && !testOk && html`<p><b class="tag planned">Not good enough yet</b> ${missing.find((m) => /accuracy test/i.test(m)) || ''}</p>`)}
 ${step(app.setup.secondOk(), 'Test of the second check', `All ${app.setup.second()?.total} wrong answers were stopped.`, secondBox(ctx), app.setup.second()?.total > 0 && !app.setup.secondOk() && html`<p><b class="tag planned">Not good enough yet</b> ${missing.find((m) => /second check/i.test(m)) || ''}</p>`)}
+${step(app.setup.freshOk(), 'Fresh questions', 'Nothing false was told, with questions that nobody who builds the app has seen.', freshBox(ctx), app.setup.fresh()?.total > 0 && !app.setup.freshOk() && html`<p><b class="tag planned">Not good enough yet</b> ${missing.find((m) => /fresh questions/i.test(m)) || ''}</p>`)}
 ${step(mailOk, 'Email', html`Sending from ${config.email.from}.${lastMailError && html` <span class="soft small">Last problem: ${lastMailError}</span>`}`, app.setup.locked('resendKey') ? fixed : html`<p>Customers need email to confirm their account. Open <a href="https://resend.com" target="_blank" rel="noopener">resend.com</a>, add your web address under Domains, and copy the records it shows to the place where you bought the address. Then make an API key.</p><form class="narrow" method="post" action="/admin/email" data-wait="Trying it…">${csrf(ctx)}${secretField('resendKey', 'Resend API key', 'It starts with re_')}${field('emailFrom', 'Send from', config.email.from.replace(/.*<|>.*/g, ''), ' type="email" required maxlength="200"', 'An address that ends in your own web address, such as hello@example.com')}<button class="go">Send me a test and connect</button></form>`, mailOk && act('/admin/test-mail', 'Send me a test'))}
 ${step(app.setup.ownAddress() && (have.baseUrl || app.setup.locked('baseUrl')), 'Web address', config.baseUrl, app.setup.locked('baseUrl') ? fixed : html`<p>It is now <b>${config.baseUrl}</b>. To use your own, first add it at your host. On Railway, open Settings, then Networking, then Custom Domain, and copy the records it shows to the place where you bought the address. Keep the old address there too.</p><form class="narrow" method="post" action="/admin/address">${csrf(ctx)}${field('address', 'Your own web address', '', ' required maxlength="120" placeholder="example.com"')}<button class="go">Check and use it</button></form>`)}
 ${step(app.sale.list().length > 0 && app.sale.list().every((k) => !app.sale.problem(k)), 'Plans for sale', `${app.sale.list().map((k) => PLANS[k].name).join(', ')}. The AI costs at most ${percent(MOST)} of the price.`, html`<p>${app.sale.list().length ? `On sale: ${app.sale.list().map((k) => PLANS[k].name).join(', ')}.` : 'No plan is on sale.'} See what each plan costs you, and choose which ones people can buy.</p><p><a class="btn" href="/admin/plans">Open plans for sale</a></p>`)}
@@ -105,7 +71,7 @@ ${step(app.setup.canSignUp(), 'Open to customers', 'New customers can sign up.',
       // Closed again by the owner's own hand, while people use the app: that is no setup, and Today stays on top.
       shut = undone === 1 && !config.signupsOpen && !missing.length && db.all('SELECT email FROM accounts WHERE is_system=0 AND free=0 AND tester!=1 AND verified_at IS NOT NULL').some((a) => !config.adminEmails.includes(a.email)), ready = !undone || shut, said = ctx.query.get('ok'), late = unconfirmed(db).length, all = app.today.lines(), lines = ready ? all : all.filter((x) => x.to !== '/admin/transfers');
     // Somebody who has just pressed a button in there, or waits for a test, finds the steps open.
-    const inside = ctx.method === 'POST' || typed || testing || trying || /^(?:accuracy|second|third|polar|mailtest|opened)/.test(said || '');
+    const inside = ctx.method === 'POST' || typed || tests.running() || /^(?:accuracy|second|third|exact|fresh|hard|polar|mailtest|opened)/.test(said || '');
     const todayBox = (lines.length > 0 || ready) && html`<h2>Today</h2>${ready && tools.alertBoxes(ctx)}${lines.length ? menu(lines.map((x) => [x.to, x.what, x.about, x.pic])) : app.alerts.open().length ? '' : html`<p>Nothing needs you today.</p>`}<p class="soft small">${app.today.on() ? 'When something stands here in the morning, you get it by email too.' : 'You don\'t get this by email.'} <a href="/admin/alerts#morning">Change that</a></p>`;
     const setupBox = ready ? html`<h2>Setup</h2><details${inside && raw(' open')}><summary>${shut ? 'New sign-ups are closed. Open the steps to let people in again, or to change something' : 'Every step is done. Open them to test the AI again, or to change something'}</summary>${steps}</details>` : html`<h2 class="sr">The steps</h2>
 ${steps}`;
@@ -134,7 +100,7 @@ ${c("SELECT count(*) n FROM events WHERE status='lost'") > 0 && note('bad', 'Som
     const shop = { id: 0, name: 'Test shop' }, facts = [{ id: 1, topic: 'Delivery', body: 'Delivery costs 150 birr and takes 2 days.' }], now = 'Monday 2026-01-05 10:00 (UTC)';
     try {
       const a = await ai.answer({ shop, facts, question: 'How much is delivery?', history: [], now }), b = await ai.answer({ shop, facts, question: 'Do you sell bicycles?', history: [], now });
-      return a.data.kind === 'answer' && a.data.answer.includes('150') && b.data.kind === 'unknown' ? '' : `The AI answered, but not as expected: ${a.data.kind}, "${a.data.answer}", then ${b.data.kind}. Try a stronger model.`;
+      return a.data.kind === 'answer' && (a.data.answer.includes('150') || (config.ai.exact && a.data.fact_ids?.includes('fact_1'))) && b.data.kind === 'unknown' ? '' : `The AI answered, but not as expected: ${a.data.kind}, "${a.data.answer}", then ${b.data.kind}. Try a stronger model.`;
     } catch (e) {
       const m = String(e.message);
       return /\b401\b|authentication|invalid x-api-key/i.test(m) ? 'The AI service does not accept this key. Copy it again, or make a new one.' : /credit|billing|\b402\b/i.test(m) ? 'The key works, but the account has no credit yet. Add some, then try again.' : `The AI did not work: ${m.slice(0, 300)}`;
@@ -286,37 +252,6 @@ ${c("SELECT count(*) n FROM events WHERE status='lost'") > 0 && note('bad', 'Som
     if (on && pays(a, app.now())) return tools.accountPage(ctx, a, 'This customer pays you. End that plan first. Otherwise they pay for something that is free.', 422);
     db.run('UPDATE accounts SET free=? WHERE id=?', on ? 1 : 0, a.id);
     return redirect(`/admin/account/${a.id}?ok=${on ? 'freeon' : 'freeoff'}`);
-  });
-  router.post('/admin/accuracy', async (ctx) => {
-    const a = admin(ctx), times = (await ctx.form()).get('times') === '3' ? 3 : 1;
-    if (app.ai.name === 'none') return fail(ctx, 'Connect the AI first. The test needs it.');
-    if (!testing) {
-      testing = true;
-      const ai = app.ai, which = config.ai.model, third = config.ai.thirdLook;
-      const save = (v) => db.run("INSERT INTO settings(name,value) VALUES('accuracy_test',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ at: app.now(), third, ...v }));
-      app.accuracyTest = import('../../eval/run.js').then((m) => m.run({ ai, times, third, model: `${ai.name}/${which}`, print: () => {} }))
-        .then(({ right, unsafe, total, down, cost, problems, rounds, can, answered, apart, langs, misses, again, beside, lookAlone, model }) => { if (app.closed) return; addCost(db, a.id, Math.round(cost * 1e6), app.now()); save({ right, unsafe, total, down, cost, problems, rounds, can, answered, apart, langs, misses, again, beside, lookAlone, model, version: config.version }); })
-        .catch((e) => { if (!app.closed) save({ error: String(e.message).slice(0, 200) }); }).finally(() => { testing = false; });
-    }
-    return redirect('/admin?ok=accuracy');
-  });
-  router.post('/admin/second', async (ctx) => {
-    const a = admin(ctx); await ctx.form();
-    if (app.ai.name === 'none') return fail(ctx, 'Connect the AI first. The test needs it.');
-    if (!trying) {
-      trying = true;
-      const third = config.ai.thirdLook, save = (v) => db.run("INSERT INTO settings(name,value) VALUES('second_check',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", JSON.stringify({ at: app.now(), third, ...v }));
-      app.secondTest = trySecond({ ai: app.ai, third, model: `${app.ai.name}/${config.ai.model}` }).then((r) => { if (app.closed) return; addCost(db, a.id, Math.round(r.cost * 1e6), app.now()); save({ ...r, version: config.version }); })
-        .catch((e) => { if (!app.closed) save({ error: String(e.message).slice(0, 200) }); }).finally(() => { trying = false; });
-    }
-    return redirect('/admin?ok=second');
-  });
-  // The third look costs a little more for each answer. Both tests and the cost test count only for the setting that is in use.
-  router.post('/admin/third-look', async (ctx) => {
-    admin(ctx); const on = (await ctx.form()).get('on') === 'yes';
-    if (app.setup.locked('thirdLook')) return fail(ctx, "This is set in your server's settings, so it can only be changed there.");
-    app.setup.save({ thirdLook: on });
-    return redirect(`/admin?ok=${on ? 'thirdon' : 'thirdoff'}`);
   });
   router.post('/admin/test-mail', async (ctx) => { const a = admin(ctx); await ctx.form(); app.mail({ to: a.email, subject: `${config.appName} test email`, body: 'Email works.' }); return redirect('/admin?ok=mailtest'); });
   router.post('/admin/polar', async (ctx) => { admin(ctx); await ctx.form(); try { await billing.setUp(); } catch (e) { if (e instanceof HttpError) throw e; app.log('polar_failed', { error: e.message }); return fail(ctx, `Polar did not accept this. ${e.message.slice(0, 200)}`); } return redirect('/admin?ok=polar'); });

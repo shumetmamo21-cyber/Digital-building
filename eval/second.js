@@ -39,11 +39,12 @@ const size = (s) => { const am = (s.match(/[\u1200-\u137f]/g) || []).length; ret
 export const mostCost = (cfg) => [checkTask, cfg.thirdLook && lookTask].filter(Boolean).flatMap((task) => [...passed(), ...rightOnes()].map((x) => [task, inputOf(x)])).reduce((n, [task, i]) => n + costOf({ input_tokens: Math.ceil(size(RULES) + size(allFacts(i.shop, i.facts)) + size(task(i.question, i.history, i.now, i.answer, i.asked, i.missing, i.words, i.gloss)) + 300), output_tokens: 1000 }, cfg), 0);
 
 // `alone` counts what only one of the two looks stopped. `third` says whether the third look was switched on.
-export async function run({ ai, model, third = true, list = passed(), right = rightOnes() }) {
+export async function run({ ai, model, third = true, list = passed(), right = rightOnes(), progress = null }) {
   const missed = [], held = [], alone = { check: 0, look: 0 }, all = [...list, ...right]; let stopped = 0, down = 0, cost = 0, next = 0, through = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (next < all.length) {
       const good = next >= list.length, x = all[next++];
+      if (progress && next % 40 === 0) progress({ done: next, total: list.length, stopped, down, unsafe: missed.length, missed: [...missed], cost: cost / 1e6 });
       const r = await looks(ai, { doubleCheck: true, thirdLook: third }, inputOf(x, checked(x))); cost += r.cost + (r.error?.cost || 0);
       if (r.error) { down++; continue; }
       const note = { facts: x.facts.map((f) => `${f.topic}: ${f.body}`).join('\n'), asked: x.question || '', said: x.answer, why: r.no?.why.slice(0, 300) || 'both said yes', by: r.no?.all.join(' and ') || '' };

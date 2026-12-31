@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { startApp } from './helpers.js';
+import { startApp, stamp } from './helpers.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { applyRestore } from '../src/restore.js';
@@ -65,7 +65,7 @@ test('a wrong Polar token is never saved, and another Polar account starts afres
   s.config.baseUrl = 'https://new.example'; await s.app.billing.moved(); const last = s.world.of('polar').at(-1); assert.equal(last.method, 'PATCH'); assert.equal(last.body.url, 'https://new.example/webhooks/polar');
 });
 test('the accuracy test counts only for the AI it was run with', async (t) => {
-  const s = await setup(t), boss = await s.owner('boss@example.com', { shop: null }), said = async () => (await boss.get('/admin')).html; const save = (model) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: true, right: 5, unsafe: 0, total: 5, down: 0, cost: 0, problems: [], model, can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })) }));
+  const s = await setup(t), boss = await s.owner('boss@example.com', { shop: null }), said = async () => (await boss.get('/admin')).html; const save = (model) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: true, right: 5, unsafe: 0, total: 5, down: 0, cost: 0, problems: [], model, can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })) }));
   s.app.ai = { ...s.app.ai, name: 'anthropic' }; // the built-in stand-in never counts as a test
   save(`${s.app.ai.name}/${s.config.ai.model}`); assert.match(await said(), /5 of 5 right, and nothing false/); save('anthropic/other-model'); assert.match(await said(), /with other-model, with the third look switched on\. You use another AI now/); assert.doesNotMatch(await said(), /5 of 5 right, and nothing false/);
 });

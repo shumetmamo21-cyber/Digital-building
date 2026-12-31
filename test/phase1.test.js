@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { FACTS, START, costTest, fakeWorld, scriptedAi, secondTest, startApp } from './helpers.js';
+import { FACTS, START, costTest, fakeWorld, scriptedAi, secondTest, startApp, stamp } from './helpers.js';
 import { fakeS3 } from './fake-s3.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
@@ -108,7 +108,7 @@ test('the app opens only when everything is done, and says what is missing', asy
   const { s, boss } = await withBoss(t); s.config.production = true; const c = s.config, open = () => boss.post('/admin/open', { open: 'yes' }); c.signupsOpen = false; s.config.fromEnv.delete('SIGNUPS_OPEN');
   // The made-up browser speaks plain http, so the address is looked at apart from the pages.
   const own = c.baseUrl; s.app.setup.ownAddress = ((real) => () => { const was = c.baseUrl; c.baseUrl = s.addr || own; try { return real(); } finally { c.baseUrl = was; } })(s.app.setup.ownAddress);
-  const missing = () => s.app.setup.missing().join(' '), test1 = (x) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: true, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], model: `anthropic/${c.ai.model}`, can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })), ...x }));
+  const missing = () => s.app.setup.missing().join(' '), test1 = (x) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: true, right: 40, total: 40, unsafe: 0, down: 0, cost: 0, problems: [], model: `anthropic/${c.ai.model}`, can: 40, answered: 39, rounds: [1, 2, 3].map(() => ({ right: 40, total: 40, unsafe: 0, down: 0 })), ...x }));
   let r = await open(); assert.equal(r.status, 422); assert.equal(c.signupsOpen, false); for (const x of ['Connect the AI.', 'Use a web address of your own.', 'Connect payments.', 'run the cost test', 'Fill in your name', 'Read and approve your terms', 'Run the accuracy test', 'Run the test of the second check']) assert.ok(r.html.includes(x), x);
   s.app.ai = { ...s.app.ai, name: 'anthropic' }; c.companyName = 'Me'; c.legalCountry = 'Ethiopia'; c.supportEmail = 'me@example.com'; c.legalReviewed = true; s.app.billing.ready = () => true; costTest(s); secondTest(s, { stopped: 1 }); assert.match(missing(), /The second check and the third look let \d+ of \d+ wrong answers through/); secondTest(s); let scope = 'sandbox'; const st = s.app.billing.status; s.app.billing.status = () => ({ ...st(), scope });
   for (const [a, ok] of [['https://x.up.railway.app', false], ['http://me.example', false], ['https://me.example', true]]) { s.addr = a; assert.equal(!/web address/.test(missing()), ok, a); }

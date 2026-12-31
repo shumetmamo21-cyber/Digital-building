@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { costTest, secondTest, startApp } from './helpers.js';
+import { costTest, secondTest, startApp, stamp } from './helpers.js';
 import { openDb } from '../src/db.js';
 
 const DAY = 86400000, HOUR = 3600000, PW = 'correct horse battery';
@@ -17,7 +17,7 @@ async function finished(t, o = {}) {
   s.finish = () => {
     s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s); secondTest(s); s.config.legalReviewed = true; s.config.signupsOpen = true;
     Object.assign(s.app.setup, { accuracyOk: () => true, ownAddress: () => true, canSignUp: () => true }); s.app.billing.ready = () => true;
-    s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, third: true, right: 5, unsafe: 0, total: 5, down: 0, cost: 0.1, problems: [], can: 5, answered: 5, model: 'anthropic/x', rounds: [{}, {}, {}] }));
+    s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ at: 1, ...stamp(s, 'anthropic'), third: true, right: 5, unsafe: 0, total: 5, down: 0, cost: 0.1, problems: [], can: 5, answered: 5, model: 'anthropic/x', rounds: [{}, {}, {}] }));
   };
   s.finish();
   return { s, boss, db: s.db, page: async (p = '/admin') => (await boss.get(p)).html, lines: () => s.app.today.lines().map((x) => `${x.what}. ${x.about}`) };
@@ -28,7 +28,7 @@ test('Today stands on top once the setup is finished, and an empty day says so i
   const { s, page, boss } = await finished(t); let h = await page(), d = new JSDOM(h).window.document;
   assert.deepEqual([...d.querySelectorAll('main h2')].slice(0, 4).map((x) => x.textContent), ['Today', 'Setup', 'Business', 'Customers']); assert.match(text(h), /Nothing needs you today\./);
   // The steps are one line that opens, and everything in them is still there.
-  const box = [...d.querySelectorAll('main details')].find((x) => x.querySelector('.steplist')); assert.ok(!box.open); assert.equal(box.querySelectorAll('.steplist > li').length, 10); assert.equal(box.querySelectorAll('.steplist > li.ok').length, 10);
+  const box = [...d.querySelectorAll('main details')].find((x) => x.querySelector('.steplist')); assert.ok(!box.open); assert.equal(box.querySelectorAll('.steplist > li').length, 11); assert.equal(box.querySelectorAll('.steplist > li.ok').length, 11);
   for (const a of ['/admin/accuracy', '/admin/second', '/admin/third-look', '/admin/test-ai']) assert.ok(box.querySelector(`form[action="${a}"]`), a);
   // Whoever has just started a test finds the steps open, with the word that it runs.
   s.app.ai = { ...s.app.ai, name: 'none' }; await boss.post('/admin/third-look', { on: 'yes' }); s.finish(); d = new JSDOM(await page('/admin?ok=accuracy')).window.document; assert.ok([...d.querySelectorAll('main details')].find((x) => x.querySelector('.steplist')).open);
