@@ -9,13 +9,13 @@ Tick a task only when it is done and tested. The owner's full prompt is below th
 Main started at `b4d1d74` (the A to Z round, six green checks). The three real tests ran on `32a702e` on 31 December: second check 191 of 191 stopped, 31 of 47 right ones through; accuracy 473, 470 and 471 of 486 right, 1 wrong in each round (the same question, a power bank that is sold out until 10 January), 975 of 1,017 answered; cost Starter 14%, Growth 35%, Pro 60%.
 
 - [x] `stage-az` is on main
-- [ ] A1 code writes, the AI only chooses
-- [ ] A2 every word of a weaker language is looked at
-- [ ] A3 results with a fingerprint, the last ten, copy all
-- [ ] A4 a file of fresh questions
-- [ ] A5 ask the hard ones again
-- [ ] A6 cost by step, shorter replies, given again
-- [ ] A7 two counts, then freeze
+- [x] A1 code writes, the AI only chooses (src/exact.js, src/left.js; switch "Exact words", on from the start; each answer keeps its way, and the results count the wrong ones per way). Tested with a stand-in and with an AI played by a script, not with the real AI
+- [x] A2 every word of a weaker language is looked at (src/everyday.js, src/everyday-words.js): 130 look-alikes are stopped, and 1,826 right answers of the older tests go out as before. **No native speaker has read these lists:** the everyday words of Amharic, Afaan Oromo, Spanish, French, Portuguese, German and Arabic, and the set sentences `SAY` in src/exact.js
+- [x] A3 results with a fingerprint, the last ten, copy all (src/fingerprint.js, src/runs.js, src/results.js). A switch that was changed and changed back while a test ran makes that result count for nothing
+- [x] A4 a file of fresh questions (src/fresh.js, FRESH-SET.md)
+- [x] A5 ask the hard ones again
+- [x] A6 cost by step, shorter replies, given again (src/given.js). The second check still reads every fact: no proof with 500 tries on a real AI exists, so nothing was shortened there. How much is saved is not known before the cost test runs with the real AI. No price and no plan size changed
+- [x] A7 two counts, then freeze. No AI was asked, so this is plain code alone, before both looks. A wrong answer counts as let through when it passes with any one or two facts named. **First count, 302 new answers: 73 of 151 wrong ones got through, 31 of 151 right ones were stopped. Second count, 150 more after the repairs: 35 of 75 wrong ones got through, 10 of 75 right ones were stopped.** So plain code finds about half of the wrong ones, before and after: on unseen answers the repairs did not raise that share, they only stopped fewer right ones. The two looks stay the real guard. After the second count its kinds and the faults of a strict review were repaired too: the same sets now give 53 of 151 and 3 of 151, and 31 of 75 and 1 of 75, but these are no longer unseen
 - [ ] B1 photo of a price list
 - [ ] B2 the shop from Telegram
 - [ ] B3 customers who come back
@@ -26,18 +26,17 @@ Main started at `b4d1d74` (the A to Z round, six green checks). The three real t
 - [ ] C1 attack, C2 break, C3 a month, C4 a clean start, C5 papers
 - [ ] REPORT-1-JAN.md
 
-**Next step (paused on 31 December about 22:00 UTC, because the plan's weekly figure rose; the work is on the branch `n3-a`, not finished, not on main):**
+**Next step:** part A goes to main when all GitHub checks are green. Then part B, each part on its own branch, B1 first. The files of the answers are frozen (`node scripts/frozen.js`).
 
-A1 is built and runs: `src/exact.js` (set sentences in eight languages, the owner's own sentences), `src/left.js`, `chooseTask` in `src/ai/prompts.js`, migration 28 (`messages.way`, table `runs`), `src/fingerprint.js` (for A3, not used by a page yet), the setting `exact` (AI_EXACT_WORDS). Left for A1, in this order:
-1. test/setup.test.js 5 and 6 fail: the setup's AI test (`tryAi` in src/pages/admin.js) expects the old shape of a reply. test/beside.test.js "gets the meaning of its words" failed once in the full run: look alone.
-2. Eval and test of the second check: pass `exact` through (`run({ exact })`), count the ways (`code`, `quote`, `ai`) and the wrong ones of each, show them in the result.
-3. The switch "Exact words" on the Setup page, and its name in every result.
-4. A test file for exact words: weeks in eight languages read back by `weekIn`, payment, phone, products, cutting of long facts, yes and no, a stopped sentence is not tried again word for word.
-5. Try it with `/tmp/n3/oracle.mjs` (an AI that always picks the right fact): 156 of 402 questions that are not kept apart got a sentence of the shop or of plain code, and none of them was wrong by itself (the one marked wrong had a wrong fact picked by the script).
-Two lines of the rules for the AI changed: the shop's own words may name other things beside the one asked about, and a product's name stays as the shop writes it. Tell the planner.
-Then A2.
+What the planner should know about part A:
+- A strict review broke the first version in 12 ways. The worst: plain code wrote "Yes" for "Are you open on Saturday afternoon?" when the shop closes at noon, and a sentence such as "Tax of 15% comes on top" was cut off. Both are repaired, with tests. "Yes" or "no" now stands in front only when the AI said it too and the question asks for just that, and a sentence is left out only when it names another thing of its own and holds no rule.
+- Still open: with one sentence of its own, plain code does not find that a gym and a sauna have changed places ("The gym costs 200 birr"), or a wrong side of an age when both sides stand in the facts ("Children over 5 enter free"). The two looks have to find these.
+- Two lines of the rules for the AI changed: the shop's own words may name other things beside the one asked about, and a product's name stays as the shop writes it.
+- In 10 of 12 right answers that the third look alone stopped on 31 December, it named no fault. A no without a named fault still counts as a no. To change that would loosen a check, so it is for the planner.
+- The test of the second check has 188 wrong answers now (191 before), because plain code stops three more of them itself.
+- The advice of 31 December to give Pro 12,000 answers was wrong: it would still cost about 48% or more.
 
-**Before that:** the planner's second text for a night, of 26 December 2026, word for word at the very end of this file. Its checklist is the next section. Part A first. When Part A is on main, the answers are frozen again, and `scripts/frozen.js` compares with that commit
+**Before that:** the planner's second text for a night, of 26 December 2026, word for word further down in this file. Part A first. When Part A is on main, the answers are frozen again, and `scripts/frozen.js` compares with that commit
 
 ## The owner's message of 29 December 2026, and what is done with it
 
