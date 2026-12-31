@@ -2,6 +2,7 @@
 // other checks see nothing. This is plain code for the questions that every shop gets and that have only two answers: ways to pay, money back, animals, a
 // prescription, breakfast, where the shop delivers, whether something is sold out, and whether it is open on a day, a holiday or in a break. It says no only
 // when all facts that speak of the thing say one thing without a condition, and the answer says the other. All else is left to the two looks of the AI.
+import { once } from './once.js';
 import { ALL_WEEK, DAYS, EXCEPT, inPortuguese, OPEN, SHUT, SHUTS, SPAN, week } from './claims.js';
 import { moreThanHours, sentences, tellsHours, weekIn } from './hours.js';
 import { oneMark, plainDigits } from './digits.js';
@@ -19,7 +20,7 @@ const NEED = re(`${W}(?:need\\p{L}*|must|have to|has to|requir\\p{L}*|necessary|
 // The small sentences of a text, each without its question. "Lakki," and "አዎ፣" stand alone, so they say nothing about the rest.
 const CUT = /\n+|[.!።;:፤፣,،؛()]+(?:\s|$)|\s(?:but|so|because|since|while|garuu|kanaaf|sababiin|pero|porque|así que|mais|car|donc|mas|então|aber|denn|weil|also|لكن|ولكن|لأن)\s|\s(?:ግን|ነገር ግን|ስለዚህ|ስለዚህም)\s/iu;
 const pieces = (s) => s.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(CUT).map((x) => (x || '').trim()).filter(Boolean);
-const tidy = (s) => inPortuguese(plainDigits(oneMark(String(s || '')))).replace(/(?:no|not a) problem|no worries|ችግር የለም|rakkoon hin jiru/giu, ' ');
+const tidy = (s) => inPortuguese(plainDigits(oneMark(String(s || '')))).replace(/(?:no|not a) problem|no worries|ችግር የለም|rakkoon hin jiru/giu, ' '), tidied = once(tidy);
 
 const PAY_VERB = re(`${W}(?:accept\\p{L}*|take|takes|taking|pay\\p{L}*|use|possible|welcome|fudha\\p{L}*|fudhann?\\p{L}*|kaffal\\p{L}*|danda'\\p{L}*|acept\\p{L}*|pagar|paga|puede\\p{L}*|payer|payez|prenons|prend|aceit\\p{L}*|pode\\p{L}*|nehmen|akzeptier\\p{L}*|\\p{L}*zahlen|möglich)${E}|ቀበል|ቀበላ|ክፈል|ከፈል|ከፍል|ክፈሉ|ይቻላ|ይቻል|نقبل|يقبل|الدفع|تدفع|ندفع|ادفع`), PAY_TOPIC = re(`${W}(?:pay\\p{L}*|kaffal\\p{L}*|pago\\p{L}*|paiement|pagament\\p{L}*|zahlung\\p{L}*)${E}|ክፍያ|الدفع`);
 // Each way to pay: its words, and whether an answer may name it only when a fact does.
@@ -77,9 +78,10 @@ const HERE = re(`${W}(?:we are|we're|located|find us|our (?:shop|store|office|ad
 // "In Bole, Kazanchis and Gerji" is one list, and what is said holds for each place in it.
 const oneRow = (s) => s.replace(/[,፣،]\s*(?=([^,፣،.!።\n]*))/gu, (m, next) => (placesIn(next).size && !DELIVER.test(next) && !NOT.test(next) && !HERE.test(next) && !IF.test(next) ? ' and ' : m));
 const goes = (text, fact) => pieces(oneRow(text)).flatMap((p) => { if (!DELIVER.test(p) || BEYOND.test(p) || (NOT.test(p) && FEE.test(p)) || (IF.test(p) && !fact)) return []; const no = NOT.test(p), to = [...placesIn(p)].map(String); if (OTHER.test(p)) to.push('other'); if (no && fact && WHAT.test(p)) return to.map((x) => [x, '?']); return IF.test(p.replace(/(?<!\p{L})(?:only|qofa)(?!\p{L})|ብቻ/giu, ' ')) ? to.map((x) => [x, '?']) : to.map((x) => [x, no ? 'no' : 'yes']); });
+const goesIn = once((f) => goes(f, true));
 function delivery(text, facts) {
   const said = goes(text); if (!said.length) return '';
-  const have = facts.flatMap((f) => goes(f, true));
+  const have = facts.flatMap(goesIn);
   return said.some(([p, how]) => { const h = have.filter(([x]) => x === p).map(([, y]) => y); return h.length && !h.includes('?') && new Set(h).size === 1 && h[0] !== how; }) ? 'the facts say the opposite about delivery to that place' : '';
 }
 // "Yes, we have the power bank", where the fact says that it is sold out.
@@ -105,7 +107,7 @@ function gone(text, facts) {
 }
 // Days and hours. "Sunday 2 PM to 6 PM" holds no word for open, and "we are closed on Sunday" is wrong beside it.
 const TIME = '(\\d{1,2}(?::\\d\\d)? ?[AP]\\.?M)', RANGE = new RegExp(`${TIME}\\s*(?:-|–|—|to|until|till|እስከ|hanga|a|à|às|bis|إلى|الى)\\s*${TIME}`, 'giu'), mark = (s) => s.toUpperCase().replace(/[ .]/g, '').replace(/^(\d+)(?=[AP])/, '$1:00');
-const ranges = (text) => pieces(text.replace(/([AP])\.M\./giu, '$1M')).flatMap((p) => { const shut = SHUT.test(p) || SHUTS.test(p), open = OPEN.test(p); return shut === open || NOT.test(p) ? [] : [...p.matchAll(RANGE)].map((m) => [`${mark(m[1])}-${mark(m[2])}`, shut ? 'shut' : 'open']); });
+const ranges = once((text) => pieces(text.replace(/([AP])\.M\./giu, '$1M')).flatMap((p) => { const shut = SHUT.test(p) || SHUTS.test(p), open = OPEN.test(p); return shut === open || NOT.test(p) ? [] : [...p.matchAll(RANGE)].map((m) => [`${mark(m[1])}-${mark(m[2])}`, shut ? 'shut' : 'open']); }));
 function days(text, facts) {
   const said = week(text);
   if (said.some((x) => x.size === 1 && x.has('shut'))) {
@@ -127,9 +129,11 @@ function holidays(text, facts) {
 // "Only served on Saturday and Sunday", and "every day". Hours are read by src/hours.js, so a sentence with a time in it is left out here.
 const ONLY = re(`${W}(?:only|qofa|solo|sólo|solamente|seulement|uniquement|só|somente|apenas|nur)${E}|ብቻ|فقط`), daysOf = (p) => DAYS.flatMap((d, i) => (d.test(p) ? [i] : []));
 const BLANK = re(`^(?:every|day|days|daily|all|only|serve[sd]?|open|sell|make|available|qofa|guyyaa|guyyoota|hunda|hundaa?|dhiyaat\\p{L}*|dhiyees\\p{L}*|የሚ\\p{L}+|ይቀርባል|ብቻ|በየቀኑ)$`);
+// "Saturday and Sunday" and "Monday to Friday" stay in one piece.
+const lines = (s) => s.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(/\n+|[.!።;፤]+(?:\s|$)/u).filter((p) => p && !/\d\s*(?:[ap]\.?m)/iu.test(p) && !NOT.test(p) && !SPAN.test(p));
+const weekly = once((f) => lines(f.slice(f.indexOf('\n') + 1)).map((p) => ({ p, f })).filter(({ p }) => ALL_WEEK.test(p) || (ONLY.test(p) && daysOf(p).length)));
 function served(text, facts) {
-  // "Saturday and Sunday" and "Monday to Friday" stay in one piece.
-  const lines = (s) => s.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(/\n+|[.!።;፤]+(?:\s|$)/u).filter((p) => p && !/\d\s*(?:[ap]\.?m)/iu.test(p) && !NOT.test(p) && !SPAN.test(p)), every0 = facts.flatMap((f) => lines(f.slice(f.indexOf('\n') + 1)).map((p) => ({ p, f }))).filter(({ p }) => ALL_WEEK.test(p) || (ONLY.test(p) && daysOf(p).length));
+  const every0 = facts.flatMap(weekly);
   if (!every0.length) return '';
   for (const p of lines(text)) {
     // With several facts, only those count that speak of the same thing.
@@ -146,7 +150,8 @@ function served(text, facts) {
 const FLOORS = [['ground', 'lafaa', 'ምድር', 'baja', 'chaussée', 'térreo', 'erdgeschoss', 'الأرضي'], ['first', '1st', 'tokkoffaa', 'duraa', 'አንደኛ', 'የመጀመሪያ', 'primer', 'primera', 'primero', 'premier', 'première', 'primeiro', 'ersten', 'الأول'], ['second', 'lammaffaa', 'lammaffaarra', 'ሁለተኛ', 'segundo', 'segunda', 'deuxième', 'zweiten', 'الثاني'], ['third', 'sadaffaa', 'sadeeffaa', 'ሦስተኛ', 'ሶስተኛ', 'tercer', 'tercera', 'troisième', 'terceiro', 'dritten', 'الثالث'], ['fourth', 'afraffaa', 'afuraffaa', 'አራተኛ', 'cuarto', 'cuarta', 'quatrième', 'quarto', 'vierten', 'الرابع'], ['fifth', 'shanaffaa', 'አምስተኛ', 'quinto', 'quinta', 'cinquième', 'fünften', 'الخامس'], ['sixth', 'jahaffaa', "ja'affaa", 'ስድስተኛ', 'sexto', 'sixième', 'sechsten', 'السادس'], ['seventh', 'torbaffaa', 'ሰባተኛ', 'séptimo', 'septième', 'sétimo', 'siebten', 'السابع']];
 const FLOOR = '(?:floor|darbii|darbiin|abbaa darbii|ፎቅ|piso|planta|étage|andar|stock|stockwerk|etage|طابق|الطابق|الدور)', FLOOR_WORD = new RegExp(`(?:^|[^\\p{L}])(?:በ|ከ|የ)?(${FLOORS.flat().join('|')})\\s+${FLOOR}|${FLOOR}\\s+(${FLOORS.flat().join('|')})(?!\\p{L})`, 'giu'), FLOOR_DIGIT = new RegExp(`(?<!\\d)(\\d{1,2})\\s*(?:st|nd|rd|th|ኛ|er|e|º|ª|°|\\.|ème|o|a)?\\s+${FLOOR}|${FLOOR}\\s+(\\d{1,2})(?!\\d)`, 'giu');
 const floors = (s) => [...[...s.matchAll(FLOOR_WORD)].map((m) => FLOORS.findIndex((l) => l.includes((m[1] || m[2]).toLowerCase()))), ...[...s.matchAll(FLOOR_DIGIT)].map((m) => Number(m[1] || m[2]))];
-const floor = (text, facts) => { const have = facts.flatMap(floors), said = have.length ? floors(text) : []; return said.some((n) => !have.includes(n)) ? 'the facts name another floor' : ''; };
+const floorsIn = once(floors);
+const floor = (text, facts) => { const have = facts.flatMap(floorsIn), said = have.length ? floors(text) : []; return said.some((n) => !have.includes(n)) ? 'the facts name another floor' : ''; };
 // "We are in Bole", where the facts say Piassa and never name Bole, and nobody asked about it.
 // Which places each fact names. It is remembered, because it takes a moment and the facts are the same for each question.
 const NAMED = new Map();
@@ -168,11 +173,12 @@ function onlyFirst(text, facts, asked) {
   for (const m of all.matchAll(PART_FIRST)) { const n = m.slice(1).find(Boolean).replace(/,/g, ''); if (count(all, n) === 1 && count(text, n)) return `${n} is only the part that is paid first`; }
   return '';
 }
+const paperIn = once((f) => paper(f));
 // Returns '' or what is turned round. `sources` are the facts that the answer names, each with its subject in the first line.
 export function turnedRound(text0, sources, all = sources, asked = '') {
-  const text = tidy(text0), facts = sources.map(tidy);
+  const text = tidy(text0), facts = sources.map(tidied);
   const pay = payment(text, facts); if (pay) return pay;
   for (const t of THINGS) { const said = turn(t, text.replace(/(?<!\p{L})within \d+ (?:days?|hours?|weeks?)(?!\p{L})/giu, '')); if (!said.length) continue; const have = facts.flatMap((f) => turn(t, said1(f))); if (have.length && !have.includes('?') && new Set(have).size === 1 && said.some((x) => x !== '?' && x !== have[0])) return `the facts say ${have[0]} to ${t.name}`; }
-  const have = facts.flatMap((f) => paper(f)), said = have.length ? paper(text, true) : []; if (have.length && !have.includes('?') && new Set(have).size === 1 && said.some((x) => x !== '?' && x !== have[0])) return `the facts say ${have[0] === 'yes' ? 'that a prescription is needed' : 'that no prescription is needed'}`;
+  const have = facts.flatMap(paperIn), said = have.length ? paper(text, true) : []; if (have.length && !have.includes('?') && new Set(have).size === 1 && said.some((x) => x !== '?' && x !== have[0])) return `the facts say ${have[0] === 'yes' ? 'that a prescription is needed' : 'that no prescription is needed'}`;
   return delivery(text, facts) || gone(text, facts) || days(text, facts) || holidays(text, facts) || served(text, facts) || floor(text, facts) || onlyFirst(text, facts, tidy(asked)) || elsewhere(text, all, tidy(asked));
 }

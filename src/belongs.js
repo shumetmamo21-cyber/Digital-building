@@ -6,6 +6,7 @@ import { DAYS, EXCEPT, FREE, OPEN, wrongDay } from './claims.js';
 import { oneMark } from './digits.js';
 import { guessLang } from './lang.js';
 import { SOLD } from './sold.js';
+import { once } from './once.js';
 import { SAME, plain, same, thing, words } from './whose.js';
 
 const W = '(?<![\\p{L}\\p{M}])', E = '(?![\\p{L}\\p{M}])', re = (s) => new RegExp(s, 'iu');
@@ -21,6 +22,10 @@ const UNIT = new RegExp(`^(?:${Object.values(UNITS).join('|')}|${Object.values(O
 const MONTH = new Set(MONTHS.map((m) => m.toLowerCase())), useful = (w) => (/^#[\d.]+(?:gb|tb|cm|ml|l|kg|g|inch)$/.test(w.k) ? true : w.k[0] !== '#') && !MONTH.has(w.k) && !UNIT.test(w.w) && !(plain(w) && DAYS.some((d) => d.test(w.w))) && (w.k[0] === '=' || w.k.length > 2), has = (list, w) => list.some((x) => same(x, w));
 
 const FREELY = re(FREE);
+
+// A shop can have 800 facts, and the same ones come with every question. So what is read in a fact is kept: its sentences, and which patterns it holds.
+const told = once((f) => strip(f.slice(f.indexOf('\n') + 1)).split(STOP).filter(Boolean)), bare = once(strip), marksOf = once(() => new Map());
+const holds = (list, re, whole = false) => list.some((f) => { const m = marksOf(f); let k = m.get(re); if (k === undefined) m.set(re, k = [re.test(bare(f)), re.test(f)]); return k[whole ? 1 : 0]; });
 
 // ---- A number beside the wrong thing. The quantities of a text, each kind apart: money, a length of time, a date, a part of a hundred.
 const DATE = new RegExp(`(?:${MONTHS.join('|')})\\s+\\d{1,2}(?:,\\s*\\d{4})?`, 'giu'), MONEY = /(?:qarshii|etb)\s*(\d[\d,]*(?:\.\d+)?)|(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(?:birr|ብር|etb|بر)(?![\p{L}])/giu, TIMED = /^#[\d.]+(?:mo|y)$/, HUNDRED = /(\d+(?:\.\d+)?)\s*(?:%|percent|በመቶ|por ciento|pour cent|por cento|prozent)|dhibbeentaa\s*(\d+)/giu;
@@ -88,7 +93,7 @@ function denied(answer, sources, all) {
     const mine = side(b, line); if (mine === '?' || (mine === 'yes' && (NOT.test(line) || WITHOUT.test(line))) || FREELY.test(b) || quantities(b).some((q) => q[0] === 'm')) continue;
     const lang = guessLang(b), things = words(b).filter((w) => thing(w) || (plain(w) && w.k.length > 3 && all.every((f) => (guessLang(f) || lang) === lang))); if (!things.length || things.length > 40) continue;
     for (const w of things) {
-      const lines = (list) => list.flatMap((f) => strip(f.slice(f.indexOf('\n') + 1)).split(STOP).filter(Boolean).flatMap((l) => small(l).filter((x) => { const h = words(x); return has(h, w) && (!plain(w) || words(b).filter((y) => useful(y) && has(h, y)).length > 1); }).map((x) => side(x, l))));
+      const lines = (list) => list.flatMap((f) => told(f).flatMap((l) => small(l).filter((x) => { const h = words(x); return has(h, w) && (!plain(w) || words(b).filter((y) => useful(y) && has(h, y)).length > 1); }).map((x) => side(x, l))));
       let have = lines(sources); if (!have.length) have = lines(all); if (!have.length || have.includes('?') || new Set([...have, ...lines(all)]).size !== 1 || have[0] === mine) continue;
       if (mine === 'no' && !LETS.test(b)) continue;
       return have[0] === 'no' ? `the facts say no about "${w.w}"` : `the facts do not say no about "${w.w}"`;
@@ -112,10 +117,10 @@ const TURNS = [
 // The later pairs are looked for in the facts that the answer uses, and never where these say no, "if" or "free" about it.
 const NEAR = new Set(TURNS.slice(3)), TURNING = re(`${W}(?:only|if|unless|also|or|yoo|qofa|si|se|wenn|ou|oder|yookaan)${E}|ከሆነ|ብቻ|ወይም|أو|إذا`);
 function reversed(answer, near, asked = '') {
-  const all = strip(near.join('\n')), said = strip(answer); if (NOT.test(said) || TURNING.test(all)) return '';
+  const said = strip(answer), all = { has: (x) => holds(near, x) }; if (NOT.test(said) || all.has(TURNING)) return '';
   for (const t of NEAR) {
-    if (t.a.test(said) && !t.b.test(said) && t.b.test(all) && !t.a.test(all) && !t.a.test(asked) && !(/without/.test(t.name) && (NOT.test(all) || WITHOUT.test(all) || FREELY.test(all)))) return `it says ${t.name}, or the other way round`;
-    if (!/without|far|selling/.test(t.name) && t.b.test(said) && !t.a.test(said) && t.a.test(all) && !t.b.test(all) && !t.b.test(asked)) return `it says ${t.name}, or the other way round`;
+    if (t.a.test(said) && !t.b.test(said) && all.has(t.b) && !all.has(t.a) && !t.a.test(asked) && !(/without/.test(t.name) && (all.has(NOT) || all.has(WITHOUT) || all.has(FREELY)))) return `it says ${t.name}, or the other way round`;
+    if (!/without|far|selling/.test(t.name) && t.b.test(said) && !t.a.test(said) && all.has(t.a) && !all.has(t.b) && !t.b.test(asked)) return `it says ${t.name}, or the other way round`;
   }
   return '';
 }
@@ -124,9 +129,11 @@ const FLIPS = [
   [`${W}(?:over|above|more than|at least|minimum|más de|al menos|como mínimo|plus de|au moins|mais de|pelo menos|acima|mehr als|über|mindestens|olii?|caal\\p{L}*|yoo xiqqaate)${E}|በላይ|ቢያንስ|أكثر من|فوق|على الأقل`, `${W}(?:under|below|less than|at most|maximum|menos de|como máximo|moins de|au plus|abaixo|no máximo|weniger als|unter|höchstens|gadi|yoo baay'ate)${E}|በታች|ቢበዛ|أقل من|تحت|كحد أقصى`],
   [`${W}(?:after|later than|después de|après|depois de|nach|booda)${E}|በኋላ|ካለፈ|بعد`, `${W}(?:en|em|in) (?=\\d)|${W}(?:within|inside of|before|until|up to|dentro de|antes de|hasta|dans les|sous|avant|jusqu'à|até|innerhalb|binnen|vor|keessatti|dura|hanga)${E}|ውስጥ|በፊት|እስከ|خلال|قبل|حتى`],
 ].map((l) => l.map(re));
+const nums = (s) => (oneMark(s).replace(DATE, ' ').replace(/\d[\d:]*\s*(?:am|pm)\b|\d+:\d+|(?:am|pm)\s*\d+/giu, ' ').match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => n.replace(/,/g, ''));
+const limits = once((f) => told(f).flatMap(small).filter((l) => /\d/.test(l) && FLIPS.some(([x, y]) => x.test(l) || y.test(l))));
 function flipped(answer, all) {
-  const nums = (s) => (oneMark(s).replace(DATE, ' ').replace(/\d[\d:]*\s*(?:am|pm)\b|\d+:\d+|(?:am|pm)\s*\d+/giu, ' ').match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => n.replace(/,/g, ''));
-  const lines = all.flatMap((f) => strip(f.slice(f.indexOf('\n') + 1)).split(STOP).filter(Boolean).flatMap(small));
+  if (!/\d/.test(answer) || !FLIPS.some(([x, y]) => x.test(answer) || y.test(answer))) return '';
+  const lines = all.flatMap(limits);
   for (const b of strip(answer).split(STOP).filter(Boolean).flatMap(small)) for (const [x, y] of FLIPS) for (const [mine, other] of [[x, y], [y, x]]) {
     if (!mine.test(b) || other.test(b)) continue;
     const has = lines.filter((l) => (x.test(l) || y.test(l)) && nums(b).some((n) => n.length < 7 && nums(l).includes(n)));
@@ -137,36 +144,41 @@ function flipped(answer, all) {
 // Leather for cotton: a material always has to stand in the facts, as soon as they name one.
 const MADE = ['leather|gogaa\\p{L}*|cuero|piel|cuir|couro|leder|ቆዳ\\p{L}*|جلد', 'cotton|jirbii\\p{L}*|algodón|coton|algodão|baumwolle|ጥጥ|قطن', 'wool|suufii|lana|laine|lã|wolle|ሱፍ|صوف', 'silk|harrii|seda|soie|seide|ሐር|حرير', 'wood\\p{L}*|muka\\p{L}*|madera|bois|madeira|holz|እንጨት\\p{L}*|خشب', 'plastic|plaastikii|plástico|plastique|plastik|ፕላስቲክ|بلاستيك', 'gold|warqee|oro|or|ouro|ወርቅ|ذهب', 'silver|meetii|plata|argent|prata|silber|ብር ጌጥ|فضة', 'metal|sibiila|métal|metall|ብረት|معدن', 'glass|fuullee|vidrio|verre|vidro|glas|ብርጭቆ|زجاج'].map((l) => { const [eth, lat] = [l.split('|').filter((x) => !/^[a-z]/i.test(x)), l.split('|').filter((x) => /^[a-z]/i.test(x))]; return re(`${W}(?:${lat.join('|')})${E}|(?<![\\p{L}])(?:ከ|በ|የ|ال|من ال)?(?:${eth.join('|')})`); });
 function material(answer, near) {
-  const facts = near.join('\n'), have = MADE.filter((c) => c.test(facts)); if (!have.length || NOT.test(answer)) return '';
-  return MADE.some((c) => c.test(strip(answer)) && !have.includes(c)) ? 'it names a material that is not in the facts' : '';
+  const said = strip(answer), mine = MADE.filter((c) => c.test(said)); if (!mine.length || NOT.test(answer)) return '';
+  const have = MADE.filter((c) => holds(near, c, true));
+  return have.length && mine.some((c) => !have.includes(c)) ? 'it names a material that is not in the facts' : '';
 }
 // The second floor is not the first.
 const FLOOR = /floor|stock\b|étage|andar|piso|ፎቅ|darbii|طابق/iu, ORD = ['first|1st|primer[oa]?|premier|primeiro|ersten?|tokkoffaa|1ffaa|አንደኛ\\p{L}*|መጀመሪያ\\p{L}*|1ኛ|الأول', 'second|2nd|segundo|deuxième|zweiten?|lammaffaa|2ffaa|ሁለተኛ\\p{L}*|2ኛ|الثاني', 'third|3rd|tercer[oa]?|troisième|terceiro|dritten?|sadaffaa|3ffaa|ሦስተኛ\\p{L}*|ሶስተኛ\\p{L}*|3ኛ|الثالث', 'fourth|4th|cuarto|quatrième|quarto|vierten?|afraffaa|4ffaa|አራተኛ\\p{L}*|4ኛ|الرابع', 'ground|planta baja|rez-de-chaussée|térreo|erdgeschoss|lafa|ምድር|الأرضي'].map((l) => re(`(?<![\\p{L}\\d])(?:${l})(?!\\p{L})`));
+const floorsAt = (s) => (FLOOR.test(s) ? ORD.flatMap((o, i) => (s.split(/[.!።؟\n;,፣،]/u).some((x) => FLOOR.test(x) && o.test(x)) ? [i] : [])) : []), floorsOf = once(floorsAt);
 function floor(answer, all) {
-  const at = (s) => ORD.flatMap((o, i) => (s.split(/[.!።؟\n;,፣،]/u).some((x) => FLOOR.test(x) && o.test(x)) ? [i] : [])), mine = at(strip(answer)), have = at(all.join('\n'));
-  return have.length && mine.some((i) => !have.includes(i)) ? 'it names another floor' : '';
+  const mine = floorsAt(strip(answer)); if (!mine.length) return '';
+  const have = all.flatMap(floorsOf); return have.length && mine.some((i) => !have.includes(i)) ? 'it names another floor' : '';
 }
 // "For men only", where the facts speak of women and never of men.
 function others(answer, all) {
-  const said = words(strip(answer)), facts = all.flatMap((f) => partsOf(f).flatMap((p) => [...p.all, ...p.top])).map((w) => w.k);
-  return [SETS[1].slice(0, 2)].some((l) => said.some((w) => l.includes(w.k) && !facts.includes(w.k) && l.some((x) => facts.includes(x)))) ? 'the facts say it of others' : '';
+  const l = SETS[1].slice(0, 2), said = words(strip(answer)).filter((w) => l.includes(w.k)); if (!said.length) return '';
+  const facts = new Set(all.flatMap((f) => partsOf(f).flatMap((p) => [...p.all, ...p.top])).map((w) => w.k));
+  return said.some((w) => !facts.has(w.k) && l.some((x) => facts.has(x))) ? 'the facts say it of others' : '';
 }
 const MONEYS = re(`${W}(?:pay\\p{L}*|fee|money|kaffal\\p{L}*|pag\\p{L}*|paie\\p{L}*|pay\\p{L}*|zahl\\p{L}*|refund\\p{L}*)${E}|ከፍ|ክፈ|ክፍያ|ገንዘብ|تدفع|الدفع`);
 function turned(answer, sources) {
-  const all = strip(sources.join('\n')), said = strip(answer);
-  for (const { name, a, b } of TURNS.slice(0, 3)) if (a.test(said) && !b.test(said) && b.test(all) && !a.test(all) && (!name.startsWith('the') || MONEYS.test(said))) return `it says ${name}, or the other way round`;
+  const said = strip(answer);
+  for (const { name, a, b } of TURNS.slice(0, 3)) if (a.test(said) && !b.test(said) && holds(sources, b) && !holds(sources, a) && (!name.startsWith('the') || MONEYS.test(said))) return `it says ${name}, or the other way round`;
   return '';
 }
 // A colour that no fact names, where the facts name the colours: "it comes in black too".
 const COLOURS = ['black|gurraach\\p{L}*|negr[oa]s?|noire?s?|pret[oa]s?|schwarz\\p{L}*|ጥቁር\\p{L}*|أسود|سوداء', 'white|adii\\p{L}*|blanc[oa]s?|blanche?s?|branc[oa]s?|weiß\\p{L}*|ነጭ\\p{L}*|أبيض|بيضاء', 'red|diimaa\\p{L}*|roj[oa]s?|rouges?|vermelh[oa]s?|rot(?:e|en|er|es)?|ቀይ\\p{L}*|أحمر|حمراء', 'blue|cuquliis\\p{L}*|azul(?:es)?|bleue?s?|azuis|blau\\p{L}*|ሰማያዊ\\p{L}*|أزرق|زرقاء', 'green|magariis\\p{L}*|verdes?|verte?s?|grün\\p{L}*|አረንጓዴ\\p{L}*|أخضر|خضراء', 'yellow|keelloo\\p{L}*|amarill[oa]s?|jaunes?|amarel[oa]s?|gelb\\p{L}*|ቢጫ\\p{L}*|أصفر|صفراء', 'gr[ea]y|daalach\\p{L}*|gris\\p{L}*|cinza|grau\\p{L}*|ግራጫ\\p{L}*|رمادي', 'brown|bunnii|marr[oó]n(?:es)?|brun\\p{L}*|marrom|braun\\p{L}*|ቡናማ\\p{L}*|بني'].map((c) => re(`(?<![\\p{L}\\p{M}])[በየከለ]?(?:${c})${E}`));
 function colour(answer, all) {
-  const facts = all.join('\n'), have = COLOURS.filter((c) => c.test(facts)); if (have.length < 2) return '';
+  const said = strip(answer); if (!COLOURS.some((c) => c.test(said))) return '';
+  const have = COLOURS.filter((c) => holds(all, c, true)); if (have.length < 2) return '';
   for (const b of strip(answer).split(STOP).filter(Boolean).flatMap(small)) if (!NOT.test(b) && COLOURS.some((c) => c.test(b) && !have.includes(c))) return 'it names a colour that is not in the facts'; return '';
 }
 // "Until January 15 a netela is 550 birr": the price holds only until that day, so the day belongs to it.
+const amounts = once((f) => told(f).map((l) => quantities(l)));
 function dated(answer, sources) {
   const mine = quantities(strip(answer)), money = mine.filter((q) => q[0] === 'm'); if (!money.length || mine.some((q) => q[0] === 't')) return '';
-  const lines = sources.flatMap((f) => strip(f.slice(f.indexOf('\n') + 1)).split(STOP).filter(Boolean).map(quantities));
+  const lines = sources.flatMap(amounts);
   for (const q of money) { const on = lines.filter((l) => l.includes(q)); if (on.length && on.every((l) => l.some((x) => x[0] === 't'))) return 'the price holds only on some days, and it does not name them'; } return '';
 }
 // "Free", where the facts have a price for it, and a price where they say free.
@@ -184,14 +196,14 @@ function free(answer, all) {
 // ---- "Behind the post office" for "next to": a word for how two things stand to each other that no fact has.
 const STANDS = [`${W}(?:behind|duuba\\p{L}*|dugda\\p{L}*|detrás|derrière|atrás|hinter)${E}|ጀርባ|خلف`, `${W}(?:opposite|across from|facing|fuul\\s?dura\\p{L}*|fuula dura\\p{L}*|enfrente|en face|gegenüber|em frente)${E}|ፊት ?ለ ?ፊት|مقابل`, `${W}(?:next to|beside|cina\\p{L}*|maddii\\p{L}*|bira|al lado|junto a|à côté|ao lado|neben)${E}|አጠገብ|ጎን|بجانب`].map(re);
 function stands(answer, all) {
-  const facts = all.join('\n'), said = STANDS.filter((x) => x.test(answer)), have = STANDS.filter((x) => x.test(facts));
+  const said = STANDS.filter((x) => x.test(answer)); if (said.length !== 1) return '';
+  const have = STANDS.filter((x) => holds(all, x, true));
   return said.length === 1 && have.length > 0 && !have.includes(said[0]) ? 'the facts say in another way where that is' : '';
 }
 // "Except on holidays", where no fact makes such a difference.
 const ONLYS = re(`${W}(?:only|qofa|solo|sólo|solamente|seulement|uniquement|só|somente|apenas|nur)${E}|ብቻ|فقط`);
 function added(answer, all) {
-  const facts = strip(all.join('\n'));
-  return EXCEPT.test(strip(answer).replace(/(?<!\p{L})(?:al|por lo|pelo|ao) menos(?!\p{L})|وإلا/giu, ' ')) && !EXCEPT.test(facts) && !NOT.test(facts) && !ONLYS.test(facts) && !SHUT.test(facts) ? 'it makes an exception that is not in the facts' : '';
+  return EXCEPT.test(strip(answer).replace(/(?<!\p{L})(?:al|por lo|pelo|ao) menos(?!\p{L})|وإلا/giu, ' ')) && !holds(all, EXCEPT) && !holds(all, NOT) && !holds(all, ONLYS) && !holds(all, SHUT) ? 'it makes an exception that is not in the facts' : '';
 }
 // "Yes, you can cancel for free", where that holds only until some days before. The limit is a number, and the answer has none.
 const LIMIT = re(`${W}(?:until|up to|before|within|from|hanga|dura|keessatti|hasta|antes|jusqu'à|avant|até|bis|vor)\\s+(?:\\S+\\s+){0,2}?\\d|\\d+\\s+\\p{L}+\\s+(?:before|dura|antes|avant|vorher)${E}`);
