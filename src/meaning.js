@@ -16,7 +16,7 @@ const value = (s) => { const t = s.replace(/[ \u00a0]/g, ''); return Number(/^\d
 const LY = { dozen: /\btwelve\b|\b12\b/iu, day: /\b(?:daily|täglich\w*|pro tag|diari[oa]s?|diár\w+|quotidien\w*|journalier\w*)\b|በየቀኑ|يومي/iu, week: /\b(?:weekly|wöchentlich\w*|semanal\w*|semanai\w*|hebdomadaire\w*)\b/iu, month: /\b(?:monthly|mo|monatlich\w*|mensual\w*|mensue\w*|mensal|mensais)\b|በየወሩ|شهري/iu, night: /\bnightly\b/iu, hour: /\b(?:hourly|stündlich\w*|h)\b|(?<!\d)60\s*(?:min|ደቂቃ|daqiiqaa)|daqiiqaa 60(?!\d)/iu, kilo: /\bkg\b/iu, person: /\b(?:pp|p\.p\.|each|pro kopf|cada un[oa])\b/iu };
 const UNITS = Object.entries({
   kilo: 'kg|kilos?|kilograms?|kilogramm|ኪሎ|ኪሎግራም|ኪ\\.ግ|kiiloo|kiiloogiraama|quilos?|كيلو', gram: 'grams?|gr|ግራም|giraam(?:a|ni)|gramos?|grammes?|gramas?|gramm|غرام|جرام',
-  pair: 'pairs?|ጥን[ድዱ]|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: 'met(?:er|re)s?|ሜት[ርሩ]|meetir\\p{L}*|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|(?<!ሚሊ\\s?)ሊት[ርሩ]|liitir\\p{L}*|litros?|لتر',
+  pair: 'pairs?|ጥን[ድዱ]|cimdii|par(?!\\s*\\p{L})|paire|زوج', metre: '(?<!(?:sugar|pressure|glucose|parking|electric|water)\\s)met(?:er|re)s?|ሜት[ርሩ]|meetir\\p{L}*|metros?|mètres?|متر', litre: 'lit(?:er|re)s?|(?<!ሚሊ\\s?)ሊት[ርሩ]|liitir\\p{L}*|litros?|لتر',
   person: 'persons?|people|guest|ሰው|ነፍስ ወከፍ|nam(?:a|ni)|persona|personne|pessoa|شخص', night: 'nights?|አዳር|ሌሊት|halkan|noche|nuit|noite|nacht|ليلة', hour: "hours?|hr|ሰዓት|sa'aatii|sa'a|hora|heure|stunde|ساعة",
   day: "days?|ቀን|guyyaa|día|dia|jour|tag|يوم", week: 'weeks?|ሳምንት|torban|semana|semaine|woche|أسبوع', month: "months?|ወር|ji'a|mes|mois|mês|monat|شهر", dozen: 'dozens?|ደርዘ[ንኑ]|darza(?:na|nni)|docena|douzaine|dúzia|dutzend|دزينة',
   pack: 'packs?|packets?|ፓኬ[ትቱ]|እሽ[ግጉ]|paakk?ee?tt?ii(?:n|dhaan)?|pakk?ee?tt?ii(?:n|dhaan)?|paakk?ii(?:n|dhaan)?|ፓክ|ፓኮ|ጥቅል|paquete|paquet|pacote|packung|عبوة', box: 'box(?:es)?|ካርቶ[ንኑ]|ሳጥ[ንኑ]|kaartoonii|saanduqa|saanduqni|saanduqaa?n|caja|boîte|caixa|schachtel|karton|علبة', square: 'square met(?:er|re)|m2|ካሬ|ካሬ ሜትር|m²',
@@ -57,7 +57,10 @@ const SPANS = Object.entries({ min: 'minutes?|mins?|ደቂቃ|ደቂቃዎች|da
 const SPAN = new RegExp(`(?<![a-zà-ÿ\\d.,:])(\\d{1,3}|${Object.keys(NUMBER).join('|')})(?:\\s*(?:-|–|to|እስከ|hanga|bis|à|a|or|ou|oder|o|ወይም)\\s*(\\d{1,3}|${Object.keys(NUMBER).join('|')}))?[\\s-]*(?:(?:working|business|የሥራ)\\s+)?(?:${SPANS.map(([k, v]) => `(?<${k}>${v})`).join('|')})(?:tti|itti|ን|ው|ኛ)?${E}`, 'giu'), OM_SPAN = new RegExp(`${W}(?:(?<d>guyyaa)|(?<w>torban)|(?<mo>ji'a)|(?<y>waggaa)|(?<min>daqiiqaa)|(?<h>sa'aatii)(?=\\s+(?:\\d{1,2}|tokko|lama|sadii|afur|shan)(?:\\s*(?:hanga|-)\\s*\\d{1,2})?\\s+(?:keessatti|fudhat)))\\s+(\\d{1,3}|tokko|lama|sadii|afur|shan)(?:\\s*(?:-|hanga)\\s*(\\d{1,3}))?(?![\\d,:]|\\.\\d|[\\p{L}\\p{M}])`, 'giu');
 export function spans(text) {
   const s = even(text), out = [], add = (n, unit) => { if (n) out.push(`${many(n)}${unit}`); };
-  for (const m of s.matchAll(SPAN)) { const u = Object.keys(m.groups).find((k) => m.groups[k]); add(m[1], u); add(m[2], u); }
+  for (const m of s.matchAll(SPAN)) {
+    // Afaan Oromo puts the number behind: "4 photos, minutes 10" is ten minutes, and no four.
+    if (/(?:daqiiqaa|guyyaa|torban|ji'a|sa'aatii|waggaa)$/iu.test(m[0]) && /^\s\d/.test(s.slice(m.index + m[0].length))) continue;
+    const u = Object.keys(m.groups).find((k) => m.groups[k]); add(m[1], u); add(m[2], u); }
   for (const m of s.matchAll(OM_SPAN)) { const u = Object.keys(m.groups).find((k) => m.groups[k]); add(m[7], u); add(m[8], u); }
   return out;
 }

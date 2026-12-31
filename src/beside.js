@@ -129,6 +129,8 @@ const ASIDE = [
 ];
 const onTopic = (s, q) => { const list = ASIDE.filter(([, own]) => !own.test(q)); return list.length ? sentences(s).filter((x) => !list.some(([re]) => re.test(x))).join('\n') : s; };
 function pricesIt(kind, said, used, q = '') {
+  // "60 percent first" is what somebody pays.
+  const PART = /\d\s*(?:%|percent|በመቶ|por ciento|pour cent|por cento|prozent)|dhibbeentaa\s*\d/iu; if (PART.test(String(said.text || said)) && PART.test(String(used.text || used))) return true;
   const s = sentences(said).filter((x) => onTopic(x, q) || (ASIDE[2][0].test(x) && AMOUNT.test(x))).join('\n');
   if (AMOUNT.test(s) || HUNDREDS.test(s) || SHARE.test(s) || freeIn(s) || denied(s) || (DEPENDS.test(s) && DEPENDS.test(used)) || rules(s, used)) return true;
   if (kind === 'number') return /\d/.test(s.replace(/\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m)?|\d{1,2}\s?[ap]\.?m/giu, ' ')) || WORDS.test(s);

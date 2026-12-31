@@ -216,6 +216,11 @@ gold|golden|ወርቅ*|ወርቃማ*|warqee*
 silver|የብር ቀለበት|የብር ጌጥ|meetii*
 leather|ቆዳ*|የቆዳ*|gogaa*
 cotton|ጥጥ*|የጥጥ*|jirbii*
+insurance|insurances|insurer|ኢንሹራንስ*|inshuraans*|seguro|seguros|assurance|assurances|versicherung*|تأمين
+fasting|ጾም*|ፆም*|የጾም*|የፆም*|sooma*|soomii*
+alone|by itself|on its own|ብቻው*|ብቻዋን|ለብቻ*|kophaa*|qofaa isaa
+bleach|በረኪና*|bilichii*
+rose|roses|ጽጌረዳ*|ፅጌረዳ*|roozii*
 wood|wooden|እንጨት*|የእንጨት*|muka|mukaa*
 metal|iron door|ብረት*|የብረት*|sibiil*
 used|second-hand|secondhand|ያገለገለ*|ያገለገሉ*|itti fayyadam*|fayyadame*

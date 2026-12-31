@@ -62,7 +62,7 @@ function week(text) {
   }
   return out;
 }
-function wrongDay(text, facts) {
+export function wrongDay(text, facts) {
   if (![OPEN, SHUT, SHUTS].some((x) => x.test(text))) return '';
   const said = week(text), have = week(facts), at = said.findIndex((x, d) => x.size && have[d].size && ![...x].every((how) => have[d].has(how)));
   return at < 0 ? '' : 'the facts say something else about that day';

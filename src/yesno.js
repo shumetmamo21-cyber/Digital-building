@@ -93,12 +93,12 @@ function gone(text, facts) {
     const said = words(p).filter((w) => w.k[0] !== '#');
     for (const f of lost) {
       // The name of the thing that is sold out is the subject of its fact. When another fact speaks of the same thing, it may be the other one that is there.
-      let top = words(f.split('\n')[0]).filter((w) => w.k[0] !== '#');
+      let lone = false, top = words(f.split('\n')[0]).filter((w) => w.k[0] !== '#');
       // "Stock: the atlas is sold out": here the line itself names it.
       const line = f.split(/\n+|[.!።;]+\s/u).find((l) => SOLD.test(l)) || '', lead = OFTEN.test(line) ? [] : words(line.slice(0, SOLD.exec(line)?.index)).filter((w) => w.k[0] !== '#');
-      if (lead.length && lead.length < 4 && (!top.length || !top.every((w) => said.some((x) => same(x, w))))) top = lead;
+      if (lead.length && lead.length < 4 && (!top.length || !top.every((w) => said.some((x) => same(x, w))))) { top = lead; lone = true; }
       if (!top.length || top.length > 4 || f.split('\n').length < 2) continue;
-      if (top.every((w) => said.some((x) => same(x, w))) && !facts.some((o) => o !== f && top.every((w) => words(o).some((x) => same(x, w)))) && !(f.match(/\d[\d,.]*\s*(?:birr|ብር)|qarshii\s*\d/giu)?.length > 1)) return 'it says that something is there which is sold out in the facts';
+      if (top.every((w) => said.some((x) => same(x, w))) && !facts.some((o) => o !== f && top.every((w) => words(o).some((x) => same(x, w)))) && (lone || !(f.match(/\d[\d,.]*\s*(?:birr|ብር)|qarshii\s*\d/giu)?.length > 1))) return 'it says that something is there which is sold out in the facts';
     }
   }
   return '';

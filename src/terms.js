@@ -7,7 +7,7 @@ const L = '(?<!\\p{L})', R = '(?!\\p{L})', alt = (en, am, om, more) => new RegEx
 const KINDS = {
   next: alt('next to|next door|beside|adjacent(?: to)?|neighbou?rs?', 'አጠገብ|ጎን|ጐን', "cina\\p{L}*|maddii\\p{L}*|bira(?!\\p{L}*saa)\\p{L}*", 'al lado|junto a|à côté|ao lado|neben|بجانب|بجوار'),
   near: alt('near(?:by)?|close to|close by|around|by|not far from', 'አካባቢ|አቅራቢያ|ቅርብ|አጠገብ', "naannoo\\p{L}*|dhi[yh]\\p{L}*|bira\\p{L}*", 'cerca|près|perto|nahe|bei|قرب|بالقرب'),
-  opposite: alt('opposite|across(?: from)?|in front of|facing', 'ፊት ለፊት|ፊትለፊት|ትይዩ', "fuul\\s?dura\\p{L}*|fuula dura\\p{L}*|fuuldura\\p{L}*", 'frente|en face|gegenüber|em frente|مقابل|أمام'),
+  opposite: alt('opposite|across(?: from)?|in front of|facing', 'ፊት ለፊት|ፊትለፊት|ትይዩ', "fuul\\s?dura\\p{L}*|fuula dura\\p{L}*|fuuldura\\p{L}*", '(?:en)?frente|en face|gegenüber|em frente|مقابل|أمام'),
   behind: alt('behind|at the back of', 'ጀርባ|በስተኋላ|ከኋላ', "duuba\\p{L}*|dugda\\p{L}*", 'detrás|derrière|atrás|hinter|خلف'),
 };
 const kindsIn = (s) => Object.keys(KINDS).filter((k) => KINDS[k].test(s));
