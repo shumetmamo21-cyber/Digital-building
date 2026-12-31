@@ -26,7 +26,7 @@ Main started at `b4d1d74` (the A to Z round, six green checks). The three real t
 - [ ] C1 attack, C2 break, C3 a month, C4 a clean start, C5 papers
 - [ ] REPORT-1-JAN.md
 
-**Next step:** part A goes to main when all GitHub checks are green. Then part B, each part on its own branch, B1 first. The files of the answers are frozen (`node scripts/frozen.js`).
+**Next step:** part A is on main (`1f4c0cb`, six green checks, 810 tests here besides the browser journeys). Then part B, each part on its own branch, B1 first. The files of the answers are frozen (`node scripts/frozen.js`).
 
 What the planner should know about part A:
 - A strict review broke the first version in 12 ways. The worst: plain code wrote "Yes" for "Are you open on Saturday afternoon?" when the shop closes at noon, and a sentence such as "Tax of 15% comes on top" was cut off. Both are repaired, with tests. "Yes" or "no" now stands in front only when the AI said it too and the question asks for just that, and a sentence is left out only when it names another thing of its own and holds no rule.
