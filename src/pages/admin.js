@@ -10,7 +10,6 @@ import { PAID, PLANS, dayKey, entitlement, monthKey, pays } from '../plans.js';
 import { REASONS } from '../answer.js';
 import { showTime } from '../time.js';
 import { adminTests } from './admin-tests.js';
-import { addCost } from '../usage.js';
 import { csrf, note, ownerPage } from './layout.js';
 import { adminTools } from './admin-tools.js';
 import { designPage } from './design.js';

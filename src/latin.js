@@ -121,8 +121,9 @@ near, or beside|atgeb*|ategeb*|gon|kirb*|qirb*|kerb*|ቅርብ*|አጠገብ*
 in, or inside|wist|wust|wistu|wustu|bewist*|bewust*|wusit*|wisit*|wuset
 floor|foq*|fok|foku|foqu|ፎቅ*
 building|hints*|hintsa*|hnts*|ሕንፃ*
+to iron|lemetekos*|metekos*|yitekosal*|tekus*|lemetkes*
 road|menged*|mengedu*|መንገድ*
-come|memtat*|limta*|lmta*|imetalehu*|emetalehu*|metahu*|ልምጣ*|እመጣ*|limetu*
+come|memtat*|limta*|lmta*|imetalehu*|emetalehu*|metahu*|ልምጣ|lemta|lemeta|እመጣ*|limetu*
 come back, come, or arrive|yimelesal*|ymelesal*|yemelesal*|temelis*|ይመለሳ*|yimetal*|ymetal*|yemetal*|ይመጣ*|yemimet*|yemimeles*
 give back, or return a thing|melsulgn*|timelsalachihu*|memeles*|mames*|limelis*|limels*|lmels*|meless*|melse*|melsh*|melash*|መመለስ*|ልመልስ*|መልሼ*|memelles*
 exchange, or change|meqeyer*|mekeyer*|meqyer*|likeyer*|lqeyr*|keyiru*|መቀየር*|ልቀይር*

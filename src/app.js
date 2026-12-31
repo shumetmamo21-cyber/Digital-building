@@ -38,6 +38,7 @@ import { alerts } from './alerts.js';
 import { support } from './support.js';
 import { today } from './today.js';
 import { places } from './answer.js';
+import { given } from './given.js';
 import { payers } from './payers.js';
 import { rhythm } from './ai/cache.js';
 import { runs } from './runs.js';
@@ -107,6 +108,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.bots = bots(app);
   app.rhythm = rhythm();
   app.places = places();
+  app.given = given();
   app.alerts = alerts(app);
   app.support = support(app);
   app.today = today(app);

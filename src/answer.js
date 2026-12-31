@@ -6,6 +6,8 @@ import { checkAnswer, clean, withoutLinks } from './guard.js';
 import { dangerIn } from './danger.js';
 import { aboutHealth } from './health.js';
 import { wordsInAnswer, wordsOf } from './gloss.js';
+import { wordNotKnown } from './everyday.js';
+import { mayAsk, saidWrong } from './given.js';
 import { forLooks } from './near.js';
 import { onlyGreeting } from './greeting.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
@@ -148,8 +150,9 @@ const writtenIn = (text, lang) => (script(text) === 'ethiopic' ? 'am' : guessLan
 // Whether something is safe for somebody is for a person to say, with nothing in front of it.
 const CARE = /(?<!\p{L})(?:safe|safely|healthy|allerg\p{L}*|bab(?:y|ies)|pregnan\p{L}*|breastfeed\p{L}*|side effects?|nagaa dha|daa'im\p{L}*|ulfaa?)(?!\p{L})|ሕፃን|ህፃን|ነፍሰ ጡር|አለርጂ|ጉዳት/iu;
 // A question that goes to the owner, about one product that is sold out: the visitor hears that much, and the owner gets the whole question.
-export async function decide(app, shop, question, history, uiLang, before = '') {
-  const r = await work(app, shop, question, history, uiLang, before);
+// `first` says that the visitor begins a talk with this question and has nothing with the shop yet. Only then an answer may be given again without the AI.
+export async function decide(app, shop, question, history, uiLang, before = '', first = false) {
+  const r = await work(app, shop, question, history, uiLang, before, first);
   if (r.status !== 'passed' || !['unknown', 'checked'].includes(r.reason) || (r.by !== 'look' && HEALTH.test(r.why || '')) || aboutHealth(question) || CARE.test(question)) return r;
   const topic = soldOut(question, clearAll(app.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), shop), app.now());
   return topic ? { ...r, sold: topic, text: `${t(r.lang, 'soldOut').replace('{1}', () => topic)}\n\n${t(r.lang, 'partial')}` } : r;
@@ -157,7 +160,7 @@ export async function decide(app, shop, question, history, uiLang, before = '') 
 // `alone` is for a chat whose shop doesn't get the message: it is paused, closed or made up, or somebody wrote too much at once.
 export const inDanger = (q) => { const d = dangerIn(q); if (!d) return null; const alone = t(d.lang, d.kind === 'self' ? 'danger' : 'dangerIll'); return { lang: d.lang, alone, text: `${alone} ${t(d.lang, 'dangerTold')}` }; };
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
-async function work(app, shop, question, history, uiLang, before) {
+async function work(app, shop, question, history, uiLang, before, first) {
   const { db, config, ai } = app, now = app.now();
   const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id);
   const guess = pickLang(guessLang(question), uiLang);
@@ -196,6 +199,9 @@ async function work(app, shop, question, history, uiLang, before) {
     // While this one waited, the account may have been deleted, or others may have used up the day's money or the month's answers.
     const no = app.closing || !db.get('SELECT 1 FROM accounts WHERE id=? AND paused_at IS NULL', account.id) ? 'busy' : stopToday(db, config, account, now, p.held) || (take(db, account, 'answers', now) ? '' : 'allowance');
     if (no) return pass(no);
+    // The same question to a shop where nothing has changed, answered by plain code and let through by every check: that answer stands.
+    const key = first && !history.length && config.ai.exact && app.given && mayAsk(question) ? app.given.key(app, shop, own, question, uiLang, before, now) : null, kept = key && app.given.find(key, byId, saidWrong(db, shop));
+    if (kept) return kept;
     asked = true;
     done = p.hold(shop.id, p.guess(shop.id, facts, config.ai), isUnpaid(account, now));
     const local = localParts(now, shop.timezone);
@@ -253,6 +259,9 @@ async function work(app, shop, question, history, uiLang, before) {
       }
       result ||= checkAnswer(reply, facts, shop, writtenIn(String(reply.answer || ''), lang), question);
       if (!result.ok) return stop('code', result.why, String(reply.answer || '').slice(0, 1500));
+      // In its own words, and not in English: every word has to be one that is known.
+      const strange = way === 'ai' ? wordNotKnown(result.text, writtenIn(result.text, lang), facts, question, shop) : '';
+      if (strange) return stop('code', `the word "${strange}" is not known: it stands neither in the facts, the question nor among everyday words. Use other, simple words`, String(reply.answer || '').slice(0, 1500));
       const two = clash(db, shop, own, result.used.map((f) => f.id));
       if (two) return { ...pass('disagree', lang), used: two.map((f) => byId.get(f.id)) };
       const missing = clean(reply.missing).slice(0, 500);
@@ -267,13 +276,13 @@ async function work(app, shop, question, history, uiLang, before) {
       if (seen2.error) return again ? { late: seen2.error } : fault(seen2.error, lang, 'check', 'a check of the answer did not run');
       if (seen2.ran) app.alerts?.ai(null, 'check');
       const shown = result.shown + gone(db, shop, result, byId, lang);
-      return { status: missing ? 'partial' : 'answered', way, missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
+      return { status: missing ? 'partial' : 'answered', way, about: reply.about || '', missing, text: missing ? `${shown}\n\n${t(lang, 'partial')}` : shown, lang, factIds: result.used.map((f) => f.id), used: result.used.map((f) => byId.get(f.id)) };
     };
-    const first = await round();
+    const one = await round();
     // One more try, with the same checks, when a check stopped the answer. Nobody gets one for health, for "unknown" or for facts that disagree.
-    if (!first.stop) return first;
-    const { stop: fail, ...out } = first;
-    if (until - Date.now() < AGAIN_MS || (first.by === 'check' && HEALTH.test(fail.why)) || app.closing || stopToday(db, config, account, now, { all: p.held.all + cost, free: p.held.free + cost })) return out;
+    if (!one.stop) { app.given?.keep(key, one, saidWrong(db, shop)); return one; }
+    const { stop: fail, ...out } = one;
+    if (until - Date.now() < AGAIN_MS || (one.by === 'check' && HEALTH.test(fail.why)) || app.closing || stopToday(db, config, account, now, { all: p.held.all + cost, free: p.held.free + cost })) return out;
     const more = p.hold(shop.id, Math.max(cost, 1), isUnpaid(account, now));
     try {
       const second = await round(fail);
@@ -297,7 +306,9 @@ export async function ask(app, shop, chat, question, uiLang) {
   if (isPaused(db, shop)) { const danger = inDanger(question), lang = danger?.lang || pickLang(guessLang(question), uiLang); return { status: 'closed', text: danger?.alone || t(lang, 'off'), lang, factIds: [], used: [], messageId: 0 }; }
   const history = db.all("SELECT role, body FROM messages WHERE chat_id=? AND role!='order' ORDER BY id DESC LIMIT 6", chat.id).reverse().map((m) => ({ role: m.role, body: m.body.slice(0, 600) }));
   db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)", chat.id, question, app.now());
-  const r = await decide(app, shop, question, history, uiLang, chat.language);
+  // Somebody who has ordered here, or is about to, never gets an answer that was written for another.
+  const begins = !history.length && !chat.is_test && !db.get("SELECT 1 FROM messages WHERE chat_id=? AND role='order'", chat.id) && !db.get('SELECT 1 FROM orders WHERE chat_id=?', chat.id) && !db.get('SELECT 1 FROM carts WHERE chat_id=?', chat.id);
+  const r = await decide(app, shop, question, history, uiLang, chat.language, begins);
   // The shop can be deleted while the AI is thinking.
   if (!db.get('SELECT 1 FROM chats WHERE id=?', chat.id)) return { ...r, messageId: 0 };
   return db.tx(() => {
