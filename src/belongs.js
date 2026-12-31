@@ -2,11 +2,11 @@
 // say about a thing, "at least" for "at most", "after" for "before", the whole for the half, a colour or an "only" that is not there, and a price without the
 // date until which it holds. Each speaks only when the facts that name the thing leave no doubt. All else is left to the two looks of the AI.
 import { MONTHS } from './calendar.js';
-import { EXCEPT, FREE, OPEN, wrongDay } from './claims.js';
+import { DAYS, EXCEPT, FREE, OPEN, wrongDay } from './claims.js';
 import { oneMark } from './digits.js';
 import { guessLang } from './lang.js';
 import { SOLD } from './sold.js';
-import { plain, same, thing, words } from './whose.js';
+import { SAME, plain, same, thing, words } from './whose.js';
 
 const W = '(?<![\\p{L}\\p{M}])', E = '(?![\\p{L}\\p{M}])', re = (s) => new RegExp(s, 'iu');
 export const NOT = re(`${W}(?:not|no|never|cannot|can't|don't|doesn't|isn't|aren't|won't|unable|miti|hin\\p{L}*|nicht|kein\\p{L}*|pas|aucun\\p{L}*|não|nunca|nem|n'[\\p{L}]+|ليس|ليست|لا|غير|لن)${E}|${W}no${E}|የለ[ምንውበ]|የላ[ቸት]|${W}(?!አይስክሬም|አልጋ|አልበም|አንድ|አንዳ|አልኮል|አንተም|አይብ|አናናስ|አያት|አላማ|አታክልት|አላስፈላጊ|አንደኛም)አ[ንይልትናያላታ][\\p{L}\\p{M}]{1,9}ም${E}|${W}አ(?:ይ|ት)(?!ብ|ስክ)[\\p{L}]{1,5}[ሙሩቡሉቱጡዱኑሱ]${E}`);
@@ -14,14 +14,18 @@ const WITHOUT = re(`${W}(?:without|malee|sans|sem|ohne)${E}|${W}ያለ(?:\\s|ሐ
 const IF = re(`${W}(?:if|unless|except|when|only|just|until|within|after|before|from|over|above|under|below|up to|depends?|sometimes|most|some|instead|rather|than|as much|double|twice|other|others|yoo|qofa\\p{L}*|malee|booda|dura|osoo|hanga|gari|irraa|kan biroo|si|solo|sólo|salvo|cuando|hasta|antes|sauf|seulement|quand|avant|autres?|se|só|apenas|quando|exceto|até|antes|wenn|nur|außer|statt|bis|vor|andere\\p{L}*|otr[ao]s?|outr[ao]s?)${E}|ብቻ|በስተቀር|በቀር|ካል|ከሆነ|ፋንታ|ይልቅ|አንዳንድ|ውጭ|ውጪ|እስከ|በኋላ|በፊት|ሌላ|ሌሎች|إذا|فقط|إلا|بعد|قبل|حتى`);
 const STOP = /(?<=[.!?።؟])\s+|\n+/u, PART = /[,;፣፤،]\s+(?!\d)|\s(?:and|but|while|whereas|እና|ግን|ሲሆን|fi|garuu|immoo|yoo ta'u|y|pero|et|mais|e|mas|und|aber|و)\s/iu;
 const strip = (s) => oneMark(String(s || '')).replace(/[^.!?።؟\n]*[?？؟፧]/gu, ' ');
-const MONTH = new Set(MONTHS.map((m) => m.toLowerCase())), useful = (w) => w.k[0] !== '#' && !MONTH.has(w.k) && (w.k[0] === '=' || w.k.length > 2), has = (list, w) => list.some((x) => same(x, w));
+const MONTH = new Set(MONTHS.map((m) => m.toLowerCase())), useful = (w) => (/^#[\d.]+(?:gb|tb|cm|ml|l|kg|g|inch)$/.test(w.k) ? true : w.k[0] !== '#') && !MONTH.has(w.k) && !(plain(w) && DAYS.some((d) => d.test(w.w))) && (w.k[0] === '=' || w.k.length > 2), has = (list, w) => list.some((x) => same(x, w));
 
 // ---- A number beside the wrong thing. The quantities of a text, each kind apart: money, a length of time, a date, a part of a hundred.
 const DATE = new RegExp(`(?:${MONTHS.join('|')})\\s+\\d{1,2}(?:,\\s*\\d{4})?`, 'giu'), MONEY = /(?:qarshii|etb)\s*(\d[\d,]*(?:\.\d+)?)|(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(?:birr|ብር|etb|بر)(?![\p{L}])/giu, TIMED = /^#[\d.]+(?:min|h|d|w|mo|y)$/, HUNDRED = /(\d+(?:\.\d+)?)\s*(?:%|percent|በመቶ|por ciento|pour cent|por cento|prozent)|dhibbeentaa\s*(\d+)/giu;
-function quantities(s) {
+function quantities(s, days = false) {
   const out = []; for (const m of s.matchAll(MONEY)) out.push(`m${(m[1] || m[2]).replace(/,/g, '')}`); for (const m of s.matchAll(DATE)) out.push(`t${m[0].toLowerCase().replace(/,?\s*\d{4}$/, '').replace(/\s+/g, ' ')}`); for (const m of s.matchAll(HUNDRED)) out.push(`p${m[1] || m[2]}`);
+  if (days) DAYS.forEach((d, i) => { if (d.test(s)) out.push(`w${i}`); });
   for (const w of words(s.replace(DATE, ' '))) if (TIMED.test(w.k)) out.push(`d${w.k}`); return [...new Set(out)];
 }
+// 8 GB and 16 GB, used and new, for men and for women: words that shut each other out.
+const at = (w) => `=${SAME.findIndex((l) => l[0] === w)}`, SETS = [['used', 'new'], ['men', 'women'], ['small', 'medium', 'large'], ['white', 'black', 'red', 'blue', 'green']].map((l) => l.map(at));
+const rival = (a, b) => { const u = /^#[\d.]+(gb|tb|cm|inch)$/.exec(a.k), v = /^#[\d.]+(gb|tb|cm|inch)$/.exec(b.k); return a.k !== b.k && ((u && v && u[1] === v[1] ) || SETS.some((l) => l.includes(a.k) && l.includes(b.k))); };
 // A fact in its parts. Each has its own words, those of its sentence and the subject of the fact.
 const seen = new Map();
 function partsOf(f) {
@@ -29,7 +33,7 @@ function partsOf(f) {
   const cut = f.indexOf('\n'), top = words(cut < 0 ? '' : f.slice(0, cut)).filter(useful), out = [];
   for (const line of strip(f.slice(cut + 1)).split(STOP).filter(Boolean)) {
     const bits = line.split(PART).filter((x) => x?.trim()), all = words(line).filter(useful);
-    for (const b of bits) out.push({ q: quantities(b), own: words(b).filter(useful), all, top, line, text: b, fact: f });
+    for (const b of bits) out.push({ q: quantities(b, true), own: words(b).filter(useful), all, top, line, text: b, fact: f });
   }
   if (seen.size > 5000) seen.clear(); seen.set(f, out); return out;
 }
@@ -38,7 +42,7 @@ function beside(answer, facts) {
   for (const line of strip(answer).split(STOP).filter(Boolean)) {
     const bits = line.split(PART).filter((x) => x?.trim()), whole = words(line).filter(useful);
     for (const b of bits) {
-      const mine = quantities(b); if (!mine.length) continue;
+      const mine = quantities(b, true); if (!mine.length) continue;
       let my = words(b).filter(useful); if (my.length < 2 || bits.length === 1) my = whole;
       for (const q of mine) {
         const here = parts.filter((p) => p.q.includes(q)); if (!here.length) continue;
@@ -47,12 +51,13 @@ function beside(answer, facts) {
         // A word that nobody can place may be the name of the right thing in another language.
         const lost = my.some((w) => plain(w) && w.k.length > 3 && !parts.some((p) => has(p.own, w) || has(p.top, w))), said = words(answer);
         if (there.some((o) => {
-          const t = of(o), apart = (p) => t.filter((w) => !has(p.own, w) && !has(p.top, w) && (thing(w) || plain(w)));
+          const t = of(o), apart = (p) => t.filter((w) => !has(p.own, w) && !has(p.top, w) && (thing(w) || plain(w) || w.k[0] === '#'));
           return here.every((p) => {
-            const own = words(p.text).filter((w) => !p.q.some((x) => x.endsWith(w.k)) && !p.q.includes(`m${w.k.slice(1)}`) && !has(words(o.text), w) && !/^#[\d.]+$/.test(w.k) && !MONTH.has(w.k) && (o.line !== p.line || !plain(w) || w.k[0] === '#')), swapped = own.length > 0 && bits.some((x) => x !== b && own.some((w) => has(words(x), w)) && quantities(x).some((z) => o.q.includes(z)));
+            const own = words(p.text).filter((w) => !p.q.some((x) => x.endsWith(w.k)) && !p.q.includes(`m${w.k.slice(1)}`) && !has(words(o.text), w) && !/^#[\d.]+$/.test(w.k) && !MONTH.has(w.k) && !(plain(w) && DAYS.some((d) => d.test(w.w))) && (o.line !== p.line || !plain(w) || w.k[0] === '#')), swapped = own.length > 0 && bits.some((x) => x !== b && own.some((w) => has(words(x), w)) && quantities(x).some((z) => o.q.includes(z)));
+            if (o.fact === p.fact && t.some((w) => !has(p.own, w) && p.own.some((x) => rival(w, x) && !has(said, x) && !has(o.own, x)))) return true;
             // The answer names what tells this part from the other one: then the number may well be right.
             if (!apart(p).length || !own.length || (!swapped && own.some((w) => has(said, w))) || (own.some(plain) && guessLang(p.fact) !== guessLang(answer))) return false;
-            return !lost && (swapped || (o.line === p.line ? own.some(thing) && apart(p).some(thing) && guessLang(p.fact) === guessLang(answer) : wide(p).every((w) => t.includes(w))));
+            return !lost && (swapped || (o.line === p.line ? own.some((w) => thing(w) || plain(w) || w.k[0] === '#') && guessLang(p.fact) === guessLang(answer) : wide(p).every((w) => t.includes(w))));
           });
         })) return `${q.slice(1)} stands with something else in the facts`;
       }
@@ -86,6 +91,11 @@ const TURNS = [
   ['the whole for the half', `${W}(?:whole|full|all of|everything|guutuu\\p{L}*|guutumma\\p{L}*|todo|entero|tout|entier|tudo|inteiro|alles|ganz\\p{L}*)${E}|ሙሉ|ሁሉን|كامل`, `${W}(?:half|walakkaa\\p{L}*|mitad|moitié|metade|hälfte)${E}|ግማሽ|نصف`],
   ['hot for cold', `${W}(?:hot|warm|ho'aa\\p{L}*|caliente|chaude?|quente|heiß\\p{L}*|warm\\p{L}*)${E}|ሙቅ|ትኩስ|ساخن`, `${W}(?:cold|qabbana\\p{L}*|fría|frío|froide?|fria|frio|kalt\\p{L}*)${E}|ቀዝቃዛ|بارد`],
 ].map(([name, a, b]) => ({ name, a: re(a), b: re(b) }));
+// "For men only", where the facts speak of women and never of men.
+function others(answer, all) {
+  const said = words(strip(answer)), facts = all.flatMap((f) => partsOf(f).flatMap((p) => [...p.all, ...p.top])).map((w) => w.k);
+  return SETS.slice(1, 2).some((l) => said.some((w) => l.includes(w.k) && !facts.includes(w.k) && l.some((x) => facts.includes(x)))) ? 'the facts say it of others' : '';
+}
 const MONEYS = re(`${W}(?:pay\\p{L}*|fee|money|kaffal\\p{L}*|pag\\p{L}*|paie\\p{L}*|pay\\p{L}*|zahl\\p{L}*|refund\\p{L}*)${E}|ከፍ|ክፈ|ክፍያ|ገንዘብ|تدفع|الدفع`);
 function turned(answer, sources) {
   const all = strip(sources.join('\n')), said = strip(answer);
@@ -94,7 +104,7 @@ function turned(answer, sources) {
 }
 // A colour that no fact names, where the facts name the colours: "it comes in black too".
 const COLOURS = ['black|gurraach\\p{L}*|negr[oa]s?|noire?s?|pret[oa]s?|schwarz\\p{L}*|ጥቁር\\p{L}*|أسود|سوداء', 'white|adii\\p{L}*|blanc[oa]s?|blanche?s?|branc[oa]s?|weiß\\p{L}*|ነጭ\\p{L}*|أبيض|بيضاء', 'red|diimaa\\p{L}*|roj[oa]s?|rouges?|vermelh[oa]s?|rot(?:e|en|er|es)?|ቀይ\\p{L}*|أحمر|حمراء', 'blue|cuquliis\\p{L}*|azul(?:es)?|bleue?s?|azuis|blau\\p{L}*|ሰማያዊ\\p{L}*|أزرق|زرقاء', 'green|magariis\\p{L}*|verdes?|verte?s?|grün\\p{L}*|አረንጓዴ\\p{L}*|أخضر|خضراء', 'yellow|keelloo\\p{L}*|amarill[oa]s?|jaunes?|amarel[oa]s?|gelb\\p{L}*|ቢጫ\\p{L}*|أصفر|صفراء', 'gr[ea]y|daalach\\p{L}*|gris\\p{L}*|cinza|grau\\p{L}*|ግራጫ\\p{L}*|رمادي', 'brown|bunnii|marr[oó]n(?:es)?|brun\\p{L}*|marrom|braun\\p{L}*|ቡናማ\\p{L}*|بني'].map((c) => re(`(?<![\\p{L}\\p{M}])[በየከለ]?(?:${c})${E}`));
-function colour(answer, all) {
+function colour(answer, near) {
   const facts = all.join('\n'), have = COLOURS.filter((c) => c.test(facts)); if (have.length < 2) return '';
   for (const b of strip(answer).split(STOP).filter(Boolean).flatMap(small)) if (!NOT.test(b) && COLOURS.some((c) => c.test(b) && !have.includes(c))) return 'it names a colour that is not in the facts'; return '';
 }
@@ -145,4 +155,4 @@ function closest(answer, sources, all) {
   const my = words(strip(answer)).filter(useful), of = (f) => { const p = partsOf(f); return my.filter((w) => p.some((x) => has(x.own, w) || has(x.top, w))).length; }, n = all.map(of), best = Math.max(...n), first = Math.max(0, ...sources.map(of));
   return best > first && best > 1 ? [...sources, ...all.filter((f, i) => n[i] === best && !sources.includes(f))] : sources;
 }
-export function belongs(answer, sources, all = sources) { const near = closest(answer, sources, all); return beside(answer, near) || denied(answer, near, all) || turned(answer, all) || colour(answer, all) || dated(answer, all) || free(answer, all) || stands(answer, all) || added(answer, all) || unlimited(answer, all) || wrongDay(answer, all.join('\n')); }
+export function belongs(answer, sources, all = sources) { const near = closest(answer, sources, all); return beside(answer, near) || denied(answer, near, all) || turned(answer, all) || others(answer, all) || colour(answer, near) || dated(answer, all) || free(answer, all) || stands(answer, all) || added(answer, all) || unlimited(answer, all) || wrongDay(answer, all.join('\n')); }

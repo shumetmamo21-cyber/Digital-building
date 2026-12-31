@@ -26,7 +26,7 @@ const PRE_V = tokens("? y_ t_ ?_n_ ?_ ?a ?an_ ?ay_ ?at_ ?al_ l_ l_t_ s_ s_n_ s_t
 const PRES = [...new Set(['', ...PRE_V])].map(esc).join('|'), ENDV = END_V.map(esc).join('|');
 const PRES_N = ['be', 'ke', 'le', 'ye', '?_s_ke', 's_le', '?_n_de', 'wede', 'yale', '?_ye', 'beye', 'leye', 'keye', 'ya', 'ba', 'ka', 'la', '?_s_ka', 'kene', 'sile', 'bele', 'yebe', 'yele', 'kebe', 'kele', 'lebe', 'bale'];
 // Inside a verb only two vowels change its sense no further: ከፈለ, ይክፈሉ, ከፍለው. With another vowel it is another word: ክፋት is evil.
-const root = (r) => { const c = [...r].map(cv); return new RegExp(`^(?:${PRES})${c.slice(0, -1).map((x, i) => `${esc(x[0])}[e_${/[e_]/.test(x[1]) ? (c.length === 2 && !i ? 'a' : '') : x[1]}]`).join('')}${esc(c.at(-1)[0])}(?:${ENDV})$`); };
+const root = (r) => { const c = [...r].map(cv); return new RegExp(`^(?:${PRES})${c.slice(0, -1).map((x, i) => `${esc(x[0])}[${/[e_]/.test(x[1]) ? (c.length === 2 && !i ? 'e_a' : 'e_') : 'ou'.includes(x[1]) ? 'ouW' : x[1]}]`).join('')}${esc(c.at(-1)[0])}(?:${ENDV})$`); };
 function amharic(list) {
   const nouns = new Set(), whole = new Set(), roots = [];
   for (const [, words] of list) for (const w of words) { if (w[0] === '√') roots.push(root(w.slice(1))); else if (w[0] === '=') whole.add(cv(w.slice(1))); else nouns.add(cv(w)); }
