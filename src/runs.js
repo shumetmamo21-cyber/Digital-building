@@ -23,7 +23,7 @@ export function runs(app) {
   const self = {
     print: () => fingerprint(app.ai.name, config.ai),
     // Everything a result has to say about how it was made.
-    stamp: () => ({ at: app.now(), version: config.version, model: `${app.ai.name}/${config.ai.model}`, third: config.ai.thirdLook, exact: config.ai.exact, switches: switches(config.ai), print: self.print(), questions: questionsCode() }),
+    stamp: () => ({ at: app.now(), version: config.version, model: app.ai.name === 'standin' ? '' : `${app.ai.name}/${config.ai.model}`, third: config.ai.thirdLook, exact: config.ai.exact, switches: switches(config.ai), print: self.print(), questions: questionsCode() }),
     start(kind) {
       const stamp = self.stamp(), id = Number(db.run("INSERT INTO runs(kind,at,state,print,data) VALUES(?,?,'running',?,?)", kind, stamp.at, stamp.print, JSON.stringify(stamp)).lastInsertRowid);
       const end = (state, d) => { if (app.closed) return; db.tx(() => { db.run('UPDATE runs SET state=?, data=? WHERE id=?', state, JSON.stringify(d), id); put(PLACE[kind], d); prune(kind); }); };
