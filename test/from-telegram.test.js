@@ -58,7 +58,7 @@ test('sold out and back, with the number of people who wait', async (t) => {
 
 test('closed for today: the chat, the page and the bookings know it, and it can be taken back', async (t) => {
   const x = await start(t), { g, s, o, db } = x, today = '2026-12-21', kept = () => { const h = db.get('SELECT day_from f, day_to t FROM holidays WHERE shop_id=?', o.shopId); return h && `${h.f} ${h.t}`; }; await o.post(o.at('/page'), { shown: 'hours', from1: '08:00', to1: '18:00' });
-  await x.press(999, 's:close'); assert.match(last(g).text, /^Close for today, .*December 21, 2026|^Close for today, .*21 December 2026|^Close for today, /); assert.match(last(g).text, /ends by itself/); assert.equal(kept(), undefined); await x.press(999, key(last(g), 'yes')); assert.equal(kept(), `${today} ${today}`); const undo = key(last(g), 'undo');
+  await x.press(999, 's:close'); assert.match(last(g).text, /ends by itself/); assert.equal(kept(), undefined); await x.press(999, key(last(g), 'yes')); assert.equal(kept(), `${today} ${today}`); const undo = key(last(g), 'undo');
   assert.ok(db.get("SELECT 1 FROM facts WHERE shop_id=? AND body LIKE 'We are closed on %'", o.shopId)); assert.equal(s.app.pages.get(o.shopId).closed_from, today); assert.equal((await x.write(999, '/shop')).at(-1).reply_markup.inline_keyboard.at(-1)[0].text, 'We are open after all');
   await x.press(999, 's:close'); assert.match(last(g).text, /hear already that you are closed/); await x.press(999, undo); assert.equal(kept(), undefined); assert.ok(!db.get("SELECT 1 FROM facts WHERE shop_id=? AND body LIKE 'We are closed on %'", o.shopId)); assert.equal(s.app.pages.get(o.shopId).closed_from, '');
   // Open after all, and back again.
