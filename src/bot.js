@@ -29,7 +29,7 @@ const WAITS = [1, 5, 20, 60, 240, 480, 720].map((m) => m * MINUTE);
 export function bots(app) {
   const { db, config } = app;
   const tokenOf = (b) => decrypt(config.secret, b.token_enc);
-  const chains = new Map(), working = new Set(), doing = new Set();
+  const chains = new Map(), working = new Set(), doing = new Set(), went = new Set();
   // Messages of one person are answered in the order they came. Different people don't wait for each other.
   const inOrder = (key, fn) => {
     const p = (chains.get(key) || Promise.resolve()).then(fn).catch((e) => { if (!app.closed) app.log('bot_failed', { error: String(e.message || e).slice(0, 200) }); });
@@ -358,19 +358,21 @@ export function bots(app) {
     async bring(x) {
       const b = get(x.shop_id);
       let why = T('The bot is no longer connected.'), maybe = false;
-      // When not even this can be written down, the disk is full. Then it is not sent now, or it would go out again every few seconds.
-      if (b) db.run('UPDATE bot_out SET next_at=? WHERE id=?', x.next_at, x.id);
-      if (b) try { await sendOne(b, x.chat, x.text, x.kind === 'order' ? app.orders.button(x.question) : x.kind === 'back' ? shopButtons(x) : {}); why = ''; } catch (e) {
+      // It went out, and only the note of it found no room on the disk. Without this it would go out again every few seconds.
+      if (went.has(x.id)) { db.run('DELETE FROM bot_out WHERE id=?', x.id); went.delete(x.id); return true; }
+      if (b) try { await sendOne(b, x.chat, x.text, x.kind === 'order' ? app.orders.button(x.question) : x.kind === 'back' ? shopButtons(x) : {}); why = ''; went.add(x.id); } catch (e) {
         if (app.closed) return false;
         if (!(e instanceof TelegramError)) throw e;
-        // Without a clear answer it may have arrived, so it is tried once more and not again and again. A blocked bot stays blocked.
-        const wait = (e.temporary && (e.sure || x.attempts < 1)) || dead(e) ? WAITS[x.attempts] : 0;
+        // Without a clear answer it may have arrived, so it is tried once more and not again and again. Of a reply or a request that may be lost, the owner
+        // hears by email. Nobody hears of the others, so they are tried for about an hour and a half: somebody would wait for them for nothing.
+        // A blocked bot stays blocked.
+        const wait = (e.temporary && (e.sure || x.attempts < (['reply', 'order'].includes(x.kind) ? 1 : 4))) || dead(e) ? WAITS[x.attempts] : 0;
         if (wait) { db.run('UPDATE bot_out SET attempts=attempts+1, next_at=? WHERE id=?', app.now() + Math.max(wait, e.retryAfter * 1000), x.id); return false; }
         maybe = !e.sure;
         why = maybe ? T('Telegram did not say whether it arrived, so it may be there or not.') : e.code === 403 ? T('This person has blocked your bot, or deleted their Telegram.') : dead(e) ? T('The token of your bot no longer works. Connect the bot again on the Telegram page.') : e.temporary ? T('Telegram could not be reached for a day.') : T('Telegram does not let your bot write to this person. They may not have started the bot you use now.');
       }
       if (app.closed) return false;
-      db.run('DELETE FROM bot_out WHERE id=?', x.id);
+      db.run('DELETE FROM bot_out WHERE id=?', x.id); went.delete(x.id);
       if (why && x.kind === 'order') app.mail({ to: x.email, subject: T`${x.shop_name}: a message about a request did not arrive`, body: `${T`Your customer did not get this message in Telegram: "${x.text.split('\n\n')[0]}"`} ${why}\n\n${T('Please call them. You find the number here:')}\n${config.baseUrl}/app/s/${x.shop_id}/requests` });
       if (why && x.kind === 'reply') app.mail({ to: x.email, subject: T`${x.shop_name}: a reply may not have arrived`, body: `${maybe ? T('Your reply to a customer in Telegram may not have arrived.') : T('Your reply to a customer in Telegram could not be delivered.')} ${why}\n\n${T('They asked:')}\n${x.question.slice(0, 300)}\n\n${T('Your reply:')}\n${x.text.split('\n').slice(1).join('\n')}` });
       return true;

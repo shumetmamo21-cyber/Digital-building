@@ -1,6 +1,6 @@
 // Requests from customers: products to buy, or a day they want to come. It stays a request until the shop confirms it.
 // Plain code checks everything and works out the total from the prices of that moment. The AI has no part in it.
-import { randomToken } from './crypto.js';
+import { randomToken, sha256 } from './crypto.js';
 import { isDemo, isPaused } from './answer.js';
 import { guessLang } from './lang.js';
 import { ethiopian } from './clock.js';
@@ -290,8 +290,15 @@ export function orders(app) {
         return { told: self.say(shop, now, [`${fill(P.saidMoved, o.number)}\n${[`${o.kind === 'stay' ? W.arrive : W.day}: ${localDay(day, o.lang)}`, time && `${W.time}: ${localTime(time, o.lang)}`, nights && `${W.nights}: ${nights}`].filter(Boolean).join('\n')}`, said && `${P.shopSays} ${said}`, P.movedHelp, pay || `${P.see} ${app.getpaid.link(now)}`].filter(Boolean).join('\n\n')) };
       });
     },
+    // What the owner writes down has the code of the form it came from. So when the app stopped after saving it and before answering, a second press brings
+    // back the first one. Ten minutes later the same form is a new wish.
+    writtenBy(shop, start, form) {
+      const idem = form && `${start}-${sha256(form).replace(/[^\w-]/g, '').slice(0, 32)}`, was = idem && db.get('SELECT * FROM orders WHERE shop_id=? AND idem=?', shop.id, idem);
+      return { was: was && Math.abs(app.now() - was.created_at) < 600000 ? was : null, idem: !idem || was ? `${start}-${randomToken(12)}` : idem };
+    },
     // An order for products that came by phone or in the shop. Prices, delivery and the sum are worked out as for everybody. Nobody gets a message.
     writeOrder(shop, v) {
+      const from = self.writtenBy(shop, 'written', v.form); if (from.was) return { order: from.was };
       const now = app.now(), name = line(v.name, 80), phone = v.phone ? cleanPhone(v.phone, shop.timezone) : '', place = line(v.place, 200), note = line(v.note, 300), picked = self.priced(shop, v.lines);
       if ([v.name, v.place, v.note].some((x) => hasCard(String(x || ''))) || cardInPhone(v.phone)) return { error: 'card' };
       if (picked.many) return { error: 'many' }; if (picked.bad) return { error: 'count' }; if (picked.gone) return { error: 'gone' }; if (!picked.lines.length) return { error: 'pick' };
@@ -299,7 +306,7 @@ export function orders(app) {
       const way = app.getpaid.delivery(shop, v.goes, picked.total); if (way.error) return { error: 'goes' };
       return db.tx(() => {
         const number = (db.get('SELECT max(number) n FROM orders WHERE shop_id=?', shop.id).n || 100) + 1, total = picked.total === null ? null : picked.total + (way.fee || 0);
-        const id = Number(db.run("INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,total,open_price,goes,area,fee,currency,lang,asked,created_at,changed_at,status,mailed_at) VALUES(?,NULL,?,?,'order',?,?,?,?,?,?,?,?,?,?,?,0,?,?,'confirmed',?)", shop.id, number, `written-${randomToken(12)}`, name, phone, way.goes === 'pickup' ? '' : place, note, total, picked.open + way.open, way.goes, way.area, way.fee, currencyOf(shop), ['am', 'om'].includes(shop.language) ? shop.language : 'en', now, now, now).lastInsertRowid);
+        const id = Number(db.run("INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,total,open_price,goes,area,fee,currency,lang,asked,created_at,changed_at,status,mailed_at) VALUES(?,NULL,?,?,'order',?,?,?,?,?,?,?,?,?,?,?,0,?,?,'confirmed',?)", shop.id, number, from.idem, name, phone, way.goes === 'pickup' ? '' : place, note, total, picked.open + way.open, way.goes, way.area, way.fee, currencyOf(shop), ['am', 'om'].includes(shop.language) ? shop.language : 'en', now, now, now).lastInsertRowid);
         for (const l of picked.lines) db.run('INSERT INTO order_lines(order_id,kind_id,name,unit,price,count) VALUES(?,?,?,?,?,?)', id, l.kind_id, l.name, l.unit, l.price, l.count);
         // Its summary says how to pay, for whoever gets the link from the owner.
         const o = self.get(shop.id, id); self.askPay(shop, o, self.certain(o)); app.getpaid.link(o);
@@ -308,6 +315,7 @@ export function orders(app) {
     },
     // A booking that came by phone. The owner writes it down, so that nobody else gets the same time. Returns { order } or { error }.
     write(shop, v) {
+      const from = self.writtenBy(shop, 'by-hand', v.form); if (from.was) return { order: from.was };
       const now = app.now(), kind = v.kind === 'stay' ? 'stay' : 'visit', name = line(v.name, 80), phone = v.phone ? cleanPhone(v.phone, shop.timezone) : '', note = line(v.note, 300), today = localParts(now, shop.timezone).date;
       const k = v.service ? db.get('SELECT k.*, p.name product, p.unit FROM kinds k JOIN products p ON p.id=k.product_id WHERE k.id=? AND p.shop_id=?', v.service, shop.id) : null, day = isDate(v.day) ? v.day : '', time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.time || '') ? v.time : '', nights = kind === 'stay' ? whole(v.nights, 1, 60) : null;
       if (!name) return { error: 'name' }; if (v.phone && !phone) return { error: 'phone' }; if (!day || day < today || Date.parse(day) - Date.parse(today) > AHEAD.owner * DAY) return { error: day > today ? 'far' : 'day' };
@@ -318,7 +326,7 @@ export function orders(app) {
       if (!v.sure && app.bookings.problem(shop, kind, want, k?.id || 0)) return { error: 'outside' };
       return db.tx(() => {
         const number = (db.get('SELECT max(number) n FROM orders WHERE shop_id=?', shop.id).n || 100) + 1;
-        const id = Number(db.run("INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,day,time,nights,people,total,open_price,currency,lang,asked,created_at,changed_at,minutes,status,mailed_at) VALUES(?,NULL,?,?,?,?,?,'',?,?,?,?,NULL,NULL,0,?,?,0,?,?,?,'confirmed',?)", shop.id, number, `by-hand-${randomToken(12)}`, kind, name, phone, note, day, kind === 'visit' ? time : null, nights, currencyOf(shop), ['am', 'om'].includes(shop.language) ? shop.language : 'en', now, now, minutes, now).lastInsertRowid);
+        const id = Number(db.run("INSERT INTO orders(shop_id,chat_id,number,idem,kind,name,phone,place,note,day,time,nights,people,total,open_price,currency,lang,asked,created_at,changed_at,minutes,status,mailed_at) VALUES(?,NULL,?,?,?,?,?,'',?,?,?,?,NULL,NULL,0,?,?,0,?,?,?,'confirmed',?)", shop.id, number, from.idem, kind, name, phone, note, day, kind === 'visit' ? time : null, nights, currencyOf(shop), ['am', 'om'].includes(shop.language) ? shop.language : 'en', now, now, minutes, now).lastInsertRowid);
         if (k) db.run('INSERT INTO order_lines(order_id,kind_id,name,unit,price,count) VALUES(?,?,?,?,?,?)', id, k.id, nameOf({ name: k.product }, k), k.unit, k.price, 1);
         return { order: self.get(shop.id, id) };
       });

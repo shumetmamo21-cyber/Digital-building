@@ -33,3 +33,15 @@ export async function base(o = {}) {
 }
 // The outside for one run: nothing of an earlier run is in it.
 export async function outside(x) { const w = await fakeWorld(), g = tg(w, { sent: [], edits: [], secret: x.g.secret, n: 1000, away: null }), p = polar(w); for (const [k, v] of Object.entries(x.p.products)) p.products[k] = v; return { w, g, p, mails: () => [...new Map(w.of('email').map((c) => [c.headers['idempotency-key'], c.body])).values()] }; }
+// The AI over the network, in small: it finds the fact about delivery and nothing else. `away` stands for any trouble with it.
+export function aiOf(w, v = { away: null }) {
+  const fill = (s) => (s.anyOf ? fill(s.anyOf[0]) : s.type === 'object' ? Object.fromEntries(Object.entries(s.properties).map(([k, x]) => [k, fill(x)])) : s.type === 'array' ? [] : s.type === 'boolean' ? true : s.enum ? s.enum[0] : '');
+  w.ai = ({ body }) => {
+    if (v.away) return v.away(); const schema = body.response_format.json_schema.schema, d = fill(schema), all = body.messages.map((m) => m.content), last = typeof all.at(-1) === 'string' ? all.at(-1) : '', id = /"(fact_\d+)", ?(?:"topic": ?)?"Delivery"/.exec(all.filter((x) => typeof x === 'string').join('\n'))?.[1];
+    if (d.lines) Object.assign(d, { more: false, lines: [['Shiro', '120 birr'], ['Tibs', '350 birr']].map(([name, price]) => ({ name, size: '', price, unit: '', sold_out: false, clear: true })) });
+    if ('kind' in d) Object.assign(d, { language: 'en' }, id && !/lamp|chair|do you sell/i.test(last) ? { kind: 'answer', fact_ids: [id], about: 'delivery', yes: '', answer: 'We deliver anywhere in Addis Ababa in 1 to 2 days for 150 birr.' } : { kind: 'unknown', fact_ids: [], ...('about' in d ? { about: 'other', yes: '' } : {}) });
+    if ('supported' in d) d.supported = true; if ('match' in d) Object.assign(d, { wants: 'w', decides: 'd', says: 's', match: true, wrong: 'nothing' });
+    return { body: { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(d) } }], usage: { prompt_tokens: 1000, completion_tokens: 100 } } };
+  }; return v;
+}
+export const AI_ENV = (w) => ({ AI_PROVIDER: 'openai-compatible', AI_COMPATIBLE_URL: `${w.url}/ai/v1`, AI_COMPATIBLE_KEY: 'k', AI_MODEL: 'm', AI_TIMEOUT_MS: '1500' });

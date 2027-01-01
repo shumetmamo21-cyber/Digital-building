@@ -125,6 +125,8 @@ export function hands(app) {
     // Once a minute: the next plan begins, and people hear in time that theirs ends. Somebody who pays by card as well needs no reminder.
     work() {
       const now = app.now();
+      // After the clock of the server jumped, nobody is told that a plan ends. The plan itself goes by the clock, and the news comes when two days have passed.
+      if (app.jobs.unsure()) return;
       for (const { id } of db.all('SELECT id FROM accounts WHERE hand_plan IS NOT NULL AND hand_told<3 AND hand_until<=?', now + SOON * DAY)) db.tx(() => {
         self.settle(id);
         const a = db.get('SELECT * FROM accounts WHERE id=?', id), left = a.hand_until - now, level = left <= 0 ? 3 : left <= DAY ? 2 : left <= SOON * DAY ? 1 : 0;

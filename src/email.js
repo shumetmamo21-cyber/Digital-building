@@ -29,7 +29,7 @@ export function mailer(app) {
     throw Object.assign(new Error(`Email service answered ${res.status} ${detail}`), { final: res.status === 422 || res.status === 400, refused: res.status >= 400 && res.status < 500 && ![408, 409].includes(res.status) });
   }
   // `since` is when the service stopped taking mail.
-  let busy = null, inRow = 0, since = 0;
+  let busy = null, inRow = 0, since = 0; const went = new Set();
   const work = async () => {
     // With no email service yet, mail waits here and goes out once one is connected.
     if (cfg.provider === 'none') return;
@@ -43,22 +43,23 @@ export function mailer(app) {
       if (m.letter_id && m.tried_at && now - m.tried_at > LETTER_MS) { db.run("UPDATE outbox SET status='failed', body=NULL, error='Given up after a day, so that nobody gets it twice.' WHERE id=?", m.id); continue; }
       if (m.until && now > m.until) { db.run("UPDATE outbox SET status='failed', body=NULL, error='The link in it had ended before it could go out.' WHERE id=?", m.id); continue; }
       if (m.off_url && !isWaitMail(m) && !app.tips.still(m)) { db.run("UPDATE outbox SET status='stopped', body=NULL WHERE id=?", m.id); continue; }
-      // When not even this can be written down, the disk is full. Then nothing goes out now, or the same email would go out every few seconds.
-      db.run('UPDATE outbox SET tried_at=? WHERE id=?', m.tried_at || now, m.id);
+      if (!m.tried_at) db.run('UPDATE outbox SET tried_at=? WHERE id=?', now, m.id);
       const from = performance.now();
       try {
         // What goes to the made-up address of a rehearsal reaches the app's owner instead, and nobody when that is over.
         const real = app.rehearsal ? app.rehearsal.mail(m) : m;
         if (!real) { db.run("UPDATE outbox SET status='stopped', body=NULL WHERE id=?", m.id); continue; }
-        await deliver(real);
+        // It went out, and only the note of it found no room on the disk. Without this it would go out again every few seconds.
+        if (!went.has(m.id)) await deliver(real); went.add(m.id);
         // The text is wiped once sent, since it can hold a sign-in link or a visitor's question.
-        db.run("UPDATE outbox SET status='sent', body=NULL, error=NULL, sent_at=? WHERE id=?", app.now(), m.id);
+        db.run("UPDATE outbox SET status='sent', body=NULL, error=NULL, sent_at=? WHERE id=?", app.now(), m.id); went.delete(m.id);
         // After an outage of ten minutes or more, what waits goes out now, not at its next turn many hours later. Once for each outage,
         // or a service that comes and goes would use up all the tries of a mail within a minute.
         if (inRow >= 3 && app.now() - since >= 600000) db.run("UPDATE outbox SET next_at=? WHERE status='waiting' AND attempts>0 AND next_at>?", app.now(), app.now());
         inRow = 0; app.alerts?.close('mail_stuck');
         if (m.target_id) app.posts.reminded(m.target_id, true);
       } catch (e) {
+        if (went.has(m.id)) throw e;
         // tried_at stays only when an email may have gone out without us hearing of it. News that was clearly refused waits as long as it takes.
         const n = m.attempts + 1, tried = m.tried_at || (e.refused ? null : now), wait = WAITS[m.attempts] ?? (m.letter_id ? WAITS.at(-1) : undefined);
         const dead = e.final || wait === undefined || (m.letter_id && tried && now + wait - tried > LETTER_MS);

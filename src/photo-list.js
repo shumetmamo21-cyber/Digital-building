@@ -140,15 +140,16 @@ export function photoLists(app) {
       return true;
     },
     // What waits for this shop. Without its photo nobody could compare anything, so then it is gone too.
-    waiting(shopId) { const r = row(shopId); if (!r) return null; if (app.now() - r.at > KEEP_MS || !fs.existsSync(file(shopId, r.photo) || '')) { self.drop(shopId); return null; } return { photo: r.photo, at: r.at, ...JSON.parse(r.data) }; },
+    waiting(shopId) { const r = row(shopId); if (!r) return null; if ((app.now() - r.at > KEEP_MS && !app.jobs.unsure()) || !fs.existsSync(file(shopId, r.photo) || '')) { self.drop(shopId); return null; } return { photo: r.photo, at: r.at, ...JSON.parse(r.data) }; },
     of(shopId, name) { const w = name ? self.waiting(shopId) : null; return w && w.photo === name ? w : null; },
     picture(shopId, name) { const w = self.of(shopId, name); return w && { type: Object.keys(ENDING).find((t) => ENDING[t] === name.split('.').pop()), data: fs.readFileSync(file(shopId, name)) }; },
     drop(shopId) { db.run('DELETE FROM photo_lists WHERE shop_id=?', shopId); fs.rmSync(path.join(root, String(Number(shopId))), { recursive: true, force: true }); },
     data: (shopId) => { const r = row(shopId); return r ? JSON.parse(r.data).lines.map((x) => ({ name: x.name, size: x.kind, price: x.said, unit: x.unit })) : []; },
-    // Each minute: what waited for a day goes, also when the clock was put back, and so does each photo whose list, shop or account is gone.
+    // Each minute: what waited for a day goes, and so does each photo whose list, shop or account is gone. In the two days after the clock of the server jumped,
+    // nothing goes that only looks old. What was put there by a clock that was ahead counts from now on (see jobs.js), so it goes a day later too.
     work() {
       const now = app.now();
-      for (const r of db.all('SELECT shop_id id, photo FROM photo_lists WHERE at<=? OR at>?', now - KEEP_MS, now + 3600000)) self.drop(r.id);
+      if (!app.jobs.unsure()) for (const r of db.all('SELECT shop_id id, photo FROM photo_lists WHERE at<=? OR at>?', now - KEEP_MS, now + 3600000)) self.drop(r.id);
       for (const r of db.all('SELECT shop_id id, photo FROM photo_lists')) if (!fs.existsSync(file(r.id, r.photo) || '')) self.drop(r.id);
       if (!fs.existsSync(root)) return;
       for (const d of fs.readdirSync(root)) { const has = /^\d{1,15}$/.test(d) && row(Number(d))?.photo, dir = path.join(root, d); if (!has) { fs.rmSync(dir, { recursive: true, force: true }); continue; } for (const f of fs.readdirSync(dir)) if (f !== has) fs.rmSync(path.join(dir, f), { force: true }); }
