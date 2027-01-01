@@ -8,15 +8,20 @@ export function take(db, account, what, now) {
   const plan = entitlement(account, now);
   if (!plan.active) return false;
   const limit = plan[what];
+  payBack(db);
   db.run('INSERT OR IGNORE INTO usage(account_id, month) VALUES(?,?)', account.id, monthKey(now));
   const ok = db.run(`UPDATE usage SET ${what === 'posts' ? 'posts=posts+1' : 'answers=answers+1'} WHERE account_id=? AND month=? AND ${what === 'posts' ? 'posts' : 'answers'}<?`, account.id, monthKey(now), limit).changes === 1;
-  if (ok && what === 'answers') db.run('INSERT INTO days(account_id,day,answers) VALUES(?,?,1) ON CONFLICT(account_id,day) DO UPDATE SET answers=answers+1', account.id, dayKey(now));
+  // On a full disk the second of the two can fail alone, and then the first is taken back too.
+  if (ok && what === 'answers') try { db.run('INSERT INTO days(account_id,day,answers) VALUES(?,?,1) ON CONFLICT(account_id,day) DO UPDATE SET answers=answers+1', account.id, dayKey(now)); } catch (e) { returned(db, account.id, what, now, false); throw e; }
   return ok;
 }
-export function giveBack(db, accountId, what, now) {
+// Gives one back where nothing was answered, also on a full disk: what can't be written now is written before the next one is taken.
+const owed = new WeakMap(), payBack = (db) => { const l = owed.get(db); if (l) { while (l.length) { giveBack(db, ...l[0]); l.shift(); } } };
+export function returned(db, accountId, what, now, day = true) { try { giveBack(db, accountId, what, now, day); } catch { if (!owed.has(db)) owed.set(db, []); owed.get(db).push([accountId, what, now, day]); } }
+export function giveBack(db, accountId, what, now, day = true) {
   const col = what === 'posts' ? 'posts' : 'answers';
   db.run(`UPDATE usage SET ${col}=max(0,${col}-1) WHERE account_id=? AND month=?`, accountId, monthKey(now));
-  if (what === 'answers') db.run('UPDATE days SET answers=max(0,answers-1) WHERE account_id=? AND day=?', accountId, dayKey(now));
+  if (what === 'answers' && day) db.run('UPDATE days SET answers=max(0,answers-1) WHERE account_id=? AND day=?', accountId, dayKey(now));
 }
 // Trials and the demo pay nothing, so together they get only a part of the day's money.
 export const isUnpaid = (a, now) => !a || !!a.is_system || (!a.free && !pays(a, now));
