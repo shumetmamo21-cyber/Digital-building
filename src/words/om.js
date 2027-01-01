@@ -2868,4 +2868,5 @@ export default {
   "{1} days free, with {2} AI answers. No card needed. After that, nothing is charged by itself: you pick a plan, or you stop.": "Guyyaa {1} bilisa, deebii AI {2} waliin. Kaardiin hin barbaachisu. Sana booda kaffaltiin ofumaan fudhatamu hin jiru: paakeejii filattu, yookaan ni dhaabdu.",
   "Send it in Telegram": "Telegramiin ergaa",
   "Did you hear nothing for a whole day? Write to {1}. Please don't pay a second time.": "Guyyaa guutuu homaa hin dhageenyee? Gara {1} barreessaa. Maaloo yeroo lammaffaa hin kaffalinaa.",
+  "{1} <1>Pick a plan</1>": "{1} <1>Paakeejii filadhaa</1>",
 };

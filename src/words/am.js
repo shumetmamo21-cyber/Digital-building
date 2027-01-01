@@ -2868,4 +2868,5 @@ export default {
   "{1} days free, with {2} AI answers. No card needed. After that, nothing is charged by itself: you pick a plan, or you stop.": "{1} ቀን በነጻ፣ ከ{2} የAI መልሶች ጋር። ካርድ አያስፈልግም። ከዚያ በኋላ በራሱ የሚወሰድ ክፍያ የለም፦ ጥቅል ይመርጣሉ፣ ወይም ያቆማሉ።",
   "Send it in Telegram": "በTelegram ይላኩት",
   "Did you hear nothing for a whole day? Write to {1}. Please don't pay a second time.": "ሙሉ ቀን ምንም አልሰሙም? ወደ {1} ይጻፉ። እባክዎ ለሁለተኛ ጊዜ አይክፈሉ።",
+  "{1} <1>Pick a plan</1>": "{1} <1>ጥቅል ይምረጡ</1>",
 };

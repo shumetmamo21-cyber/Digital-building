@@ -96,7 +96,7 @@ async function paying(t) { const x = await bot(t); await two(x); await x.on('ord
 
 test('what looks like the number of a payment, and what does not', () => {
   for (const s of [REF, 'chq0fj403o', 'Chq0fj403o', 'FT26350ABCDE', 'FT24278XXX1', '123456789012', '1000123456789']) assert.ok(likeRef(s), s);
-  for (const s of ['', '450', '45000', '0911234567', '251911234567', '00251911234567', '911234567', 'iPhone15', 'iphone15pro', 'delivery', 'DELIVERY', 'CHQ0FJ403O?', 'is it CHQ0FJ403O', 'How much is coffee', 'ጀበና', '01/01/2027', '12345678', '9'.repeat(21), 'SM-A155F', '/order']) assert.equal(likeRef(s), '', s);
+  for (const s of ['', '450', '45000', '0911234567', '251911234567', '00251911234567', '911234567', 'iPhone15', 'iphone15pro', 'IPHONE15PRO', 'REDMI13C', 'S24ULTRA256GB', 'A55128GB', 'NOTE13PRO', 'delivery', 'DELIVERY', 'CHQ0FJ403O?', 'is it CHQ0FJ403O', 'How much is coffee', 'ጀበና', '01/01/2027', '12345678', '9'.repeat(21), 'SM-A155F', '/order']) assert.equal(likeRef(s), '', s);
   assert.equal(likeRef('GALAXY2024', 'A Galaxy phone is 20,000 birr'), '', 'a thing of the shop'); assert.equal(likeRef('A155F128GB', 'Samsung A155F128GB'), '');
 });
 
@@ -162,12 +162,13 @@ test('Home says in the last days that the trial or the plan ends, and who has pa
 
 test('nobody reads about the end where nobody can pay, or with a plan for nothing', async (t) => {
   const { s, o, home, boss } = await sells(t); s.clock.t = o.account().trial_ends_at - DAY; assert.match(await home(), SOON); s.db.run('UPDATE accounts SET free=1 WHERE id=?', o.account().id); assert.doesNotMatch(await home(), SOON); s.db.run('UPDATE accounts SET free=0 WHERE id=?', o.account().id);
-  s.db.run("DELETE FROM settings WHERE name='transfer'"); for (const k of ['starter', 'growth', 'pro']) s.app.sale.set(k, false); if (!s.app.paying.open()) assert.doesNotMatch(await home(), SOON); void boss;
+  const v = s.app.transfers.get(); s.app.transfers.save({ ...v, on: false }); assert.equal(s.app.paying.open(), false); assert.doesNotMatch(await home(), SOON); assert.ok(boss);
 });
 
 test('the one who confirms payments sees the shop, since when it waits, and how many wait', async (t) => {
   const { s, boss, send } = await sells(t), a = await send('CHQ0FJ403O'); const m = (await s.mails()).filter((q) => q.to[0] === 'boss@example.com').at(-1); assert.match(m.text, /Shop: Almaz <i>Shop/); s.clock.t += 5 * 3600000; let h = (await boss.get('/admin/transfers')).html; assert.match(h, /Shop: <b dir="auto">Almaz &lt;i&gt;Shop<\/b>/); assert.match(h, /Sent 5 hours ago/); assert.doesNotMatch(h, /payments wait, the oldest first/);
-  const two = await s.owner('b@example.com', { shop: 'Second' }), q = (await two.get('/app/billing/transfer?plan=starter')).html.match(/name="quote" value="([^"]+)"/)[1]; await two.post('/app/billing/transfer', { quote: q, ref: 'CHQ0FJ403X' }); h = (await boss.get('/admin/transfers')).html; assert.match(h, /2 payments wait, the oldest first/); assert.ok(h.indexOf('Almaz') < h.indexOf('Second')); assert.equal((await two.get('/admin/transfers')).status === 200, false, 'only the owner of the app'); void a;
+  const two = await s.owner('b@example.com', { shop: 'Second' }), q = (await two.get('/app/billing/transfer?plan=starter')).html.match(/name="quote" value="([^"]+)"/)[1]; await two.post('/app/billing/transfer', { quote: q, ref: 'CHQ0FJ403X' }); h = (await boss.get('/admin/transfers')).html; assert.match(h, /2 payments wait, the oldest first/); assert.ok(h.indexOf('Almaz') < h.indexOf('Second')); assert.notEqual((await two.get('/admin/transfers')).status, 200, 'only the owner of the app'); assert.equal(a.status, 'waiting');
+  const bad = await s.owner('c@example.com', { shop: 'Sign in at evil.example/login' }), q3 = (await bad.get('/app/billing/transfer?plan=starter')).html.match(/name="quote" value="([^"]+)"/)[1]; await bad.post('/app/billing/transfer', { quote: q3, ref: 'CHQ0FJ403Z' }); assert.doesNotMatch((await s.mails()).at(-1).text, /evil\.example/, 'a name is no link for the owner of the app');
 });
 
 test('the first steps: what is free stands at the sign-up, a shop without a website begins with its own words, and the link goes to Telegram', async (t) => {

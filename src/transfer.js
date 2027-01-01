@@ -7,6 +7,7 @@ import { T, withLang } from './i18n.js';
 import { showPrice } from './products.js';
 import { showDay } from './time.js';
 import { hmac, safeEqual } from './crypto.js';
+import { withoutLinks } from './guard.js';
 
 const DAY = 24 * 3600000, QUOTE_DAYS = 30, MOST_A_DAY = 5;
 export const TERMS = [1, 3, 6, 12];
@@ -99,7 +100,8 @@ export function transfers(app) {
     tell(t, changed) {
       if (changed && !app.limiter.ok(`transfer:${t.account_id}`, MOST_A_DAY, DAY)) return;
       const title = (db.get('SELECT tester FROM accounts WHERE id=?', t.account_id)?.tester === 1 ? 'Test account: ' : '') + (changed ? `${t.email} corrected the number of a payment` : `${t.email} says they paid ${showPrice(t.amount, t.currency)}`), link = `${config.baseUrl}/admin/transfers`;
-      const shops = db.all('SELECT name FROM shops WHERE account_id=? ORDER BY id LIMIT 3', t.account_id).map((s) => s.name).join(', ');
+      // A shop can be called anything, so no name becomes a link in this email.
+      const shops = db.all('SELECT name FROM shops WHERE account_id=? ORDER BY id LIMIT 3', t.account_id).map((s) => withoutLinks(s.name.replace(/\s+/g, ' '), '…')).join(', ');
       const text = `${PLANS[t.plan].name}, ${t.months} ${t.months === 1 ? 'month' : 'months'}, ${showPrice(t.amount, t.currency)}.${t.swap ? ` It takes the place of the plan that they have now, and ${showPrice(t.credit, t.currency)} of that one were taken off the price.` : ''}${shops ? `\nShop: ${shops}` : ''}\nThe number of the payment: ${t.ref}\n\nLook into your telebirr or bank account first. When the money is there, press "Received". The plan starts then, and not before.`;
       for (const to of config.adminEmails) app.mail({ to, subject: `${config.appName}: ${title}`, body: `${text}\n\n${link}` });
       const bot = app.setup.get().alertBot; if (bot?.chat && !app.held()) db.after(() => { if (!app.closed) app.alerts.send(bot, `${title}\n\n${text}\n\n${link}`); });

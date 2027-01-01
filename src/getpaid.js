@@ -55,6 +55,8 @@ export function likeRef(text, known = '') {
   const s = plainDigits(String(text || '').trim()), digits = s.replace(/\D/g, '').length, word = /^[a-z]{4,}/i.exec(s)?.[0];
   if (!/^[a-z\d]{8,30}$/i.test(s) || !digits) return '';
   if (digits === s.length) return s.length > 8 && s.length < 21 && !/^(?:0|(?:00)?2510?)?[79]\d{8}$/.test(s) ? s : '';
+  // "REDMI13PRO" and "A55256GB" are things somebody asks about, and not numbers.
+  if ((/^[a-z]{4,}\d{1,4}[a-z]{0,5}$/i.test(s) && /[aeiou]/i.test(word)) || /(?:gb|tb|mah|pro|max|plus|ultra|mini|lite)$/i.test(s)) return '';
   return (s === s.toUpperCase() || digits > 2) && !known.toLowerCase().includes((word || s).toLowerCase()) ? s : '';
 }
 
