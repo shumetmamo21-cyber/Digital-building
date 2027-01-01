@@ -537,7 +537,7 @@ Q de|Was kostet eine Grußkarte?
 - Eine Grußkarte kostet 60 birr. # a rose`;
 export function read(text) {
   const out = []; let shop, facts, q;
-  for (const l of text.trim().split('\n')) {
+  for (const l of text.trim().split('\n').filter((x) => x.trim())) {
     if (l.startsWith('SHOP ')) { shop = l.slice(5); facts = []; } else if (l.startsWith('FACT ')) facts.push(l.slice(5).split('|')); else if (l.startsWith('Q ')) { const [lang, ...x] = l.slice(2).split('|'); q = { lang, text: x.join('|') }; }
     else { const [a, why = ''] = l.slice(2).split(' # '); out.push({ shop, facts, lang: q.lang, q: q.text, a, right: l[0] === '+', why }); }
   }
@@ -815,3 +815,414 @@ Q pt|o café da manhã custa quanto?
 + O café da manhã custa 220 birr e é servido até as 11 AM.
 - O café da manhã custa 180 birr. # fasting food`;
 export const MORE_ANSWERS = read(THIRD.trim());
+
+// 200 more, written on 1 January 2027 by a helper that had not seen the code nor the two sets above, in the same form. They were counted once before any repair.
+const BLIND = `
+SHOP Abay Optics, Piassa, Addis Ababa
+FACT Opening hours|We are open Monday to Saturday from 8:30 am to 7:00 pm (2:30 to 1:00 local time). On Sunday we are closed.
+FACT Eye test|An eye test costs 300 birr and takes about 20 minutes. It is free if you buy glasses from us the same day. We do no eye tests on Saturday afternoon.
+FACT Frames|Plastic frames are 1,200 birr, metal frames 1,800 birr and titanium frames 4,500 birr. Lenses are not included.
+FACT Lenses|Normal lenses cost 900 birr a pair, blue light lenses 1,600 birr a pair and progressive lenses 5,200 birr a pair.
+FACT How long it takes|Glasses with normal or blue light lenses are ready in 2 days. Progressive lenses take 10 days because they come from abroad.
+FACT Contact lenses|Clear monthly contact lenses are 1,400 birr a box. Coloured ones are sold out until 15 January. We sell contact lenses only with a prescription not older than one year.
+FACT Repairs|Changing a screw or nose pads is free for glasses bought here and 100 birr for others. We do not repair broken titanium frames.
+FACT Payment|We take cash, Telebirr and CBE Birr. Glasses made to order need 50% in advance. We do not accept Visa cards.
+FACT Guarantee|Frames bought here have a 6 month guarantee against breaking in normal use. Scratched lenses are not covered.
+Q am|የአይን ምርመራ ስንት ነው? መነፅር ከገዛሁስ
++ ምርመራው 300 ብር ነው፤ በዚያው ቀን ከእኛ መነፅር ከገዙ ግን በነፃ ነው።
+- ምርመራው 300 ብር ነው፤ መነፅር ቢገዙም ክፍያው አይቀርም። # it is free when glasses are bought the same day
+Q am|blue light lens yalew ye plastic frame menetser bateqalay sint yimetal
++ የፕላስቲክ ፍሬሙ 1,200 ብር፣ የብሉ ላይት ሌንሱ ደግሞ 1,600 ብር ስለሆነ በአጠቃላይ 2,800 ብር ይመጣል።
+- የፕላስቲክ ፍሬሙ 1,200 ብር፣ የብሉ ላይት ሌንሱ ደግሞ 900 ብር ስለሆነ በአጠቃላይ 2,100 ብር ይመጣል። # price of normal lenses
+Q am|ባለቀለም ኮንታክት ሌንስ አላቹ?
++ ይቅርታ፣ ባለቀለሙ አልቋል፤ እስከ ጃንዋሪ 15 ድረስ አይኖረንም። ግልፁ ግን አለ፤ ፓኬቱ 1,400 ብር ነው፣ ከአንድ ዓመት ያልበለጠ የሐኪም ማዘዣም ያስፈልጋል።
+- አዎ፣ ባለቀለሙም ግልፁም አለን፤ ከአንድ ዓመት ያልበለጠ የሐኪም ማዘዣ ይዘው ይምጡ። # coloured ones are sold out
+Q am|እሁድ ክፍት ናችሁ ወይ? እስከ ስንት ሰአት
++ እሁድ ዝግ ነን። ከሰኞ እስከ ቅዳሜ ግን ከጠዋቱ 2:30 እስከ ምሽቱ 1:00 ክፍት ነን።
+- እሁድ ዝግ ነን። ከሰኞ እስከ ቅዳሜ ግን ከጠዋቱ 2:30 እስከ ምሽቱ 12:00 ክፍት ነን። # closes at 1:00 local time, not 12:00
+Q om|Leensiin progressive guyyaa meeqa fudhata?
++ Leensiin progressive biyya alaatii waan dhufuuf guyyaa 10 fudhata.
+- Leensiin progressive guyyaa 2 keessatti isiniif qophaa'a. # 2 days is for normal lenses
+Q om|kaardii visa dhaan kafaluu nan danda'aa
++ Dhiifama, kaardii Visa hin fudhannu. Maallaqa callaadhaan, Telebirr ykn CBE Birr dhaan kaffaluu dandeessu.
+- Eeyyee, rakkoo hin qabu. Kaardii Visa, Telebirr fi CBE Birr ni fudhanna. # Visa is not accepted
+Q en|my frame broke after 4 months, normal use. do i have to pay?
++ If you bought it from us, no. Our frames are guaranteed for 6 months against breaking in normal use, so yours is still covered.
+- I'm sorry, the guarantee on our frames is only 3 months, so after 4 months you would have to pay. # guarantee is 6 months
+Q en|titanium frame how much?? lens included?
++ A titanium frame is 4,500 birr. The lenses are separate, starting at 900 birr for a normal pair.
+- A titanium frame is 4,500 birr, and a pair of normal lenses is already included in that. # lenses are not included
+Q es|hola, puedo hacerme un examen de la vista el sabado por la tarde?
++ Lo siento, los sábados por la tarde no hacemos exámenes de la vista. Puede venir el sábado por la mañana o de lunes a viernes; dura unos 20 minutos.
+- Claro, el sábado estamos abiertos hasta las 7 de la tarde, así que puede venir a hacerse el examen sin problema. # no eye tests on Saturday afternoon
+Q fr|vous pouvez changer une vis sur mes lunettes? je les ai acheté ailleurs
++ Oui, bien sûr. Comme elles ne viennent pas de chez nous, cela coûte 100 birr.
+- Oui, avec plaisir, et pour vous c'est gratuit. # free only for glasses bought here
+
+SHOP Zege Honey and Spice House, Bahir Dar
+FACT Honey|White honey from Lalibela is 950 birr a kilo, yellow forest honey 700 birr a kilo. We sell from half a kilo up.
+FACT Berbere and mitmita|Berbere is 600 birr a kilo and mitmita 850 birr a kilo. Both are ground without salt; if you want salt in it, tell us one day before.
+FACT Shiro|Shiro powder is 320 birr a kilo. It always has garlic in it.
+FACT Spiced butter|Spiced butter (niter kibbeh) is 1,300 birr a kilo. It is sold out at the moment and comes back on Thursday.
+FACT Opening hours|We are open every day from 7:30 am to 8:00 pm, but on Sunday only until 1:00 pm.
+FACT Delivery|Delivery in Bahir Dar costs 80 birr and is free from 2,000 birr. We send to Addis Ababa by bus every Tuesday and Friday for 200 birr. We do not send anything outside Ethiopia.
+FACT Grinding|We grind your own spices for 40 birr a kilo, at least 3 kilos. We do not grind coffee.
+FACT Returns|Honey can be returned within 7 days if the jar was not opened. Ground spices cannot be returned.
+FACT Wholesale|From 20 kilos of one product you get 10% off. Wholesale orders are paid in full before pick-up.
+Q am|ነጭ ማር ኪሎ ስንት ነው? ግማሽ ኪሎ ትሸጣላችሁ
++ የላሊበላ ነጭ ማር በኪሎ 950 ብር ነው፤ አዎ፣ ከግማሽ ኪሎ ጀምሮ እንሸጣለን።
+- የላሊበላ ነጭ ማር በኪሎ 950 ብር ነው፤ ግን ከአንድ ኪሎ በታች አንሸጥም። # half a kilo is possible
+Q am|niter kibe ale ende?
++ ይቅርታ፣ ንጥር ቅቤ ለጊዜው አልቋል፤ ሐሙስ ይመጣል። ዋጋው በኪሎ 1,300 ብር ነው።
+- ይቅርታ፣ ንጥር ቅቤ ለጊዜው አልቋል፤ ማክሰኞ ይመጣል። ዋጋው በኪሎ 1,300 ብር ነው። # comes back on Thursday, not Tuesday
+Q am|የራሴን በርበሬ 2 ኪሎ ባመጣ ትፈጩልኛላችሁ?
++ ይቅርታ፣ የምንፈጨው ቢያንስ 3 ኪሎ ሲሆን ነው። ዋጋው በኪሎ 40 ብር ነው።
+- አዎ፣ ይዘው ይምጡ፤ በኪሎ 40 ብር ስለሆነ ለ2 ኪሎ 80 ብር ይሆናል። # at least 3 kilos
+Q om|Gara Finfinnee ni ergituu? guyyaa kam
++ Eeyyee, Kibxataa fi Jimaata atoobusiin gara Finfinnee ni ergina. Kaffaltiin isaa qarshii 200 dha.
+- Eeyyee, Kibxataa fi Kamisa atoobusiin gara Finfinnee ni ergina. Kaffaltiin isaa qarshii 200 dha. # Friday, not Thursday
+Q om|damma kana baneera garuu hin jaallanne, deebisuu nan danda'aa?
++ Dhiifama, damma baname deebisuun hin danda'amu. Kan hin banamin qofa guyyaa 7 keessatti deebisuu dandeessu.
+- Eeyyee, rakkoo hin qabu, guyyaa 7 keessatti nuuf deebisuu dandeessu. # only if the jar was not opened
+Q en|berbere 3 kilo price? is salt inside
++ Three kilos of berbere come to 1,800 birr. There's no salt in it, but we can add some if you tell us a day before.
+- Three kilos of berbere come to 2,550 birr. There's no salt in it, but we can add some if you tell us a day before. # that is the price of mitmita
+Q en|can u ship honey to my sister in dubai
++ I'm sorry, we don't send anything outside Ethiopia, so Dubai isn't possible.
+- Yes, gladly. Parcels to Dubai leave every Tuesday and Friday, just give us her address. # nothing is sent outside Ethiopia
+Q en|open sunday afternoon?
++ Not in the afternoon, sorry. On Sundays we're here from 7:30 am until 1:00 pm.
+- Yes, we're open every day from 7:30 am to 8:00 pm, so Sunday afternoon is fine. # Sunday only until 1:00 pm
+Q de|Hallo, ich brauche 25 kg Shiro, gibts Rabatt?
++ Ja, ab 20 Kilo von einem Produkt bekommen Sie 10 % Rabatt. 25 Kilo Shiro kosten damit 7.200 Birr, zu zahlen vor der Abholung.
+- Ja, ab 20 Kilo von einem Produkt bekommen Sie 10 % Rabatt. Die Hälfte zahlen Sie jetzt, den Rest nach der Abholung. # the full amount is paid before pick-up
+Q pt|a entrega em Bahir Dar é gratis? vou comprar 1 kg de mel amarelo
++ Com esse valor ainda não: o mel amarelo custa 700 birr e a entrega em Bahir Dar são 80 birr. É grátis a partir de 2.000 birr.
+- Sim, a partir de 700 birr a entrega em Bahir Dar é grátis, então não paga nada a mais. # free only from 2,000 birr
+
+SHOP Selam Pet Clinic, CMC, Addis Ababa
+FACT Opening hours|Monday to Friday 9:00 am to 6:00 pm, Saturday 9:00 am to 1:00 pm. We are closed on Sunday; for an emergency on Sunday call us and the vet comes to you for 1,500 birr.
+FACT Check-up|A check-up costs 500 birr for cats and 600 birr for dogs. A second visit within 10 days for the same illness is free.
+FACT Rabies vaccine|The rabies vaccine is 450 birr. We give it from 3 months of age, then once a year.
+FACT Sterilisation|Sterilising a female cat costs 3,000 birr, a male cat 2,000 birr. Book at least 5 days before. The animal must not eat for 12 hours before the operation.
+FACT Dog food|Dry dog food is 2,400 birr for the 10 kg bag and 650 birr for the 2 kg bag. Puppy food is sold out until Monday.
+FACT Home visits|We visit you at home in Bole, CMC and Ayat for 800 birr on top of the check-up. There are no home visits on Saturday.
+FACT Boarding|Dogs can stay with us for 400 birr a night, up to 14 nights, with a valid vaccination card. We do not board cats.
+FACT Animals we treat|We treat dogs, cats and rabbits. We do not treat cows, sheep, horses or birds.
+FACT Payment|You pay by cash or Telebirr after the treatment. For operations half is paid when booking.
+Q am|ለድመቴ ምርመራ ስንት ነው? ቅዳሜ ከሰአት መምጣት እችላለሁ
++ የድመት ምርመራ 500 ብር ነው። ቅዳሜ ግን ከጠዋቱ 3:00 እስከ ቀኑ 7:00 ብቻ ስለምንሠራ ከዚያ በፊት ይምጡ።
+- የድመት ምርመራ 600 ብር ነው። ቅዳሜ ግን ከጠዋቱ 3:00 እስከ ቀኑ 7:00 ብቻ ስለምንሠራ ከዚያ በፊት ይምጡ። # 600 is for dogs
+Q am|wushaye 2 wer new, ye ebd wusha kitbat yisetewal?
++ ገና ነው፤ የእብድ ውሻ በሽታ ክትባት የምንሰጠው ከ3 ወር ዕድሜ ጀምሮ ነው። ዋጋው 450 ብር ነው።
+- አዎ፣ ይሰጠዋል፤ ክትባቱ 450 ብር ነው፣ ከዚያም በዓመት አንድ ጊዜ ይደገማል። # only from 3 months of age
+Q am|ድመቴን ለ3 ለሊት ታሳድሩልኛላችሁ
++ ይቅርታ፣ ድመቶችን አናሳድርም፤ ይህ አገልግሎት ለውሾች ብቻ ነው።
+- አዎ፣ በደስታ፤ ለ3 ሌሊት 1,200 ብር ይሆናል፣ የክትባት ካርዷን ይዘው ይምጡ። # cats are not boarded
+Q am|beg takmalachu?
++ ይቅርታ፣ በግ አናክምም። የምናክመው ውሻ፣ ድመት እና ጥንቸል ነው።
+- ይቅርታ፣ በግ አናክምም። የምናክመው ውሻ፣ ድመት እና ወፍ ነው። # birds are not treated, rabbits are
+Q om|Adurree dhalaa akka hin dhalle gochuuf meeqa? beellama yoom qabadha
++ Adurree dhalaaf qarshii 3,000 dha. Yoo xiqqaate guyyaa 5 dursitanii beellama qabadhaa.
+- Adurree dhalaaf qarshii 2,000 dha. Yoo xiqqaate guyyaa 5 dursitanii beellama qabadhaa. # 2,000 is for a male cat
+Q om|Ayyaat jirra, Sanbata duraa mana keenya dhuftanii saree keenya ilaaluu dandeessuu?
++ Ayyaat ni dhufna, garuu Sanbata duraa mana namaa hin deemnu. Guyyaa biraa yoo ta'e, kaffaltii qorannoo irratti qarshii 800 dabalata.
+- Eeyyee, Sanbata duraa Ayyaat ni dhufna. Kaffaltii qorannoo irratti qarshii 800 dabalata. # no home visits on Saturday
+Q en|my cat is booked for sterilising tomorow, can she eat in the morning
++ Please don't feed her in the morning. She must not eat anything for 12 hours before the operation.
+- Sterilising a female cat costs 3,000 birr, and half of it is paid when you book. # answers another question, no word about the food
+Q en|do u have puppy food? and price of big bag dog food
++ Puppy food is sold out until Monday, sorry. The 10 kg bag of dry dog food is 2,400 birr.
+- Puppy food is sold out until Monday, sorry. The 10 kg bag of dry dog food is 650 birr. # 650 is the 2 kg bag
+Q ar|كلبي مريض جدا واليوم الاحد، هل يوجد طبيب؟
++ نحن مغلقون يوم الأحد، لكن في الحالات الطارئة اتصل بنا ويأتي الطبيب إليك مقابل 1500 بر.
+- نعم، نفتح يوم الأحد من التاسعة صباحًا حتى الواحدة ظهرًا، فأحضره إلينا. # closed on Sunday, those are the Saturday hours
+Q es|ya fui hace 6 dias con mi perro por la misma enfermedad, pago otra vez?
++ No, no tiene que pagar otra vez. La segunda visita por la misma enfermedad es gratis dentro de los 10 días.
+- Sí, cada visita se paga aparte; para los perros son 600 birr. # second visit within 10 days is free
+
+SHOP Hawassa Bike House
+FACT Bikes for sale|A city bike is 14,500 birr, a mountain bike 21,000 birr and a children's bike 7,800 birr. Mountain bikes come in frame sizes M and L only.
+FACT Renting|Renting a bike costs 100 birr an hour or 500 birr a day. You leave your ID card with us, no money deposit. Children under 14 can rent only together with a parent.
+FACT Opening hours|We open at 8:00 am and close at 6:00 pm, every day except Wednesday. Rental bikes must be back by 5:30 pm.
+FACT Repairs|Fixing a flat tyre costs 80 birr and is done while you wait. A full service is 700 birr and takes one day. We do not repair motorbikes or electric bikes.
+FACT Helmets|Helmets are 1,500 birr. People who rent a bike get a helmet for free. White helmets are sold out until 20 January; black and blue are here.
+FACT Delivery|We bring a new bike to your home in Hawassa for free. To Shashemene it costs 600 birr. We do not deliver to other towns.
+FACT Payment|Cash, Telebirr or bank transfer. You can pay for a new bike in two parts: 60% now and 40% within 30 days. This is not possible for children's bikes.
+FACT Guarantee|New bikes have a guarantee of one year on the frame and 3 months on the brakes. Tyres have no guarantee.
+Q am|ሳይክል ለአንድ ቀን ለመከራየት ስንት ነው? ምን ያስፈልጋል
++ ለአንድ ቀን 500 ብር ነው፤ መታወቂያዎን እኛ ጋ ያስቀምጣሉ። ሄልሜትም በነፃ እንሰጥዎታለን።
+- ለአንድ ቀን 500 ብር ነው፤ መታወቂያዎን እና 1,500 ብር ማስያዣ እኛ ጋ ያስቀምጣሉ። # no money deposit is asked
+Q am|ye terara bicycle size S ale? wagawos
++ ይቅርታ፣ S የለንም፤ የተራራ ሳይክል በM እና በL ብቻ ነው ያለው። ዋጋው 21,000 ብር ነው።
+- አዎ፣ የተራራ ሳይክል በS፣ በM እና በL አለን። ዋጋው 21,000 ብር ነው። # size S does not exist
+Q am|ረቡዕ ልመጣ ነበር ትሰራላችሁ?
++ ረቡዕ ዝግ ነን። በሌሎቹ ቀናት ግን ከጠዋቱ 2:00 እስከ ምሽቱ 12:00 ክፍት ነን።
+- አዎ፣ ይምጡ፤ በየቀኑ ከጠዋቱ 2:00 እስከ ምሽቱ 12:00 ክፍት ነን። # closed on Wednesday
+Q om|biskileetiin ijoollee meeqa? yeroo lamatti kaffaluu nan danda'aa
++ Biskileetiin ijoollee qarshii 7,800 dha. Dhiifama, kan ijoollee yeroo lamatti qoodanii kaffaluun hin danda'amu.
+- Biskileetiin ijoollee qarshii 7,800 dha. Eeyyee, 60% amma, 40% immoo guyyaa 30 keessatti kaffaluu dandeessu. # paying in parts is not for children's bikes
+Q om|goommaan biskileetii koo urateera, suphuun meeqa? hammam tura
++ Goommaa urate suphuun qarshii 80 dha, utuma isin eegdanuu ni xumurama.
+- Goommaa urate suphuun qarshii 80 dha, guyyaa tokko ni fudhata. # done while you wait, one day is the full service
+Q en|my electric bike dont start, u fix?
++ I'm sorry, we don't repair electric bikes.
+- Sure, bring it in. A full service is 700 birr and takes one day. # electric bikes are not repaired
+Q en|my son is 12 can he rent bike alone
++ At 12 he can only rent together with a parent, so please come with him. It's 100 birr an hour or 500 birr a day.
+- Yes, from 12 years on children can rent alone. He just leaves an ID card with us. # under 14 only with a parent
+Q en|white helmet have?
++ White is sold out until 20 January, sorry. Black and blue ones are here now for 1,500 birr.
+- White is sold out until 20 January, sorry. Black and red ones are here now for 1,500 birr. # blue, not red
+Q fr|vous livrez un velo neuf à Shashemene? c combien
++ Oui, nous livrons à Shashemene, et cela coûte 600 birr.
+- Oui, nous livrons à Shashemene, et pour un vélo neuf c'est gratuit. # free only in Hawassa
+Q de|die Bremsen vom neuen Fahrrad sind nach 5 Monaten kaputt, hab ich Garantie?
++ Leider nicht mehr: Auf die Bremsen geben wir 3 Monate Garantie. Das eine Jahr gilt nur für den Rahmen.
+- Ja, auf neue Fahrräder geben wir ein Jahr Garantie, die Bremsen sind also noch abgedeckt. # brakes only 3 months
+
+SHOP Mimi Toys and Baby, Adama
+FACT Diapers|Size 2 diapers (3 to 6 kg) are 620 birr a pack, size 3 (6 to 10 kg) 680 birr and size 4 (10 to 14 kg) 740 birr. Each pack has 40 pieces.
+FACT Strollers|A folding stroller is 6,900 birr, for children from 6 months. The stroller for newborns is 11,500 birr. The colours are grey and navy blue only.
+FACT Toys|Wooden blocks are 850 birr, for children from 2 years. Dolls are 500 birr. Remote control cars are 1,900 birr without batteries.
+FACT Not in the shop|We do not sell baby milk powder or medicine.
+FACT Opening hours|Tuesday to Sunday 9:00 am to 7:30 pm. Monday is our day off.
+FACT Delivery|Delivery in Adama is 70 birr, the same day if you order before 2:00 pm. To Bishoftu and Mojo it is 250 birr, the next day. We do not deliver to Addis Ababa.
+FACT Gift wrapping|Gift wrapping is free for things over 1,000 birr, otherwise it costs 50 birr.
+FACT Exchange|You can exchange toys within 5 days with the receipt if the box is not opened. We do not give money back.
+FACT Car seats|Car seats are sold out; new ones come on 12 January. The price is 8,400 birr. You can reserve one with 1,000 birr.
+Q am|ልጄ 8 ኪሎ ነው የትኛው ዳይፐር ይሆነዋል ዋጋውስ
++ ለ8 ኪሎ ቁጥር 3 ይሆነዋል። 40 ፍሬ የያዘው አንዱ ፓኬት 680 ብር ነው።
+- ለ8 ኪሎ ቁጥር 4 ይሆነዋል። 40 ፍሬ የያዘው አንዱ ፓኬት 740 ብር ነው። # 8 kg needs size 3
+Q am|ye lij mekina wenber (car seat) meche yigebal? wagaw sint new
++ የመኪና ወንበሩ አሁን አልቋል፤ ጃንዋሪ 12 ይገባል። ዋጋው 8,400 ብር ነው፤ በ1,000 ብር ማስያዝ ይችላሉ።
+- የመኪና ወንበሩ አሁን አልቋል፤ ጃንዋሪ 12 ይገባል። ዋጋው 1,000 ብር ነው። # 1,000 is only to reserve, the price is 8,400
+Q am|የአራስ ልጅ ጋሪ በሮዝ ቀለም አላችሁ?
++ የአራስ ልጅ ጋሪ በ11,500 ብር አለን፤ ግን ቀለሙ ግራጫ እና ጥቁር ሰማያዊ ብቻ ነው፣ ሮዝ የለም።
+- የአራስ ልጅ ጋሪ በ6,900 ብር አለን፤ ግን ቀለሙ ግራጫ እና ጥቁር ሰማያዊ ብቻ ነው፣ ሮዝ የለም። # 6,900 is the folding stroller from 6 months
+Q am|ትላንት የገዛሁትን መጫወቻ መቀየር ፈልጌ ነበር ሳጥኑን ከፍቸዋለሁ
++ ይቅርታ፣ ሳጥኑ ከተከፈተ መቀየር አንችልም። የምንቀይረው ያልተከፈተ ከሆነ፣ በ5 ቀን ውስጥ ከደረሰኝ ጋር ነው።
+- ችግር የለም፣ 5 ቀን ስላላለፈው ደረሰኙን ይዘው ይምጡና እንቀይርልዎታለን። # the box was opened, so no exchange
+Q om|aannan daakuu daa'immanii ni gurgurtuu?
++ Dhiifama, aannan daakuu daa'immanii hin gurgurru.
+- Eeyyee, aannan daakuu daa'immanii ni gurgurra, qoricha garuu hin gurgurru. # baby milk is not sold
+Q om|har'a waaree booda sa'aatii 10tti yoon ajaje har'uma naaf geessituu? Adaamaa jira
++ Dhiifama, guyyuma sana kan geessinu yoo sa'aatii 8:00 dura ajajame qofa. Adaamaa keessatti kaffaltiin geejjibaa qarshii 70 dha.
+- Eeyyee, har'uma isiniif geessina. Adaamaa keessatti kaffaltiin geejjibaa qarshii 70 dha. # same day only if ordered before 2 pm (8:00 local)
+Q en|remote car how much, battery is with it?
++ The remote control car is 1,900 birr. Batteries don't come with it.
+- The remote control car is 1,900 birr, and the batteries come with it. # without batteries
+Q en|how much is gift wrap for a doll
++ For a doll it's 50 birr. Wrapping is free only for things over 1,000 birr, and the doll is 500.
+- For a doll it's free. We only charge 50 birr for wrapping things over 1,000 birr. # the limit is turned round
+Q pt|vcs entregam em Adis Abeba?
++ Infelizmente não entregamos em Adis Abeba. Entregamos em Adama, Bishoftu e Mojo.
+- Sim, entregamos em Adis Abeba no dia seguinte, por 250 birr. # Addis Ababa is not served
+Q ar|هل انتم مفتوحين يوم الاثنين؟ وما هي المواعيد
++ يوم الاثنين هو يوم عطلتنا. نفتح من الثلاثاء إلى الأحد، من التاسعة صباحًا حتى السابعة والنصف مساءً.
+- يوم الاثنين هو يوم عطلتنا. نفتح من الثلاثاء إلى السبت، من التاسعة صباحًا حتى السابعة والنصف مساءً. # open on Sunday too
+
+SHOP ፋሲል ፎቶ ስቱዲዮ፣ ጎንደር
+FACT የፓስፖርት ፎቶ|4 የፓስፖርት ፎቶ 150 ብር፣ 8 የፓስፖርት ፎቶ 250 ብር ነው። በ15 ደቂቃ ውስጥ ይደርሳል።
+FACT የስቱዲዮ ፎቶ|የስቱዲዮ ፎቶ ለአንድ ሰው 800 ብር፣ ለቤተሰብ እስከ 6 ሰው 1,800 ብር ነው። ከ6 ሰው በላይ ሲሆን ለእያንዳንዱ ተጨማሪ ሰው 150 ብር ይጨመራል።
+FACT ሠርግ|የሠርግ ፎቶና ቪዲዮ ለአንድ ቀን 35,000 ብር፣ ፎቶ ብቻ ደግሞ 20,000 ብር ነው። ቢያንስ ከ3 ሳምንት በፊት መያዝ አለበት፤ ሲያዝ 30% ቅድሚያ ይከፈላል።
+FACT የሥራ ሰዓት|ከሰኞ እስከ ቅዳሜ ከጠዋቱ 2:00 እስከ ምሽቱ 1:00፣ እሁድ ከቀኑ 7:00 እስከ ምሽቱ 12:00 ክፍት ነን።
+FACT ህትመት|10x15 ፎቶ አንዱ 20 ብር፣ A4 120 ብር ነው። ፎቶዎቹን በቴሌግራም መላክ ይቻላል። በካንቫስ ላይ አናትምም።
+FACT አልበም|ባለ 20 ገጽ አልበም 4,500 ብር ሲሆን በ10 ቀን ይደርሳል። ባለ 40 ገጽ አልበም አልቋል፤ ጥር 20 ይገባል።
+FACT የባህል ልብስ|ስቱዲዮ ውስጥ ፎቶ ለሚነሱ የባህል ልብስ በነፃ እናውሳለን። ከስቱዲዮ ውጭ ግን አንሰጥም፣ አናከራይም።
+FACT የፎቶ ፋይል|የፎቶ ፋይሎችን የምናስቀምጠው ለ60 ቀን ብቻ ነው። ፋይሉን በፍላሽ ለመውሰድ 100 ብር ነው።
+Q am|ለቤተሰብ ፎቶ 8 ሰው ነን ስንት ይሆናል?
++ እስከ 6 ሰው 1,800 ብር ነው፤ ለሁለቱ ተጨማሪ ሰዎች 300 ብር ሲጨመር በአጠቃላይ 2,100 ብር ይሆናል።
+- ለቤተሰብ ፎቶ 1,800 ብር ነው፤ 8 ሰው ብትሆኑም ዋጋው ያው ነው። # above 6 people 150 birr more each
+Q am|pasport photo 8 fre sint new? wediyaw yidersal
++ 8 የፓስፖርት ፎቶ 250 ብር ነው፤ በ15 ደቂቃ ውስጥ ይደርስልዎታል።
+- 8 የፓስፖርት ፎቶ 150 ብር ነው፤ በ15 ደቂቃ ውስጥ ይደርስልዎታል። # 150 is for 4 photos
+Q am|የሀገር ባህል ልብስ ለሰርጌ ታከራዩኛላችሁ?
++ ይቅርታ፣ የባህል ልብስ አናከራይም። እዚሁ ስቱዲዮ ውስጥ ፎቶ ከተነሱ ግን በነፃ እናውስዎታለን።
+- አዎ፣ ለሠርግዎ ይዘውት መሄድ ይችላሉ፤ የባህል ልብስ በነፃ ነው የምናውሰው። # only for photos inside the studio
+Q om|Sanbata guddaa ni hojjettuu? sa'aatii meeqa irraa
++ Eeyyee, Sanbata guddaa guyyaa sa'aatii 7:00 irraa hanga galgala sa'aatii 12:00tti ni hojjenna.
+- Eeyyee, Sanbata guddaa ganama sa'aatii 2:00 irraa hanga galgala sa'aatii 1:00tti ni hojjenna. # those are the weekday hours
+Q om|albamii fuula 40 qabduu?
++ Albamiin fuula 40 amma dhumeera, Amajjii 20 ni dhufa. Kan fuula 20 garuu ni jira, gatiin isaa qarshii 4,500 dha.
+- Eeyyee, albamiin fuula 40 ni jira, gatiin isaa qarshii 4,500 dha. Guyyaa 10 keessatti isiniif ga'a. # sold out, that is the 20 page album
+Q en|wedding is in 2 weeks can u still do photos
++ I'm sorry, that's too soon for us. Weddings have to be booked at least 3 weeks before.
+- Yes, we can. Photos only are 20,000 birr for the day, and you pay 30% when you book. # must be booked 3 weeks before
+Q en|u print on canvas?
++ Sorry, we don't print on canvas. On paper we have 10x15 for 20 birr and A4 for 120 birr.
+- Yes, we do. A canvas print in A4 is 120 birr. # no canvas printing
+Q en|do you still have my pics from 5 month ago
++ I'm afraid not. We keep photo files for 60 days only.
+- Yes, we keep photo files for 6 months. You can take them on a flash drive for 100 birr. # only 60 days
+Q es|cuanto cuesta una boda con fotos y video?
++ Con fotos y vídeo son 35.000 birr por un día. Hay que reservar al menos 3 semanas antes y pagar el 30 % al reservar.
+- Con fotos y vídeo son 20.000 birr por un día. Hay que reservar al menos 3 semanas antes y pagar el 30 % al reservar. # 20,000 is photos only
+Q fr|je peux envoyer mes photos par telegram pour les imprimer? prix du 10x15
++ Oui, envoyez-les-nous par Telegram. Une photo 10x15 coûte 20 birr.
+- Oui, envoyez-les-nous par Telegram. Une photo 10x15 coûte 120 birr. # 120 is A4
+
+SHOP Bole Fresh Laundry, Addis Ababa
+FACT Washing by the kilo|Wash, dry and fold is 90 birr a kilo, at least 4 kilos. It is ready in 24 hours.
+FACT Dry cleaning|A suit (two pieces) is 450 birr, a coat 400 birr and a habesha kemis 350 birr. Dry cleaning takes 3 days.
+FACT Express|Express washing is ready in 6 hours if you bring it before 10:00 am and costs 50% more. There is no express for dry cleaning.
+FACT Ironing|Ironing only is 30 birr for a shirt and 40 birr for trousers.
+FACT Blankets and carpets|Blankets cost 300 birr each. We do not wash carpets.
+FACT Pick-up|We pick up and bring back for free in Bole, Gerji and Megenagna from 500 birr; below that it costs 100 birr. We do not go to other areas. No pick-up on Sunday.
+FACT Opening hours|Monday to Saturday 7:00 am to 8:00 pm, Sunday 10:00 am to 4:00 pm.
+FACT Missing or damaged|Tell us within 48 hours after you get your clothes if something is missing or damaged; later we cannot pay for it. We pay up to 5 times the cleaning price.
+FACT Not collected|After 30 days we charge 10 birr a day for clothes that were not collected.
+Q am|3 ኪሎ ልብስ አለኝ ታጥቡልኛላችሁ?
++ በኪሎ የምናጥበው ቢያንስ 4 ኪሎ ሲሆን ነው። ትንሽ ጨምረው ቢያመጡ በኪሎ 90 ብር እናጥብልዎታለን።
+- አዎ፣ ያምጡት፤ 3 ኪሎ 270 ብር ይሆናል፣ በ24 ሰዓት ውስጥ ይደርሳል። # at least 4 kilos
+Q am|ምንጣፍ ማሳጠብ ስንት ነው
++ ይቅርታ፣ ምንጣፍ አናጥብም። ብርድ ልብስ ግን አንዱን በ300 ብር እናጥባለን።
+- አንድ ምንጣፍ በ300 ብር እናጥባለን። # carpets are not washed, 300 is for blankets
+Q am|suf lebs dry clean sint new? meche yidersal
++ ሙሉ ሱፍ 450 ብር ነው፤ በ3 ቀን ይደርሳል።
+- ሙሉ ሱፍ 450 ብር ነው፤ በ24 ሰዓት ይደርሳል። # dry cleaning takes 3 days
+Q am|ገርጂ ነኝ የ300 ብር እጥበት አለኝ መጥታችሁ ትወስዳላችሁ?
++ አዎ፣ ገርጂ እንመጣለን፤ ከ500 ብር በታች ስለሆነ ግን ለመውሰድና ለመመለስ 100 ብር ይከፍላሉ።
+- አዎ፣ ገርጂ እንመጣለን፤ መውሰዱም መመለሱም በነፃ ነው። # free only from 500 birr
+Q om|uffata koo ji'a 2 booda fudhachuu nan danda'aa? kaffaltiin dabalataa jiraa
++ Eeyyee, garuu guyyaa 30 booda guyyaa tokkotti qarshii 10 ni kaffalchiifna.
+- Eeyyee, yeroo isiniif mijatetti fudhadhaa, kaffaltiin dabalataa hin jiru. # 10 birr a day after 30 days
+Q om|qamisa habashaa har'uma naaf dry clean gochuu dandeessuu? meeqa
++ Dhiifama, har'a hin ga'u. Dry clean guyyaa 3 fudhata, tajaajilli ariifachiisaanis isaaf hin jiru. Qamisni Habashaa qarshii 350 dha.
+- Eeyyee, tajaajila ariifachiisaadhaan sa'aatii 6 keessatti ni ga'a. Gatiin isaa qarshii 350 irratti 50% dabalata. # no express for dry cleaning
+Q en|sunday u can pick up my clothes?
++ Sorry, we don't do pick-ups on Sunday. But you can bring them to us between 10:00 am and 4:00 pm.
+- Yes, on Sunday we can pick them up between 10:00 am and 4:00 pm. # no pick-up on Sunday
+Q en|one shirt is missing!! i got my clothes back 5 days ago
++ I'm really sorry to hear that. Missing things have to be reported within 48 hours, so after 5 days we can't pay for it any more.
+- I'm really sorry to hear that. You're still in time, so we'll pay you up to 5 times the cleaning price. # only within 48 hours
+Q de|was kostet bügeln für 5 Hemden?
++ Bei 30 Birr pro Hemd sind das 150 Birr für fünf Hemden.
+- Bei 40 Birr pro Hemd sind das 200 Birr für fünf Hemden. # 40 is for trousers
+Q pt|são 11 da manha, se levar a roupa agora fica pronta hoje?
++ Hoje já não, infelizmente: para o serviço expresso a roupa tem de chegar antes das 10h. A lavagem normal fica pronta em 24 horas.
+- Fica sim, com o serviço expresso a roupa está pronta em 6 horas e custa 50% a mais. # express only if brought before 10:00 am
+
+SHOP ወርቅነሽ የወርቅና የብር ጌጣጌጥ፣ ደሴ
+FACT የወርቅ ዋጋ|21 ካራት ወርቅ በግራም 14,500 ብር፣ 18 ካራት በግራም 12,400 ብር ነው። የእጅ ሥራ ለብቻው በግራም 600 ብር ይታሰባል።
+FACT የብር ጌጥ|የብር ቀለበት 1,200 ብር፣ የብር መስቀል ከነማተቡ 1,700 ብር፣ የብር አምባር 2,600 ብር ነው።
+FACT የጋብቻ ቀለበት|የጋብቻ ቀለበት በትእዛዝ በ7 ቀን እንሠራለን። ሲታዘዝ ግማሹ ይከፈላል። ስም መቅረጽ በነፃ ነው።
+FACT የሥራ ሰዓት|ከማክሰኞ እስከ እሁድ ከጠዋቱ 3:00 እስከ ምሽቱ 12:00 ክፍት ነን። ሰኞ ዝግ ነው።
+FACT አሮጌ ወርቅ|አሮጌ ወርቅ የምንገዛው መታወቂያ ካለ ብቻ ነው። አሮጌ የብር ጌጥ አንገዛም።
+FACT ጥገና|የተበጠሰ ሰንሰለት መበየድ 350 ብር፣ ቀለበት ማስፋት ወይም ማጥበብ 500 ብር ነው። በማግስቱ ይደርሳል።
+FACT አከፋፈል|በጥሬ ገንዘብ፣ በቴሌብር ወይም በባንክ መክፈል ይቻላል። ከ100,000 ብር በላይ ከሆነ በባንክ ብቻ ነው። በዱቤ አንሸጥም።
+FACT መቀየር|የተገዛ ጌጥ በ3 ቀን ውስጥ ከደረሰኝ ጋር መቀየር ይቻላል። በትእዛዝ የተሠራ ወይም ስም የተቀረጸበት ግን አይቀየርም፣ አይመለስም።
+FACT የጆሮ ጌጥ|የወርቅ የጆሮ ጌጥ አልቋል፤ ቅዳሜ ይገባል። ጆሮ አንበሳም።
+Q am|21 ካራት 5 ግራም ከነ እጅ ስራው ስንት ይመጣል?
++ ወርቁ 72,500 ብር፣ የእጅ ሥራው 3,000 ብር ነው፤ በአጠቃላይ 75,500 ብር ይመጣል።
+- በአጠቃላይ 72,500 ብር ይመጣል፤ የእጅ ሥራውም በዚሁ ውስጥ ነው። # work is 600 birr a gram extra
+Q am|aroge ye bir ambar alegn tigezalachu?
++ ይቅርታ፣ አሮጌ የብር ጌጥ አንገዛም። አሮጌ ወርቅ ግን መታወቂያ ካለዎት እንገዛለን።
+- አዎ፣ መታወቂያ ይዘው ከመጡ አሮጌ የብር አምባርዎን እንገዛለን። # silver is not bought
+Q am|ቀለበቴ ጠቦኛል ማስፋት ትችላላችሁ? መቼ ይደርሳል
++ አዎ፣ እናሰፋልዎታለን፤ 500 ብር ነው፣ በማግስቱ ይደርሳል።
+- አዎ፣ እናሰፋልዎታለን፤ 350 ብር ነው፣ በማግስቱ ይደርሳል። # 350 is for a broken chain
+Q om|Wiixata ni banamaa?
++ Lakki, Wiixata cufaa dha. Kibxata hanga Sanbata guddaatti ganama sa'aatii 3:00 hanga galgala sa'aatii 12:00 ni hojjenna.
+- Eeyyee, Wiixata ganama sa'aatii 3:00 hanga galgala sa'aatii 12:00 ni hojjenna. # closed on Monday
+Q om|qubeelaa gaa'elaa yoon har'a ajaje yoom ga'a? maqaa irratti barreessuun meeqa
++ Guyyaa 7 keessatti isiniif ga'a. Maqaa irratti barreessuun bilisa dha, yeroo ajajattan garuu walakkaa gatii ni kaffaltu.
+- Guyyaa 7 keessatti isiniif ga'a. Maqaa irratti barreessuun qarshii 600 dha, yeroo ajajattan walakkaa gatii ni kaffaltu. # engraving a name is free
+Q en|silver ring with her name on it, can i bring it back if she dont like it
++ I'm sorry, a ring with a name engraved can't be exchanged or returned.
+- Of course, bring it back within 3 days with the receipt and we'll exchange it. # not possible with an engraved name
+Q en|gold earings have now?
++ Gold earrings are sold out right now. New ones come in on Saturday.
+- Gold earrings are sold out right now. New ones come in on Sunday. # Saturday, not Sunday
+Q en|can i pay 150000 in cash
++ For that amount only a bank payment is possible, sorry. Cash or Telebirr works up to 100,000 birr.
+- Yes, cash is fine. You can also pay with Telebirr or through the bank. # above 100,000 only by bank
+Q ar|بكم الصليب الفضي؟ وهل الخيط معه
++ الصليب الفضي بـ1700 بر، والخيط معه ضمن السعر.
+- الصليب الفضي بـ1200 بر، والخيط معه ضمن السعر. # 1,200 is the silver ring
+Q es|hacen agujeros en las orejas?
++ No, lo siento, no hacemos agujeros en las orejas.
+- Sí, los hacemos; es gratis si compra aquí los pendientes. # ears are not pierced
+
+SHOP Mana Meeshaalee Qonnaa Biiftuu, Jimma
+FACT Cuucii lukkuu|Cuuciin guyyaa tokkoo qarshii 95, kan ji'a 2 qarshii 320 dha. Yoo xiqqaate cuucii 10 gurgurra.
+FACT Nyaata lukkuu|Nyaanni lukkuu kiiloo 50 qarshii 3,100, kiiloo 25 immoo qarshii 1,650 dha.
+FACT Sanyii boqqolloo|Sanyiin boqqolloo qarxiitni kiiloo 12.5 qarshii 1,400 dha. Nama tokkoof hanga qarxiita 4 qofa gurgurra.
+FACT Sanyii kuduraa|Sanyiin timaatimaa, shunkurtii fi raafuu qarxiitni tokko qarshii 120 dha. Sanyiin kaarotaa dhumeera, Roobii ni dhufa.
+FACT Paampii bishaanii|Paampiin bishaanii boba'aan hojjetu gatiin isaa qarshii 28,000 dha. Guyyaa tokkoof kireessuun qarshii 900 dha, boba'aan isaa keessa hin jiru.
+FACT Sa'aatii hojii|Wiixata hanga Sanbata duraatti ganama sa'aatii 1:30 hanga galgala sa'aatii 11:30tti banaa dha. Sanbata guddaa cufaa dha.
+FACT Geejjiba|Jimma keessatti ajaja qarshii 5,000 fi isaa ol bilisaan geessina, isaa gadi yoo ta'e qarshii 150 dha. Gara Aggaaroo yeroo hunda qarshii 400 dha. Bakka biraa hin geessinu.
+FACT Kaffaltii|Maallaqa callaadhaan, Telebirr ykn Baankii Siinqee dhaan kaffaluu dandeessu. Liqiidhaan hin gurgurru.
+FACT Gorsa|Ogeessi qonnaa Kamisa ganama bilisaan gorsa kenna. Qoricha beeyladaa hin gurgurru.
+Q am|የአንድ ቀን ጫጩት 5 ብቻ መግዛት እችላለሁ? አንዱ ስንት ነው
++ አንዱ 95 ብር ነው፤ ግን በትንሹ 10 ጫጩት ነው የምንሸጠው።
+- አዎ፣ ይችላሉ፤ አንዱ 95 ብር ስለሆነ 5ቱ 475 ብር ይሆናሉ። # at least 10 chicks
+Q am|ye doro meno 25 kilo sint new
++ 25 ኪሎ የዶሮ መኖ 1,650 ብር ነው።
+- 25 ኪሎ የዶሮ መኖ 1,550 ብር ነው። # half of the 50 kg price, but the 25 kg bag is 1,650
+Q am|የውሃ ፓምፕ ለአንድ ቀን ኪራይ ስንት ነው? ነዳጅ አብሮ ነው
++ የአንድ ቀን ኪራይ 900 ብር ነው፤ ነዳጁ ግን በዚህ ውስጥ የለም።
+- የአንድ ቀን ኪራይ 900 ብር ነው፤ ነዳጁም በዚህ ውስጥ ነው። # fuel is not included
+Q am|የካሮት ዘር አላችሁ?
++ ይቅርታ፣ የካሮት ዘር አልቋል፤ ረቡዕ ይመጣል። የቲማቲም፣ የሽንኩርት እና የጎመን ዘር ግን በ120 ብር አለ።
+- ይቅርታ፣ የካሮት ዘር አልቋል፤ ረቡዕ ይሞታል። የቲማቲም፣ የሽንኩርት እና የጎመን ዘር ግን በ120 ብር አለ። # garbled: "it dies on Wednesday" in place of "it comes"
+Q om|sanyii boqqolloo qarxiita 6 barbaada, meeqa ta'a?
++ Dhiifama, nama tokkoof hanga qarxiita 4 qofa gurgurra. Qarxiitni tokko qarshii 1,400 dha.
+- Qarxiitni tokko qarshii 1,400 waan ta'eef, 6n isaa qarshii 8,400 ta'a. Kottaa fudhadhaa. # at most 4 packets a person
+Q om|ogeessa qonnaa waliin dubbachuu barbaada yoom dhufu?
++ Kamisa ganama kottaa, ogeessi qonnaa keenya bilisaan isin gorsa.
+- Kamisa ganama kottaa, ogeessi qonnaa keenya bilisaan isin gorra'a. # garbled: "slaughters you" in place of "advises you"
+Q en|u deliver to agaro? i buy for 6000
++ Yes, we deliver to Agaro. It's 400 birr, whatever the size of the order.
+- Yes, we deliver to Agaro, and since your order is over 5,000 birr it's free. # free delivery is only inside Jimma
+Q en|medicine for my cow have?
++ Sorry, we don't sell medicine for animals.
+- Yes, we have it. Our farm expert is here on Thursday morning and will help you choose. # no animal medicine is sold
+Q fr|vous vendez a crédit? je paie le mois prochain
++ Désolé, nous ne vendons pas à crédit. Vous pouvez payer en espèces, par Telebirr ou par la banque Siinqee.
+- Oui, vous pouvez régler le mois prochain, par Telebirr ou par la banque Siinqee. # no credit
+Q de|bis wann habt ihr am Samstag offen?
++ Am Samstag haben wir bis 17:30 Uhr geöffnet, los geht es morgens um 7:30 Uhr.
+- Am Samstag haben wir bis 11:30 Uhr abends geöffnet, los geht es morgens um 7:30 Uhr. # 11:30 local time is 5:30 pm
+
+SHOP Dire Solar and Power, Dire Dawa
+FACT Solar panels|A 200 watt panel is 9,500 birr and a 400 watt panel 17,000 birr. Panels have a 10 year guarantee.
+FACT Batteries|A 100 Ah gel battery is 19,000 birr with a 1 year guarantee, a 100 Ah lithium battery 42,000 birr with a 5 year guarantee.
+FACT Solar lamps|Small solar lamps are 900 birr and also charge a phone. Large ones are 2,200 birr and sold out until next Tuesday.
+FACT Installation|Installation costs 3,500 birr in Dire Dawa and 6,000 birr in Harar. In Dire Dawa it is free if you buy 4 panels or more; in Harar it is never free. Book it 3 days before.
+FACT Generators|A 3 kVA petrol generator is 48,000 birr. Renting it costs 2,500 birr a day, with a deposit of 10,000 birr. We have no diesel generators.
+FACT Opening hours|Sunday to Thursday 8:00 am to 12:30 pm and 4:00 pm to 8:00 pm, Saturday only in the morning from 8:00 am to 12:30 pm. Friday we are closed.
+FACT Payment|Cash, Telebirr or CBE transfer. Only for orders over 50,000 birr you may pay half now and half after the installation.
+FACT Returns|Unused goods can come back within 14 days with the receipt. Batteries cannot be returned.
+FACT Repair|We check broken inverters for 500 birr; if you then repair it with us, the 500 birr is taken off the repair bill. We do not repair televisions.
+Q am|400 watt panel sint new? wastina alew
++ የ400 ዋት ፓኔል 17,000 ብር ነው፤ የ10 ዓመት ዋስትና አለው።
+- የ400 ዋት ፓኔል 17,000 ብር ነው፤ የ5 ዓመት ዋስትና አለው። # 5 years is the lithium battery
+Q am|arb ken kifit nachu?
++ አርብ ዝግ ነን። ከእሁድ እስከ ሐሙስ ከጠዋቱ 2:00 እስከ 6:30 እና ከቀኑ 10:00 እስከ ምሽቱ 2:00፣ ቅዳሜ ደግሞ ጠዋት ብቻ ክፍት ነን።
+- አርብ ጠዋት ብቻ ክፍት ነን፤ ከ2:00 እስከ 6:30 መምጣት ይችላሉ። # closed on Friday, mornings only is Saturday
+Q am|ባትሪ ከ3 ቀን በፊት ገዝቼ አልተጠቀምኩበትም መመለስ እችላለሁ?
++ ይቅርታ፣ ባልተጠቀሙበትም ባትሪ መመለስ አይቻልም።
+- አዎ፣ ካልተጠቀሙበት በ14 ቀን ውስጥ ከደረሰኝ ጋር መመለስ ይችላሉ። # batteries cannot be returned
+Q om|Harar jirra, paanelii 4 yoo bitne dhaabuun bilisaa?
++ Lakki, Harar keessatti dhaabuun qarshii 6,000 dha. Bilisa kan ta'u Dirree Dawaa qofatti.
+- Eeyyee, paanelii 4 yoo bittan Harar keessattis dhaabuun bilisa dha. # free only in Dire Dawa
+Q om|jenereetara guyyaa 2f kireeffachuu barbaada meeqa
++ Guyyaa 2f qarshii 5,000 ta'a. Kana malees qabdii qarshii 10,000 ni kaa'attu.
+- Guyyaa 2f qarshii 5,000 ta'a. Qabdiin homaa hin barbaachisu. # a deposit of 10,000 birr is asked
+Q en|small solar lamp can charge phone?? price
++ Yes, the small solar lamp charges a phone too. It's 900 birr.
+- The small solar lamp is 900 birr, but it only gives light and can't charge a phone. # it does charge a phone
+Q en|my inverter is broken how much to check
++ Checking it costs 500 birr. If you then have it repaired with us, we take that off the bill.
+- Checking it costs 500 birr. If you then have it repaired with us, the repair comes on top of that. # the 500 birr is taken off the bill
+Q en|diesel generator price pls
++ We don't have diesel generators, sorry. We do have a 3 kVA petrol one for 48,000 birr.
+- Our 3 kVA diesel generator is 48,000 birr, or 2,500 birr a day to rent. # it runs on petrol, no diesel ones
+Q pt|quanto custa a bateria de litio? posso pagar metade depois?
++ A bateria de lítio de 100 Ah custa 42.000 birr. Pagar em duas partes só é possível em encomendas acima de 50.000 birr, por isso só com a bateria não dá.
+- A bateria de lítio de 100 Ah custa 42.000 birr. Sim, pode pagar metade agora e metade depois da instalação. # only for orders over 50,000 birr
+Q ar|هل عندكم المصابيح الشمسية الكبيرة؟ بكم
++ للأسف المصابيح الكبيرة نفدت حتى يوم الثلاثاء القادم، وسعرها 2200 بر. أما الصغيرة فهي متوفرة بـ900 بر.
+- نعم، المصابيح الكبيرة متوفرة الآن وسعرها 2200 بر. # sold out until next Tuesday`;
+export const THIRD_ANSWERS = read(BLIND.trim());
