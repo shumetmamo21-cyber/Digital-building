@@ -228,7 +228,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     }
     ctx.form = async () => {
       if (!/^application\/x-www-form-urlencoded/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'That form could not be read.');
-      const f = new URLSearchParams((await readBody(req, 400000)).toString('utf8'));
+      const f = new URLSearchParams((await readBody(req, mostOf(ctx))).toString('utf8'));
       // These pages also work for people who are not signed in, so they carry no code. The check above still holds.
       if (ctx.account && !['/login', '/login/code', '/setup/outside', '/signup', '/confirm', '/forgot', '/reset', '/language', '/wording'].includes(p) && !p.startsWith('/r/')) ctx.checkCsrf(f.get('_csrf'));
       return f;
@@ -243,13 +243,15 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     if (method === 'GET' && p !== '/setup' && !p.startsWith('/c/') && app.setup.first()) return redirect('/setup');
     return null;
   };
+  // How large a form may be. The file with fresh questions (fresh.js) can be pasted, and a form sends each Amharic letter as nine.
+  const mostOf = (ctx) => (ctx.isAdmin && ctx.path === '/admin/fresh' ? 1900000 : 400000);
   // A finger that presses twice sends the same form twice. The second one gets the answer of the first, and nothing happens twice.
   // Each page carries a code of its own inside its forms, so the same words sent again from a fresh page are a new wish.
   const lastForm = new Map(), AGAIN = 120000;
   const once = async (ctx, run) => {
     const outside = /^\/(?:signup|forgot|email)$/.test(ctx.path);
     if (ctx.method !== 'POST' || !(ctx.account || outside) || /^\/(?:login|logout|confirm|reset)/.test(ctx.path) || !/^application\/x-www-form-urlencoded/i.test(ctx.req.headers['content-type'] || '')) return run();
-    const sent = ctx.req.sent = await readBody(ctx.req, 400000);
+    const sent = ctx.req.sent = await readBody(ctx.req, mostOf(ctx));
     const who = ctx.account ? ctx.sessionToken : `ip:${ctx.ip}`, key = sha256(`${ctx.url.pathname}${ctx.url.search}\n${sent.toString('latin1')}`), t = now(), old = lastForm.get(who);
     if (old && old.key === key && Math.abs(t - old.at) < (ctx.account ? AGAIN : 15000)) return copyOf(await old.out);
     const mine = { key, at: t, out: run() };
