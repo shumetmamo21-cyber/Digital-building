@@ -36,6 +36,12 @@ export function rehearsal(app) {
       const a = self.account(r); if (!a) return [];
       return db.all("SELECT date(m.created_at/1000,'unixepoch') day, x.what, count(*) n FROM messages m JOIN chats c ON c.id=m.chat_id JOIN shops s ON s.id=c.shop_id JOIN (SELECT 'answered' what UNION SELECT 'passed' UNION SELECT 'wrong') x ON (x.what='answered' AND m.status IN ('answered','partial')) OR (x.what='passed' AND m.status='passed') OR (x.what='wrong' AND m.helpful=0) WHERE s.account_id=? AND c.is_test=0 AND m.role='bot' GROUP BY 1, 2", a.id);
     },
+    // Whoever is typed in as the customer of a rehearsal gets nothing. Such an email goes to the owner who began, who plays the customer too.
+    guest(shopId, m) {
+      if (!shopId && !String(m.replyTo || '').endsWith(MADE_UP)) return m;
+      const r = row(), a = self.account(r); if (!a || (shopId && !db.get('SELECT 1 FROM shops WHERE id=? AND account_id=?', shopId, a.id)) || (!shopId && m.replyTo !== a.email)) return m;
+      const to = config.adminEmails.includes(r.admin) ? r.admin : app.alerts.admins()[0]; return { ...m, to: to || a.email, replyTo: null };
+    },
     // Right before an email leaves: one for the made-up address goes to the owner who began. When that is over, it goes nowhere.
     mail(m) {
       if (!String(m.to_addr).endsWith(MADE_UP)) return m;

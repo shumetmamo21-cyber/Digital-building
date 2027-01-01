@@ -70,7 +70,7 @@ export function waits(app) {
         // Asked once more: the same link, for two days from now.
         const wait = old?.id || Number(db.run("INSERT INTO waits(shop_id,kind_id,chat,email,mark,lang,made_at) VALUES(?,?,'',?,?,?,?)", shop.id, k.id, email, mark, l, now).lastInsertRowid), W = wordsOf(l), off = offLink(shop.id, mark, l);
         if (old) db.run('UPDATE waits SET made_at=?, lang=? WHERE id=?', now, l, old.id);
-        app.mail({ to: email, replyTo: null, subject: fill(W.tellAsk, safe(k.full)), offUrl: off, until: now + LINK_MS, body: [fill(W.tellWrote, safe(k.full), safe(shop.name)), `${W.tellPress}\n${config.baseUrl}/wait/yes?id=${wait}&k=${key('yes', wait)}&lang=${l}`, W.tellHow, `${W.tellNotYou} ${off}`].join('\n\n') });
+        app.mail({ shopId: shop.id, to: email, replyTo: null, subject: fill(W.tellAsk, safe(k.full)), offUrl: off, until: now + LINK_MS, body: [fill(W.tellWrote, safe(k.full), safe(shop.name)), `${W.tellPress}\n${config.baseUrl}/wait/yes?id=${wait}&k=${key('yes', wait)}&lang=${l}`, W.tellHow, `${W.tellNotYou} ${off}`].join('\n\n') });
       });
       return said;
     },
@@ -110,7 +110,7 @@ export function waits(app) {
         if (w.chat) { if (app.bots.get(shop.id)) app.bots.queue(shop.id, w.chat, text, 'back', w.lang); return; }
         const off = offLink(shop.id, w.mark, w.lang);
         // After a day without an email service, it may be sold out again.
-        app.mail({ to: w.email, replyTo: null, subject: fill(W.tellBack.split(/[.።] /)[0], safe(k.full), safe(shop.name)), offUrl: off, until: now + DAY, body: `${text}\n\n${config.baseUrl}/c/${shop.key}\n\n${W.tellLast} ${off}` });
+        app.mail({ shopId: shop.id, to: w.email, replyTo: null, subject: fill(W.tellBack.split(/[.።] /)[0], safe(k.full), safe(shop.name)), offUrl: off, until: now + DAY, body: `${text}\n\n${config.baseUrl}/c/${shop.key}\n\n${W.tellLast} ${off}` });
       });
     },
   };

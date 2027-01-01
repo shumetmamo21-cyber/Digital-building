@@ -92,7 +92,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.fresh = fresh(app);
   app.mailer = mailer(app);
   app.held = () => isHeld(db);
-  app.mail = (m) => app.mailer.queue(m);
+  app.mail = ({ shopId, ...m }) => app.mailer.queue(app.rehearsal.guest(shopId, m));
   app.auth = auth(app);
   app.sale = sale(app);
   app.testers = testers(app);
