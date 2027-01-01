@@ -121,7 +121,8 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   router.get('/c/:key/chat', (ctx) => onlyChat(ctx, app.db.get('SELECT * FROM shops WHERE key=?', ctx.params.key)));
   const onlyChat = (ctx, shop) => {
     if (!shop || !shop.chat_on) throw new HttpError(404, 'This chat is not open.');
-    return page(soloPage(app, { title: shop.name, look: shop.look, body: html`<main id="solo-chat"><noscript><p>This chat needs JavaScript.</p></noscript></main><script src="/widget.js" data-shop="${shop.key}" data-inline="solo-chat" data-lang="${String(ctx.req.headers['accept-language'] || 'en').split(/[,;]/)[0].slice(0, 12)}" async></script>${!isDemo(app.db, shop) && html`<p class="report">${reportLink(shop, reportLang(ctx))}</p>`}` }));
+    const wanted = String(ctx.req.headers['accept-language'] || 'en').split(/[,;]/)[0].slice(0, 12);
+    return page(soloPage(app, { title: shop.name, look: shop.look, body: html`<main id="solo-chat"><p class="wait" dir="auto">${shop.name}</p><noscript><p>This chat needs JavaScript.</p></noscript></main><script src="/widget.js" data-shop="${shop.key}" data-inline="solo-chat" data-lang="${wanted}" data-config="${JSON.stringify(app.chatConfig(shop, wanted))}" async></script>${!isDemo(app.db, shop) && html`<p class="report">${reportLink(shop, reportLang(ctx))}</p>`}` }));
   };
 
   writeRoutes(app, router, { send });

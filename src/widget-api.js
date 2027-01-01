@@ -84,15 +84,12 @@ export function widgetRoutes(app, router) {
     return { status: 204, headers: { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' }, body: '' };
   });
 
-  router.get('/w/v1/:key/config', (ctx) => {
-    const shop = open(ctx), now = app.now();
-    limited(ctx, shop, 'config', 120, MINUTE);
-    const origin = ctx.req.headers.origin;
-    if (origin && origin !== new URL(app.config.baseUrl).origin && (shop.seen_origin !== origin || now - (shop.seen_at || 0) > 5 * MINUTE)) db.run('UPDATE shops SET seen_at=?, seen_origin=? WHERE id=?', now, origin.slice(0, 200), shop.id);
-    const lang = pickLang(shop.language === 'auto' ? ctx.query.get('lang') : shop.language);
+  // What the chat box needs before it can be used. Our own pages carry it in themselves, so that a slow phone has one wait less.
+  app.chatConfig = (shop, wanted, now = app.now()) => {
+    const lang = pickLang(shop.language === 'auto' ? wanted : shop.language);
     const plan = entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), now);
     const s = { ...STRINGS[lang] };
-    return json({
+    return {
       ...asks(shop, lang),
       // Many phones in Ethiopia are in English, whatever their owner speaks.
       ...(shop.language === 'auto' && shop.timezone === 'Africa/Addis_Ababa' ? { tongues: ['am', 'om', ...(['am', 'om'].includes(lang) ? ['en'] : [])].filter((l) => l !== lang).map((l) => [l, STRINGS[l].name]) } : {}),
@@ -102,7 +99,14 @@ export function widgetRoutes(app, router) {
       name: shop.name, on: !!shop.chat_on, color: shop.color, ink: inkFor(shop.color), rim: rimFor(shop.color), look: shop.look, side: shop.side, lang, rtl: lang === 'ar',
       welcome: shop.welcome || s.welcome, suggestions: JSON.parse(shop.suggestions), text: s,
       badge: plan.hideBadge && !shop.show_badge ? null : { label: app.config.appName, url: app.config.baseUrl },
-    });
+    };
+  };
+  router.get('/w/v1/:key/config', (ctx) => {
+    const shop = open(ctx), now = app.now();
+    limited(ctx, shop, 'config', 120, MINUTE);
+    const origin = ctx.req.headers.origin;
+    if (origin && origin !== new URL(app.config.baseUrl).origin && (shop.seen_origin !== origin || now - (shop.seen_at || 0) > 5 * MINUTE)) db.run('UPDATE shops SET seen_at=?, seen_origin=? WHERE id=?', now, origin.slice(0, 200), shop.id);
+    return json(app.chatConfig(shop, ctx.query.get('lang')));
   });
 
   // Somebody with an English phone who writes Amharic gets the buttons and the ordering in Amharic too, unless the owner picked one language.

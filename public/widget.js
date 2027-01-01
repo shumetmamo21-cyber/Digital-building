@@ -189,6 +189,7 @@ button{cursor:pointer}
     root.append(box);
     if (!inline) root.append(fab);
     shadow.append(root);
+    const wait = inline && inline.querySelector('.wait'); if (wait) wait.remove();
     (inline || document.body).append(host);
 
     // In Arabic, a number in groups such as 0911 22 33 44 would show its groups in the wrong order. Two marks that nobody sees keep it in one piece.
@@ -344,6 +345,8 @@ button{cursor:pointer}
     if (tag.hasAttribute('data-open') && !inline) open();
   };
 
-  const go = () => api(`config?lang=${encodeURIComponent(wanted)}`).then((cfg) => { if (cfg.on) build(cfg); }).catch((e) => console.warn('Shop chat did not start:', e.message));
+  // A page of the app itself brings the settings along. Another language that somebody wrote in before is asked for.
+  let given = null; try { given = JSON.parse(tag.getAttribute('data-config')); } catch { /* asked for below */ }
+  const go = () => (given && given.text && (!state.lang || state.lang === given.lang) ? Promise.resolve(given) : api(`config?lang=${encodeURIComponent(wanted)}`)).then((cfg) => { if (cfg.on) build(cfg); }).catch((e) => console.warn('Shop chat did not start:', e.message));
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
 })();
