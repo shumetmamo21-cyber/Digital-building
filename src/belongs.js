@@ -222,7 +222,7 @@ function unlimited(answer, near) {
 // ---- "Yes, insurance is fine", where the only word of the facts about insurance is no, in whatever language they stand.
 const sentencesOf = once((f) => told(f).flatMap((l) => small(l).map((x) => ({ x, l, top: f.slice(0, Math.max(0, f.indexOf('\n'))) }))));
 const RULED = [...ANCHORS, ...THINGS.map((t) => ({ ...t, thing: true }))];
-const TAKES = re(`${W}(?:accept\\p{L}*|take|takes|fudh\\p{L}*|acept\\p{L}*|aceit\\p{L}*|nehmen|akzept\\p{L}*|prenons)${E}|ንቀበል|ይቀበል|نقبل`);
+const TAKES = re(`${W}(?:accept\\p{L}*|take|takes|fudh\\p{L}*|acept\\p{L}*|aceit\\p{L}*|nehmen|akzept\\p{L}*|prenons)${E}|ቀበ[ልላ]|نقبل`);
 const CONDS = re(`${W}(?:only|if|unless|when you|qofa|yoo|malee|solo|sólo|si|seulement|se|só|apenas|wenn|nur)${E}|ብቻ|ከሆነ|ካል|إذا|فقط|إلا`);
 function opposed(answer, all) {
   for (const line of strip(answer).split(STOP).filter(Boolean)) for (const b of small(line)) {
@@ -248,9 +248,10 @@ function mispriced(answer, all, asked = '') {
   for (const line of strip(answer).split(STOP).filter(Boolean)) for (const [b, , bits] of line.split(PART).filter((x) => x?.trim()).map((x, i, l) => [x, i, l])) {
     const here = quantities(b, true), gives = FREELY.test(b) && !NOT.test(b); if (!here.length && !gives) continue;
     // "It costs 180 birr and goes well with a macchiato" speaks of something that stands nowhere in this sentence.
-    const mine = thingsIn(b), row = thingsIn(line); if (!mine.size || (bits.length > 1 && /^\s*(?:it|that|this|they|inni|isheen|él|il|elle|ele|ela|er|sie|es)\s/iu.test(b))) continue;
+    // "Small" and "for children" alone name no thing.
+    const row = thingsIn(line), own = thingsIn(b), mine = own.size || row.size !== 1 || !here.every((q) => q[0] === 'y') ? own : row; if (![...mine].some((t) => !FOR.has(t)) || (bits.length > 1 && /^\s*(?:it|that|this|they|inni|isheen|él|il|elle|ele|ela|er|sie|es)\s/iu.test(b))) continue;
     parts ||= all.flatMap(pricedIn);
-    const about = parts.filter((p) => [...mine].some((t) => p.own.has(t)));
+    const about = parts.filter((p) => [...mine].some((t) => !FOR.has(t) && p.own.has(t)));
     for (const q of here) {
       // The small loaf has the price of the large one, or the price for children stands there as if it were for all.
       const at1 = parts.filter((p) => p.q.includes(q) && [...mine].some((t) => p.own.has(t) && !FOR.has(t)));
