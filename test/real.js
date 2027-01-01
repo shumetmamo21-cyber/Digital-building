@@ -31,6 +31,8 @@ export async function real({ dir, s = null, world = s.world, env = {}, at = s?.c
     // What stands on the disk. Read beside the running app, like somebody who looks with another program.
     db(fn) { const d = new DatabaseSync(path.join(dir, 'app.db')); try { d.exec('PRAGMA busy_timeout=5000'); return fn({ get: (q, ...a) => d.prepare(q).get(...a), all: (q, ...a) => d.prepare(q).all(...a), run: (q, ...a) => d.prepare(q).run(...a), raw: d }); } finally { d.close(); } },
     async until(fn, ms = 8000) { for (const to = Date.now() + ms; Date.now() < to; await wait(25)) { const r = await fn(); if (r) return r; } return null; },
+    // Waits until each of the app's own rounds has run so many times more, however busy this computer is.
+    async round(times = 2) { const from = (await self.tell({}))?.rounds; if (from !== undefined) await self.until(async () => { const q = await self.tell({}); return !q || q.rounds >= from + times; }, 30000); },
     async stop(signal = 'SIGKILL') { if (!self.dead()) c.kill(signal); return self.end(); },
   };
   if (up) for (let i = 0; i < 400 && !self.dead(); i++) { if (await fetch(`${base}/healthz`).then((r) => r.ok, () => false)) break; await wait(25); }
