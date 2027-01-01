@@ -328,6 +328,25 @@ CREATE TABLE holidays(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE
 CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'done', print TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL);
 CREATE INDEX runs_kind ON runs(kind, id);
 INSERT INTO runs(kind,at,data) SELECT CASE name WHEN 'accuracy_test' THEN 'accuracy' WHEN 'second_check' THEN 'second' ELSE 'cost' END, coalesce(json_extract(value,'$.at'),0), value FROM settings WHERE name IN ('accuracy_test','second_check','cost_test') AND json_valid(value) AND json_type(value)='object';
+`,
+// 29: the owner runs the shop from Telegram, and customers who come back.
+// may_chat: the owner's own Telegram, when it may change prices, stock and the closed days. It holds the chat itself, so that it says nothing for whoever is
+// linked after them. may: the same for somebody who helps. bot_acts: each change that was offered with a button. Its code is the only thing that the
+// button knows, and it works for one shop, one person and one time. bot_steps: what somebody was asked to write.
+// waits: who wants to hear once that something is back, with the address for that one message. yes_at: when they said yes, in Telegram at once and by email with
+// the link. mark: a keyed mark of the email address. waits_off: the marks of addresses that never want such an email.
+// customer_notes: the owner's private note about a customer, by phone number or email address. It goes when the last details of that customer go.
+`ALTER TABLE bots ADD COLUMN may_chat TEXT;
+ALTER TABLE bot_helpers ADD COLUMN may INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE bot_acts(code TEXT PRIMARY KEY, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, chat TEXT NOT NULL, what TEXT NOT NULL, data TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'ask', at INTEGER NOT NULL, done_at INTEGER);
+CREATE INDEX bot_acts_shop ON bot_acts(shop_id, at);
+CREATE TABLE bot_steps(shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, chat TEXT NOT NULL, what TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(shop_id, chat));
+CREATE TABLE waits(id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, kind_id INTEGER NOT NULL REFERENCES kinds(id) ON DELETE CASCADE, chat TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+  mark TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'en', made_at INTEGER NOT NULL, yes_at INTEGER, back_at INTEGER, UNIQUE(kind_id, chat, email));
+CREATE INDEX waits_shop ON waits(shop_id, kind_id);
+CREATE INDEX waits_mark ON waits(mark) WHERE mark!='';
+CREATE TABLE waits_off(mark TEXT PRIMARY KEY, at INTEGER NOT NULL);
+CREATE TABLE customer_notes(shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, who TEXT NOT NULL, body TEXT NOT NULL, changed_at INTEGER NOT NULL, PRIMARY KEY(shop_id, who));
 `];
 
 export const VERSION = MIGRATIONS.length;

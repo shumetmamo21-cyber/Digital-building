@@ -278,6 +278,8 @@ button{cursor:pointer}
         dots.remove();
         speak(r.ways);
         bubble(r.status === 'passed' ? 'passed' : '', r.answer, r.rtl ? 'rtl' : 'auto', '', r.lang);
+        // Sold out: one press, and the customer hears of it once when it is back.
+        if (r.tell) { log.append(el('div', { class: 'sug' }, ...r.tell.map((k) => el('button', { type: 'button', onclick: () => goTo('tell', k.id) }, k.say)))); down(); }
         if (r.status === 'answered' || r.status === 'partial') rate(r.id);
         if (r.status === 'passed' || r.status === 'partial') { watch(); if (r.canEmail) askEmail(); }
       } catch (e) {

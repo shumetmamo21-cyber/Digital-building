@@ -127,7 +127,9 @@ export function widgetRoutes(app, router) {
     if (isPaused(db, shop)) { const danger = inDanger(q), lang = danger?.lang || pickLang(b.lang); return calm(lang, danger?.alone || STRINGS[lang].off); }
     const { chat, token } = chatFor(shop, b.chat);
     const r = await ask(app, shop, chat, q, pickLang(b.lang));
-    return json({ chat: token, asked: guessLang(q) || undefined, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', ...ways(shop, r.lang, b.lang), canEmail: !r.danger && (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });
+    // For what the answer called sold out, the customer can ask to hear once when it is back.
+    const gone = chat.is_test ? [] : app.waits.inAnswer(shop, r);
+    return json({ ...(gone.length ? { tell: gone.map((k) => ({ id: k.id, say: `${ow(r.lang).tellMe}${gone.length > 1 ? `: ${k.name}` : ''}` })) } : {}), chat: token, asked: guessLang(q) || undefined, id: r.messageId, status: r.status, answer: r.text, lang: r.lang, rtl: r.lang === 'ar', ...ways(shop, r.lang, b.lang), canEmail: !r.danger && (r.status === 'passed' || r.status === 'partial') && !chat.contact && !isDemo(db, shop) });
   });
 
   // A request that the shop has not finished yet, so the chat box keeps looking for news.
@@ -174,6 +176,20 @@ export function widgetRoutes(app, router) {
     if (r.error) return json({ error: ow(lang, b.kind)[r.error] || pw(lang)[r.error] || bw(lang)[r.error] || STRINGS[lang].slow, what: r.error, field: r.field, ...(lost ? { chat: token } : {}) }, { changed: 409, taken: 409, slow: 429, shut: 403 }[r.error] || 422);
     // The words that it arrived come with this answer, so they show even when the next look-up fails.
     return json({ chat: token, message: db.get("SELECT id, role, body FROM messages WHERE chat_id=? AND role='order' ORDER BY id DESC LIMIT 1", chat.id), requests: app.orders.mine(chat, lang) });
+  });
+  // One thing that is sold out, and how somebody can hear when it is back. The address in a form is checked with a link before anything else is sent to it.
+  router.get('/w/v1/:key/tell', (ctx) => {
+    const shop = open(ctx), k = app.waits.kind(shop, ctx.query.get('kind'));
+    limited(ctx, shop, 'menu', 60, MINUTE);
+    if (!k || !app.waits.can(shop)) throw new HttpError(404, 'That is not here any more.');
+    const w = app.waits.ways(shop);
+    return json({ name: k.full, lang: guessLang(k.full) || undefined, there: !!k.stock, tg: w.tg && `${w.tg}${k.id}`, mail: w.mail });
+  });
+  router.post('/w/v1/:key/tell', async (ctx) => {
+    const shop = open(ctx), b = await body(ctx), lang = pickLang(b.lang);
+    if (!app.waits.mayAsk(shop, ctx.ip)) throw new HttpError(429, 'Please wait a minute, then try again.');
+    const r = app.waits.byMail(shop, typeof b.email === 'string' ? b.email : '', Number.isInteger(b.kind) ? b.kind : 0, lang), W = ow(lang);
+    return r.say ? json({ said: W[r.say] }) : json({ error: W[r.error] || STRINGS[lang].slow, what: r.error }, r.error === 'slow' ? 429 : r.error === 'shut' ? 403 : 422);
   });
   router.post('/w/v1/:key/requests', async (ctx) => {
     const shop = open(ctx);

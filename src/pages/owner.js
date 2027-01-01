@@ -27,6 +27,7 @@ import { bookingRoutes } from './bookings.js';
 import { holidayRoutes } from './holiday.js';
 import { getPaidRoutes } from './getpaid.js';
 import { shoppingRoutes } from './shopping.js';
+import { customerRoutes } from './customers.js';
 import { showPrice } from '../products.js';
 import { localDay, localTime, modesOf, stateOf } from '../orders.js';
 import { plusDays } from '../bookings.js';
@@ -308,6 +309,7 @@ ${(mine.length > FEW || s.on) && finder(at, s, picks, T('Search your facts'), al
   bookingRoutes(app, router, { own, show, back });
   holidayRoutes(app, router, { own, show, back, text, roomFor, tooLong, inTurn });
   getPaidRoutes(app, router, { own, show, back, roomFor, tooLong });
+  customerRoutes(app, router, { own, show, back, text });
   shoppingRoutes(app, router, { own, row, show, back, text, plan, planNote, tooLong, inTurn, n });
 
   // ---- Try it
@@ -474,7 +476,7 @@ ${miss.count > miss.wanted.length + miss.open.length && html`<p><a href="/app/s/
     const shop = own(ctx), f = await ctx.form();
     if (text(f, 'sure', 80) !== shop.name) return settingsPage(ctx, shop, T('The name you typed does not match, so nothing was deleted.'), 422);
     await app.bots.disconnect(shop);
-    db.tx(() => { app.orders.forget('shop_id=?', shop.id); db.run('DELETE FROM shops WHERE id=?', shop.id); });
+    db.tx(() => { app.orders.forget('shop_id=?', shop.id); app.waits.forget(shop.id); db.run('DELETE FROM shops WHERE id=?', shop.id); });
     posts.dropShopPhotos(shop.id);
     return redirect('/app?ok=deleted');
   });
@@ -684,7 +686,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
 <div class="card"><h2>${icon('lock')} Change your password</h2><form class="narrow" method="post" action="/app/account/password">${csrf(ctx)}<div class="field"><label for="old">Current password</label><input id="old" name="old" type="password" autocomplete="current-password" required></div><div class="field"><label for="new">New password <span class="hint">At least 10 characters</span></label><input id="new" name="new" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></div><button>Change password</button></form></div>
 <div class="card" id="address"><h2>${icon('mail')} Change your email</h2><p>We send a link to the new address. Until you press it, nothing changes.</p><form class="narrow" method="post" action="/app/account/email">${csrf(ctx)}<div class="field"><label for="mail-new">New email address</label><input id="mail-new" name="email" type="email" autocomplete="email" maxlength="200" required value="${typed}"></div><div class="field"><label for="mail-pw">Your password</label><input id="mail-pw" name="password" type="password" autocomplete="current-password" required></div><button>Send the link</button></form></div>
 <div class="card"><h2>${icon('mail')} Helpful emails</h2><p>In the free trial you get at most three emails about the next useful step, and at most two when it has ended. Emails about questions and reports are in the settings of each shop.</p><form method="post" action="/app/account/tips">${csrf(ctx)}<label class="check"><input type="checkbox" name="on" value="yes"${ctx.account.tips_off ? '' : raw(' checked')}><span>Send me these emails</span></label><button>Save</button></form></div>
-<div class="card"><h2>Download your data</h2><p>You get one file with your shops, facts, products, requests, questions, chats and posts. Photos are not in it: open a post or a product to save its photo.</p><a class="btn" href="/app/account/data">Download</a></div>
+<div class="card"><h2>Download your data</h2><p>You get one file with your shops, facts, products, requests, questions, chats, posts and your notes about customers. Photos are not in it: open a post or a product to save its photo.</p><a class="btn" href="/app/account/data">Download</a></div>
 <h2>Delete your account</h2><details><summary class="danger">Delete my account</summary><p>This deletes your shops and everything in them for good. A paid plan ends at once, and the rest of the time you paid for is not paid back by itself. If you come back with this address, there is no second free trial.</p><form class="narrow" method="post" action="/app/account/delete">${csrf(ctx)}<div class="field"><label for="pw">Your password</label><input id="pw" name="password" type="password" autocomplete="current-password" required></div><button class="danger">Delete my account for good</button></form></details>` }, status);
   router.get('/app/account', (ctx) => { ctx.need(); return accountPage(ctx); });
   router.post('/app/account/look', async (ctx) => {
@@ -716,7 +718,8 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
     const shops = all('SELECT * FROM shops WHERE account_id=?', a.id).map((s) => ({
       ...s, facts: all('SELECT * FROM facts WHERE shop_id=?', s.id), facts_to_check: JSON.parse(db.get('SELECT data FROM finds WHERE shop_id=?', s.id)?.data || '{"facts":[]}').facts, questions: all('SELECT * FROM questions WHERE shop_id=?', s.id),
       chats: all('SELECT id, language, contact, is_test, created_at, last_at FROM chats WHERE shop_id=?', s.id).map((c) => ({ ...c, messages: all('SELECT role, body, status, helpful, created_at FROM messages WHERE chat_id=? ORDER BY id', c.id) })),
-      telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null, telegram_helpers: db.all('SELECT name, since FROM bot_helpers WHERE shop_id=?', s.id), closed_days: db.get('SELECT day_from, day_to FROM holidays WHERE shop_id=?', s.id) || null,
+      telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null, telegram_helpers: db.all('SELECT name, since, may FROM bot_helpers WHERE shop_id=?', s.id).map((h) => ({ name: h.name, since: h.since, may_change_the_shop: !!h.may })), you_change_the_shop_in_telegram: !!app.bots.mayRun(s.id, app.bots.get(s.id)?.owner_chat), changed_in_telegram: app.bots.changes(s.id),
+      waiting_for_products: app.waits.data(s.id), notes_about_customers: app.customers.data(s.id), closed_days: db.get('SELECT day_from, day_to FROM holidays WHERE shop_id=?', s.id) || null,
       channels: all('SELECT id, kind, title, chat_id, bot_name, created_at FROM channels WHERE shop_id=?', s.id),
       page: app.pages.get(s.id),
       how_customers_pay: app.getpaid.ways(s.id), delivery_places: app.getpaid.areas(s.id), free_times: app.bookings.get(s.id), services: app.bookings.services(s.id).filter((x) => x.minutes || x.rooms),
