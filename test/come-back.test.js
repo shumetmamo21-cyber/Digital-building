@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bot, keys, shop, two } from './shop.js';
+import { openOrders } from './page.js';
 import { openDb } from '../src/db.js';
 import { ORDER, ow } from '../src/order-words.js';
 import { phoneKey } from '../src/customers.js';
@@ -31,6 +32,10 @@ test('by email: nothing counts before the link, then one message when it is back
   assert.ok(!JSON.stringify(db.all('SELECT * FROM outbox')).includes('hana@example.org'), 'the list of sent emails forgets the address too'); await gone(x); await gone(x, 'Coffee', 'yes'); assert.equal(to(await tick(x), 'hana@example.org').length, 2);
 });
 
+test('everything is sold out: "Order" in Telegram says so, and offers the one message', async (t) => {
+  const x = await bot(t), { db } = x; await two(x); await x.on('order'); db.run('UPDATE kinds SET stock=0'); const [no, list] = await x.write(41, '/order'), W = ow('en'); assert.equal(no.text, W.shut); assert.equal(list.text, W.tellPick); assert.equal(keys(list).length, 3); await x.press(41, keys(list)[0]); assert.equal(db.get("SELECT count(*) n FROM waits WHERE chat='41'").n, 1);
+});
+
 test('back for a moment only, or by mistake: nobody is told', async (t) => {
   const x = await bot(t); await two(x); await gone(x); await x.press(71, `c:wait:${x.kind('Coffee').id}`); await gone(x, 'Coffee', 'yes'); x.s.app.waits.work(); x.s.clock.t += MIN; x.s.app.waits.work(); await gone(x); const n = x.g.sent.length; x.s.clock.t += 5 * MIN; await tick(x); assert.equal(x.g.sent.length, n); assert.equal(waits(x).length, 1); assert.equal(waits(x)[0].back_at, null);
   await gone(x, 'Coffee', 'yes'); await tick(x); assert.equal(x.g.sent.length, n + 1);
@@ -45,7 +50,7 @@ test('in Telegram: from the list, from an answer and from the link, with a way t
   [m] = await x.write(74, `/start back_${id}`, { lang: 'am' }); assert.ok(m.text.startsWith(ORDER.am.tellOn.split('{1}')[0])); [m] = await x.write(74, '/start back_999999'); assert.match(m.text, /./); assert.equal(waits(x).length, 2); [m] = await x.write(75, `/start back_${x.kind('Clay pot, small').id}`); assert.equal(m.text, W.tellThere);
   await gone(x, 'Coffee', 'yes'); const n = g.sent.length; await tick(x); const told = g.sent.slice(n); assert.deepEqual(told.map((q) => q.chat_id).sort(), ['73', '74']); assert.match(told.find((q) => q.chat_id === '73').text, /^Coffee is there again at Weyra Home\.[\s\S]*800\.50 birr/); assert.equal(told.find((q) => q.chat_id === '73').reply_markup.keyboard[0][0].text, W.order); assert.ok(told.find((q) => q.chat_id === '74').text.includes('800.50 ብር')); assert.equal(waits(x).length, 0); await tick(x); assert.equal(g.sent.length, n + 2);
   // Everything is sold out: there is nothing to order, and that is what the bot offers.
-  for (const k of ['Coffee', 'Clay pot, small', 'Clay pot, large']) await gone(x, k); [m] = await x.write(76, '/start'); assert.equal(m.reply_markup.keyboard[0][0].text, W.tellMe); [m] = await x.write(76, W.tellMe); assert.equal(keys(m).length, 3); [m] = await x.write(76, W.order); assert.equal(keys(m).length, 3);
+  for (const k of ['Coffee', 'Clay pot, small', 'Clay pot, large']) await gone(x, k); [m] = await x.write(76, '/start'); assert.equal(m.reply_markup.keyboard[0][0].text, W.tellMe); [m] = await x.write(76, W.tellMe); assert.equal(keys(m).length, 3); [, m] = await x.write(76, W.order); assert.equal(keys(m).length, 3);
   // Somebody who blocked the bot gets nothing, and the owner gets no email about it. The bot goes: so does who waited there.
   await x.press(76, `c:wait:${id}`); await gone(x, 'Coffee', 'yes'); g.fail = true; const mails = (await x.s.mails()).length; await tick(x); g.fail = false; assert.equal((await x.s.mails()).length, mails); assert.equal(db.get('SELECT count(*) n FROM bot_out').n, 0); await gone(x); await x.press(76, `c:wait:${id}`); await o.post(o.at('/telegram/stop')); assert.equal(waits(x).length, 0);
 });
@@ -172,4 +177,24 @@ test('an older database opens, and the version before still works on the new one
   db = openDb(file); assert.equal(db.get('SELECT may_chat m FROM bots').m, null); assert.equal(db.get('SELECT may m FROM bot_helpers').m, 0); assert.equal(db.get('SELECT count(*) n FROM waits').n, 0);
   // What the version before writes: it knows nothing of the new columns, and a new owner it links is not the one who was allowed.
   db.run("UPDATE bots SET may_chat='999'"); db.run("UPDATE bots SET owner_chat='777'"); assert.notEqual(db.get('SELECT may_chat m FROM bots').m, '777'); db.run("INSERT INTO bot_helpers(shop_id,chat,name,since) VALUES(1,'502','J',1)"); db.run("INSERT INTO products(shop_id,name,created_at,updated_at) VALUES(1,'P',1,1)"); db.run('INSERT INTO kinds(product_id,name) VALUES(1,\'\')'); db.run("INSERT INTO waits(shop_id,kind_id,chat,made_at) VALUES(1,1,'5',1)"); db.run('DELETE FROM products'); assert.equal(db.get('SELECT count(*) n FROM waits').n, 0); db.run('DELETE FROM accounts'); assert.equal(db.get('SELECT count(*) n FROM bot_helpers').n, 0); db.close(); fs.rmSync(dir, { recursive: true });
+});
+
+test('in the chat box: from the list and from an answer, with Telegram or an address, and the way back', async (t) => {
+  const x = await bot(t), { s, o, db } = x; await two(x); await x.on('order'); await gone(x); const id = x.kind('Coffee').id, W = ow('en');
+  const p = await openOrders(s, o.shop()); t.after(() => p.window.close()); await p.until(() => p.$('.acts button'), 'the buttons'); p.press(W.order); await p.until(() => p.$('.pan h2'), 'the list');
+  const buttons = p.$$('.pan .tell'); assert.ok(buttons.length >= 1); const one = buttons.find((b) => b.getAttribute('aria-label').startsWith('Coffee')); assert.ok(one); p.click(one); await p.until(() => p.$('#f-mail'), 'the page for it');
+  assert.equal(p.$('.pan h2').textContent, W.tellMe); assert.equal(p.$('.pan h3').textContent, 'Coffee'); assert.equal(p.$('.pan a.go').getAttribute('href'), `https://t.me/weyra_bot?start=back_${id}`); assert.equal(p.$('.pan a.go').rel, 'noopener');
+  // A wrong address is said beside the field, and nothing goes out.
+  const send = () => p.submit(p.$('.pan form')), mails = () => db.all("SELECT * FROM outbox WHERE to_addr='sara@example.org'").length; p.type('mail', 'sara@'); send(); await p.until(() => !p.$('#f-err').hidden, 'the error'); assert.equal(p.$('#f-err').textContent, W.tellBad); assert.equal(p.$('#f-mail').getAttribute('aria-invalid'), 'true'); assert.equal(mails(), 0);
+  p.type('mail', 'sara@example.org'); send(); send(); await p.until(() => p.$('.pan .told'), 'the words for it'); assert.equal(p.$('.pan .told').textContent, W.tellCheck); assert.equal(mails(), 1, 'two presses are one email'); assert.equal(db.get('SELECT count(*) n FROM waits WHERE yes_at IS NOT NULL').n, 0);
+  // The button at the top leads to the list again, and from there to the talk.
+  p.click(p.$('.pan .bk')); await p.until(() => p.$('.pan ul.goods'), 'the list again'); p.click(p.$('.pan .bk')); await p.until(() => !p.$('.pan'), 'the talk');
+  // An answer that says "sold out" has the same way, for just that thing.
+  await p.say('How much is the Coffee?'); const ask = await p.until(() => p.$$('.sug button').find((b) => b.textContent === W.tellMe), 'the button under the answer'); p.click(ask); await p.until(() => p.$('#f-mail'), 'the page for it'); assert.equal(p.$('.pan h3').textContent, 'Coffee'); p.click(p.$('.pan .bk')); await p.until(() => !p.$('.pan'), 'the talk again');
+  // It is back by the time somebody presses: no form, only the good news. And gone from the list for good: said, not a broken page.
+  db.run('UPDATE kinds SET stock=1 WHERE id=?', id); p.click(ask); await p.until(() => p.$('.pan .told'), 'it is there'); assert.equal(p.$('.pan .told').textContent, W.tellThere); assert.equal(p.$('#f-mail'), null);
+});
+
+test('the chat box without a bot, and in a right-to-left language', async (t) => {
+  const x = await shop(t), { s, o } = x; await two(x); await x.on('order'); await gone(x); const W = ow('ar'), p = await openOrders(s, o.shop(), { lang: 'ar' }); t.after(() => p.window.close()); await p.until(() => p.$('.acts button'), 'the buttons'); p.click(p.$('.acts button')); await p.until(() => p.$('.pan .tell'), 'the list'); p.click(p.$$('.pan .tell').find((b) => b.getAttribute('aria-label').startsWith('Coffee'))); await p.until(() => p.$('#f-mail'), 'the page'); assert.equal(p.$('.pan h2').textContent, W.tellMe); assert.equal(p.$('.pan a.go'), null); assert.equal(p.$('label[for=f-mail]').textContent, W.tellMail); assert.equal(p.$('#f-mail').getAttribute('dir'), 'ltr');
 });

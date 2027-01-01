@@ -120,8 +120,11 @@ export function botOrders(app, { say, call }) {
       if (tells.has(text)) { const l = goneList(shop, lang, 0); await say(b, row.tg_chat, l.text, l.keyboard.length ? { reply_markup: { inline_keyboard: l.keyboard } } : {}); return true; }
       if (mode || (text.startsWith('/order') && modesOf(shop).length)) {
         const open = openNow(shop), use = open.includes(mode) ? mode : text.startsWith('/order') ? open[0] : '';
-        if (!use && mode === 'order' && app.orders.open(shop).includes('order') && soldOut(shop).length) { const l = goneList(shop, lang, 0); await say(b, row.tg_chat, l.text, { reply_markup: { inline_keyboard: l.keyboard } }); return true; }
-        if (!use) { await say(b, row.tg_chat, W.shut); return true; }
+        if (!use) {
+          await say(b, row.tg_chat, W.shut); if (mode !== 'order' || !app.orders.open(shop).includes('order') || !soldOut(shop).length) return true;
+          // Everything is sold out. What they came for may come back.
+          const l = goneList(shop, lang, 0); await say(b, row.tg_chat, l.text, { reply_markup: { inline_keyboard: l.keyboard } }); return true;
+        }
         const start = { step: 'start', mode: use, lines: {}, page: 0, idem: randomToken(12) };
         if (use === 'order') await show(b, shop, row, { ...start, step: 'pick' }, lang); else await next(b, shop, row, start, lang);
         return true;
