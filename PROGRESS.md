@@ -194,7 +194,7 @@ What only the second AI check can catch, because plain code can't know it: the p
 
 ## Test results
 
-- Automatic tests on 1 January 2027: 903 pass here, in 85 files. Two more files are left to GitHub, because they take too long on this computer: every link and form of every page, and fifty people at once. GitHub has not run this version yet.
+- Automatic tests on 1 January 2027: 907 pass here, in 86 files. The one with fifty people at once is left to GitHub, because it measures time. GitHub has not run this version yet.
 - Browser checks (older version): all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
 - The container builds, starts, is set up and restarts on GitHub.
 - Each stage had a strict review, and there were three attacks. The last check went through everything twice. All of it was done by AI, not by people. What was found is fixed, except what stands above as a choice and under "Later" in PLAN.md.
