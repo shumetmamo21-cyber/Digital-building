@@ -4,11 +4,11 @@ import { T, UI, lang, later, pageLang } from '../i18n.js';
 
 // The look that the owner picked for their own pages. Without one, the pages follow the phone or computer.
 export const lookOf = (ctx) => /(?:^|;\s*)look=(light|dark)(?:;|$)/.exec(ctx?.req?.headers.cookie || '')?.[1] || '';
-const doc = (app, { title, body, head = '', solo = false, index = true, own = null, look = null, site = false, tongue = pageLang(), words = '' }) => html`<!doctype html>
+const doc = (app, { title, body, head = '', index = true, own = null, look = null, site = false, tongue = pageLang(), words = '' }) => html`<!doctype html>
 <html lang="${tongue}"${(own || look) && html` class="own"${(look || lookOf(own)) && look !== 'auto' && html` data-look="${look || lookOf(own)}"`}`}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>${index ? '' : raw('<meta name="robots" content="noindex">')}
 <link rel="preload" href="/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=${app.assetVersion}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="/app.webmanifest"><meta name="theme-color" content="#f7f4ee">${head}</head>
-<body${solo ? raw(' class="solo"') : site ? raw(' class="site"') : ''}${words && html` data-words="${words}"`}>${body}</body></html>`;
+<body${site ? raw(' class="site"') : ''}${words && html` data-words="${words}"`}>${body}</body></html>`;
 const brand = (app, href) => html`<a class="brand" href="${href}">${mark()}<span>${app.config.appName}</span></a>`;
 
 // The words that public/app.js puts on a page. In English, they stand there already.
@@ -102,6 +102,10 @@ export function ownerPage(app, ctx, { title, body, shop, tab }) {
   });
 }
 export const posterPage = (app, { title, body }) => doc(app, { title, index: false, words: forScript(), head: html`<script src="/app.js?v=${app.assetVersion}" defer></script>`, body });
-export const soloPage = (app, { title, body, look, tongue }) => doc(app, { title, body, look, tongue, solo: true, index: false });
+// Only the chat of one shop. It has to open fast on a slow phone, so it takes the small file of styles of a shop's page, and the chat box brings its own letters.
+export const soloPage = (app, { title, body, look, tongue = pageLang() }) => html`<!doctype html>
+<html lang="${tongue}" class="own"${look !== 'auto' && html` data-look="${look}"`}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title><meta name="robots" content="noindex"><link rel="preload" href="/widget.js" as="script"><link rel="stylesheet" href="/shop.css?v=${app.shopCss}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><meta name="theme-color" content="#f7f4ee"></head>
+<body class="solo">${body}</body></html>`;
 // A page that somebody opens with a secret link: nothing of the site around it, and no link away from it but the one back to the shop.
 export const slipPage = (app, { title, body, look, tongue }) => doc(app, { title, body, look, tongue, index: false, head: html`<script src="/app.js?v=${app.assetVersion}" defer></script>` });

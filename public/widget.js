@@ -118,7 +118,10 @@ button{cursor:pointer}
   // Our letters are only fetched when somebody opens the chat, and only the kinds that are used. They come the same way as the answers,
   // so a website with strict rules allows them too. Without them, the phone's own letters do the job.
   const KINDS = [['figtree-latin-wght-normal', /[a-z]/i, '300 900', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212'], ['figtree-latin-ext-wght-normal', /[\u0100-\u02ba\u1e00-\u1eff]/, '300 900', 'U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0'], ['noto-sans-ethiopic-ethiopic-400-normal', /[\u1200-\u137f]/, '400', 'U+1200-139F,U+2D80-2DDF,U+AB00-AB2F']];
+  // On a slow line the phone's own letters stay.
+  const line = navigator.connection || {}, slow = line.saveData || /[23]g/.test(line.effectiveType) || line.rtt > 299;
   const letters = (text) => {
+    if (slow) return;
     for (const k of KINDS) if (!k.asked && k[1].test(text) && window.FontFace) {
       k.asked = true;
       fetch(`${base}/fonts/${k[0]}.woff2`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new FontFace('ShopChat', b, { weight: k[2], unicodeRange: k[3] }).load()).then((f) => document.fonts.add(f)).catch(() => {});
@@ -189,6 +192,7 @@ button{cursor:pointer}
     root.append(box);
     if (!inline) root.append(fab);
     shadow.append(root);
+    const wait = inline && inline.querySelector('.wait'); if (wait) wait.remove();
     (inline || document.body).append(host);
 
     // In Arabic, a number in groups such as 0911 22 33 44 would show its groups in the wrong order. Two marks that nobody sees keep it in one piece.
@@ -344,6 +348,8 @@ button{cursor:pointer}
     if (tag.hasAttribute('data-open') && !inline) open();
   };
 
-  const go = () => api(`config?lang=${encodeURIComponent(wanted)}`).then((cfg) => { if (cfg.on) build(cfg); }).catch((e) => console.warn('Shop chat did not start:', e.message));
+  // Our own pages bring the settings along.
+  let given = null; try { given = JSON.parse(tag.getAttribute('data-config')); } catch { /* none */ }
+  const go = () => (given && given.text && (!state.lang || state.lang === given.lang) ? Promise.resolve(given) : api(`config?lang=${encodeURIComponent(wanted)}`)).then((cfg) => { if (cfg.on) build(cfg); }).catch((e) => console.warn('Shop chat did not start:', e.message));
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
 })();

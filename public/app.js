@@ -26,9 +26,10 @@
   const picks = $('form[data-pick]'); if (picks) picks.addEventListener('change', () => $$('[data-sum]').forEach((e) => { e.hidden = true; }));
   // One press, one request.
   for (const f of $$('form')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) setTimeout(() => {
+    const pressed = e.submitter || (last && last.form === f ? last : $('button', f)); if (pressed) pressed.setAttribute('aria-busy', 'true');
     $$('button', f).forEach((b) => { b.disabled = true; });
     // A download doesn't open a new page, so its button has to come back.
-    if ('download' in f.dataset) setTimeout(() => $$('button', f).forEach((b) => { b.disabled = false; }), 4000);
+    if ('download' in f.dataset) setTimeout(() => $$('button', f).forEach((b) => { b.disabled = false; b.removeAttribute('aria-busy'); }), 4000);
   }, 0); });
   // One reply is open at a time. What was typed in the others stays there.
   const replies = $$('details.answer');
@@ -38,7 +39,7 @@
   // Work that takes a while says so, where the button was.
   for (const f of $$('form[data-wait]')) f.addEventListener('submit', (e) => { if (!e.defaultPrevented) { const b = $('button', f); b.dataset.old = b.textContent; b.textContent = f.dataset.wait; say(f.dataset.wait); } });
   for (const b of $$('[data-print]')) b.addEventListener('click', () => print());
-  addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; if (b.dataset.old) b.textContent = b.dataset.old; }));
+  addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; b.removeAttribute('aria-busy'); if (b.dataset.old) b.textContent = b.dataset.old; }));
 
   // Draws a photo again in a smaller size, as a JPG. Where it was taken is not in the new one. `always`: also when that makes no smaller file.
   const load = (f) => (window.createImageBitmap ? createImageBitmap(f) : new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }));
@@ -56,7 +57,7 @@
   if (list) {
     const note = $('#list-photo-note'), again = $('#list-photo-again'); let held = null;
     const send = async () => {
-      again.hidden = true; list.disabled = true; note.textContent = w('Reading your photo. This can take a minute…');
+      again.hidden = true; list.disabled = true; note.className = 'small'; note.textContent = w('Reading your photo. This can take a minute…');
       let more = true;
       try {
         held = held || await shrink(list.files[0], 2000, true);
@@ -64,7 +65,7 @@
         const r = await fetch(list.dataset.list, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': list.dataset.csrf }, body: held }), d = await r.json();
         if (!r.ok) { more = !!d.again; throw new Error(d.error); }
         location.href = d.to; return;
-      } catch (e) { note.textContent = (e.name !== 'TypeError' && e.name !== 'SyntaxError' && e.message) || w('The photo did not arrive. Please try again.'); }
+      } catch (e) { note.className = 'note bad'; note.textContent = (e.name !== 'TypeError' && e.name !== 'SyntaxError' && e.message) || w('The photo did not arrive. Please try again.'); }
       again.hidden = !more; list.disabled = false; if (!more) { held = null; list.value = ''; }
     };
     list.addEventListener('change', () => { if (list.files[0]) { held = null; send(); } });
