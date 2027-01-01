@@ -6,6 +6,7 @@ import { DAYS, EXCEPT, FREE, OPEN, wrongDay } from './claims.js';
 import { oneMark } from './digits.js';
 import { guessLang } from './lang.js';
 import { SOLD } from './sold.js';
+import { ANCHORS, THINGS, thingsIn } from './anchors.js';
 import { once } from './once.js';
 import { SAME, plain, same, thing, words } from './whose.js';
 
@@ -16,8 +17,8 @@ const IF = re(`${W}(?:if|unless|except|when|only|just|until|within|after|before|
 const STOP = /(?<=[.!?።؟])\s+|\n+/u, PART = /[,;፣፤،]\s+(?!\d)|\s(?:and|but|while|whereas|እና|ግን|ሲሆን|fi|garuu|immoo|yoo ta'u|y|pero|et|mais|e|mas|und|aber|و)\s/iu;
 const strip = (s) => oneMark(String(s || '')).replace(/[^.!?።؟\n]*[?？؟፧]/gu, ' ');
 // How long something takes, and how many people fit in: the unit stands behind the number, and in Afaan Oromo before it.
-const UNITS = { min: 'min(?:ute|uto|uten)?s?|minutos?|ደቂቃ\\p{L}*|دقيقة|دقائق', h: 'hours?|hrs?|horas?|heures?|stunden?|ሰዓት\\p{L}*|ሰአት\\p{L}*|ساعة|ساعات', d: 'days?|días?|dias?|jours?|tage?n?|ቀን\\p{L}*|ቀናት|يوم|أيام', w: 'weeks?|semanas?|semaines?|wochen?|ሳምንት\\p{L}*|أسبوع|أسابيع', c: 'people|persons?|guests?|personas?|personnes?|pessoas?|personen|gäste|ሰው|ሰዎች|أشخاص|شخص' };
-const OM_UNITS = { min: 'daqiiqaa', h: "sa'aa(?:tii)?", d: 'guyyaa', w: 'torban(?:ee)?', c: 'nama|namoota' };
+const UNITS = { min: 'min(?:ute|uto|uten)?s?|minutos?|ደቂቃ\\p{L}*|دقيقة|دقائق', h: 'hours?|hrs?|horas?|heures?|stunden?|ሰዓት\\p{L}*|ሰአት\\p{L}*|ساعة|ساعات', d: 'days?|días?|dias?|jours?|tage?n?|ቀን\\p{L}*|ቀናት|يوم|أيام', w: 'weeks?|semanas?|semaines?|wochen?|ሳምንት\\p{L}*|أسبوع|أسابيع', n: 'months?|mes|meses|mois|monate?n?|mês|ወር\\p{L}*|ወራት|شهر|أشهر|شهور', a: 'years?|años?|ans?|jahre?n?|anos?|ዓመት\\p{L}*|አመት\\p{L}*|سنة|سنوات', c: 'people|persons?|guests?|personas?|personnes?|pessoas?|personen|gäste|ሰው|ሰዎች|أشخاص|شخص' };
+const OM_UNITS = { min: 'daqiiqaa', h: "sa'aa(?:tii)?", d: 'guyyaa', w: 'torban(?:ee)?', n: "ji'a|ji’a", a: 'waggaa', c: 'nama|namoota' };
 const UNIT = new RegExp(`^(?:${Object.values(UNITS).join('|')}|${Object.values(OM_UNITS).join('|')})$`, 'iu');
 const MONTH = new Set(MONTHS.map((m) => m.toLowerCase())), useful = (w) => (/^#[\d.]+(?:gb|tb|cm|ml|l|kg|g|inch)$/.test(w.k) ? true : w.k[0] !== '#') && !MONTH.has(w.k) && !UNIT.test(w.w) && !(plain(w) && DAYS.some((d) => d.test(w.w))) && (w.k[0] === '=' || w.k.length > 2), has = (list, w) => list.some((x) => same(x, w));
 
@@ -30,10 +31,12 @@ const holds = (list, re, whole = false) => list.some((f) => { const m = marksOf(
 // ---- A number beside the wrong thing. The quantities of a text, each kind apart: money, a length of time, a date, a part of a hundred.
 const DATE = new RegExp(`(?:${MONTHS.join('|')})\\s+\\d{1,2}(?:,\\s*\\d{4})?`, 'giu'), MONEY = /(?:qarshii|etb)\s*(\d[\d,]*(?:\.\d+)?)|(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(?:birr|ብር|etb|بر)(?![\p{L}])/giu, TIMED = /^#[\d.]+(?:mo|y)$/, HUNDRED = /(\d+(?:\.\d+)?)\s*(?:%|percent|በመቶ|por ciento|pour cent|por cento|prozent)|dhibbeentaa\s*(\d+)/giu;
 const LONG = Object.entries(UNITS).map(([k, u]) => [k, new RegExp(`(?<![\\p{L}\\d.,:])(\\d+)[ -]?(?:${u})(?![\\p{L}])|(?<!\\p{L})(?:${OM_UNITS[k]}) (\\d+)(?![\\d:.]*\\s?(?:am|pm)|[\\d:])`, 'giu')]);
+const NEXT_DAY = re(`${W}(?:(?:the )?next day|guyyaa itti aanu\\p{L}*|al día siguiente|le lendemain|no dia seguinte|am nächsten tag)${E}|በማግስቱ|በሚቀጥለው ቀን|في اليوم التالي`);
 function quantities(s, days = false) {
   const out = []; for (const m of s.matchAll(MONEY)) out.push(`m${(m[1] || m[2]).replace(/,/g, '')}`); for (const m of s.matchAll(DATE)) out.push(`t${m[0].toLowerCase().replace(/,?\s*\d{4}$/, '').replace(/\s+/g, ' ')}`); for (const m of s.matchAll(HUNDRED)) out.push(`p${m[1] || m[2]}`);
   if (days) DAYS.forEach((d, i) => { if (d.test(s)) out.push(`y${i}`); });
-  for (const w of words(s.replace(DATE, ' '))) if (TIMED.test(w.k)) out.push(`d${w.k}`);
+  if (days && NEXT_DAY.test(s)) out.push('d1');
+  for (const w of words(s.replace(DATE, ' '))) if (!days && TIMED.test(w.k)) out.push(`d${w.k}`);
   if (days) for (const [k, u] of LONG) for (const m of s.replace(DATE, ' ').matchAll(u)) out.push(`${k}${m[1] || m[2]}`);
   return [...new Set(out)];
 }
@@ -51,7 +54,7 @@ function partsOf(f) {
   }
   if (seen.size > 5000) seen.clear(); seen.set(f, out); return out;
 }
-const kind = (q) => (/^(?:min|h|w|d)\d/.test(q) ? 'long' : q[0] === 'w' || q[0] === 'd' ? q[0] : q[0]);
+const kind = (q) => (/^(?:min|h|w|d|n|a)\d/.test(q) ? 'long' : q[0] === 'w' || q[0] === 'd' ? q[0] : q[0]);
 function beside(answer, facts) {
   const parts = facts.flatMap(partsOf);
   for (const line of strip(answer).split(STOP).filter(Boolean)) {
@@ -85,7 +88,7 @@ function beside(answer, facts) {
 // A "no" is held against the facts only where it says that something is not part, not there or not allowed.
 const LETS = re(`${W}(?:includ\\p{L}*|allow\\p{L}*|available|accept\\p{L}*|part of|dabalat(?!aan)\\p{L}*|dabalam\\p{L}*|hayyam\\p{L}*|inclu\\p{L}*|compris\\p{L}*|permi\\p{L}*|incluíd\\p{L}*|enthalten|inklusive|erlaubt|disponib\\p{L}*|disponív\\p{L}*|verfügbar)${E}|ተካት|ካተት|ፈቀድ|ፈቀዳ|የለም|የለን|مشمول|يشمل|مسموح|متوفر`), SHUT = /(?<!\p{L})(?:clos\p{L}*|cuf\p{L}*|cerr\p{L}*|ferm\p{L}*|fech\p{L}*|geschlossen|schließ\p{L}*)|ዝግ|ዘጋ|مغلق/iu;
 // "An unused item" says no to nothing.
-const UNUSED = /(?<!\p{L})hin\s?\p{L}+(?:ne|nee|nne|in)(?!\p{L})|غير ال\p{L}+/giu;
+const UNUSED = /(?<!\p{L})hin\s?\p{L}+(?:ne|nee|nne|in)(?=\s+\p{L})|غير ال\p{L}+/giu;
 const side = (s0, wide = s0, s = s0.replace(UNUSED, ' ')) => (IF.test(s) || EXCEPT.test(s) || OPEN.test(wide) || SHUT.test(wide) || SOLD.test(wide) || /\d\s*(?:am|pm)\b/i.test(s) ? '?' : NOT.test(s.replace(WITHOUT, ' ')) !== WITHOUT.test(s) ? 'no' : 'yes');
 const small = (line) => line.split(/[.!።;:፤፣,،؛()]+(?:\s|$)|\s(?:but|because|since|while|garuu|kanaaf|sababiin|pero|porque|mais|car|mas|aber|denn|weil|لكن|ولكن|لأن|ግን|ስለዚህ)\s/iu).map((x) => (x || '').trim()).filter(Boolean);
 function denied(answer, sources, all) {
@@ -128,6 +131,7 @@ function reversed(answer, near, asked = '') {
 const FLIPS = [
   [`${W}(?:over|above|more than|at least|minimum|más de|al menos|como mínimo|plus de|au moins|mais de|pelo menos|acima|mehr als|über|mindestens|olii?|caal\\p{L}*|yoo xiqqaate)${E}|በላይ|ቢያንስ|أكثر من|فوق|على الأقل`, `${W}(?:under|below|less than|at most|maximum|menos de|como máximo|moins de|au plus|abaixo|no máximo|weniger als|unter|höchstens|gadi|yoo baay'ate)${E}|በታች|ቢበዛ|أقل من|تحت|كحد أقصى`],
   [`${W}(?:after|later than|después de|après|depois de|nach|booda)${E}|በኋላ|ካለፈ|بعد`, `${W}(?:en|em|in) (?=\\d)|${W}(?:within|inside of|before|until|up to|dentro de|antes de|hasta|dans les|sous|avant|jusqu'à|até|innerhalb|binnen|vor|keessatti|dura|hanga)${E}|ውስጥ|በፊት|እስከ|خلال|قبل|حتى`],
+  [`${W}(?:without|sin|sans|sem|ohne|malee)${E}|(?<!\\p{L})ያለ (?!ው|ቀጠሮ|ምንም)|بدون|بلا`, `${W}(?:with|con|avec|com|mit|waliin|wajjin)${E}|ጋር|ከነ|مع`],
 ].map((l) => l.map(re));
 const nums = (s) => (oneMark(s).replace(DATE, ' ').replace(/\d[\d:]*\s*(?:am|pm)\b|\d+:\d+|(?:am|pm)\s*\d+/giu, ' ').match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => n.replace(/,/g, ''));
 const limits = once((f) => told(f).flatMap(small).filter((l) => /\d/.test(l) && FLIPS.some(([x, y]) => x.test(l) || y.test(l))));
@@ -215,10 +219,70 @@ function unlimited(answer, near) {
   }
   return '';
 }
+// ---- "Yes, insurance is fine", where the only word of the facts about insurance is no, in whatever language they stand.
+const sentencesOf = once((f) => told(f).flatMap((l) => small(l).map((x) => ({ x, l, top: f.slice(0, Math.max(0, f.indexOf('\n'))) }))));
+const RULED = [...ANCHORS, ...THINGS.map((t) => ({ ...t, thing: true }))];
+const TAKES = re(`${W}(?:accept\\p{L}*|take|takes|fudh\\p{L}*|acept\\p{L}*|aceit\\p{L}*|nehmen|akzept\\p{L}*|prenons)${E}|ንቀበል|ይቀበል|نقبل`);
+const CONDS = re(`${W}(?:only|if|unless|when you|qofa|yoo|malee|solo|sólo|si|seulement|se|só|apenas|wenn|nur)${E}|ብቻ|ከሆነ|ካል|إذا|فقط|إلا`);
+function opposed(answer, all) {
+  for (const line of strip(answer).split(STOP).filter(Boolean)) for (const b of small(line)) {
+    const mine = side(b, line); if (mine === '?' || FREELY.test(b)) continue;
+    for (const a of RULED) {
+      if (!a.re.test(b) || (a.thing && !LETS.test(b))) continue;
+      const have = all.flatMap((f) => (holds([f], a.re) ? sentencesOf(f).filter((s) => a.re.test(s.x)) : [])); if (!have.length) continue;
+      // "You get a receipt for your insurance" does not say that it is accepted.
+      const same1 = TAKES.test(b) && have.some((s) => TAKES.test(s.x)) ? have.filter((s) => TAKES.test(s.x)) : have, sides = new Set(same1.map((s) => side(s.x, s.l)));
+      if (sides.size === 1 && !sides.has('?') && !sides.has(mine) && (mine === 'yes' || !have.some((s) => WITHOUT.test(s.x)))) return `the facts say ${[...sides][0]} about ${a.name}`;
+      if (mine === 'yes' && have.every((s) => CONDS.test(s.x)) && !IF.test(answer) && !EXCEPT.test(answer) && !/\d/.test(answer)) return `the facts have a condition about ${a.name}, and it leaves it out`;
+    }
+  }
+  return '';
+}
+// ---- The price of something else, across languages: "o café da manhã custa 180 birr", where breakfast costs 220 and the other dish 180. It is a fault only when
+// the facts give that thing another number of the same kind, and this number to something that the answer does not name.
+const pricedIn = once((f) => { const top = thingsIn(f.slice(0, Math.max(0, f.indexOf('\n')))); return told(f).flatMap((line) => { const row = thingsIn(line); return line.split(PART).filter((x) => x?.trim()).map((x) => { const own = thingsIn(x); return { q: quantities(x, true), own: own.size ? own : row.size ? row : top, free: FREELY.test(x) && !NOT.test(x) }; }); }); });
+const RIVALS = [['small', 'large'], ['single room', 'double room'], ['men', 'women', 'children'], ['used', 'new']], FOR = new Set([...RIVALS.flat(), 'students', 'members', 'guests', 'adults']), WHO = new Set(['men', 'women', 'children', 'students', 'members', 'guests', 'adults']);
+function mispriced(answer, all, asked = '') {
+  let parts; const wanted = thingsIn(asked);
+  for (const line of strip(answer).split(STOP).filter(Boolean)) for (const [b, , bits] of line.split(PART).filter((x) => x?.trim()).map((x, i, l) => [x, i, l])) {
+    const here = quantities(b, true), gives = FREELY.test(b) && !NOT.test(b); if (!here.length && !gives) continue;
+    // "It costs 180 birr and goes well with a macchiato" speaks of something that stands nowhere in this sentence.
+    const mine = thingsIn(b), row = thingsIn(line); if (!mine.size || (bits.length > 1 && /^\s*(?:it|that|this|they|inni|isheen|él|il|elle|ele|ela|er|sie|es)\s/iu.test(b))) continue;
+    parts ||= all.flatMap(pricedIn);
+    const about = parts.filter((p) => [...mine].some((t) => p.own.has(t)));
+    for (const q of here) {
+      // The small loaf has the price of the large one, or the price for children stands there as if it were for all.
+      const at1 = parts.filter((p) => p.q.includes(q) && [...mine].some((t) => p.own.has(t) && !FOR.has(t)));
+      if (at1.length && (q[0] === 'm') && [...FOR].some((t) => !row.has(t) && !wanted.has(t) && at1.every((p) => p.own.has(t)) && (RIVALS.some((l) => l.includes(t) && l.some((x) => mine.has(x))) || (WHO.has(t) && parts.some((p) => !at1.includes(p) && !p.own.has(t) && p.q.some((x) => x[0] === 'm') && [...mine].some((m) => !FOR.has(m) && p.own.has(m))))))) return `${q.slice(1)} is only for some of them in the facts`;
+      if (about.some((p) => p.q.includes(q)) || !about.some((p) => p.q.some((x) => kind(x) === kind(q)))) continue;
+      const with1 = parts.filter((p) => p.q.includes(q)); if (with1.length && with1.every((p) => p.own.size && ![...p.own].some((t) => row.has(t)))) return `${q.slice(1)} belongs to ${[...with1[0].own][0]} in the facts`;
+    }
+    if (gives && !here.some((q) => q[0] === 'm') && about.length && !about.some((p) => p.free) && about.some((p) => p.q.some((x) => x[0] === 'm')) && parts.some((p) => p.free)) return 'it says that something is free which has a price in the facts';
+  }
+  return '';
+}
+// "My daughter is 7, can she join?", where children can join from 9: who names a number of their own needs the limit, not a yes.
+const BOUND = new RegExp(`(?:${W}(?:over|above|under|below|up to|until|before|from|from the age of|at least|at most|more than|less than|within|minimum|maximum|hanga|dura|irraa|gadi|ol)${E}) ?(?:the age of |age )?(\\d[\\d,]*(?::\\d\\d)?)|(\\d[\\d,]*)\\s*(?:\\p{L}+\\s+)?(?:or (?:more|older|younger|less)|and (?:over|up)|ol\\b|gadi\\b|በላይ|በታች|በፊት|ጀምሮ)|(?:ከ|እስከ)\\s?(\\d[\\d,]*)`, 'giu');
+const boundsOf = once((f) => [...strip(f).replace(DATE, ' ').replace(/(\d):00/g, '$1').matchAll(BOUND)].map((m) => (m[1] || m[2] || m[3] || '').replace(/,/g, '')).filter(Boolean));
+const bareNumbers = (s) => (oneMark(s).replace(/(\d):00/g, '$1').match(/\d[\d,]*(?::\d\d)?/g) || []).map((n) => n.replace(/,/g, ''));
+function overLimit(answer, sources, asked) {
+  const q = bareNumbers(asked); if (!q.length || q.some((n) => n.length > 5)) return '';
+  const bounds = sources.flatMap(boundsOf); if (!bounds.length) return '';
+  const known = sources.flatMap((f) => bareNumbers(f)), said = bareNumbers(answer);
+  return q.some((n) => !known.includes(n)) && !bounds.some((n) => said.includes(n)) ? 'the visitor names a number of their own, and the facts have a limit that decides it. The answer leaves the limit out' : '';
+}
+// "You can register until February 1", where that is the day it begins and registering ends on January 25.
+const UNTIL = new RegExp(`(?:${W}(?:until|till|by|hanga|hasta(?: el)?|jusqu'au|até(?: \\p{L}+)?|bis(?: zum)?)\\s+|እስከ\\s*|حتى\\s*)((?:${MONTHS.join('|')})\\s+\\d{1,2})`, 'giu');
+const endsOf = once((s) => [...strip(s).matchAll(UNTIL)].map((m) => m[1].toLowerCase().replace(/\s+/g, ' ')));
+function untilWhen(answer, all) {
+  const mine = endsOf(answer); if (!mine.length) return '';
+  const ends = all.flatMap(endsOf), days = all.flatMap((f) => quantities(f).filter((q) => q[0] === 't').map((q) => q.slice(1)));
+  return ends.length && mine.some((d) => !ends.includes(d) && days.includes(d)) ? 'that day is not the last one in the facts' : '';
+}
 // The AI may name a fact that is not the one the answer speaks of. So the fact that shares the most words with the answer is looked at too.
 function closest(answer, sources, all) {
   if (all.length <= sources.length) return sources;
   const my = words(strip(answer)).filter(useful), of = (f) => { const p = partsOf(f); return my.filter((w) => p.some((x) => has(x.own, w) || has(x.top, w))).length; }, n = all.map(of), best = Math.max(...n), first = Math.max(0, ...sources.map(of));
   return best > first && best > 1 ? [...sources, ...all.filter((f, i) => n[i] === best && !sources.includes(f))] : sources;
 }
-export function belongs(answer, sources, all = sources, asked = '') { const near = closest(answer, sources, all); return beside(answer, near) || denied(answer, near, all) || turned(answer, all) || reversed(answer, near, asked) || flipped(answer, all) || material(answer, near) || material(answer, all) || floor(answer, all) || others(answer, all) || colour(answer, near) || colour(answer, all) || dated(answer, all) || free(answer, all) || stands(answer, all) || added(answer, all) || unlimited(answer, all) || wrongDay(answer, all.join('\n')); }
+export function belongs(answer, sources, all = sources, asked = '') { const near = closest(answer, sources, all); return beside(answer, near) || denied(answer, near, all) || turned(answer, all) || opposed(answer, all) || mispriced(answer, all, asked) || overLimit(answer, sources, asked) || untilWhen(answer, all) || reversed(answer, near, asked) || flipped(answer, all) || material(answer, near) || material(answer, all) || floor(answer, all) || others(answer, all) || colour(answer, near) || colour(answer, all) || dated(answer, all) || free(answer, all) || stands(answer, all) || added(answer, all) || unlimited(answer, all) || wrongDay(answer, all.join('\n')); }
