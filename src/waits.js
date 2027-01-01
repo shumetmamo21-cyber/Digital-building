@@ -14,7 +14,7 @@ const HOUR = 3600000, DAY = 24 * HOUR;
 // How long an address waits, how long the link in the email works, and how long something has to be back before anybody hears of it: the owner may have
 // pressed the wrong button.
 export const KEEP_WAIT = 90 * DAY, LINK_MS = 2 * DAY, SETTLE = 2 * 60000;
-// How many things one person waits for in one shop, and how many emails go out for the link: for one address, and for one account in a day.
+// How many things one person waits for in one shop, and how many emails go out for the link: for one mailbox, and for one account in a day.
 const MOST_MINE = 10, MOST_OPEN = 3, MOST_MAILS = 3, FROM = { trial: 10, paid: 100 };
 const OURS = /\/wait\/off\?/;
 export const isWaitMail = (m) => OURS.test(m.off_url || '');
@@ -25,6 +25,8 @@ export function waits(app) {
   // What a trial sends to strangers holds no links of the shop's own.
   const safeFor = (shop) => (entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()).key === 'trial' ? (x) => withoutLinks(x, '…') : (x) => x);
   const offLink = (shopId, mark, lang) => `${config.baseUrl}/wait/off?s=${shopId}&m=${mark}&k=${key('off', mark)}&lang=${lang}`;
+  // "me+2@gmail.com" and "m.e@gmail.com" are one mailbox, so they are one person here: a limit or a "never again" holds for all of them.
+  const markOf = (email) => key('mail', app.auth.mailbox(email));
   const isYes = (id, k) => !!k && safeEqual(String(k), key('yes', id));
   const self = {
     // Whether customers of this shop can ask for it at all.
@@ -60,12 +62,13 @@ export function waits(app) {
     byMail(shop, typed, id, lang) {
       const email = String(typed || '').trim().toLowerCase(), k = self.kind(shop, id), l = LANGS.includes(lang) ? lang : 'en';
       if (!self.open(shop) || !self.ways(shop).mail) return { error: 'shut' }; if (!k) return { error: 'tellGone' }; if (k.stock) return { error: 'tellThere' }; if (!validEmail(email)) return { error: 'tellBad' };
-      const mark = key('mail', email), old = db.get("SELECT * FROM waits WHERE kind_id=? AND email=? AND chat=''", k.id, email), now = app.now(), said = { say: 'tellCheck', name: k.full };
+      const safe = safeFor(shop), trial = safe('a.example') !== 'a.example';
+      // Each ask counts for the shop, also one that sends nothing. Otherwise what is left of this number tells whether somebody waits already.
+      if (!app.limiter.ok(`wait-from:${shop.account_id}`, trial ? FROM.trial : FROM.paid, DAY)) return { error: 'slow' };
+      const mark = markOf(email), old = db.get("SELECT * FROM waits WHERE kind_id=? AND email=? AND chat=''", k.id, email), now = app.now(), said = { say: 'tellCheck', name: k.full };
       if (old?.yes_at || db.get('SELECT 1 FROM waits_off WHERE mark=?', mark)) return said;
       if (!old && (db.get('SELECT count(*) n FROM waits WHERE mark=? AND yes_at IS NULL', mark).n >= MOST_OPEN || db.get('SELECT count(*) n FROM waits WHERE mark=? AND shop_id=?', mark, shop.id).n >= MOST_MINE)) return said;
       if (!app.limiter.ok(`wait-mail:${mark}`, MOST_MAILS, DAY)) return said;
-      const safe = safeFor(shop), trial = safe('a.example') !== 'a.example';
-      if (!app.limiter.ok(`wait-from:${shop.account_id}`, trial ? FROM.trial : FROM.paid, DAY)) return { error: 'slow' };
       db.tx(() => {
         // Asked once more: the same link, for two days from now.
         const wait = old?.id || Number(db.run("INSERT INTO waits(shop_id,kind_id,chat,email,mark,lang,made_at) VALUES(?,?,'',?,?,?,?)", shop.id, k.id, email, mark, l, now).lastInsertRowid), W = wordsOf(l), off = offLink(shop.id, mark, l);

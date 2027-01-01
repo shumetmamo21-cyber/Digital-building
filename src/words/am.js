@@ -2848,4 +2848,5 @@ export default {
   "No price in birr stands here yet. You can pay another way. Write to <1>{1}</1>, and ask for the price in birr and how to pay.": "እዚህ የብር ዋጋ ገና አልተጻፈም። በሌላ መንገድ መክፈል ይችላሉ። ወደ <1>{1}</1> ይጻፉ፣ የብር ዋጋውን እና እንዴት እንደሚከፈል ይጠይቁ።",
   "No price in birr stands here yet. You can pay another way. Write to {1}, and ask for the price in birr and how to pay.": "እዚህ የብር ዋጋ ገና አልተጻፈም። በሌላ መንገድ መክፈል ይችላሉ። ወደ {1} ይጻፉ፣ የብር ዋጋውን እና እንዴት እንደሚከፈል ይጠይቁ።",
   "{1} <1>Pick a plan</1>": "{1} <1>ጥቅል ይምረጡ</1>",
+  "Did somebody else use your address here? Then don't press it. <1>Sign up again</1> with the same address, and choose a new password.": "እዚህ አድራሻዎን የተጠቀመው ሌላ ሰው ነው? እንዲያ ከሆነ አይጫኑት። በዚሁ አድራሻ <1>እንደገና ይመዝገቡ</1>፣ እና አዲስ የይለፍ ቃል ይምረጡ።",
 };

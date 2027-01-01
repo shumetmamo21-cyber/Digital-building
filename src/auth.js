@@ -55,8 +55,9 @@ export function auth(app) {
     withLang(a.lang || lang(), () => app.mail({ to: a.email, subject: T`The email address of your ${config.appName} account was changed`, body: [T`Your account now has the address ${email}. Emails go there from now on, and you sign in with it.`, config.supportEmail ? T`If you didn't want this, write to ${config.supportEmail} at once. We can move the account back.` : T("If you didn't want this, answer this email at once. We can move the account back.")].join('\n\n') }));
     return true;
   });
-  // Says that this browser chose the password of an account that is not confirmed yet. It holds for that address with that password only.
-  const mine = (email, hash) => `new.${hmac(config.secret, 'joined', `${email}\n${hash}`)}`;
+  // Says that this browser chose the password of an account that is not confirmed yet. It holds for that address with that password only, and for an hour: on a
+  // computer that many people use, whoever reads their mail there later may not be the one who signed up.
+  const mine = (email, hash, at = app.now()) => `new.${at.toString(36)}.${hmac(config.secret, 'joined', `${email}\n${hash}\n${at}`)}`;
   // A made-up hash, so that signing in takes the same time whether or not the address has an account.
   let dummy;
   const self = {
@@ -80,8 +81,9 @@ export function auth(app) {
     // Returns the mark for the sign-in cookie of this browser. Somebody who has an account already gets one that looks the same and opens nothing.
     mailbox: trialKey,
     async signUp(email, password, invite = null, from = '', ready = null) {
-      const old = db.get('SELECT * FROM accounts WHERE email=?', email);
+      // The account is looked up after the slow part. If it was confirmed in the meantime, a stranger's password must not replace its own.
       const hash = await hashPassword(password);
+      const old = db.get('SELECT * FROM accounts WHERE email=?', email);
       if (old?.verified_at) {
         withLang(old.lang || lang(), () => app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone, probably you, tried to sign up with this address. You already have an account.\n\nSign in: ${config.baseUrl}/login\nForgot the password: ${config.baseUrl}/forgot\n\nIf this wasn't you, you can ignore this email.` }));
         return mine(email, hash);
@@ -111,9 +113,9 @@ export function auth(app) {
       const t = makeToken(id, 'confirm', 2 * DAY);
       app.mail({ to: email, subject: T`Confirm your email for ${config.appName}`, body: T`Welcome to ${config.appName}.\n\nOpen this link to finish. If the page asks for your password, type the one you chose:\n${config.baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. If you didn't sign up, you can ignore this email.` });
     },
-    // The password is asked so that nobody confirms an account that somebody else made with their address. In the browser that made it a minute ago, the mark in the
+    // The password is asked so that nobody confirms an account that somebody else made with their address. In the browser that made it less than an hour ago, the mark in the
     // cookie says the same, and the link says that the mail arrived. Then nobody types ten letters on a phone again.
-    isMine(token, mark) { const a = findToken(token, 'confirm'); return !!a && safeEqual(String(mark || ''), mine(a.email, a.pass_hash)); },
+    isMine(token, mark) { const a = findToken(token, 'confirm'), at = parseInt(/^new\.([a-z\d]{1,11})\./.exec(String(mark || ''))?.[1], 36), now = app.now(); return !!a && at <= now && now - at < DAY / 24 && safeEqual(String(mark), mine(a.email, a.pass_hash, at)); },
     async confirm(token, password, mark = '') {
       const a = findToken(token, 'confirm');
       if (!a) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.', '/login');
@@ -121,8 +123,9 @@ export function auth(app) {
       const now = app.now();
       return db.tx(() => {
         // Two presses can arrive together. The first one confirms, and the second one only signs in.
-        const fresh = db.get('SELECT verified_at FROM accounts WHERE id=?', a.id);
-        if (!fresh) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.', '/login');
+        // Somebody may have signed up again with this address while the password was checked. Then it is another password now, which this person never chose.
+        const fresh = db.get('SELECT verified_at, pass_hash FROM accounts WHERE id=?', a.id);
+        if (fresh?.pass_hash !== a.pass_hash) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.', '/login');
         // The trial starts when the address is confirmed.
         if (!fresh.verified_at) {
           const isNew = db.run('INSERT OR IGNORE INTO trials(hash,at) VALUES(?,?)', trialKey(a.email), now).changes;
@@ -139,7 +142,8 @@ export function auth(app) {
       const a = db.get('SELECT * FROM accounts WHERE email=? AND is_system=0', email);
       dummy ||= await hashPassword(randomToken());
       const ok = await checkPassword(String(password || '').slice(0, 1000), a ? a.pass_hash : dummy);
-      if (!a || !ok) return { ok: false };
+      // A password that was changed while it was checked opens nothing any more.
+      if (!a || !ok || db.get('SELECT pass_hash h FROM accounts WHERE id=?', a.id)?.h !== a.pass_hash) return { ok: false };
       if (!a.verified_at) { self.sendConfirm(a); return { ok: false, unconfirmed: true }; }
       // With two-step sign-in, the password only opens the second step.
       if (a.totp_enc) return { ok: false, second: makeToken(a.id, 'second', DAY / 144) };

@@ -2848,4 +2848,5 @@ export default {
   "No price in birr stands here yet. You can pay another way. Write to <1>{1}</1>, and ask for the price in birr and how to pay.": "Gatiin birriin ammaaf as hin barreeffamne. Karaa biraatiin kaffaluu dandeessu. <1>{1}</1> irratti barreessaatii, gatii birriin jiruu fi akkaataa itti kaffalan gaafadhaa.",
   "No price in birr stands here yet. You can pay another way. Write to {1}, and ask for the price in birr and how to pay.": "Gatiin birriin ammaaf as hin barreeffamne. Karaa biraatiin kaffaluu dandeessu. {1} irratti barreessaatii, gatii birriin jiruu fi akkaataa itti kaffalan gaafadhaa.",
   "{1} <1>Pick a plan</1>": "{1} <1>Paakeejii filadhaa</1>",
+  "Did somebody else use your address here? Then don't press it. <1>Sign up again</1> with the same address, and choose a new password.": "Namni biraa teessoo keessan asitti fayyadameeraa? Yoo akkas ta'e hin tuqinaa. Teessoo kanaan <1>irra deebi'aa galmaa'aa</1>, jecha iccitii haaraas filadhaa.",
 };
