@@ -21,7 +21,7 @@ Everything below was tested by a machine. No person outside has reviewed it, and
 - What still gets through: a limit or condition left out, a length of time that belongs to another product, a deposit given as the price, and an answer to another question.
 - About ten of the 16 right answers that are still stopped name a sum that the AI worked out, or the visitor's own number. That stays strict on purpose.
 
-**Frozen:** the files of the answers have not changed since `b8ea8dc` (`node scripts/frozen.js` shows it). They changed in three places since the third count. One only makes them faster: 50 people at once in very large shops waited a moment too long. The other two: a shop that is closed today no longer answers "Are you open today?" with its usual hours, and "no hot pepper, please" in Amharic no longer brings up the line for emergencies. The three sets were counted again afterwards, with the same numbers as in the sentence above, and no right answer of the older tests is stopped by it.
+**Frozen:** the files of the answers have not changed since `42ff931` (`node scripts/frozen.js` shows it). They changed in three places since the third count. One only makes them faster: 50 people at once in very large shops waited a moment too long. The other two: a shop that is closed today no longer answers "Are you open today?" with its usual hours, and "no hot pepper, please" in Amharic no longer brings up the line for emergencies. The three sets were counted again afterwards, with the same numbers as in the sentence above, and no right answer of the older tests is stopped by it.
 
 ## 2. Each item
 
