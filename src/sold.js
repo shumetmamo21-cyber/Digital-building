@@ -1,6 +1,7 @@
 // A question goes to the owner, and it is about one product that is sold out. Then the visitor may hear that much, in a set line that plain code
 // writes from the shop's own list or facts: "Sold out right now: Honey." It never holds a price, a date or a guess about when it comes back.
 import { MONTHS, dayNumber, dayOf } from './calendar.js';
+import { DAYS } from './claims.js';
 import { CURRENCY } from './money.js';
 import { group, plain, same, thing, words } from './whose.js';
 
@@ -17,6 +18,23 @@ const has = (list, w) => list.some((x) => same(x, w));
 // never for sale to them. Amharic and Afaan Oromo have a word of their own for each, and the AI took the wrong one.
 const BOUGHT = /ተሽጧል|ተሸጧል|ተሽጠዋል|ተሸጠዋል|ተሽጣለች|ተሸጧል|(?<!\p{L})gurguram(?:eera|teetti|teerti|aniiru|aniiruu|e)(?!\p{L})/iu;
 export const beenSold = (text, sources) => (BOUGHT.test(text) && !SOLD.test(text) && sources.some((s) => SOLD.test(s)) && !sources.some((s) => BOUGHT.test(s)) ? 'it says "has been sold" where the facts say "sold out", which is አልቋል in Amharic and dhumateera in Afaan Oromo' : '');
+
+// "It is sold out until 10 January": in the three real rounds of 31 December the AI said "sold out" and left the day out. Who asks for it wants to know when
+// to come again, so the day belongs to it, and the second try hears it. Only the words about that same thing count.
+const BACK = /(?<!\p{L})(?:until|till|back|again|new ones?|arriv\p{L}*|comes?|coming|restock\p{L}*|hanga|dhuf\p{L}*|haaraa\p{L}*|deebi\p{L}*|hasta|llega\p{L}*|vuelve\p{L}*|jusqu\p{L}*|arrive\p{L}*|até|chega\p{L}*|bis|kommt|kommen|wieder)(?!\p{L})|እስከ|ይመጣ|ይደርሳ|ይገባ|እንደገና|አዲስ|حتى|يصل|تصل/iu;
+const NEXT = /(?<!\p{L})(?:tomorrow|next (?:week|month)|boru|torban dhufu\p{L}*|ji'a dhufu\p{L}*|mañana|demain|amanhã|morgen)(?!\p{L})|ነገ|በሚቀጥለው|غدا/iu, DAYED = new RegExp(`(?:${MONTHS.join('|')})(?: \\d{1,2})?|\\d{1,2} (?:${MONTHS.join('|')})|\\b\\d+ (?:days?|weeks?)\\b|\\d+ (?:ቀን|ሳምንት)|(?:guyyaa|torban) \\d+`, 'iu');
+const hasDay = (s) => DAYED.test(s) || NEXT.test(s) || DAYS.some((d) => d.test(s));
+export function withoutReturn(text, sources) {
+  if (!SOLD.test(text) || MAYBE.test(text.replace(/^\s*(?:no|lakki|não|nein|non)(?!\p{L})/iu, ' ')) || hasDay(text)) return '';
+  const mine = names(text);
+  for (const f of sources) {
+    const lines = f.slice(f.indexOf('\n') + 1).split(/(?<=[.!?።])\s+|\n+/), at = lines.findIndex((l) => SOLD.test(l)); if (at < 0 || (sources.length > 1 && !names(f).some((w) => has(mine, w)))) continue;
+    // Behind "the bed is sold out" stands "a new bed comes on Thursday", and nothing about another thing.
+    const next = lines[at + 1] || '', same2 = BACK.test(next) && hasDay(next) && !names(next).some((w) => thing(w) && !has(names(`${f.slice(0, f.indexOf('\n'))} ${lines[at]}`), w));
+    if ((BACK.test(lines[at]) && hasDay(lines[at])) || same2) return 'it says that it is sold out and leaves out the day from the facts when it is back';
+  }
+  return '';
+}
 
 // Whether this fact says now that its own subject is sold out. A date in it that has passed, or that has no year, makes that uncertain.
 function gone(f, today) {

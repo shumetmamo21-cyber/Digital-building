@@ -204,7 +204,7 @@ export function ofFact(f, question) {
 const BOTH = /^(?:both|these|those|they|all|each|ሁለቱም|እነዚህ|lamaanuu|ambos|les deux|beide)/iu, FREE = /(?<!\p{L})(?:free|gratis|gratuit\p{L}*|kostenlos|bilisa\p{L}*|tola)(?!\p{L})|ነፃ|ነጻ|مجان/iu;
 // "Free over 3,000 birr" and somebody who spends 4,000: which side holds is for the AI to say, in its own words.
 const LIMIT = /(?:over|above|under|below|within|up to|from|at least|more than|less than|minimum|maximum|or more|and up|older|younger|after|before|until|በላይ|በታች|እስከ|ከ|ውስጥ|olii?f?|gadi|hanga|keessatti|más de|plus de|mehr als|über|unter|bis|até|mais de)/iu;
-const takesSides = (question, body) => (question.match(/\d[\d,.]*/g) || []).some((n) => !body.includes(n.replace(/[.,]$/, ''))) && /\d/.test(body) && LIMIT.test(body);
+const numbersIn = (x) => (x.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []), takesSides = (question, body) => { const have = numbersIn(body); return have.length > 0 && LIMIT.test(body) && numbersIn(question).some((n) => !have.includes(n)); };
 // A fact such as "Bole, next to the bank" is no sentence. Its subject stands in front of it.
 const VERB = /(?<![\p{L}\p{M}])(?:is|are|was|were|has|have|can|do|does|will|costs?|takes?|open|closed|accept|deliver|sell|repair|give|make|offer|need|must|call|pay|come|ask|start\p{L}*|dha|dhaa|ti|jira|jirra|qabna|qaba|danda\p{L}*|es|son|está\p{L}*|est|sont|é|são|ist|sind|kostet|cuesta|coûte|custa)(?![\p{L}\p{M}])|(?:ነው|ናቸው|ነን|አለ|አለን|አሉ|ይቻላል|ላል|ላለን|ላሉ|ም|ናል|ቋል|ታል|ባል)(?![\p{L}\p{M}])/iu;
 // "Yes" or "no" stands first when somebody asked that, but only where plain code sees it in the owner's sentence too: a "no" beside a sentence that denies
