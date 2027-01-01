@@ -230,12 +230,14 @@ const sentencesOf = once((f) => told(f).flatMap((l) => small(l).map((x) => ({ x,
 const RULED = [...ANCHORS, ...THINGS.map((t) => ({ ...t, thing: true }))];
 const TAKES = re(`${W}(?:accept\\p{L}*|take|takes|fudh\\p{L}*|acept\\p{L}*|aceit\\p{L}*|nehmen|akzept\\p{L}*|prenons)${E}|ቀበ[ልላ]|نقبل`);
 export const CONDS = re(`${W}(?:only|if|unless|when you|qofa|yoo|malee|solo|sólo|si|seulement|se|só|apenas|wenn|nur)${E}|ብቻ|ከሆነ|ካል|إذا|فقط|إلا`);
+// "The fitting is not included" does not say that there is none. Whether it is part of the price is held against the answer by itself.
+const APART = re(`${W}(?:not (?:included|part of)|no (?:está\\p{L}* )?inclu\\p{L}*|pas (?:inclu\\p{L}*|compris\\p{L}*)|não (?:está\\p{L}* )?inclu\\p{L}*|nicht (?:inbegriffen|enthalten|inklusive)|(?:keessatti )?hin (?:dabalat|hammat)\\p{L}*)${E}|አይጨምርም|አያካትትም|አልተካተተም|አይካተትም|غير مشمول|لا يشمل`);
 function opposed(answer, all) {
   for (const line of strip(answer).split(STOP).filter(Boolean)) for (const b of small(line)) {
-    const mine = side(b, line), re = inText(b); if (mine === '?' || FREELY.test(b)) continue;
+    const mine = side(b, line), re = inText(b), apart = /\d/.test(b); if (mine === '?' || FREELY.test(b)) continue;
     for (const a of RULED) {
       if (!re(a).test(b) || (a.thing && !LETS.test(b))) continue;
-      const have = all.flatMap((f) => (holds([f], a.re) ? sentencesOf(f).filter((s) => a.re.test(s.x)) : [])); if (!have.length) continue;
+      const have = all.flatMap((f) => (holds([f], a.re) ? sentencesOf(f).filter((s) => a.re.test(s.x) && !(apart && a.name !== 'being part of it' && !APART.test(b) && APART.test(s.x))) : [])); if (!have.length) continue;
       // "You get a receipt for your insurance" does not say that it is accepted.
       if (mine === 'no' && RULED.some((o) => o !== a && !o.thing && o.re.test(b) && all.some((f) => sentencesOf(f).some((s) => o.re.test(s.x) && side(s.x, s.l) === 'no')))) continue;
       const same1 = TAKES.test(b) && have.some((s) => TAKES.test(s.x)) ? have.filter((s) => TAKES.test(s.x)) : have, sides = new Set(same1.map((s) => side(s.x, s.l)));

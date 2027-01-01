@@ -69,13 +69,13 @@ export function workedOut(answer, sources, all, asked, lang = 'en') {
     text = `${text.slice(0, x.s.at)}${unit && lang === 'am' ? `${unit} ` : ''}${x.total ? '¦' : show(x.p)}${coin}${unit && lang !== 'am' ? ` ${unit}` : ''}${rest.slice(coin.length)}`; if (!x.total) done.push(x.w); }
   // A total says no price of its own, so its "birr" goes too.
   text = text.replace(/(?:qarshii|etb)\s*¦|¦\s*(?:birr|ብር|etb|بر)(?!\p{L})/giu, ' ');
-  for (const w of done) { text = single(text, w); q = single(q, w); }
+  for (const w of done) { text = single(text, w); q = single(q, w, 'one'); }
   return as(text, q);
 }
 // "Three kilos" becomes "one kilo", and "fünf Hemden" loses its number.
-function single(text, w) {
+function single(text, w, one = '1') {
   const is = (x) => val(x.replace(/^(\d+)f$/, '$1')) === w.n;
-  if (w.unit) return text.replace(w.unit.behind, (m, x) => (is(x) ? m.replace(x, '1') : m)).replace(w.unit.before, (m, x) => (is(x) ? `${m.slice(0, -x.length)}tokko${/f$/.test(x) ? 'of' : ''}` : m));
+  if (w.unit) return text.replace(w.unit.behind, (m, x) => (is(x) ? m.replace(x, /[\u1200-\u137f]/.test(m) ? 'አንድ' : one) : m)).replace(w.unit.before, (m, x) => (is(x) ? `${m.slice(0, -x.length)}tokko${/f$/.test(x) ? 'of' : ''}` : m));
   return text.replace(re(`${W}(\\d{1,4}|${WORD})(?=\\s+[\\p{L}])`, 'giu'), (m, x) => (is(x) ? ' ' : m)).replace(re(`(?<=[\\p{L}'’-]{3,}\\s)(\\d{1,4}|${OM_WORD})(?![\\p{L}\\d:])`, 'giu'), (m, x) => (is(x) ? ' ' : m));
 }
 
