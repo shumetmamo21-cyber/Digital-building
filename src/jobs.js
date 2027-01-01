@@ -100,7 +100,7 @@ export function jobs(app) {
           db.run('INSERT INTO settings(name,value) VALUES(?,?)', `trial_mail_${a.id}`, String(now));
           withLang(a.lang, () => app.mail({
             to: a.email, subject: T('Your free trial ends soon'),
-            body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${trialLines(app, a).map((x) => `${x}\n\n`).join('')}${T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.')}\n\n${T('Pick a plan:')} ${config.baseUrl}/app/billing`,
+            body: `${T`Your trial ends on ${showDay(a.trial_ends_at, 'UTC')}. Nothing is charged unless you pick a plan.`}\n\n${trialLines(app, a).map((x) => `${x}\n\n`).join('')}${T('After that, your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.')}\n\n${[...app.paying.lines(a), `${app.paying.open() ? T('Pick a plan:') : T('See your plan:')} ${config.baseUrl}/app/billing`].join('\n\n')}`,
           }));
         });
       }
@@ -121,7 +121,7 @@ export function jobs(app) {
             body: [turn === 1 ? T('Your free trial has ended. Nothing was charged.') : T`Your free trial ended on ${showDay(a.trial_ends_at, 'UTC')}. Nothing was charged.`, ...trialLines(app, a),
               T('Your chat still takes questions, but it passes each one to you instead of answering. Customers can\'t send orders or ask for a day, and planned posts don\'t go out.'),
               passed && N(passed, 'Since then, one question came to you that the chat answers with a plan, when your facts say it.', 'Since then, {1} questions came to you that the chat answers with a plan, when your facts say it.'),
-              `${T('To go on, pick a plan:')} ${config.baseUrl}/app/billing`, `${turn === 1 ? T('You get one more email about this, in a week. Turn it off:') : T('This is the last email about this. Turn off helpful emails:')} ${app.tips.off(a)}`].filter(Boolean).join('\n\n'),
+              ...app.paying.lines(a), `${app.paying.open() ? T('To go on, pick a plan:') : T('See your plan:')} ${config.baseUrl}/app/billing`, `${turn === 1 ? T('You get one more email about this, in a week. Turn it off:') : T('This is the last email about this. Turn off helpful emails:')} ${app.tips.off(a)}`].filter(Boolean).join('\n\n'),
           }));
         });
       }
@@ -273,6 +273,7 @@ export function jobs(app) {
         await self.safely('tips', () => app.tips.work());
         await self.safely('hands', () => app.hands.work());
         await self.safely('transfers', () => app.transfers.work());
+        await self.safely('rehearsal', () => app.rehearsal.work());
         await self.safely('prepared', () => app.prepared.work());
         await self.safely('photo lists', () => app.lists.work());
         await self.safely('credits', () => app.hands.credit());

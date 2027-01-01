@@ -356,6 +356,9 @@ CREATE TABLE visited(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, t
   prepared_id INTEGER REFERENCES prepared(id) ON DELETE SET NULL, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, changed_at INTEGER NOT NULL);
 CREATE UNIQUE INDEX visited_prepared ON visited(prepared_id) WHERE prepared_id IS NOT NULL;
 ALTER TABLE prepared ADD COLUMN asked INTEGER NOT NULL DEFAULT 0;
+`,
+// 31: rehearsals: the app's owner plays through the app once with an account made only for that (src/rehearsal.js). `done` holds which steps really happened, and when.
+`CREATE TABLE rehearsals(id INTEGER PRIMARY KEY AUTOINCREMENT, admin TEXT NOT NULL DEFAULT '', email TEXT NOT NULL UNIQUE, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, started_at INTEGER NOT NULL, ended_at INTEGER, done TEXT NOT NULL DEFAULT '{}');
 `];
 
 export const VERSION = MIGRATIONS.length;

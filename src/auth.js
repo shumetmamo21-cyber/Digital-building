@@ -2,6 +2,7 @@
 import { HttpError } from './http.js';
 import { checkPassword, hashPassword, hmac, randomToken, safeEqual, sha256 } from './crypto.js';
 import { TRIAL_DAYS, dayKey } from './plans.js';
+import { MADE_UP } from './rehearsal.js';
 import { T, lang, pageLang, wasChosen, withLang } from './i18n.js';
 
 const DAY = 86400000, SESSION = 30 * DAY;
@@ -199,7 +200,7 @@ export function auth(app) {
 
     // ---- Another email address. A link goes to the new one, and nothing changes before it is pressed.
     // Why this account can't move, in plain words, or ''. That the new address belongs to somebody else is never said here.
-    moveProblem: (a, email) => (!validEmail(email) ? T('Please check the email address.') : email === a.email ? T('This is your address already.') : adminHere(a.email) && !adminMoves(a.email) ? 'This address stands in ADMIN_EMAILS, in the settings of your server. Change it there first.' : ''),
+    moveProblem: (a, email) => (!validEmail(email) ? T('Please check the email address.') : email === a.email ? T('This is your address already.') : a.email.endsWith(MADE_UP) ? 'This is the account of a rehearsal, so its address stays.' : adminHere(a.email) && !adminMoves(a.email) ? 'This address stands in ADMIN_EMAILS, in the settings of your server. Change it there first.' : ''),
     // Always ends the same way for whoever asks. If the address has an account, only its owner hears that, by email.
     askMove(a, email) {
       if (taken(email)) return void withLang(db.get('SELECT lang FROM accounts WHERE email=?', email)?.lang || lang(), () => app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone wanted to use this address for another account. It has an account already, so nothing was changed.\n\nSign in: ${config.baseUrl}/login\n\nIf this wasn't you, you can ignore this email.` }));
