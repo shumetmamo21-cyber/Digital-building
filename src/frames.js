@@ -41,7 +41,8 @@ const YOUNG = /(?<!\p{L})(?:child(?:ren)?|kids?|students?|driver|people|ijooll\p
 const agesIn = (s) => [...new Set([...s.matchAll(KID), ...s.matchAll(AGE), ...(YOUNG.test(s) ? s.matchAll(YEARS) : [])].map((m) => `g${m[1] || m[2] || m[3]}`))];
 const numbersOf = (s0, s = digits(s0).replace(/(?<=[\u1200-\u135a\u0600-\u06ff])(?=\d)/gu, ' ').replace(/(?<!\p{L})midnight(?!\p{L})/giu, '12 AM').replace(/(?<!\p{L})(?:noon|midday)(?!\p{L})/giu, '12 PM')) => [...new Set([...quantities(s, true), ...agesIn(s), ...[...s.matchAll(CLOCK)].map((m) => `k${m[1]}${m[2] && m[2] !== '00' ? `:${m[2]}` : ''}${m[3]}`)])];
 const sort = (q) => (/^(?:min|h|w|d|n|a)\d/.test(q) ? 'long' : q[0]);
-const PT = /(?<!\p{L})no(?!\p{L})/giu, isNo = (s, pt = false) => NOT.test((pt ? s.replace(PT, ' ') : s).replace(WITHOUT, ' ').replace(SURE, ' '));
+// "You can exchange it if it is not opened" says yes.
+const TAIL = /(?<=\p{L}{2}[^.]{6,}\s)(?:if|unless|si|wenn|se)\s.*$/iu, PT = /(?<!\p{L})no(?!\p{L})/giu, isNo = (s, pt = false) => NOT.test((pt ? s.replace(PT, ' ') : s).replace(TAIL, ' ').replace(WITHOUT, ' ').replace(SURE, ' '));
 const names = (s) => { const r = new Set(gist(s).keys()); for (const p of placesIn(s)) r.add(`@${p}`);
   // A name with a capital letter: Afar, Canon. The first word of a sentence has one anyway.
   if (FREELY.test(s)) r.add('free');
