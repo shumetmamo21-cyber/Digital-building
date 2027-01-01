@@ -106,7 +106,7 @@ fridge|fridges?|refrigerators?|firiijii\\p{L}*|neveras?|frigos?|réfrigérateurs
 wardrobe|wardrobes?|cupboards?|cabinets?|armaarii|armadii|armarios?|armoires?|guarda-roupas?|schr[aä]nke?|ቁም ?ሳጥን\\p{L}*|ቁምሳጥን\\p{L}*|خزانة ملابس|دولاب
 kitchen cabinet|kitchen cabinets?|kaabineetii\\p{L}*|muebles de cocina|የወጥ ?ቤት ካቢኔት\\p{L}*|ካቢኔት\\p{L}*|خزائن المطبخ
 made to order|made to order|custom(?:-made)?|(?:sew(?:ing|n)|made) to measure|ajajaan hojjet\\p{L}*|safaraan\\p{L}*|a medida|por encargo|sur mesure|sur commande|sob (?:medida|encomenda)|maßanfertigung|nach maß|በትዕዛዝ\\p{L}*|በትእዛዝ\\p{L}*|በልክ\\p{L}*|حسب الطلب|تفصيل
-engraving|engrav\\p{L}*|(?:name on it)|maqaa (?:barreess|bocc?)\\p{L}*|grabad\\p{L}*|gravures?|gravé\\p{L}*|gravaç\\p{L}*|gravad\\p{L}*|gravier\\p{L}*|መቅረጽ\\p{L}*|መቅረፅ\\p{L}*|የተቀረጸ\\p{L}*|የተቀረፀ\\p{L}*|ስም (?:የተጻፈ|ያለበት)\\p{L}*|نقش|منقوش
+engraving|engrav\\p{L}*|(?:name on it)|maqaa (?:barreess|bocc?)\\p{L}*|grabad\\p{L}*|gravures?|gravé\\p{L}*|gravaç\\p{L}*|gravad\\p{L}*|gravier\\p{L}*|መቅረጽ\\p{L}*|መቅረፅ\\p{L}*|የተቀረጸ\\p{L}*|የተቀረፀ\\p{L}*|ስም (?:ለመ|መ|የመ)[ጻፃ]ፍ\\p{L}*|ስም በነ[ፃጻ] [^።]{0,4}[ጽፅ]ፋ\\p{L}*|(?:write|print|put) (?:a|the|your|her|his) (?:name|text)|maqaa [^.]{0,20}barrees\\p{L}*|ስም (?:የተጻፈ|ያለበት)\\p{L}*|نقش|منقوش
 resizing a ring|resiz\\p{L}*|(?:widen|tighten)\\p{L}*|bal'is\\p{L}*|ensanch\\p{L}*|agrandir|alargar|weiten|ማስፋት|ለማስፋት|ማጥበብ|توسيع
 chain|chains?|funyoo warqee|cadenas?|chaînes?|correntes?|kette[n]?|ሰንሰለት\\p{L}*|سلسلة
 embroidery|embroider\\p{L}*|xilfii\\p{L}*|bordad\\p{L}*|broderies?|brod[ée]\\p{L}*|stickerei\\p{L}*|ጥልፍ\\p{L}*|تطريز
