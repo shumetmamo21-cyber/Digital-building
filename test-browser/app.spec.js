@@ -65,13 +65,14 @@ test('a new owner signs up, and has a chat to share a few presses later', async 
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   const link = (await s.mails()).at(-1).text.match(/http\S+confirm\S+/)[0];
   await page.goto(link);
-  await page.getByLabel('The password you chose').fill(PW);
+  // This browser chose the password a minute ago, so it is not asked again. Any other one is asked.
+  await expect(page.getByLabel('The password you chose')).toHaveCount(0); const stranger = await browser.newContext(), there = await stranger.newPage(); await there.goto(link); await expect(there.getByLabel('The password you chose')).toBeVisible(); await stranger.close();
   await page.getByRole('button', { name: 'Confirm and sign in' }).click();
   await page.getByLabel('Shop name').fill('Sunny Pots');
   // From here on, each press on something that leads on is counted.
   let presses = 0; const press = async (what) => { presses++; await what.click(); }, button = (name) => page.getByRole('button', { name, exact: true });
   await page.getByLabel('What kind of shop is it?').selectOption('crafts');
-  await page.getByLabel('Website').fill('sunny.example');
+  await expect(page.getByLabel('Website')).toBeHidden(); await page.getByText('Language, website and time zone').click(); await page.getByLabel('Website').fill('sunny.example');
   await press(button('Continue'));
   await expect(page.getByRole('heading', { name: 'What should the chat know?' })).toBeVisible(); await expect(page.getByText('Step 2 of 4')).toBeVisible();
   s.app.readSite = async () => [{ path: '/', text: 'Opening hours: We are open Monday to Friday, 9 AM to 5 PM.\nOur pots: Every pot is made by hand from clay.' }, { path: '/delivery', text: 'Delivery: Delivery costs $5 and takes 2 days.' }];
@@ -91,6 +92,20 @@ test('a new owner signs up, and has a chat to share a few presses later', async 
   // What was shared works for a customer who is not signed in.
   const guest = await browser.newContext(), chat = await guest.newPage(); await chat.goto(link2.trim()); await expect(chat.locator('#solo-chat')).toBeVisible(); await guest.close();
   expect(s.db.get('SELECT body FROM facts WHERE topic=?', 'Our pots').body).toBe('Every pot is made by hand from red clay.');
+});
+
+test('a photo of a price list: one choice, and each line stands beside it', async ({ page, s }) => {
+  const o = await s.owner('o@example.com', { facts: [] }); s.config.ai.photoList = true; s.config.ai.provider = 'anthropic'; let got;
+  // What a real AI would say is written here. The picture is a real one, and the browser makes it smaller by itself.
+  s.app.lists.read = async (photo) => { got = photo; return { lines: [['Shiro', '120 birr', true], ['Tibs', '35?', false], ...Array.from({ length: 12 }, (_, i) => [`Dish number ${i + 1}`, String(100 + i), true])].map(([name, said, clear]) => ({ name, kind: '', said, unit: '', stock: 1, clear })), more: false, cost: 0 }; };
+  await signIn(page, s, o); await page.goto(s.base + o.at('/start?at=facts')); await accessible(page, 'the photo card'); await fits(page, 'the photo card'); await shot(page, 'photo-card');
+  const picture = await page.screenshot(); await page.locator('#list-photo').setInputFiles({ name: 'menu.png', mimeType: 'image/png', buffer: picture });
+  await expect(page.getByRole('heading', { name: 'Check these 14 products' })).toBeVisible(); expect(got.type).toBe('image/jpeg'); const photo = page.getByRole('link', { name: 'Your photo' });
+  await expect.poll(() => photo.locator('img').evaluate((i) => i.naturalWidth)).toBeGreaterThan(100); await accessible(page, 'the list beside the photo'); await fits(page, 'the list beside the photo'); await shot(page, 'photo-list');
+  await page.locator('#n13').scrollIntoViewIfNeeded(); await expect(photo).toBeInViewport(); await expect(page.locator('#p1')).toHaveValue('');
+  await page.getByLabel('I held each line against the photo').check(); await page.getByRole('button', { name: 'Save these products' }).click(); await expect(page.getByRole('alert')).toContainText('“Tibs” has no price');
+  await page.locator('#p1').fill('350'); await page.getByLabel('I held each line against the photo').check(); await page.getByRole('button', { name: 'Save these products' }).click(); await expect(page.getByRole('heading', { name: 'Ask it something' })).toBeVisible();
+  await page.getByRole('button', { name: /^What does .+ cost\?$/ }).click(); await expect(page.locator('.talk')).toContainText('birr'); expect(s.db.get('SELECT count(*) n FROM photo_lists').n).toBe(0);
 });
 
 test('a customer uses the chat box on a shop’s website', async ({ page, s }) => {

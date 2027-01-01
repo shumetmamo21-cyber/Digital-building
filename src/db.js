@@ -347,6 +347,15 @@ CREATE INDEX waits_shop ON waits(shop_id, kind_id);
 CREATE INDEX waits_mark ON waits(mark) WHERE mark!='';
 CREATE TABLE waits_off(mark TEXT PRIMARY KEY, at INTEGER NOT NULL);
 CREATE TABLE customer_notes(shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE, who TEXT NOT NULL, body TEXT NOT NULL, changed_at INTEGER NOT NULL, PRIMARY KEY(shop_id, who));
+`,
+// 30: the lines that were read from a photo of a price list, until the owner has checked them. The photo itself is a file and never stands in here. visited: the
+// shops that the app's owner went to, with their own notes. It goes along with a prepared shop (prepared_id) or an account (account_id) when there is one.
+// asked: how many questions somebody asked through the private link of a prepared shop.
+`CREATE TABLE photo_lists(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, photo TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE visited(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, trade TEXT NOT NULL DEFAULT 'other', lang TEXT NOT NULL DEFAULT 'am', note TEXT NOT NULL DEFAULT '', day TEXT NOT NULL, agreed_at INTEGER, closed_at INTEGER,
+  prepared_id INTEGER REFERENCES prepared(id) ON DELETE SET NULL, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, changed_at INTEGER NOT NULL);
+CREATE UNIQUE INDEX visited_prepared ON visited(prepared_id) WHERE prepared_id IS NOT NULL;
+ALTER TABLE prepared ADD COLUMN asked INTEGER NOT NULL DEFAULT 0;
 `];
 
 export const VERSION = MIGRATIONS.length;

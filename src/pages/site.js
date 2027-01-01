@@ -172,11 +172,14 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
     slow(ctx, 'signup-to', 4, HOUR, email);
     // Mail to one address is limited from everywhere together, so this form can't be used to flood a stranger.
     if (!limiter.ok(`signup-mail:${email}`, 10, 24 * HOUR)) throw new HttpError(429, 'Too many tries. Please wait a while and try again.');
-    await auth.signUp(email, password, invite, String(f.get('from') || ''), mine);
-    return send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup${ready && `?ready=${ready}`}">Try again</a> and check the address.</p>${ready && html`<p class="small">${T('The shop is yours as soon as you confirm. If you had an account already, sign in and open the private link again.')}</p>`}`));
+    const mark = await auth.signUp(email, password, invite, String(f.get('from') || ''), mine);
+    const r = send(ctx, sheet('Check your email', html`<p>We sent a link to <b>${email}</b>. Open it to finish. It can take a few minutes, and it may be in your spam folder.</p><p class="small">Nothing there? <a href="/signup${ready && `?ready=${ready}`}">Try again</a> and check the address.</p>${ready && html`<p class="small">${T('The shop is yours as soon as you confirm. If you had an account already, sign in and open the private link again.')}</p>`}`));
+    // The sign-in cookie, which signs nobody in yet. It spares typing the password again when the link is opened in this browser.
+    if (!ctx.account) Object.assign(r.headers, { 'set-cookie': auth.cookie(mark, 4 * 86400) });
+    return r;
   });
 
-  const confirmForm = (ctx, token, error, status) => send(ctx, sheet('Confirm your email', html`${note('bad', error)}<form method="post" action="/confirm"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">The password you chose</label><input id="password" name="password" type="password" autocomplete="current-password" required${wrong(error)}></div><button class="go">Confirm and sign in</button></form><p class="small">Forgot it? <a href="/signup">Sign up again</a> with the same address, and choose a new one.</p>`), status);
+  const confirmForm = (ctx, token, error, status) => send(ctx, sheet('Confirm your email', !error && auth.isMine(token, ctx.sessionToken) ? html`<p>Your email address works. One press, and your account is ready.</p><form method="post" action="/confirm"><input type="hidden" name="token" value="${token}"><button class="go">Confirm and sign in</button></form>` : html`${note('bad', error)}<form method="post" action="/confirm"><input type="hidden" name="token" value="${token}"><div class="field"><label for="password">The password you chose</label><input id="password" name="password" type="password" autocomplete="current-password" required${wrong(error)}></div><button class="go">Confirm and sign in</button></form><p class="small">Forgot it? <a href="/signup">Sign up again</a> with the same address, and choose a new one.</p>`), status);
   // A link that is over says so before somebody types their password.
   router.get('/confirm', (ctx) => {
     const token = ctx.query.get('token') || '';
@@ -186,7 +189,7 @@ ${q && html`<h2>All guides</h2>`}${menu(Object.entries(GUIDES).map(([k, g]) => [
   router.post('/confirm', async (ctx) => {
     slow(ctx, 'confirm', 20);
     const f = await ctx.form(), token = f.get('token') || '';
-    const session = await auth.confirm(token, f.get('password') || '');
+    const session = await auth.confirm(token, f.get('password') || '', ctx.sessionToken);
     if (!session) return confirmForm(ctx, token, T('That is not the password you chose when you signed up.'), 422);
     const id = auth.read(session)?.id, late = app.prepared.late.delete(id), given = app.prepared.given.delete(id);
     return redirect(`/app?ok=${late ? 'readygone' : given ? 'mine' : 'welcome'}`, { 'set-cookie': auth.cookie(session) });

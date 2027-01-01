@@ -42,7 +42,10 @@ export function readyRoutes(app, router) {
     if (!app.limiter.ok(`ready-ip:${ctx.ip}`, 15, 600000) || !app.limiter.ok(`ready-ask:${f.p.id}`, MOST_QUESTIONS, 86400000)) return view(ctx, f, { error: T('That was a lot of questions. Please try again later.') }, 429);
     // Nobody reads what is written here, so somebody in danger is told only whom to call.
     const danger = inDanger(q); if (danger) return view(ctx, f, { q, r: { status: 'passed', danger: true, text: danger.alone, lang: danger.lang } });
-    return view(ctx, f, { q, r: await tryOnce(app, f.shop, q) });
+    const r = await tryOnce(app, f.shop, q);
+    // How many questions came through the link. Not whose, and not which.
+    if (!ctx.isAdmin) db.run('UPDATE prepared SET asked=asked+1 WHERE id=?', f.p.id);
+    return view(ctx, f, { q, r });
   }));
   router.post('/ready/:token/take', run(async (ctx, f) => {
     ctx.need(); await ctx.form(); const a = ctx.account;

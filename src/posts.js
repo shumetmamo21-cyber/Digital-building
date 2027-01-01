@@ -100,7 +100,7 @@ export function planner(app) {
       const p = photoPath(shopId, name);
       if (p && !db.get('SELECT 1 FROM posts WHERE shop_id=? AND photo=?', shopId, name) && !db.get('SELECT 1 FROM products WHERE shop_id=? AND photo=?', shopId, name) && !db.get('SELECT 1 FROM pages WHERE shop_id=? AND ? IN (logo, cover)', shopId, name)) fs.rmSync(p, { force: true });
     },
-    dropShopPhotos: (shopId) => fs.rmSync(dir(Number(shopId)), { recursive: true, force: true }),
+    dropShopPhotos(shopId) { fs.rmSync(dir(Number(shopId)), { recursive: true, force: true }); app.lists.drop(Number(shopId)); },
 
     problems({ text, photo, channels, due }) {
       const out = [];

@@ -111,3 +111,20 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 **For running a shop from Telegram (1 January 2027), under "If you have an account"**
 
 > If you connect a Telegram bot, you can change prices, mark things as sold out, close for today and answer requests from your own Telegram chat. Only you and the helpers whom you allow can do this. We keep each of these changes for 7 days, so that you can undo it and so that a button works only once.
+**For a photo of a price list (1 January 2027), under "If you have an account".** Needed before the switch "Photo of a price list" goes on.
+
+> If you take a photo of your menu or price list, we send it to our AI service, which reads the products and prices from it. We keep the photo only so that you can hold the lines against it. We delete it as soon as you save or throw away the list, and after 24 hours at the latest. It is in none of our backups. The words that were read from it can stand in a backup for up to 7 days.
+
+*For the owner to decide:* the page names the AI service for questions and texts already. Look whether what it says there also fits for a photo. What the service itself keeps, and for how long, stands in its own terms. A photo can show more than prices, such as a hand, a face or a phone number.
+
+**For shops that we visited (1 January 2027), a new part "If we visited your shop"**
+
+> If we came to your shop, we may keep a note: its name, the day, your language, and what we talked about. We use it only to know whether we may come or write again. Tell us, and we delete it at once. Otherwise we delete it 12 months after we last changed it. If you have an account, the note is in the file of your data that you can download, and it goes when you delete your account.
+
+> If you look at a shop that we prepared for you, we see that its private link was opened, and how many questions were asked through it. We don't see who asked.
+
+*For the owner to decide:* whether you tell people on the visit that you write something down. That is the honest way, and in many countries you have to.
+
+**For signing up (1 January 2027), for the sentence about the sign-in cookie**
+
+> Between signing up and confirming your email address, the same cookie holds a mark for up to 4 days, so that you don't have to type your password again in this browser. Nobody is signed in by it.

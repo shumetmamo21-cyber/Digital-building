@@ -1,6 +1,6 @@
 // Accounts: sign up, confirm the email address, sign in, reset a password.
 import { HttpError } from './http.js';
-import { checkPassword, hashPassword, hmac, randomToken, sha256 } from './crypto.js';
+import { checkPassword, hashPassword, hmac, randomToken, safeEqual, sha256 } from './crypto.js';
 import { TRIAL_DAYS, dayKey } from './plans.js';
 import { T, lang, pageLang, wasChosen, withLang } from './i18n.js';
 
@@ -54,6 +54,8 @@ export function auth(app) {
     withLang(a.lang || lang(), () => app.mail({ to: a.email, subject: T`The email address of your ${config.appName} account was changed`, body: [T`Your account now has the address ${email}. Emails go there from now on, and you sign in with it.`, config.supportEmail ? T`If you didn't want this, write to ${config.supportEmail} at once. We can move the account back.` : T("If you didn't want this, answer this email at once. We can move the account back.")].join('\n\n') }));
     return true;
   });
+  // Says that this browser chose the password of an account that is not confirmed yet. It holds for that address with that password only.
+  const mine = (email, hash) => `new.${hmac(config.secret, 'joined', `${email}\n${hash}`)}`;
   // A made-up hash, so that signing in takes the same time whether or not the address has an account.
   let dummy;
   const self = {
@@ -74,13 +76,14 @@ export function auth(app) {
 
     // Always ends the same way for the visitor, so nobody can use it to find out who has an account.
     // With a private link, the new account becomes a test account.
+    // Returns the mark for the sign-in cookie of this browser. Somebody who has an account already gets one that looks the same and opens nothing.
     mailbox: trialKey,
     async signUp(email, password, invite = null, from = '', ready = null) {
       const old = db.get('SELECT * FROM accounts WHERE email=?', email);
       const hash = await hashPassword(password);
       if (old?.verified_at) {
         withLang(old.lang || lang(), () => app.mail({ to: email, subject: T`You already have a ${config.appName} account`, body: T`Someone, probably you, tried to sign up with this address. You already have an account.\n\nSign in: ${config.baseUrl}/login\nForgot the password: ${config.baseUrl}/forgot\n\nIf this wasn't you, you can ignore this email.` }));
-        return;
+        return mine(email, hash);
       }
       const now = app.now();
       let id = old?.id;
@@ -94,22 +97,26 @@ export function auth(app) {
             return made;
           });
         } catch (e) {
-          if (/UNIQUE/.test(String(e))) return;
+          if (/UNIQUE/.test(String(e))) return mine(email, hash);
           throw e;
         }
       }
       self.sendConfirm({ id, email });
       // For the one email that asks again. The person who signed up may not be the one who confirms.
       db.run('UPDATE accounts SET signup_lang=? WHERE id=?', pageLang(), id);
+      return mine(email, hash);
     },
     sendConfirm({ id, email }) {
       const t = makeToken(id, 'confirm', 2 * DAY);
-      app.mail({ to: email, subject: T`Confirm your email for ${config.appName}`, body: T`Welcome to ${config.appName}.\n\nOpen this link and enter the password you chose:\n${config.baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. If you didn't sign up, you can ignore this email.` });
+      app.mail({ to: email, subject: T`Confirm your email for ${config.appName}`, body: T`Welcome to ${config.appName}.\n\nOpen this link to finish. If the page asks for your password, type the one you chose:\n${config.baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. If you didn't sign up, you can ignore this email.` });
     },
-    async confirm(token, password) {
+    // The password is asked so that nobody confirms an account that somebody else made with their address. In the browser that made it a minute ago, the mark in the
+    // cookie says the same, and the link says that the mail arrived. Then nobody types ten letters on a phone again.
+    isMine(token, mark) { const a = findToken(token, 'confirm'); return !!a && safeEqual(String(mark || ''), mine(a.email, a.pass_hash)); },
+    async confirm(token, password, mark = '') {
       const a = findToken(token, 'confirm');
       if (!a) throw new HttpError(410, 'This link has expired or was already used. Sign in to get a new one.', '/login');
-      if (!(await checkPassword(password, a.pass_hash))) return null;
+      if (password || !self.isMine(token, mark) ? !(await checkPassword(password, a.pass_hash)) : false) return null;
       const now = app.now();
       return db.tx(() => {
         // Two presses can arrive together. The first one confirms, and the second one only signs in.
@@ -241,7 +248,7 @@ export function auth(app) {
       db.tx(() => {
         db.run("INSERT INTO tokens(hash,account_id,kind,expires_at) VALUES(?,?,'confirm',?)", sha256(t), a.id, app.now() + 2 * DAY);
         db.run('UPDATE accounts SET asked_again_at=? WHERE id=?', app.now(), a.id);
-        withLang(a.signup_lang, () => app.mail({ to: a.email, until: app.now() + 2 * DAY, subject: T`Your ${appName} account is nearly ready`, body: T`You signed up for ${appName}, but your email address is not confirmed yet.\n\nOpen this link and enter the password you chose:\n${baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. Forgot the password? Sign up again with this address, and choose a new one:\n${baseUrl}/signup\n\nIf you didn't sign up, you can ignore this email.` }));
+        withLang(a.signup_lang, () => app.mail({ to: a.email, until: app.now() + 2 * DAY, subject: T`Your ${appName} account is nearly ready`, body: T`You signed up for ${appName}, but your email address is not confirmed yet.\n\nOpen this link to finish. If the page asks for your password, type the one you chose:\n${baseUrl}/confirm?token=${t}\n\nThe link works for 2 days. Forgot the password? Sign up again with this address, and choose a new one:\n${baseUrl}/signup\n\nIf you didn't sign up, you can ignore this email.` }));
       });
     },
   };
