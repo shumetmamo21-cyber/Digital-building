@@ -2,8 +2,10 @@
 // the answer, and then the same word is not there to compare. These words are, so a "yes" can be held against a "no" and a condition can be missed.
 // "~" stands before a thing. It counts only where the answer also says that it is there, part of it or allowed.
 // This is a dictionary for every shop. Nothing in it is about one question or one shop.
+import { once } from './once.js';
+
 const A = '(?<![\\p{L}\\p{M}])', Z = '(?![\\p{L}\\p{M}])';
-const LIST = `insurance|insurances?|inshuraans\\p{L}*|seguros?|assurances?|mutuelle|versicherung\\p{L}*|krankenversicherung\\p{L}*|ኢንሹራንስ|መድን|تأمين|التأمين
+export const LIST = `insurance|insurances?|inshuraans\\p{L}*|seguros?|assurances?|mutuelle|versicherung\\p{L}*|krankenversicherung\\p{L}*|ኢንሹራንስ|መድን|تأمين|التأمين
 being part of it|includ\\p{L}*|part of the (?:price|fee)|dabalat\\p{L}*|dabalam\\p{L}*|inclu\\p{L}*|compris\\p{L}*|enthalten|inbegriffen|inklusive|ተካት|ካተት|مشمول|يشمل|متضمن
 giving back|(?:be )?return(?:ed|s)?|give back|deebi\\p{L}*|devol\\p{L}*|devuel\\p{L}*|retourn\\p{L}*|rendre|repris\\p{L}*|zurückgeb\\p{L}*|zurückgegeben|መመለስ|ይመለስ|አይመለስ|ይመለሳ|أرجع|إرجاع
 paying in parts|in (?:[\\p{L}\\d]+ )?parts|instal?lments?|monthly payments?|kutaa kutaa\\p{L}*|kaffaltii kutaa|plazos|cuotas|plusieurs fois|parcelas|prestações|raten|ratenzahlung|በክፍል|በክፍያ በክፍያ|በየወሩ መክፈል|بالتقسيط|تقسيط|أقساط
@@ -27,13 +29,17 @@ cash back|(?:in|back in) cash|callaan deebi\\p{L}*|en efectivo|en espèces|em di
 ~alcohol|alcohol|wine|beer|dhugaatii alkoolii|biiraa|wayinii|vino|cerveza|vin|bière|vinho|cerveja|wein|bier|አልኮል|ወይን ጠጅ|ቢራ|كحول|نبيذ
 ~pictures|photos?|pictures?|suura\\p{L}*|fotos?|bilder|ፎቶ|صور
 ~homes|(?:your|at) home|home service|mana keessan\\p{L}*|a domicilio|à domicile|ao domicílio|hausbesuch\\p{L}*|ቤትዎ|ቤታችሁ|ቤት ድረስ|المنزل|منزلك`.split('\n');
+// A text in Latin letters alone is held against those words only, and one in Amharic with no word in Latin letters but "birr" and "AM" against the others.
+// That takes half the time.
+const LOCAL = /[\u0600-\u06ff\u1200-\u137f]/, NO_WORD = /(?<!\p{L})(?:birr|[ap]m)(?!\p{L})/giu, LATIN = /\p{Script=Latin}/u;
+export const inText = (text) => (!LOCAL.test(text) ? (a) => a.plain : LATIN.test(text.replace(NO_WORD, '')) ? (a) => a.re : (a) => a.local);
 export const ANCHORS = LIST.map((l) => {
   const [name0, ...w] = l.split('|'), name = name0.replace('~', ''), local = w.filter((x) => /^[\u0600-\u06ff\u1200-\u137f]/.test(x)), latin = w.filter((x) => !local.includes(x));
-  return { name, thing: name0[0] === '~', re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?:${local.join('|')})`, 'iu') };
+  return { name, thing: name0[0] === '~', re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?:${local.join('|')})`, 'iu'), local: new RegExp(`(?:${local.join('|')})`, 'iu'), plain: new RegExp(`${A}(?:${latin.join('|')})${Z}`, 'iu') };
 });
 
 // Everyday things and services that have a price, an hour or a rule of their own.
-const GOODS = `breakfast|breakfasts?|ciree\\p{L}*|desayunos?|petit[- ]déjeuner|café da manhã|pequeno-almoço|frühstück|ቁርስ\\p{L}*|فطور|إفطار
+export const GOODS = `breakfast|breakfasts?|ciree\\p{L}*|desayunos?|petit[- ]déjeuner|café da manhã|pequeno-almoço|frühstück|ቁርስ\\p{L}*|فطور|إفطار
 lunch|lunch\\p{L}*|laaqan\\p{L}*|almuerzos?|déjeuner|almoços?|mittagessen|ምሳ|غداء
 dinner|dinners?|irbaat\\p{L}*|cenas?|dîner|jantar\\p{L}*|abendessen|እራት|ራት|عشاء
 coffee|coffee|buna\\p{L}*|café|kaffee|ቡና\\p{L}*|قهوة
@@ -165,9 +171,9 @@ stroller|strollers?|prams?|cochecitos?|poussettes?|carrinhos?|kinderwagen|የሕ
 doll|dolls?|boneecas?|boonbee\\p{L}*|muñecas?|poupées?|bonecas?|puppen?|አሻንጉሊት\\p{L}*|دمية
 pump|pumps?|paampii\\p{L}*|bombas?|pompes?|pumpen?|ፓምፕ\\p{L}*|مضخة
 generator|generators?|jenereetar\\p{L}*|generador\\p{L}*|générateurs?|geradores|gerador|ጀነሬተር\\p{L}*|ጄኔሬተር\\p{L}*|مولد
-solar panel|(?:solar )?panels?|paaneel\\p{L}*|paanelii\\p{L}*|paneles|panel solar|panneaux?|painel|painéis|solarmodule?|ፓኔል\\p{L}*|لوح|ألواح`.split('\n');
+solar panel|(?:solar )?panels?|paaneel\\p{L}*|paanelii\\p{L}*|paneles|panel solar|panneaux?|painel|painéis|solarmodule?|ፓኔል\\p{L}*|ፓነል\\p{L}*|لوح|ألواح`.split('\n');
 // Days, and what is done on them, count only where a fact says no to them: "no home visits on Saturday".
-const ALSO = `sending abroad|abroad|overseas|outside (?:of )?ethiopia|dubai|kenya|nairobi|djibouti|sudan|saudi\\p{L}*|(?:biyya )?alaatti|itoophiyaan ala|al extranjero|à l'étranger|(?:ao|para o) exterior|ins ausland|ውጭ ሀገር|ውጭ አገር|ከኢትዮጵያ ውጪ|ከኢትዮጵያ ውጭ|ዱባይ|ኬንያ|خارج|دبي
+export const ALSO = `sending abroad|abroad|overseas|outside (?:of )?ethiopia|dubai|kenya|nairobi|djibouti|sudan|saudi\\p{L}*|(?:biyya )?alaatti|itoophiyaan ala|al extranjero|à l'étranger|(?:ao|para o) exterior|ins ausland|ውጭ ሀገር|ውጭ አገር|ከኢትዮጵያ ውጪ|ከኢትዮጵያ ውጭ|ዱባይ|ኬንያ|خارج|دبي
 picking up|pick(?:ed|ing)?[- ](?:them |it |your \\p{L}+ )?up|collect\\p{L}*|recog\\p{L}*|abhol\\p{L}*|መጥተን|استلام
 eye test|eye tests?|sight tests?|qorannoo ijaa|(?:examen|exámenes) de la vista|examen de la vue|exames? de vista|sehtests?|የዓይን ምርመራ|የአይን ምርመራ|فحص النظر
 home visit|home visits?|mana keenya|mana keessan(?:itti)?|visitas? a domicilio|visites? à domicile|visitas? ao domicílio|hausbesuch\\p{L}*|ቤትዎ (?:መጥተን|ድረስ)|زيارة منزلية|زيارات منزلية
@@ -178,13 +184,13 @@ Monday|mondays?|wiixata|lunes|lundis?|segundas?|montag\\p{L}*|ሰኞ|الاثن�
 afternoon|afternoons?|waaree booda|por la tarde|de la tarde|après-midi|à tarde|da tarde|nachmittag\\p{L}*|ከሰዓት በኋላ|ከሰአት በኋላ|بعد الظهر`.split('\n');
 const thing = (l) => {
   const [name, ...w] = l.split('|'), local = w.filter((x) => /^[\u0600-\u06ff\u1200-\u137f]/.test(x)), latin = w.filter((x) => !local.includes(x));
-  return { name, re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?<![\\p{L}\\p{M}])(?:የ|በ|ለ|ከ|ስለ|ال|وال|بال|لل|ل|ب)?(?:${local.join('|') || '@@'})(?:ዎች|ዎቹ|ዎ|ው|ን|ዋ|ና|ም|ስ)?${Z}`, 'iu') };
+  return { name, re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?<![\\p{L}\\p{M}])(?:የ|በ|ለ|ከ|ስለ|ال|وال|بال|لل|ل|ب)?(?:${local.join('|') || '@@'})(?:ዎች|ዎቹ|ዎ|ው|ን|ዋ|ና|ም|ስ)?${Z}`, 'iu'), local: new RegExp(`(?<![\\p{L}\\p{M}])(?:የ|በ|ለ|ከ|ስለ|ال|وال|بال|لل|ل|ب)?(?:${local.join('|') || '@@'})(?:ዎች|ዎቹ|ዎ|ው|ን|ዋ|ና|ም|ስ)?${Z}`, 'iu'), plain: new RegExp(`${A}(?:${latin.join('|')})${Z}`, 'iu') };
 };
 export const THINGS = GOODS.map(thing), REFUSED = ALSO.map(thing);
 // Which of them a text names. "Café da manhã" is breakfast and no coffee, so the longer word wins.
 // "10x15" and "A4" are things too, in every language.
 const CODE = /(?<![\p{L}\d])(?:\d{1,3} ?[x×] ?\d{1,3}|a[0-6])(?![\p{L}\d])/giu;
-export function thingsIn(text) {
-  const hits = []; for (const t of THINGS) { const m = t.re.exec(text); if (m) hits.push({ n: t.name, at: m.index, end: m.index + m[0].length }); }
+export const thingsIn = once((text) => {
+  const hits = [], re = inText(text); for (const t of THINGS) { const m = re(t).exec(text); if (m) hits.push({ n: t.name, at: m.index, end: m.index + m[0].length }); }
   return new Set(hits.filter((h) => !hits.some((o) => o !== h && o.at <= h.at && o.end >= h.end && o.end - o.at > h.end - h.at)).map((h) => h.n).concat((text.match(CODE) || []).map((c) => `#${c.toLowerCase().replace(/ /g, '').replace('×', 'x')}`)));
-}
+});

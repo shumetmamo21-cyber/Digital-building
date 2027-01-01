@@ -11,7 +11,7 @@ import { mayAsk, saidWrong } from './given.js';
 import { forLooks } from './near.js';
 import { onlyGreeting } from './greeting.js';
 import { LANGS, guessLang, pickLang, script, t } from './lang.js';
-import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
+import { addCost, giveBack, isUnpaid, returned, stopToday, take } from './usage.js';
 import { SOLD, soldOut } from './sold.js';
 import { nothingAnswered } from './beside.js';
 import { localParts, weekday } from './time.js';
@@ -160,8 +160,8 @@ const writtenIn = (text, lang) => (script(text) === 'ethiopic' ? 'am' : guessLan
 const CARE = /(?<!\p{L})(?:safe|safely|healthy|allerg\p{L}*|bab(?:y|ies)|pregnan\p{L}*|breastfeed\p{L}*|side effects?|nagaa dha|daa'im\p{L}*|ulfaa?)(?!\p{L})|ሕፃን|ህፃን|ነፍሰ ጡር|አለርጂ|ጉዳት/iu;
 // A question that goes to the owner, about one product that is sold out: the visitor hears that much, and the owner gets the whole question.
 // `first` says that the visitor begins a talk with this question and has nothing with the shop yet. Only then an answer may be given again without the AI.
-export async function decide(app, shop, question, history, uiLang, before = '', first = false) {
-  const r = await work(app, shop, question, history, uiLang, before, first);
+export async function decide(app, shop, question, history, uiLang, before = '', first = false, count = {}) {
+  const r = await work(app, shop, question, history, uiLang, before, first, count);
   if (r.status !== 'passed' || !['unknown', 'checked'].includes(r.reason) || (r.by !== 'look' && HEALTH.test(r.why || '')) || aboutHealth(question) || CARE.test(question)) return r;
   const topic = soldOut(question, clearAll(app.db.all('SELECT * FROM facts WHERE shop_id=? ORDER BY id', shop.id), shop), app.now());
   return topic ? { ...r, sold: topic, text: `${t(r.lang, 'soldOut').replace('{1}', () => topic)}\n\n${t(r.lang, 'partial')}` } : r;
@@ -169,7 +169,7 @@ export async function decide(app, shop, question, history, uiLang, before = '', 
 // `alone` is for a chat whose shop doesn't get the message: it is paused, closed or made up, or somebody wrote too much at once.
 export const inDanger = (q) => { const d = dangerIn(q); if (!d) return null; const alone = t(d.lang, d.kind === 'self' ? 'danger' : 'dangerIll'); return { lang: d.lang, alone, text: `${alone} ${t(d.lang, 'dangerTold')}` }; };
 // Returns { status, text, lang, factIds, used, why }. It never throws for an AI fault: the owner gets the question instead.
-async function work(app, shop, question, history, uiLang, before, first) {
+async function work(app, shop, question, history, uiLang, before, first, count) {
   const { db, config, ai } = app, now = app.now();
   const account = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id);
   const guess = pickLang(guessLang(question), uiLang);
@@ -196,7 +196,7 @@ async function work(app, shop, question, history, uiLang, before, first) {
   // An AI fault takes nothing from the shop's answers. A reply that the question itself spoiled does, or it could be repeated for free without end.
   const fault = (e, lang, step, why) => {
     cost += e.cost || 0;
-    if (!e.byQuestion) giveBack(db, account.id, 'answers', now);
+    if (!e.byQuestion) { giveBack(db, account.id, 'answers', now); count.at = 0; }
     if (e.tooLong) return pass('too_long', lang);
     failed = true;
     app.log('ai_failed', { shop: shop.id, error: String(e.message || e).slice(0, 300) });
@@ -208,6 +208,7 @@ async function work(app, shop, question, history, uiLang, before, first) {
     // While this one waited, the account may have been deleted, or others may have used up the day's money or the month's answers.
     const no = app.closing || !db.get('SELECT 1 FROM accounts WHERE id=? AND paused_at IS NULL', account.id) ? 'busy' : stopToday(db, config, account, now, p.held) || (take(db, account, 'answers', now) ? '' : 'allowance');
     if (no) return pass(no);
+    count.at = now;
     // The same question to a shop where nothing has changed, answered by plain code and let through by every check: that answer stands.
     const key = first && !history.length && config.ai.exact && app.given && mayAsk(question) ? app.given.key(app, shop, own, question, uiLang, before, now) : null, kept = key && app.given.find(key, byId, saidWrong(db, shop));
     if (kept) return kept;
@@ -319,21 +320,25 @@ export async function ask(app, shop, chat, question, uiLang) {
   db.run("INSERT INTO messages(chat_id,role,body,created_at) VALUES(?,'visitor',?,?)", chat.id, question, app.now());
   // Somebody who has ordered here, or is about to, never gets an answer that was written for another.
   const begins = !history.length && !chat.is_test && !db.get("SELECT 1 FROM messages WHERE chat_id=? AND role='order'", chat.id) && !db.get('SELECT 1 FROM orders WHERE chat_id=?', chat.id) && !db.get('SELECT 1 FROM carts WHERE chat_id=?', chat.id);
-  const r = await decide(app, shop, question, history, uiLang, chat.language, begins);
-  // The shop can be deleted while the AI is thinking.
-  if (!db.get('SELECT 1 FROM chats WHERE id=?', chat.id)) return { ...r, messageId: 0 };
-  return db.tx(() => {
-    const now = app.now();
-    const messageId = Number(db.run('INSERT INTO messages(chat_id,role,body,status,fact_ids,why,way,created_at) VALUES(?,?,?,?,?,?,?,?)', chat.id, 'bot', r.text, r.status, JSON.stringify(r.factIds), r.reason ? `${r.reason}|${r.why || ''}` : null, ['answered', 'partial'].includes(r.status) ? r.way || null : null, now).lastInsertRowid);
-    db.run('UPDATE chats SET last_at=?, language=? WHERE id=?', now, r.lang, chat.id);
-    let questionId = 0;
-    if (!chat.is_test) {
-      if (!isDemo(db, shop) && ['answered', 'partial', 'passed'].includes(r.status)) app.numbers.add(r.status === 'passed' ? 'passed' : 'answered');
-      if (r.status === 'passed') questionId = passToOwner(app, shop, chat, question, r.reason);
-      if (r.status === 'partial') questionId = passToOwner(app, shop, chat, r.missing, 'partial');
-    }
-    return { ...r, messageId, questionId };
-  });
+  // What was counted and could not be saved, as on a full disk, is not answered. The visitor asks again, and the plan pays for one.
+  const count = {};
+  try {
+    const r = await decide(app, shop, question, history, uiLang, chat.language, begins, count);
+    // The shop can be deleted while the AI is thinking.
+    if (!db.get('SELECT 1 FROM chats WHERE id=?', chat.id)) return { ...r, messageId: 0 };
+    return db.tx(() => {
+      const now = app.now();
+      const messageId = Number(db.run('INSERT INTO messages(chat_id,role,body,status,fact_ids,why,way,created_at) VALUES(?,?,?,?,?,?,?,?)', chat.id, 'bot', r.text, r.status, JSON.stringify(r.factIds), r.reason ? `${r.reason}|${r.why || ''}` : null, ['answered', 'partial'].includes(r.status) ? r.way || null : null, now).lastInsertRowid);
+      db.run('UPDATE chats SET last_at=?, language=? WHERE id=?', now, r.lang, chat.id);
+      let questionId = 0;
+      if (!chat.is_test) {
+        if (!isDemo(db, shop) && ['answered', 'partial', 'passed'].includes(r.status)) app.numbers.add(r.status === 'passed' ? 'passed' : 'answered');
+        if (r.status === 'passed') questionId = passToOwner(app, shop, chat, question, r.reason);
+        if (r.status === 'partial') questionId = passToOwner(app, shop, chat, r.missing, 'partial');
+      }
+      return { ...r, messageId, questionId };
+    });
+  } catch (e) { if (count.at) returned(db, shop.account_id, 'answers', count.at); throw e; }
 }
 
 // The owner's reply: shown in every chat that asked, emailed to those who left an address, and saved as a fact if wanted.

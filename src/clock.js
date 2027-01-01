@@ -296,7 +296,9 @@ export function bothClocks(text, lang) {
   if (!NAMES[lang]) return text;
   const s = text.replace(lang === 'am' ? /(^|[\s(])(ከ|እስከ|በ|ለ|የ)?(?:ጠዋት|ጠዋቱ|ጧቱ|ረፋዱ|ቀኑ|ምሽት|ምሽቱ|ማታ|ሌሊት|ሌሊቱ|ከሰዓት(?: በኋላ)?)\s+(?=(?:ከ|በ|እስከ)?\d{1,2}(?::\d{2})?\s?[AP]M\b)/giu : /(^|[\s(])()(?:ganama|galgala|halkan|waaree ?booda|waaree ?dura|waaree)\s+(?=(?:sa'?aatii\s+)?\d{1,2}(?::\d{2})?\s?[AP]M(?:-?[ti]\w+)?\b)/giu, (_, a, p) => `${a}${p || ''}${p === 'እስከ' ? ' ' : ''}`);
   // The Oromo ending stays at the time: "8:30 AMtti (ganama 2:30)".
-  return s.replace(SHOWN, (_, h, m, ap, end = '') => { const x = minutesOf(h, m, ap); return `${showMinutes(x)}${end} (${ethiopian(x, lang)})`; }).replace(new RegExp(`(\\))\\s*${SEAT}`, 'gu'), '$1').replace(/(w)aaree(booda|dura)/giu, '$1aaree $2').replace(/guyyaasaa/giu, 'guyyaa');
+  return s.replace(SHOWN, (_, h, m, ap, end = '') => { const x = minutesOf(h, m, ap); return `${showMinutes(x)}${end} (${ethiopian(x, lang)})`; }).replace(new RegExp(`(\\))\\s*${SEAT}`, 'gu'), '$1').replace(/(w)aaree(booda|dura)/giu, '$1aaree $2').replace(/guyyaasaa/giu, 'guyyaa')
+    // "8:30 AM ganama" has that word behind the time. It stands in the brackets now too, and is said once.
+    .replace(/(\((?:ከ)?(halkan|ganama|guyyaa|waaree booda|galgala|ሌሊ|ጠዋ|ቀ|ምሽ)[ትቱንኑ]? \d{1,2}:\d{2}\))\s+(?:ከ|በ)?\2[ትቱንኑ]?(?:a?atti|itti|tti)?(?![\p{L}'])(?!\s+(?:hunda|guyyaa|ganama))/giu, '$1');
 }
 // Takes the second clock out again, before earlier answers are shown to the AI.
 export const oneClock = (text) => text.replace(/(\d{1,2}:\d{2} [AP]M(?:tti|itti|irraa|rraa|ttis|tiin)?) \((?:ከሌሊቱ|ከጠዋቱ|ከቀኑ|ከምሽቱ|halkan|ganama|guyyaa|waaree booda|galgala) \d{1,2}:\d{2}\)/g, '$1');

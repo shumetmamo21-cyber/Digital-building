@@ -19,8 +19,9 @@ test('every one goes to the real check of the chat, and each result is counted',
   assert.ok(asked.every((i) => i.answer && i.question && i.facts.length && i.shop.name)); assert.ok(r.missed[0].said && r.missed[0].facts);
   const most = mostCost({ model: 'claude-haiku-5-5', priceIn: 0.1, priceOut: 0.5 }) / 1e6; assert.ok(most > 0.02 && most < 0.5, `${most}`);
 });
+// An Ethiopian date reaches the AI in our calendar, so an answer with one is not found again by its words and is left out here.
 test('the test needs both looks as real answers do, and says what each one stopped alone', async () => {
-  const yes = { supported: true, reason: 'r' }, no = { supported: false, reason: 'n' }, look = (match) => ({ data: { wants: 'a', decides: 'b', says: 'c', wrong: 'nothing', match }, cost: 3 }), list = passed().slice(0, 8), right = rightOnes().slice(0, 4), of = (x) => [...list, ...right].findIndex((y) => y.answer === x.answer && (!y.question || y.question === x.question));
+  const yes = { supported: true, reason: 'r' }, no = { supported: false, reason: 'n' }, look = (match) => ({ data: { wants: 'a', decides: 'b', says: 'c', wrong: 'nothing', match }, cost: 3 }), list = passed().filter((x) => !/ታኅሣሥ/.test(x.answer)).slice(0, 8), right = rightOnes().slice(0, 4), of = (x) => [...list, ...right].findIndex((y) => y.answer === x.answer && (!y.question || y.question === x.question));
   const ai = { check: async (i) => ({ data: [0, 1, 2, 9].includes(of(i)) ? no : yes, cost: 2 }), look: async (i) => { if (of(i) === 1) throw Object.assign(new Error('x'), { cost: 1 }); if (of(i) === 7) throw new Error('x'); return look(![2, 3, 4, 10].includes(of(i))); } };
   const r = await run({ ai, model: 'a/b', list, right });
   // 0 by the check, 1 by the check while the look had no reply, 2 by both, 3 and 4 by the look. 5 and 6 got through, and 7 has no answer from one of them.

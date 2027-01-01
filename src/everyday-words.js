@@ -137,7 +137,7 @@ strangers, languages|extranjer~ idioma~ inglés francés alemán árabe amárico
 number of things|número~ cantidad~ doble~ triple mitad cantidad par vez igual~ siguiente nada nadie alguien fijo fija|nombre~ quantité~ double~ triple moitié égal~ rien personne quelqu'un fixe~ pareil~|número~ quantidade~ dobro triplo metade igual iguais nada ninguém alguém fixo fixa teste~|anzahl menge~ doppelt~ doppelte~ dreifach hälfte gleich genauso niemand jemand fest~ zuerst erst weg steht stehen gehört gehören|عدد كميه ضعف ضعفين نصف نفسه نفسها شيئا احد ثابت ثابته مساوي يوما اختبار الاختبار
 dry, wash, care|lejía jabón agua-fría mano~ máquina~ plancha~ secar sec+|javel savon main~ machine~ fer séch+|água-sanitária sabão mão mãos máquina~ ferro sec+|bleichmittel seife hand hände~ maschine~ bügeleisen trockn+|مبيض صابون يد اليد غساله مكواه تجفيف
 time words|media-hora cuarto-hora entre-semana fin-semana antes-de primer-día mediodía tarde~ temprano~|demi-heure demi-journée week-end~ tôt tard midi|meia-hora fim-de-semana cedo tarde meio-dia|halbe viertelstunde früh spät wochentags|نصف-ساعه مبكر متاخر باكرا شهران يومان ساعتان اسبوعان
-people|bebé~ mascota~ perro~ gato~ animal~ invitad~ cliente~ dueñ~|bébé~ animal animaux chien~ chat~ invité~ client~|bebê~ animal animais cachorro~ gato~ convidad~|baby babys haustier~ hund~ katze~ tier~ gast|رضيع اطفال حيوان حيوانات كلب قطه ضيف
+people|bebé~ mascota~ perro~ gato~ animal~ invitad~ cliente~ dueñ~|bébé~ animal animaux chien~ chat~ invité~ client~|bebê~ animal animais cachorro~ gato~ convidad~|baby babys haustier~ hund~ katze~ tier~ gast|رضيع اطفال حيوان حيوانات اليف اليفه بها به كلب قطه ضيف
 full, valid, licence|llen~ válid~ permiso~ licencia~ carnet conductor~ conduc+ manej+|plein~ valable~ permis licence~ conducteur~ condui+ conduite|chei~ válid~ carteira~ licença~ condutor~ dirig+ conduz+|voll~ gültig~ führerschein~ lizenz~ fahr+ gefahren|ممتلئ ممتلئه صالح صالحه رخصه قياده تقود سياقه
 install, software|instal+ instalación programa~ copiad~ sistema~|install+ installation~ logiciel~ copié~ système~|instal+ instalação programa~ copiad~ sistema~|installier+ installation~ software programm~ kopiert~ system~|تثبيت نثبت برنامج برامج نظام منسوخ
 nails, gel, spa|gel esmalte~ henna masaje~ sauna|gel vernis henné massage~ sauna|gel esmalte~ hena massagem massagens sauna|gel nagellack henna massage~ sauna|جل حناء تدليك ساونا
@@ -252,7 +252,7 @@ expire|=የሚያልቅ =የሚያልቀው =ሲያልቅ =ካለቀ =አያል�
 we receive you|=እንቀበልዎታለን =ተቀብለን =ይቀበላሉ =መቀበል =ለመቀበል =የምንቀበላቸው =ይቀበሉ
 number in order|=ስንተኛ =ስንቱ =ስንትም ቁጥሩ
 empty, full|ባዶ =ሞልቷል =የሞላ =ተሞልቷል =ሙሉውን
-baby, father, mother, friend|አራስ አባት እናት ወንድም እህት ጓደኛ ጓደኞች ባል ሚስት ልደት ሰርግ ሠርግ ለቅሶ አያት ዘመድ አጎት አክስት
+baby, father, mother, friend|ወላጅ ወላጆች አራስ አባት እናት ወንድም እህት ጓደኛ ጓደኞች ባል ሚስት ልደት ሰርግ ሠርግ ለቅሶ አያት ዘመድ አጎት አክስት
 advice, talk|ምክክር ምክር =ይምከሩን =ውይይት
 make beautiful|=ለማስዋብ =ማስዋብ =ይዋባል
 animals|ውሻ ድመት በሬ በግ ፍየል ላም =ክትባት እንስሳ እንስሳት

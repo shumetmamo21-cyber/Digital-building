@@ -5,7 +5,7 @@
 import { once } from './once.js';
 import { ALL_WEEK, DAYS, EXCEPT, inPortuguese, OPEN, SHUT, SHUTS, SPAN, week } from './claims.js';
 import { moreThanHours, sentences, tellsHours, weekIn } from './hours.js';
-import { oneMark, plainDigits } from './digits.js';
+import { oneMark, plainDigits, unasked } from './digits.js';
 import { placesIn as named } from './places.js';
 import { SOLD } from './sold.js';
 import { same, words } from './whose.js';
@@ -19,7 +19,7 @@ const IF = re(`${W}(?:if|unless|except|when|only|just|until|within|after|over|ab
 const NEED = re(`${W}(?:need\\p{L}*|must|have to|has to|requir\\p{L}*|necessary|barbaachis\\p{L}*|necesit\\p{L}*|necesari\\p{L}*|hace falta|nécessaire\\p{L}*|besoin|faut|obligatoire|precis\\p{L}*|necessári\\p{L}*|obrigatóri\\p{L}*|brauch\\p{L}*|nötig|erforderlich|notwendig)${E}|ያስፈልጋ|አያስፈልግ|ያስፈልግ|ግዴታ|يلزم|تحتاج|ضروري|مطلوب|يحتاج`);
 // The small sentences of a text, each without its question. "Lakki," and "አዎ፣" stand alone, so they say nothing about the rest.
 const CUT = /\n+|[.!።;:፤፣,،؛()]+(?:\s|$)|\s(?:but|so|because|since|while|garuu|kanaaf|sababiin|pero|porque|así que|mais|car|donc|mas|então|aber|denn|weil|also|لكن|ولكن|لأن)\s|\s(?:ግን|ነገር ግን|ስለዚህ|ስለዚህም)\s/iu;
-const pieces = (s) => s.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(CUT).map((x) => (x || '').trim()).filter(Boolean);
+const pieces = (s) => unasked(s, '\n').split(CUT).map((x) => (x || '').trim()).filter(Boolean);
 const tidy = (s) => inPortuguese(plainDigits(oneMark(String(s || '')))).replace(/(?:no|not a) problem|no worries|ችግር የለም|rakkoon hin jiru/giu, ' '), tidied = once(tidy);
 
 const PAY_VERB = re(`${W}(?:accept\\p{L}*|take|takes|taking|pay\\p{L}*|use|possible|welcome|fudha\\p{L}*|fudhann?\\p{L}*|kaffal\\p{L}*|danda'\\p{L}*|acept\\p{L}*|pagar|paga|puede\\p{L}*|payer|payez|prenons|prend|aceit\\p{L}*|pode\\p{L}*|nehmen|akzeptier\\p{L}*|\\p{L}*zahlen|möglich)${E}|ቀበል|ቀበላ|ክፈል|ከፈል|ከፍል|ክፈሉ|ይቻላ|ይቻል|نقبل|يقبل|الدفع|تدفع|ندفع|ادفع`), PAY_TOPIC = re(`${W}(?:pay\\p{L}*|kaffal\\p{L}*|pago\\p{L}*|paiement|pagament\\p{L}*|zahlung\\p{L}*)${E}|ክፍያ|الدفع`);
@@ -130,7 +130,7 @@ function holidays(text, facts) {
 const ONLY = re(`${W}(?:only|qofa|solo|sólo|solamente|seulement|uniquement|só|somente|apenas|nur)${E}|ብቻ|فقط`), daysOf = (p) => DAYS.flatMap((d, i) => (d.test(p) ? [i] : []));
 const BLANK = re(`^(?:every|day|days|daily|all|only|serve[sd]?|open|sell|make|available|qofa|guyyaa|guyyoota|hunda|hundaa?|dhiyaat\\p{L}*|dhiyees\\p{L}*|የሚ\\p{L}+|ይቀርባል|ብቻ|በየቀኑ)$`);
 // "Saturday and Sunday" and "Monday to Friday" stay in one piece.
-const lines = (s) => s.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(/\n+|[.!።;፤]+(?:\s|$)/u).filter((p) => p && !/\d\s*(?:[ap]\.?m)/iu.test(p) && !NOT.test(p) && !SPAN.test(p));
+const lines = (s) => unasked(s, '\n').split(/\n+|[.!።;፤]+(?:\s|$)/u).filter((p) => p && !/\d\s*(?:[ap]\.?m)/iu.test(p) && !NOT.test(p) && !SPAN.test(p));
 const weekly = once((f) => lines(f.slice(f.indexOf('\n') + 1)).map((p) => ({ p, f })).filter(({ p }) => ALL_WEEK.test(p) || (ONLY.test(p) && daysOf(p).length)));
 function served(text, facts) {
   const every0 = facts.flatMap(weekly);
@@ -161,7 +161,7 @@ function elsewhere(text, all, asked) {
   if (!HERE.test(text) || !placesIn(text).size) return '';
   const known = new Set(all.flatMap((f) => [...namedIn(f)])); if (!known.size) return '';
   const mine = placesIn(asked);
-  for (const p of text.replace(/[^.!?።؟\n]*[?？؟፧]/gu, '\n').split(/\n+|[.!።]+(?:\s|$)/u)) if (HERE.test(p) && !NOT.test(p) && !DELIVER.test(p) && !/\d{2}/.test(p)) for (const x of placesIn(p)) if (!known.has(x) && !mine.has(x)) return 'it names a place that is not in the facts';
+  for (const p of unasked(text, '\n').split(/\n+|[.!።]+(?:\s|$)/u)) if (HERE.test(p) && !NOT.test(p) && !DELIVER.test(p) && !/\d{2}/.test(p)) for (const x of placesIn(p)) if (!known.has(x) && !mine.has(x)) return 'it names a place that is not in the facts';
   return '';
 }
 // "Pay 2,000 birr first": that is no price of the thing.

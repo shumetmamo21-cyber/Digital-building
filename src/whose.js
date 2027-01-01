@@ -317,7 +317,8 @@ export function words(text) {
   }
   return out;
 }
-export const same = (a, b) => a.k === b.k || (!/^[=#]/.test(a.k) && !/^[=#]/.test(b.k) && alike(a.k, b.k));
+const letters = (k) => k[0] !== '=' && k[0] !== '#';
+export const same = (a, b) => a.k === b.k || (letters(a.k) && letters(b.k) && alike(a.k, b.k));
 
 // ---- Which words belong to which price.
 const BREAK = /[,;፣፤،:(]\s+(?!\d+\s*(?:ml|g)\b)|\n|\s(?:and|or|but|while|whereas|with|plus|እና|ወይም|ግን|ሲሆን|fi|yookiin|yookaan|yoo ta'u)\s/giu, STOP = /(?<=[.!?።])\s+|\n+/u;
@@ -505,7 +506,7 @@ export function whose(text, all, lang = guessLang(text) || 'en', asked = '') {
         // "A full plate" is not the half plate.
         if (sure.some((w) => { const l = RIVAL.get(group(w)); return l && !o.words.some((x) => x.k === w.k) && o.words.some((x) => l.includes(group(x))); })) return false;
         // "Coffee 35 birr a cup, roasted beans 900 birr per kilo": the kilo tells which one is meant.
-        if (i.x.unit && i.x.unit === g.x.unit && i.x.unit !== o.x.unit) return false;
+        if (i.x.unit && i.x.unit !== o.x.unit && (i.x.unit === g.x.unit || (o.x.unit && g.sure.some((w) => weak(w) && inside(w, i.words) && !inside(w, o.words))))) return false;
         const own = sure.filter((w) => own0(w) && inside(w, more)), theirs = sure.filter((w) => inside(w, o.words));
         // The subject of a whole list, such as "Flowers", does not tell which of its prices is meant.
         if (!theirs.some((w) => inside(w, o.name)) || theirs.every((w) => own.includes(w)) || own.some((w) => !theirs.includes(w) && !inside(w, o.also)) || maybe.some((w) => !inside(w, [...o.words, ...o.also]))) return false;

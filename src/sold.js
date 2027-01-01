@@ -59,16 +59,16 @@ function gone(f, today) {
   const before = lines.slice(0, at).join(' '); if (!before) return true;
   return names(before).some((w) => has(topic, w)) && (before.match(/\d[\d,.]*/g) || []).length <= 3 && !/(?<!\p{L})(?:and|or|fi|other|another)(?!\p{L})|እና|ወይም|ሌላ/iu.test(before);
 }
-// The subject of the one sold out product that the question names, or ''. `facts` are in their clear form.
+// The subject of the sold out product that the question names, or ''. Of several that are all sold out, "honey and butter", each is named, and of "honey" and
+// "white honey" the one that was asked about. `facts` are in their clear form.
 export function soldOut(question, facts, now) {
-  const today = dayNumber(dayOf(now)), asked = words(question), out = facts.filter((f) => gone(f, today)).filter((f) => {
+  const today = dayNumber(dayOf(now)), asked = words(question), named = facts.filter((f) => gone(f, today) && names(f.topic).every((w) => has(asked, w))), out = named.filter((f) => {
     const topic = names(f.topic);
-    if (!topic.every((w) => has(asked, w))) return false;
     // "Honey, 1 kg" is sold out and "Honey, 5 kg" is not: the question has to say which one.
     const near = facts.filter((g) => g !== f && !gone(g, today) && names(g.topic).length && topic.every((w) => has(names(g.topic), w)));
     if (near.some((g) => sizes(g.topic).length) && !(sizes(f.topic).length && sizes(f.topic).every((w) => asked.some((x) => x.k === w.k)))) return false;
-    // A question that names another product too is not about this one alone.
-    return !asked.some((w) => !has(topic, w) && (thing(w) || (plain(w) && w.k.length > 3)) && facts.some((g) => g !== f && has(names(g.topic), w) && (thing(w) || group(w) < 0)));
-  });
-  return new Set(out.map((f) => f.topic)).size === 1 ? out[0].topic : '';
+    // A question that names another product too is not about this one alone, unless that one is sold out as well.
+    return !asked.some((w) => !has(topic, w) && (thing(w) || (plain(w) && w.k.length > 3)) && !named.some((g) => g !== f && has(names(g.topic), w)) && facts.some((g) => g !== f && has(names(g.topic), w) && (thing(w) || group(w) < 0)));
+  }).filter((f, i, l) => !l.some((g) => names(g.topic).length > names(f.topic).length && names(f.topic).every((w) => has(names(g.topic), w))));
+  return [...new Set(out.map((f) => f.topic))].slice(0, 4).join(' · ');
 }

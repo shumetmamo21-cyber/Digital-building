@@ -20,6 +20,8 @@ import { movedPlace, unmet } from './terms.js';
 import { withoutOne, wrongCount } from './howmany.js';
 import { turnedRound } from './yesno.js';
 import { belongs } from './belongs.js';
+import { frames } from './frames.js';
+import { ownNumber, workedOut } from './sums.js';
 import { asOthers, otherPlace, wrongTown } from './places.js';
 
 export { plainDigits };
@@ -261,7 +263,8 @@ function stands(text, src, have, phones, linkText, cash) {
 }
 
 // The words of a fact that an answer may lean on. A subject that is a customer's question says nothing by itself: "Is it 500 birr?"
-const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
+// The same string for the same fact: what is kept about it (src/once.js) is then found at once, and not by reading the whole text again.
+const kept = new WeakMap(), sourceOf = (f) => { const k = kept.get(f); if (k && k.topic === f.topic && k.body === f.body) return k.text; const text = /[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`; kept.set(f, { topic: f.topic, body: f.body, text }); return text; };
 const meant = once((s) => placeNames(fullNumbers(s)));
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
 export const wrongly = (text, sources, more, near = sources, lang = undefined, asked = '') => unsupported(withoutOne(text, sources), sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || wrongCount(meant(text), sources.map(meant)) || whose(meant(asOthers(text, asked, near.join('\n'), lang || guessLang(text))), near.map(meant), lang, asked) || wrongHours(text, near, asked);
@@ -279,7 +282,7 @@ export function checkPost(text, facts, shop, extra = []) {
 // Afaan Oromo puts small endings on a unit: "kiiloodhaaf" is "for a kilo", and "liitirri tokko" is "one litre". The checks below know the bare word.
 const BARE_UNIT = /(?<!\p{L})(kiiloo|liitira|giraama|meetira)(?:n|ni|nis|f|fi|tti|dhaaf|dhaan|dhaa|dhas|dhuma|n isaa)(?!\p{L})/giu, LITRE = /(?<!\p{L})liitir(?:ri|ii|iin|iif|aaf)(?!\p{L})/giu;
 const bareUnits = (s) => (/kiiloo|liitir|giraam|meetir/iu.test(s) ? s.replace(LITRE, 'liitira').replace(BARE_UNIT, '$1') : s);
-export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked = '') {
+export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked0 = '') {
   const shopName = typeof shop === 'string' ? shop : shop.name || '', facts = all.map((f) => (f.clear === true ? f : clearFact(f, typeof shop === 'string' ? {} : shop)));
   if (!reply || typeof reply.answer !== 'string' || !Array.isArray(reply.fact_ids)) return { ok: false, why: 'the AI reply had the wrong shape' };
   let text = clean(reply.answer);
@@ -293,9 +296,11 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked
   if (c.bad) return { ok: false, why: c.bad };
   text = c.text;
   // The shop's name is taken out first, so "Cafe 21" does not count as a number.
-  const said = bareUnits(c.check || text), sources = used.map(sourceOf), every = facts.map(sourceOf), whole = every.join('\n'), plain = withoutPeople(shopName ? said.replaceAll(shopName, ' ') : said, String(lang || '').slice(0, 2), sources.join('\n'));
+  const said = bareUnits(c.check || text), sources = used.map(sourceOf), every = facts.map(sourceOf), whole = every.join('\n'), bare = withoutPeople(shopName ? said.replaceAll(shopName, ' ') : said, String(lang || '').slice(0, 2), sources.join('\n'));
+  // A sum that plain code did itself, and the visitor's own number beside a limit, are looked at in the form that the facts have.
+  const sum = workedOut(bare, sources, every, asked0, String(lang || '').slice(0, 2)), own = ownNumber(sum.text, sources, sum.asked), plain = own.text, asked = own.asked;
   const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), every, String(lang || '').slice(0, 2) || undefined, asked);
   // An answer may name the wrong fact, so what is turned round is held against all facts too.
-  const odd = bad || turnedRound(plain, sources, every, asked) || (used.length < facts.length && turnedRound(plain, every, every, asked)) || garbled(plain, sources, every, asked) || mixedTongue(plain, String(lang || '').slice(0, 2) || guessLang(plain), whole, asked) || otherPlace(asked, plain, whole) || wrongTown(asked, plain, sources) || otherThing(asked, plain, every) || noOwner(plain, every) || beenSold(plain, sources) || withoutReturn(plain, sources) || otherReturn(plain, every) || movedPlace(plain, every) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || '')) || dayUnclear(asked, plain, sources.join('\n')) || belongs(plain, sources, every, asked);
+  const odd = bad || turnedRound(plain, sources, every, asked) || (used.length < facts.length && turnedRound(plain, every, every, asked)) || garbled(plain, sources, every, asked) || mixedTongue(plain, String(lang || '').slice(0, 2) || guessLang(plain), whole, asked) || otherPlace(asked, plain, whole) || wrongTown(asked, plain, sources) || otherThing(asked, plain, every) || noOwner(plain, every) || beenSold(plain, sources) || withoutReturn(plain, sources) || otherReturn(plain, every) || movedPlace(plain, every) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || '')) || dayUnclear(asked, plain, sources.join('\n')) || belongs(plain, sources, every, asked) || frames(plain, every, asked);
   return odd ? { ok: false, why: odd } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }
