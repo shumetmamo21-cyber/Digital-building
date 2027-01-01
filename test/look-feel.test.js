@@ -61,5 +61,5 @@ test('errors stand where they belong: the line of a list, the field of a name, t
   d = doc((await o.post(o.at('/facts'), { topic: 'Parking', body: '' })).html); assert.equal(d.querySelector('[role=alert]').nextElementSibling.querySelector('#topic').value, 'Parking');
 });
 test('when the plan has ended, picking one is the one main thing on Home', async (t) => {
-  const s = await startApp(); t.after(s.stop); const o = await s.owner(); await s.widget(o.shop(), 'ask', { question: 'Do you wrap gifts?' }); s.db.run('UPDATE accounts SET trial_ends_at=1 WHERE id=?', o.account().id); const d = doc((await o.get(o.at(''))).html); assert.deepEqual([...d.querySelectorAll('main .go')].map((b) => b.textContent), ['Pick a plan']);
+  const s = await startApp(); t.after(s.stop); const o = await s.owner(); await s.widget(o.shop(), 'ask', { question: 'Do you wrap gifts?' }); s.db.run('UPDATE accounts SET trial_ends_at=1 WHERE id=?', o.account().id); const d = doc((await o.get(o.at(''))).html); assert.deepEqual([...d.querySelectorAll('main .go, main .goto a')].map((b) => b.textContent), ['Pick a plan']);
 });

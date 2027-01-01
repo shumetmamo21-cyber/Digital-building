@@ -63,13 +63,13 @@ ul,ol{margin:0 0 var(--s3);padding-inline-start:22px;max-width:64ch}li{margin-bo
 .threads,.card.threads{background-image:var(--threads);background-size:60px 60px}
 
 /* 3. Buttons */
-button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:10px 20px;border:1px solid var(--edge);border-radius:var(--r2);background:var(--card);color:var(--ink);font:inherit;font-weight:650;text-decoration:none;cursor:pointer;line-height:1.25;transition:background var(--quick),border-color var(--quick),transform var(--quick);-webkit-tap-highlight-color:transparent}
+button,.btn,.goto>a{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:10px 20px;border:1px solid var(--edge);border-radius:var(--r2);background:var(--card);color:var(--ink);font:inherit;font-weight:650;text-decoration:none;cursor:pointer;line-height:1.25;transition:background var(--quick),border-color var(--quick),transform var(--quick);-webkit-tap-highlight-color:transparent}
 button,.btn{overflow-wrap:anywhere;min-width:0}[aria-invalid=true]{border:2px solid var(--red)}
 .btn{text-align:center}td button,td .btn{overflow-wrap:normal;white-space:nowrap}
 .links a{display:inline-block;padding:11px 4px}.note a+a{display:inline-block;padding:11px 0}
 button:hover,.btn:hover{background:var(--sunk)}
 button:active,.btn:active{transform:translateY(1px)}
-.go{background:var(--go);border-color:var(--go);color:var(--go-ink)}.go:hover{background:var(--go-over);border-color:var(--go-over)}
+.go,.goto>a{background:var(--go);border-color:var(--go);color:var(--go-ink)}.go:hover,.goto>a:hover{background:var(--go-over);border-color:var(--go-over)}
 .plain{border-color:transparent;background:none;color:var(--link);padding:10px}.plain:hover{background:var(--sunk)}
 .row>.plain:first-child,.row>form:first-child>.plain,form>.plain:first-of-type{margin-inline-start:-10px}
 .danger{color:var(--red)}
