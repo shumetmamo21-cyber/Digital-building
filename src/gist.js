@@ -5,7 +5,6 @@ import { ALSO, GOODS, LIST } from './anchors.js';
 import { DAYS } from './claims.js';
 import { DEEDS, MORE } from './gist-words.js';
 import { once } from './once.js';
-import { placesIn } from './places.js';
 
 const LOCAL = /[\u0600-\u06ff\u1200-\u137f]/, ETH = /[\u1200-\u135a]/;
 // "a|(?:b|c) d" is two ways to say it. Those of one word and those of several are kept apart.
@@ -20,11 +19,14 @@ const literal = (w) => { let r = w.replace(/\\p\{L\}|\\./g, ' ').replace(/\[[^\]
 const SPACE = /[ ]|\\s|\(\?[<=!]|\[- \]/;
 // One name for one thing, whichever list it came from.
 const ONE = { delivery: 'deliver', washing: 'wash', homes: 'come to the home', 'home visit': 'come to the home', smoking: 'smoke', installing: 'install', exchanging: 'exchange', 'giving back': 'give back', 'cash back': 'give money back', 'being part of it': 'include', 'an appointment': 'booking', reserving: 'booking', 'reserve it': 'booking', haircut: 'cut hair', pictures: 'photo', 'paying in parts': 'pay in parts', 'looking at it': 'check-up', 'a driver': 'driver', 'bring it over': 'deliver', 'with the receipt': 'a receipt', 'showroom alone': 'showroom', towels: 'towel', 'visa cards': 'visa paper', 'opening hours': 'open' };
-const WORD = [], PHRASE = [], KINDS = new Map();
+const BY = new Map(), PHRASE = [], KINDS = new Map(); let nr = 0;
+// A word can only be one of those whose first letter it has: at its own start, or behind a beginning such as "በ" or "ال" where the language has those.
+const firstOf = (w) => (/^\p{L}(?![?*{])/u.test(w) ? w[0].toLowerCase() : '');
 function add(line, kind) {
   const [name0, ...parts] = line.split('|'), first = name0.replace(/^[~!]/, ''), name = ONE[first] || first, all = ways(parts.join('|')); if (!KINDS.has(name)) KINDS.set(name, name0[0] === '~' ? 'mark' : kind);
   const one = all.filter((w) => !SPACE.test(w)), many = all.filter((w) => SPACE.test(w));
-  if (one.length) WORD.push({ name, re: new RegExp(`^(?:${one.map((w) => shape(w, kind === 'deed')).join('|')})$`, 'iu') });
+  nr++; const ordered = new Map(); for (const w of one) { const k = firstOf(w); ordered.set(k, [...(ordered.get(k) || []), shape(w, kind === 'deed')]); }
+  for (const [k, l] of ordered) { if (!BY.has(k)) BY.set(k, []); BY.get(k).push({ name, nr, re: new RegExp(`^(?:${l.join('|')})$`, 'iu') }); }
   // A piece of plain letters in a phrase is looked for first, because that is quick.
   if (many.length) PHRASE.push({ name, re: new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${many.map((w) => shape(w)).join('|')})(?![\\p{L}\\p{M}])`, 'giu'), hints: many.map((w) => (literal(w).match(/(?:[\p{L}'](?!\?))+/gu) || []).sort((a, b) => b.length - a.length)[0]?.toLowerCase() || '') });
 }
@@ -37,7 +39,7 @@ const TOO = new Map(Object.entries({ 'oil change': 'oil,exchange', 'passport pho
 // What follows from one of the others says nothing of its own.
 export const roots = (list) => { const l = [...list]; return l.filter((x) => !l.some((y) => TOO.get(y)?.includes(x))); };
 const kept = new Map();
-function namesOfWord(w) { let r = kept.get(w); if (!r) { if (kept.size > 20000) kept.clear(); kept.set(w, r = WORD.filter((x) => x.re.test(w)).map((x) => x.name)); } return r; }
+function namesOfWord(w) { let r = kept.get(w); if (!r) { if (kept.size > 20000) kept.clear(); kept.set(w, r = [...new Set(['', ...(LOCAL.test(w) ? w : w[0])])].flatMap((c) => BY.get(c) || []).filter((x) => x.re.test(w)).sort((a, b) => a.nr - b.nr).map((x) => x.name).filter((n, i, l) => l.indexOf(n) === i)); } return r; }
 const ENGLISH = /(?<!\p{L})(?:the|is|and|for|about|of|with|you|we|do|have|how|my)(?!\p{L})/u;
 // "Smaller orders" are orders for less money, and no small product.
 const ORDERS = /(?<!\p{L})(?:small\p{L}*|larger?|bigg?\p{L}*|petite?s?|grande?s?|kleine?\p{L}*|gro(?:ß|ss)e?\p{L}*|(?:አነስተኛ|ትን[ሽሹ]|ትናንሽ|ትል[ቅቁ]|ትላልቅ)\p{L}*) (?:orders?|purchases?|amounts?|commandes?|bestellung\p{L}*|(?:የ)?(?:ትዕዛዝ|ትእዛዝ|ግዢ)\p{L}*)|(?<!\p{L})(?:ajaj\p{L}*|bittaa\p{L}*|pedidos?|compras?|commandes?|(?:ال|لل)?طلبات|(?:ال|لل)?طلب) (?:(?:más|mais|plus) )?(?:xi[qn]+\p{L}*|gudd?\p{L}*|peque\p{L}*|menor\p{L}*|grand\p{L}*|petite?s?|(?:ال)?(?:صغير|كبير|أصغر|أكبر)\p{L}*)/gu;

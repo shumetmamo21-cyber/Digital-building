@@ -26,3 +26,6 @@ export function plainDigits(s) {
 // The small signs for vowels in Arabic, and the line that makes a word longer, say nothing: "بِرّ" is "بر", and "برًّا" behind a number is birr too, while elsewhere it says "over land". Hardly anybody types them, and the AI sometimes does.
 export const noVowels = (s) => (/[\u0640\u064b-\u0652\u0670]/.test(s) ? s.replace(/(?<=(?:\p{Nd}|مئة|مائة|ألف|آلاف|مليون)\s*)ب\u0650?ر[\u064b\u0651]+ا(?!\p{L})/gu, 'بر').replace(/[\u0640\u064b-\u0652\u0670]/g, '') : s);
 export const oneMark = (s) => noVowels(s).replace(/[\u2019\u02bc\u2018\u02bb\u02b9\u02c8\u2032\u00b4\u0060\uff07\ua78c]/g, "'");
+// Without the questions in it. Most texts have none, and one look says so.
+const ASKS = /[?？؟፧]/;
+export const unasked = (s, to) => (ASKS.test(s) ? s.replace(/[^.!?።؟\n]*[?？؟፧]/gu, to) : s);

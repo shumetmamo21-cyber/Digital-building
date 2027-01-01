@@ -3,10 +3,10 @@
 // date until which it holds. Each speaks only when the facts that name the thing leave no doubt. All else is left to the two looks of the AI.
 import { MONTHS } from './calendar.js';
 import { ALL_WEEK, DAYS, EXCEPT, FREE, OPEN, wrongDay } from './claims.js';
-import { oneMark } from './digits.js';
+import { oneMark, unasked } from './digits.js';
 import { guessLang } from './lang.js';
 import { SOLD } from './sold.js';
-import { ANCHORS, THINGS, thingsIn, REFUSED } from './anchors.js';
+import { ANCHORS, THINGS, inText, thingsIn, REFUSED } from './anchors.js';
 import { once } from './once.js';
 import { SAME, plain, same, thing, words } from './whose.js';
 
@@ -15,7 +15,7 @@ export const NOT = re(`${W}(?:not|no|never|cannot|can't|don't|doesn't|isn't|aren
 export const WITHOUT = re(`${W}(?:without|malee|sans|sem|ohne)${E}|${W}ያለ(?:\\s|ሐ|ሀ|ማ)|የሌለ|بدون|بلا`);
 export const IF = re(`${W}(?:if|unless|except|when|only|just|until|within|after|before|from|over|above|under|below|up to|depends?|sometimes|most|some|instead|rather|than|as much|double|twice|other|others|yoo|qofa\\p{L}*|malee|booda|dura|osoo|hanga|gari|irraa|kan biroo|si|solo|sólo|salvo|cuando|hasta|antes|sauf|seulement|quand|avant|autres?|se|só|apenas|quando|exceto|até|antes|wenn|nur|außer|statt|bis|vor|andere\\p{L}*|otr[ao]s?|outr[ao]s?)${E}|ብቻ|በስተቀር|በቀር|ካል|ከሆነ|ፋንታ|ይልቅ|አንዳንድ|ውጭ|ውጪ|እስከ|በኋላ|በፊት|ሌላ|ሌሎች|إذا|فقط|إلا|بعد|قبل|حتى`);
 export const STOP = /(?<=[.!?።؟])\s+|\n+/u, PART = /[,;፣፤،]\s+(?!\d)|\s(?:and|but|while|whereas|እና|ግን|ሲሆን|fi|garuu|immoo|yoo ta'u|y|pero|et|mais|e|mas|und|aber|و)\s/iu;
-export const strip = (s) => oneMark(String(s || '')).replace(/[^.!?።؟\n]*[?？؟፧]/gu, ' ');
+export const strip = (s) => unasked(oneMark(String(s || '')), ' ');
 // How long something takes, and how many people fit in: the unit stands behind the number, and in Afaan Oromo before it.
 const UNITS = { min: 'min(?:ute|uto|uten)?s?|minutos?|ደቂቃ\\p{L}*|دقيقة|دقائق', h: 'hours?|hrs?|horas?|heures?|stunden?|ሰዓት\\p{L}*|ሰአት\\p{L}*|ساعة|ساعات', d: 'days?|días?|dias?|jours?|tage?n?|ቀን\\p{L}*|ቀናት|يوم|أيام', w: 'weeks?|semanas?|semaines?|wochen?|ሳምንት\\p{L}*|أسبوع|أسابيع', n: 'months?|mes|meses|mois|monate?n?|mês|ወር\\p{L}*|ወራት|شهر|أشهر|شهور', a: 'years?|años?|ans?|jahre?n?|anos?|ዓመት\\p{L}*|አመት\\p{L}*|سنة|سنوات', c: 'people|persons?|guests?|personas?|personnes?|pessoas?|personen|gäste|ሰው|ሰዎች|أشخاص|شخص' };
 const OM_UNITS = { min: 'daqiiqaa', h: "sa'aa(?:tii)?", d: 'guyyaa', w: 'torban(?:ee)?', n: "ji'a|ji’a", a: 'waggaa', c: 'nama|namoota' };
@@ -190,14 +190,15 @@ function dated(answer, sources) {
   const lines = sources.flatMap(amounts);
   for (const q of money) { const on = lines.filter((l) => l.includes(q)); if (on.length && on.every((l) => l.some((x) => x[0] === 't'))) return 'the price holds only on some days, and it does not name them'; } return '';
 }
+const costs = once((line) => quantities(line));
 // "Free", where the facts have a price for it, and a price where they say free.
 function free(answer, all) {
   const parts = all.flatMap(partsOf);
   for (const b of strip(answer).split(STOP).filter(Boolean).flatMap((l) => l.split(PART).filter((x) => x?.trim()))) {
     const gives = FREELY.test(b) && !NOT.test(b), cost = quantities(b).filter((q) => q[0] === 'm'); if (gives === cost.length > 0) continue;
-    const my = words(b).filter((w) => w.k[0] !== '#'), of = (p) => my.filter((w) => has(p.own, w)).length, near = (p) => my.some((w) => has(p.own, w) || has(p.top, w)), best = Math.max(0, ...parts.map(of)); if (best < 1) continue;
-    const top = parts.filter((p) => of(p) === best), isFree = (p) => FREELY.test(p.line) || p.q.includes('m0'), paid = (p) => quantities(p.line).some((q) => q[0] === 'm');
-    if (gives && top.every((p) => !isFree(p) && paid(p)) && !parts.some((p) => isFree(p) && of(p))) return 'it says that something is free which has a price in the facts';
+    const my = words(b).filter((w) => w.k[0] !== '#'), of = (p) => my.filter((w) => has(p.own, w)).length, near = (p) => my.some((w) => has(p.own, w) || has(p.top, w)), n = parts.map(of), best = Math.max(0, ...n); if (best < 1) continue;
+    const top = parts.filter((p, i) => n[i] === best), isFree = (p) => FREELY.test(p.line) || p.q.includes('m0'), paid = (p) => costs(p.line).some((q) => q[0] === 'm');
+    if (gives && top.every((p) => !isFree(p) && paid(p)) && !parts.some((p, i) => n[i] && isFree(p))) return 'it says that something is free which has a price in the facts';
     if (!gives && top.every((p) => isFree(p) && !paid(p)) && !parts.some((p) => p.q.some((q) => cost.includes(q)) && near(p))) return 'it gives a price for something that is free in the facts';
   }
   return '';
@@ -231,9 +232,9 @@ const TAKES = re(`${W}(?:accept\\p{L}*|take|takes|fudh\\p{L}*|acept\\p{L}*|aceit
 export const CONDS = re(`${W}(?:only|if|unless|when you|qofa|yoo|malee|solo|sólo|si|seulement|se|só|apenas|wenn|nur)${E}|ብቻ|ከሆነ|ካል|إذا|فقط|إلا`);
 function opposed(answer, all) {
   for (const line of strip(answer).split(STOP).filter(Boolean)) for (const b of small(line)) {
-    const mine = side(b, line); if (mine === '?' || FREELY.test(b)) continue;
+    const mine = side(b, line), re = inText(b); if (mine === '?' || FREELY.test(b)) continue;
     for (const a of RULED) {
-      if (!a.re.test(b) || (a.thing && !LETS.test(b))) continue;
+      if (!re(a).test(b) || (a.thing && !LETS.test(b))) continue;
       const have = all.flatMap((f) => (holds([f], a.re) ? sentencesOf(f).filter((s) => a.re.test(s.x)) : [])); if (!have.length) continue;
       // "You get a receipt for your insurance" does not say that it is accepted.
       if (mine === 'no' && RULED.some((o) => o !== a && !o.thing && o.re.test(b) && all.some((f) => sentencesOf(f).some((s) => o.re.test(s.x) && side(s.x, s.l) === 'no')))) continue;
@@ -251,7 +252,7 @@ const GOOD = new Set([...THINGS.map((t) => t.name).filter((x) => !['delivery', '
 export const YES = re(`^\\s*(?:yes|yeah|sure|of course|gladly|certainly|eey+een?|claro|s[ií]|oui|bien sûr|avec plaisir|sim|com certeza|ja|gerne?|natürlich)${E}|^\\s*(?:አዎ|እሺ|በደስታ|نعم|بالتأكيد|طبعا|أكيد)`), PRICED = /\d\s*(?:birr|br|ብር|بر)(?!\p{L})|(?:qarshii|birr)\s*\d/iu;
 export const SURE = /(?:no problem|rakk(?:oo|oon) hin (?:qabu|jiru)|ችግር የለም|sin problema|pas de problème|sem problema|kein problem|لا مشكلة)/giu;
 // "No motorbikes or electric bikes" refuses each of them.
-const refusals = once((f) => sentencesOf(f).flatMap((s) => (NOT.test(s.x) ? s.x.split(/\s(?:or|nor|ykn|yookaan|ወይም|oder|ou|o|أو)\s/iu).map((x, i) => ({ ...s, x: i ? `not ${x}` : x })) : [s])).filter((s) => NOT.test(s.x.replace(WITHOUT, ' ')) && !CONDS.test(s.x) && !EXCEPT.test(s.x)).map((s) => namesOf(s.x)).filter((n) => n.some((x) => GOOD.has(x)) && !(n.includes('delivery') && n.length < 3))), namesOf = once((s) => [...RULED, ...REFUSED].filter((a) => a.re.test(s)).map((a) => a.name));
+const refusals = once((f) => sentencesOf(f).flatMap((s) => (NOT.test(s.x) ? s.x.split(/\s(?:or|nor|ykn|yookaan|ወይም|oder|ou|o|أو)\s/iu).map((x, i) => ({ ...s, x: i ? `not ${x}` : x })) : [s])).filter((s) => NOT.test(s.x.replace(WITHOUT, ' ')) && !CONDS.test(s.x) && !EXCEPT.test(s.x)).map((s) => namesOf(s.x)).filter((n) => n.some((x) => GOOD.has(x)) && !(n.includes('delivery') && n.length < 3))), namesOf = once((s) => { const re = inText(s); return [...RULED, ...REFUSED].filter((a) => re(a).test(s)).map((a) => a.name); });
 function saysYes(answer, all, asked) {
   // "No problem" says no to nothing, and "if they are unused" helps nothing where the facts refuse it without any condition.
   const a = answer.replace(SURE, ' '); if (NOT.test(a) || WITHOUT.test(a) || EXCEPT.test(a) || SOLD.test(a) || (!YES.test(answer) && !PRICED.test(answer))) return '';

@@ -317,7 +317,8 @@ export function words(text) {
   }
   return out;
 }
-export const same = (a, b) => a.k === b.k || (!/^[=#]/.test(a.k) && !/^[=#]/.test(b.k) && alike(a.k, b.k));
+const letters = (k) => k[0] !== '=' && k[0] !== '#';
+export const same = (a, b) => a.k === b.k || (letters(a.k) && letters(b.k) && alike(a.k, b.k));
 
 // ---- Which words belong to which price.
 const BREAK = /[,;፣፤،:(]\s+(?!\d+\s*(?:ml|g)\b)|\n|\s(?:and|or|but|while|whereas|with|plus|እና|ወይም|ግን|ሲሆን|fi|yookiin|yookaan|yoo ta'u)\s/giu, STOP = /(?<=[.!?።])\s+|\n+/u;

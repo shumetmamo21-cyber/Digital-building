@@ -2,6 +2,8 @@
 // the answer, and then the same word is not there to compare. These words are, so a "yes" can be held against a "no" and a condition can be missed.
 // "~" stands before a thing. It counts only where the answer also says that it is there, part of it or allowed.
 // This is a dictionary for every shop. Nothing in it is about one question or one shop.
+import { once } from './once.js';
+
 const A = '(?<![\\p{L}\\p{M}])', Z = '(?![\\p{L}\\p{M}])';
 export const LIST = `insurance|insurances?|inshuraans\\p{L}*|seguros?|assurances?|mutuelle|versicherung\\p{L}*|krankenversicherung\\p{L}*|ኢንሹራንስ|መድን|تأمين|التأمين
 being part of it|includ\\p{L}*|part of the (?:price|fee)|dabalat\\p{L}*|dabalam\\p{L}*|inclu\\p{L}*|compris\\p{L}*|enthalten|inbegriffen|inklusive|ተካት|ካተት|مشمول|يشمل|متضمن
@@ -27,9 +29,13 @@ cash back|(?:in|back in) cash|callaan deebi\\p{L}*|en efectivo|en espèces|em di
 ~alcohol|alcohol|wine|beer|dhugaatii alkoolii|biiraa|wayinii|vino|cerveza|vin|bière|vinho|cerveja|wein|bier|አልኮል|ወይን ጠጅ|ቢራ|كحول|نبيذ
 ~pictures|photos?|pictures?|suura\\p{L}*|fotos?|bilder|ፎቶ|صور
 ~homes|(?:your|at) home|home service|mana keessan\\p{L}*|a domicilio|à domicile|ao domicílio|hausbesuch\\p{L}*|ቤትዎ|ቤታችሁ|ቤት ድረስ|المنزل|منزلك`.split('\n');
+// A text in Latin letters alone is held against those words only, and one in Amharic with no word in Latin letters but "birr" and "AM" against the others.
+// That takes half the time.
+const LOCAL = /[\u0600-\u06ff\u1200-\u137f]/, NO_WORD = /(?<!\p{L})(?:birr|[ap]m)(?!\p{L})/giu, LATIN = /\p{Script=Latin}/u;
+export const inText = (text) => (!LOCAL.test(text) ? (a) => a.plain : LATIN.test(text.replace(NO_WORD, '')) ? (a) => a.re : (a) => a.local);
 export const ANCHORS = LIST.map((l) => {
   const [name0, ...w] = l.split('|'), name = name0.replace('~', ''), local = w.filter((x) => /^[\u0600-\u06ff\u1200-\u137f]/.test(x)), latin = w.filter((x) => !local.includes(x));
-  return { name, thing: name0[0] === '~', re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?:${local.join('|')})`, 'iu') };
+  return { name, thing: name0[0] === '~', re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?:${local.join('|')})`, 'iu'), local: new RegExp(`(?:${local.join('|')})`, 'iu'), plain: new RegExp(`${A}(?:${latin.join('|')})${Z}`, 'iu') };
 });
 
 // Everyday things and services that have a price, an hour or a rule of their own.
@@ -178,13 +184,13 @@ Monday|mondays?|wiixata|lunes|lundis?|segundas?|montag\\p{L}*|ሰኞ|الاثن�
 afternoon|afternoons?|waaree booda|por la tarde|de la tarde|après-midi|à tarde|da tarde|nachmittag\\p{L}*|ከሰዓት በኋላ|ከሰአት በኋላ|بعد الظهر`.split('\n');
 const thing = (l) => {
   const [name, ...w] = l.split('|'), local = w.filter((x) => /^[\u0600-\u06ff\u1200-\u137f]/.test(x)), latin = w.filter((x) => !local.includes(x));
-  return { name, re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?<![\\p{L}\\p{M}])(?:የ|በ|ለ|ከ|ስለ|ال|وال|بال|لل|ل|ب)?(?:${local.join('|') || '@@'})(?:ዎች|ዎቹ|ዎ|ው|ን|ዋ|ና|ም|ስ)?${Z}`, 'iu') };
+  return { name, re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?<![\\p{L}\\p{M}])(?:የ|በ|ለ|ከ|ስለ|ال|وال|بال|لل|ل|ب)?(?:${local.join('|') || '@@'})(?:ዎች|ዎቹ|ዎ|ው|ን|ዋ|ና|ም|ስ)?${Z}`, 'iu'), local: new RegExp(`(?<![\\p{L}\\p{M}])(?:የ|በ|ለ|ከ|ስለ|ال|وال|بال|لل|ل|ب)?(?:${local.join('|') || '@@'})(?:ዎች|ዎቹ|ዎ|ው|ን|ዋ|ና|ም|ስ)?${Z}`, 'iu'), plain: new RegExp(`${A}(?:${latin.join('|')})${Z}`, 'iu') };
 };
 export const THINGS = GOODS.map(thing), REFUSED = ALSO.map(thing);
 // Which of them a text names. "Café da manhã" is breakfast and no coffee, so the longer word wins.
 // "10x15" and "A4" are things too, in every language.
 const CODE = /(?<![\p{L}\d])(?:\d{1,3} ?[x×] ?\d{1,3}|a[0-6])(?![\p{L}\d])/giu;
-export function thingsIn(text) {
-  const hits = []; for (const t of THINGS) { const m = t.re.exec(text); if (m) hits.push({ n: t.name, at: m.index, end: m.index + m[0].length }); }
+export const thingsIn = once((text) => {
+  const hits = [], re = inText(text); for (const t of THINGS) { const m = re(t).exec(text); if (m) hits.push({ n: t.name, at: m.index, end: m.index + m[0].length }); }
   return new Set(hits.filter((h) => !hits.some((o) => o !== h && o.at <= h.at && o.end >= h.end && o.end - o.at > h.end - h.at)).map((h) => h.n).concat((text.match(CODE) || []).map((c) => `#${c.toLowerCase().replace(/ /g, '').replace('×', 'x')}`)));
-}
+});

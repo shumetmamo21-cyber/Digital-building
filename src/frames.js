@@ -24,7 +24,7 @@ const OR = /\s(?:or|nor|ykn|yookaan|yookiin|ወይም|oder|ou|ni|أو)\s/iu;
 const CLOCK = /(?<![\d:])(\d{1,2})(?::(\d{2}))?\s?([AP])M(?!\p{L})/gu;
 // "A day", "per kilo": what a number is counted by.
 const PER = Object.entries({ h: "(?:an?|per|each|every|the) hour|hourly|sa'aatii(?:tti| tokko\\p{L}*)|sa'atti|por hora|(?:par|de l')\\s?heure|pro stunde|die stunde|በሰዓት|للساعة|في الساعة|بالساعة", d: '(?:an?|per|each|every|the) day|daily|guyyaa(?:tti| tokko\\p{L}*)|guyyaatti|(?:por|al|ao) d[ií]a|par jour|pro tag|am tag|በቀን|ለአንድ ቀን|في اليوم|لليوم|باليوم', w: '(?:an?|per|each|every|the) week|weekly|torban(?:itti|tti| tokko\\p{L}*)|torbanitti|(?:por|a la|à) semana|(?:par|la) semaine|pro woche|in der woche|በሳምንት|في الأسبوع|أسبوعيا', n: "(?:an?|per|each|every|the) month|monthly|ji'a(?:tti| tokko\\p{L}*)|ji'atti|(?:por|al|ao) m[eê]s|par mois|pro monat|im monat|በወር|في الشهر|شهريا", a: '(?:an?|per|each|every|the) year|yearly|waggaa(?:tti| tokko\\p{L}*)|waggaatti|(?:por|al|ao) a[ñn]o|par an|pro jahr|im jahr|በዓመት|በአመት|في السنة|سنويا', t: '(?:an?|per|each|every|the) night|halkan(?:itti|tti| tokko\\p{L}*)|(?:por|la|a) no(?:che|ite)|(?:par|la) nuit|pro nacht|die nacht|በአዳር|በሌሊት|لليلة|في الليلة' }).map(([k, s]) => [k, re(s.split('|').map((x) => (/[\u0600-\u137f]/.test(x) ? x : `${W}${x}${E}`)).join('|'))]);
-const per = (s) => PER.filter(([, r]) => r.test(s)).map(([k]) => k);
+const perOf = once((s) => PER.filter(([, r]) => r.test(s)).map(([k]) => k));
 // A condition on a number: from 100 pages on, for orders over 3,000 birr, until January 15, if you come back within ten days.
 const HARD = re(`${W}(?:if|when you|unless|only (?:if|for|when|with)|from \\d[\\d,]* (?:\\p{L}+ )?(?:on|up)|(?:orders?|things|purchases) (?:over|above|from|under)|over \\d|above \\d|more than \\d|instead of|until (?=\\p{Lu}\\p{L}+ \\d)|yoo|si|sí solo|wenn|ab \\d|se)${E}|ከሆነ|ከ\\d[\\d,]* ?\\p{L}+ (?:ጀምሮ|በላይ)|(?<!\\p{L})(?:ሲ|ከ|ካ)\\p{L}{1,}(?:ዙ|ዱ|ጡ|ሉ|ኑ|ሩ|ቱ)(?!\\p{L})|إذا|عند`);
 // The answer says some condition, or compares.
@@ -78,7 +78,7 @@ function partsIn(text, top = new Set()) {
       const own = new Set([...names(b), ...lead]), led = lead, q = numbersOf(b); if (theirs && !q.some(money)) own.add('cost of your own'); const hasThing = [...own].some((x) => isThing(x) && !SERVICE.has(x)), all = new Set(own);
       // "A haircut is 200 birr for men and 150 birr for boys": the second price is for a haircut too.
       const prev = before || ([...own].some(service) ? null : last); if (!hasThing && prev) { const marked = prev.no || [...own].some((x) => kindOf(x) === 'mark' || (!before && kindOf(x) === 'day')); for (const x of prev.all) if (x[0] !== '@' && ((isThing(x) && !(service(x) && [...own].some((y) => kindOf(y) === 'deed'))) || (!marked && kindOf(x) === 'mark'))) all.add(x); }
-      const part = { text: b, led, line, row, n, own, all, top, q, per: per(b), no: refused, hard: leadHard || HARD.test(b) || (bits.length === 1 && HARD.test(line)), free: FREELY.test(b) && !refused, days: daysIn(b), sold: SOLD.test(b), first: !before }; part.main = hasThing ? own : all.size > own.size ? all : new Set([...own, ...top]);
+      const part = { text: b, led, line, row, n, own, all, top, q, get per() { return perOf(b); }, no: refused, hard: leadHard || HARD.test(b) || (bits.length === 1 && HARD.test(line)), free: FREELY.test(b) && !refused, days: daysIn(b), sold: SOLD.test(b), first: !before }; part.main = hasThing ? own : all.size > own.size ? all : new Set([...own, ...top]);
       // "With gel, a manicure costs": what stands in front belongs to what follows.
       leadHard = !before && !q.some(money) && bits.length > 1 && (HARD.exec(b.trim())?.index < 3 || /(?:ከሆነ|ta'e|taate)\s*$/u.test(b)) && !isNo(b, pt); lead = !q.length && bits.length > 1 && (b.trim().split(/\s+/).length < 4 && !isNo(b, pt) && !YES.test(b) ? true : !before && /^\s*(?:with|for|on|in|from|con|para|en|avec|pour|com|mit|für|am|an)\s(?:\S+\s?){1,4}$/iu.test(b)) ? [...own] : [];
       // "But not in Afar" says no to the same deed.
@@ -102,8 +102,8 @@ const unknownIn = once((text) => {
 const has = (p, x) => p.all.has(x) || p.top.has(x);
 
 // ---- 1 and 2. The number of something else.
-function elsewhere(answer, all, asked) {
-  const mine = partsIn(answer), said = new Set([...names(answer), ...names(asked)]), parts = all.flatMap(partsOf), wanted = names(asked);
+function elsewhere(answer, parts, asked, mine) {
+  const said = new Set([...names(answer), ...names(asked)]), wanted = names(asked);
   for (const b of mine) {
     // "150 km a week" for "a day".
     if (b.per.length === 1) for (const n of numsIn(b.text)) { if (Number(n) < 2) continue; const here = parts.filter((p) => numsIn(p.text).includes(n)); if (here.length && here.every((p) => p.per.length && !p.per.includes(b.per[0]))) return 'the facts count it by another time'; }
@@ -137,11 +137,13 @@ function elsewhere(answer, all, asked) {
 // These deeds say enough alone. The others need a thing beside them.
 const STRONG = new Set(['come to the home', 'smoke', 'take old things', 'charge a phone', 'pay in parts', 'pay on credit', 'pay by card', 'pay in cash', 'pay by Telebirr', 'pay by bank', 'insurance', 'milk powder', 'sending abroad', 'copied software', 'give money back', 'live music', 'parking', 'wifi', 'visa paper', 'alcohol', 'wine', 'pets', 'eye test', 'software', 'repair', 'deposit', 'driver', 'fuel']), NONE = re(`${W}(?:no|any|at all|none|homaa\\p{L}*|ningun\\p{L}*|aucun\\p{L}*|nenhum\\p{L}*|kein\\p{L}*)${E}|ምንም|أي`), PAYING = ['pay by card', 'pay in cash', 'pay by Telebirr', 'pay by bank'];
 const EASY = /(?<!\p{L})(?:ok(?:ay)?|fine|possible|can|may|allowed|welcome|available|happy to|gladly|we do|included|dandeess\p{L}*|danda'\p{L}*|hayyamam\p{L}*|ni qabna|puede|podemos|posible|pouvez|possible|peut|pode|possível|können|möglich|kann|gerne)(?!\p{L})|ይች[ላል]\p{L}*|ይቻላል|እንችላለን|أمكن|يمكن|ممكن/iu;
-const BOUNDED = /በታች|በላይ|ከፍ[ሉል]\p{L}*ም|ክፍያ|(?<!\p{L})(?:gadi|ol|pay\p{L}*|kaffal\p{L}*|pag\p{L}*|paie\p{L}*|zahl\p{L}*|caal\p{L}*|no need|need|needed|necesit\p{L}*|besoin|nötig)(?!\p{L})|አያስፈልግ/iu, firm = (p) => !p.hard && !CONDS.test(p.text) && !EXCEPT.test(p.text.replace(/^\s*but(?= not)/iu, '')) && !ONLY.test(p.text);
+const BOUNDED = /በታች|በላይ|ከፍ[ሉል]\p{L}*ም|ክፍያ|(?<!\p{L})(?:gadi|ol|pay\p{L}*|kaffal\p{L}*|pag\p{L}*|paie\p{L}*|zahl\p{L}*|caal\p{L}*|no need|need|needed|necesit\p{L}*|besoin|nötig)(?!\p{L})|አያስፈልግ/iu, firmly = (p) => !p.hard && !CONDS.test(p.text) && !EXCEPT.test(p.text.replace(/^\s*but(?= not)/iu, '')) && !ONLY.test(p.text);
+// Read once for each part, because the facts stay the same from one question to the next.
+const firm = (p) => p.firm ??= firmly(p), core = (p) => p.core ??= coreOf(p);
 // What a part speaks of, without the words that say little. Nothing of it may follow from another.
-const core = (p) => roots([...(p.no && !p.own.has('include') && ![...p.own].some((x) => kindOf(x) === 'deed') ? p.deeds : []), ...(![...p.own].some((x) => isThing(x) && !service(x)) ? [...p.all].filter((x) => p.own.has(x) || kindOf(x) === 'deed' || ![...p.own].some((y) => y[0] === '@') || ![...p.all].some((y) => kindOf(y) === 'deed')) : p.own)].filter((x) => !['include', 'in a group', 'per extra', 'alone', 'both together', 'keeping files', 'open', 'close', 'we pay it', 'cost of your own'].includes(x) || (p.own.has(x) && ['include', 'open', 'keeping files'].includes(x))));
-function opposite(answer, all, asked) {
-  const mine = partsIn(answer), parts = all.flatMap(partsOf), q = names(asked), said = new Set([...names(answer), ...q]), whole = answer.replace(SURE, ' '), anyNo = NOT.test(whole) || WITHOUT.test(whole) || EXCEPT.test(whole) || SOLD.test(whole) || ONLY.test(whole), yes = mine.some((b) => b.first && YES.test(b.line));
+const coreOf = (p) => roots([...(p.no && !p.own.has('include') && ![...p.own].some((x) => kindOf(x) === 'deed') ? p.deeds : []), ...(![...p.own].some((x) => isThing(x) && !service(x)) ? [...p.all].filter((x) => p.own.has(x) || kindOf(x) === 'deed' || ![...p.own].some((y) => y[0] === '@') || ![...p.all].some((y) => kindOf(y) === 'deed')) : p.own)].filter((x) => !['include', 'in a group', 'per extra', 'alone', 'both together', 'keeping files', 'open', 'close', 'we pay it', 'cost of your own'].includes(x) || (p.own.has(x) && ['include', 'open', 'keeping files'].includes(x))));
+function opposite(answer, parts, asked, mine) {
+  const q = names(asked), said = new Set([...names(answer), ...q]), whole = answer.replace(SURE, ' '), anyNo = NOT.test(whole) || WITHOUT.test(whole) || EXCEPT.test(whole) || SOLD.test(whole) || ONLY.test(whole), yes = mine.some((b) => b.first && YES.test(b.line));
   for (const p of parts) {
     if (!p.no || !firm(p) || WITHOUT.test(p.text) || p.sold) continue;
     const s0 = core(p), extraThings = p.led.filter(isThing), list = extraThings.length ? [s0.filter((x) => !p.led.includes(x)), ...extraThings.map((x) => s0.filter((y) => y === x || kindOf(y) === 'deed' || service(y)))] : [s0]; for (const s of list) { const strong = s.some((x) => STRONG.has(x)) && s.length < 3; const lone = s.length === 1 && isThing(s[0]) && !GENERAL.has(s[0]) && !service(s[0]) && p.text.trim().split(/\s+/).length < 8 && !parts.some((o) => o !== p && !o.no && has(o, s[0])); if (s.length < 2 && !strong && !lone) continue;
@@ -172,8 +174,8 @@ const PRICED1 = /\d[\d,.]*\s*(?:birr|ብር)|qarshii\s*\d[\d,.]*/giu, ANYTIME = 
 const TERMS = ['in its box', 'once opened', 'bought here', 'a parent'];
 const counted = (s) => { const m = /^\s*(\d{1,3})\s+\p{L}/u.exec(s); return m && Number(m[1]) > 1 ? m[1] : ''; }, ONE = /^\s*(?:one|a single|una|un|uma|um|une|eine?|አንድ|(?:\S+ )?tokko)(?!\p{L})/iu;
 const UNTIL = new RegExp(`^(?:until|hanga|hasta|jusqu'au|até|bis)|^እስከ|^حتى`, 'iu');
-function paired(answer, all, asked) {
-  const mine = partsIn(answer), parts = all.flatMap(partsOf), q = names(asked), said = new Set([...names(answer), ...q]), yes = mine.some((b) => b.first && YES.test(b.line)), days = daysIn(`${asked} ${answer}`), soft = SOFT.test(answer) || HARD.test(answer) || CONDS.test(answer) || ONLY.test(answer), known = (x) => parts.some((p) => has(p, x)), unless = CONDS.test(answer) || ONLY.test(answer) || EXCEPT.test(answer), askedFor = numbersOf(asked), asksAbout = [...asked.matchAll(/(?<![\d.,:])(\d{1,3})(?![\d.,:%]|\s*(?:birr|ብር|am|pm|days?|hours?|weeks?|months?|years?|ቀን|ሰዓት))/giu)].map((m) => Number(m[1])), big = numsIn(asked).map(Number).filter((x) => x >= 1000);
+function paired(answer, parts, asked, mine, all) {
+  const q = names(asked), said = new Set([...names(answer), ...q]), yes = mine.some((b) => b.first && YES.test(b.line)), days = daysIn(`${asked} ${answer}`), soft = SOFT.test(answer) || HARD.test(answer) || CONDS.test(answer) || ONLY.test(answer), known = (x) => parts.some((p) => has(p, x)), unless = CONDS.test(answer) || ONLY.test(answer) || EXCEPT.test(answer), askedFor = numbersOf(asked), asksAbout = [...asked.matchAll(/(?<![\d.,:])(\d{1,3})(?![\d.,:%]|\s*(?:birr|ብር|am|pm|days?|hours?|weeks?|months?|years?|ቀን|ሰዓት))/giu)].map((m) => Number(m[1])), big = numsIn(asked).map(Number).filter((x) => x >= 1000);
   const meets = (p) => { const d = [...new Set(parts.filter((o) => o.line === p.line && o.n === p.n).flatMap((o) => [...o.days]))]; return !d.length || [...days].some((x) => d.includes(x)); };
   for (const b of mine) {
     if (b.sold) continue;
@@ -275,4 +277,4 @@ const WHEN1 = /(?<!\p{L})(?:after|después de(?: las?)?|après|depois d[ae]s?|na
 const spans = (s0) => { const s = s0.replace(/(?<!\p{L})በየ(?=\p{L}{2})/gu, '  '), at = DAYS.map((d, i) => ({ i, m: d.exec(s) })).filter((x) => x.m).map((x) => [x.i, x.m.index, x.m.index + x.m[0].length]).sort((a, b) => a[1] - b[1]), out = []; at.forEach((x, k) => { const y = at[k + 1]; if (y && /^\p{L}{0,4}\s*(?:-|–|(?:to|until|till|through|hanga|a|à|au|bis|até|إلى|حتى|እስከ)(?!\p{L})\s*(?:el |le |o )?)$|^\p{L}{0,2}\s*እስከ\s*$/iu.test(s.slice(x[2], y[1]))) out.push([x[0], y[0]]); }); return out; }, spansOf = once(spans);
 const about1 = (b, p) => { const k = [...b.main].filter((x) => isThing(x)); return !k.length || k.some((x) => has(p, x)); };
 export const inside = { unknownIn, ties, numsIn, isNo, service, isThing, money };
-export function frames(answer, all, asked = '') { return elsewhere(answer, all, asked) || opposite(answer, all, asked) || paired(answer, all, asked); }
+export function frames(answer, all, asked = '') { const parts = all.flatMap(partsOf), mine = partsIn(answer); return elsewhere(answer, parts, asked, mine) || opposite(answer, parts, asked, mine) || paired(answer, parts, asked, mine, all); }

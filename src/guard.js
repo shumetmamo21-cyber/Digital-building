@@ -263,7 +263,8 @@ function stands(text, src, have, phones, linkText, cash) {
 }
 
 // The words of a fact that an answer may lean on. A subject that is a customer's question says nothing by itself: "Is it 500 birr?"
-const sourceOf = (f) => (/[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`);
+// The same string for the same fact: what is kept about it (src/once.js) is then found at once, and not by reading the whole text again.
+const kept = new WeakMap(), sourceOf = (f) => { const k = kept.get(f); if (k && k.topic === f.topic && k.body === f.body) return k.text; const text = /[?？፧؟]/.test(f.topic) ? f.body : `${f.topic}\n${f.body}`; kept.set(f, { topic: f.topic, body: f.body, text }); return text; };
 const meant = once((s) => placeNames(fullNumbers(s)));
 // For posts: the text says nothing that these sources don't say, and says each amount as they mean it.
 export const wrongly = (text, sources, more, near = sources, lang = undefined, asked = '') => unsupported(withoutOne(text, sources), sources, more) || claims(text, sources.join('\n')) || misread(meant(text), sources.map(meant)) || wrongCount(meant(text), sources.map(meant)) || whose(meant(asOthers(text, asked, near.join('\n'), lang || guessLang(text))), near.map(meant), lang, asked) || wrongHours(text, near, asked);
