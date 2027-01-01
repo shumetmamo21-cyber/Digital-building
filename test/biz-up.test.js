@@ -6,6 +6,8 @@ import { bot, keys, shop, two } from './shop.js';
 import { startApp } from './helpers.js';
 import { ORDER, fill, ow } from '../src/order-words.js';
 import { KINDS } from '../src/pages/kinds.js';
+import { PAY, pw } from '../src/pay-words.js';
+import { likeRef } from '../src/getpaid.js';
 
 const MIN = 60000, W = ow('en');
 const order = async (x, v = {}) => { const r = await x.order({ lines: [{ kind: x.kind('Clay pot, small').id, count: 2 }], total: 90000, ...v }); assert.equal(r.status, 200, JSON.stringify(r.data)); return { chat: r.data.chat, ...x.db.get('SELECT * FROM orders ORDER BY id DESC LIMIT 1') }; };
@@ -80,10 +82,50 @@ test('the examples for each kind of shop are in birr, and in the money of whoeve
   s.config.legalCountry = 'Germany'; assert.match((await b.get('/for/salons')).html, /from \$40 on/); s.config.legalCountry = 'Ethiopia'; assert.match((await b.get('/for/salons')).html, /from 2,000 birr on/);
 });
 
+// ---- d. The number of a payment, typed in Telegram
+const PW = 'correct horse battery', REF = 'CHQ0FJ403O';
+const inBot = async (x, who, tel = '+251911234567') => { await x.write(who, W.order); await x.press(who, `c:add:${x.kind('Clay pot, small').id}`); await x.press(who, 'c:go'); await x.write(who, 'Sara'); await x.write(who, tel); await x.write(who, 'Bole'); await x.press(who, 'c:send'); return x.db.get('SELECT * FROM orders ORDER BY id DESC LIMIT 1'); };
+const yes = async (x, o) => { await x.o.post(x.o.at(`/requests/${o.id}`), { from: 'new', to: 'confirmed' }); await x.s.app.bots.send(); await x.s.app.bots.idle(); };
+const row = (x, o) => x.db.get('SELECT * FROM orders WHERE id=?', o.id);
+async function paying(t) { const x = await bot(t); await two(x); await x.on('order'); assert.equal((await x.o.post(x.o.at('/pay'), { password: PW, telebirr: '0911 22 33 44', telebirrName: 'Weyra', bank0: 'CBE', number0: '1000 1234 5678 9', name0: 'Weyra', cash: 'yes' })).status, 303); return x; }
+
+test('what looks like the number of a payment, and what does not', () => {
+  for (const s of [REF, 'chq0fj403o', 'Chq0fj403o', 'FT26350ABCDE', 'FT24278XXX1', '123456789012', '1000123456789']) assert.ok(likeRef(s), s);
+  for (const s of ['', '450', '45000', '0911234567', '251911234567', '00251911234567', '911234567', 'iPhone15', 'iphone15pro', 'delivery', 'DELIVERY', 'CHQ0FJ403O?', 'is it CHQ0FJ403O', 'How much is coffee', 'ጀበና', '01/01/2027', '12345678', '9'.repeat(21), 'SM-A155F', '/order']) assert.equal(likeRef(s), '', s);
+  assert.equal(likeRef('GALAXY2024', 'A Galaxy phone is 20,000 birr'), '', 'a thing of the shop'); assert.equal(likeRef('A155F128GB', 'Samsung A155F128GB'), '');
+});
+
+test('the number of a payment in Telegram: asked once, and taken only after the press', async (t) => {
+  const x = await paying(t), { g, db } = x, calls = () => db.get('SELECT count(*) n FROM messages').n + db.get('SELECT count(*) n FROM questions').n;
+  const o = await inBot(x, 71); let [m] = await x.write(71, REF); assert.equal(m.reply_markup?.inline_keyboard, undefined, 'nothing to pay yet: a message like any other'); await yes(x, o); const before = calls();
+  [m] = await x.write(71, REF); assert.ok(m.text.startsWith(`Is this the number of your payment for request ${o.number}? ${REF}`)); assert.deepEqual(keys(m), [`c:ref:${o.id}:${REF}`]); assert.equal(row(x, o).ref, '', 'nothing is taken before the press'); assert.equal(calls(), before, 'and it is no question for the shop or the AI');
+  // Nobody else can press it, and a button that was made up changes nothing.
+  for (const [who, data] of [[72, keys(m)[0]], [71, `c:ref:${o.id}:0911234567`], [71, `c:ref:${o.id}:123456`], [71, `c:ref:999:${REF}`], [71, `c:ref:${o.id}:<b>x</b>1234`], [71, `c:ref:${o.id}:4111111111111111`], [71, 'c:ref']]) { await x.press(who, data); assert.equal(row(x, o).ref, '', data); }
+  const mails = (await x.s.mails()).length; await Promise.all([x.press(71, keys(m)[0]), x.press(71, keys(m)[0])]); assert.equal(row(x, o).ref, REF); assert.equal(g.edits.at(-1).text, fill(PAY.en.sent, REF)); const told = (await x.s.mails()).slice(mails).filter((q) => /is paid/.test(q.subject)); assert.equal(told.length, 1, 'two presses are one'); assert.ok(told[0].text.includes(REF)); assert.equal(row(x, o).paid_at, null, 'only the shop says that it is paid');
+  // The same again is no question, and an old button does not change the number.
+  [m] = await x.write(71, REF); assert.equal(m.text, fill(PAY.en.sent, REF)); await x.press(71, `c:ref:${o.id}:OTHER12345`); assert.equal(row(x, o).ref, REF); assert.match(g.edits.at(-1).text, /\/r\//);
+  assert.ok((await x.write(71, 'How much is delivery?'))[0].text.includes('150 birr'));
+});
+
+test('never for a question, a phone number, a card, cash only, or somebody else', async (t) => {
+  const x = await paying(t), { db } = x, o = await inBot(x, 71); await yes(x, o);
+  for (const s of ['Is CHQ0FJ403O right?', 'I paid, CHQ0FJ403O', '0911234567', 'How much is delivery?', '450']) { const m = (await x.write(71, s)).at(-1); assert.ok(!(m.reply_markup?.inline_keyboard || []).flat().some((b) => b.callback_data.startsWith('c:ref')), s); }
+  const q = db.get('SELECT count(*) n FROM questions').n; let [m] = await x.write(71, '4111111111111111'); assert.equal(m.text, PAY.en.secret); assert.equal(db.get('SELECT count(*) n FROM questions').n, q); assert.ok(!JSON.stringify(db.all('SELECT body FROM messages')).includes('41111111'));
+  [m] = await x.write(72, REF); assert.ok(!m.reply_markup?.inline_keyboard, 'somebody without a request'); await x.press(72, `c:ref:${o.id}:${REF}`); assert.equal(row(x, o).ref, '');
+  db.run('UPDATE orders SET pay=? WHERE id=?', JSON.stringify({ telebirr: null, banks: [], cash: true }), o.id); [m] = await x.write(71, REF); assert.ok(!m.reply_markup?.inline_keyboard, 'cash has no number');
+});
+
+test('two requests that wait: the customer says which one, in every language', async (t) => {
+  const x = await paying(t), { g } = x, a = await inBot(x, 71), b = await inBot(x, 71); await yes(x, a); await yes(x, b); const [m] = await x.write(71, REF); assert.match(m.text, /Press the request that you paid for/); assert.deepEqual(keys(m), [`c:ref:${b.id}:${REF}`, `c:ref:${a.id}:${REF}`]); assert.equal(m.reply_markup.inline_keyboard[0][0].text, `Request ${b.number}: 450 birr`);
+  await x.press(71, keys(m)[1]); assert.equal(row(x, a).ref, REF); assert.equal(row(x, b).ref, ''); await x.press(71, keys(m)[0]);
+  for (const l of Object.keys(ORDER)) for (const kind of ['order', 'visit']) { const P = pw(l, kind); for (const k of ['refAsk', 'refMany', 'refYes', 'refFor', 'refElse']) assert.ok(P[k], `${l} ${k}`); assert.ok(P.refAsk.includes('{1}') && P.refAsk.includes('{2}') && P.refMany.includes('{1}') && P.refFor.includes('{1}')); }
+  const c = await inBot(x, 73); await yes(x, c); const [am] = await x.write(73, REF, { lang: 'am' }); assert.ok(am.text.startsWith(fill(PAY.am.refAsk, c.number, REF)));
+});
+
 // ---- f. The price in Afaan Oromo
 test('a price in Afaan Oromo fits on one line on a tablet and on a phone', () => {
   // How wide each letter of the page's own font is at the weight of a price, as a part of its size. Made from public/fonts with fontTools.
   const css = fs.readFileSync(new URL('../public/app.css', import.meta.url), 'utf8'), rem = (re) => Number(re.exec(css)[1]) * 16, text = 'qarshii 88,888', wide = (px) => 6.64 * px - text.length * 0.04 * px;
   assert.ok(wide(33.6) > 175, 'with the size for the other languages it takes two lines'); const inside = (view, n) => (view - 40 - (n - 1) * 16) / n - 54;
-  assert.ok(wide(rem(/max-width:1099px\)\{[^}]*\}\.plans:not\(\.few\) \.price:lang\(om\)\{font-size:([\d.]+)rem\}/)) <= inside(760, 3)); assert.ok(wide(rem(/\n\.plan \.price:lang\(om\)\{font-size:([\d.]+)rem\}/)) <= inside(360, 1)); assert.ok(wide(40) <= inside(1100, 3)); void fill;
+  assert.ok(wide(rem(/max-width:1099px\)\{[^}]*\}\.plans:not\(\.few\) \.price:lang\(om\)\{font-size:([\d.]+)rem\}/)) <= inside(760, 3)); assert.ok(wide(rem(/\n\.plan \.price:lang\(om\)\{font-size:([\d.]+)rem\}/)) <= inside(360, 1)); assert.ok(wide(40) <= inside(1100, 3));
 });

@@ -49,6 +49,15 @@ export function readRef(v, phones = []) {
   return /^[\p{L}\d][\p{L}\d\s/_-]*$/u.test(s) && tight.length >= 6 && s.length <= 40 && /\d/.test(s) ? { ref: s } : { error: 'badRef' };
 }
 
+// Whether a message in a chat is nothing but such a number: one word of letters and digits as telebirr writes it, or a long number that is no phone number.
+// `known` is what the shop sells and says, so that the name of a phone is not taken for one.
+export function likeRef(text, known = '') {
+  const s = plainDigits(String(text || '').trim()), digits = s.replace(/\D/g, '').length, word = /^[a-z]{4,}/i.exec(s)?.[0];
+  if (!/^[a-z\d]{8,30}$/i.test(s) || !digits) return '';
+  if (digits === s.length) return s.length > 8 && s.length < 21 && !/^(?:0|(?:00)?2510?)?[79]\d{8}$/.test(s) ? s : '';
+  return (s === s.toUpperCase() || digits > 2) && !known.toLowerCase().includes((word || s).toLowerCase()) ? s : '';
+}
+
 export function getPaid(app) {
   const { db, config } = app;
   // An older version of the app deletes what a customer left, and does not know of these three.

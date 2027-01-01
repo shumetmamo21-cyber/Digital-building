@@ -6,6 +6,7 @@ import { pw, refund } from './pay-words.js';
 import { bw } from './book-words.js';
 import { MOST_THINGS, cleanPhone, hasCard, localDay, localTime, modesOf, short } from './orders.js';
 import { STRINGS } from './lang.js';
+import { likeRef, readRef } from './getpaid.js';
 import { currencyOf, showPrice, unitOf, withUnit } from './products.js';
 import { shelf } from './shelf.js';
 import { ethiopianDate, readDate } from './calendar.js';
@@ -111,6 +112,18 @@ export function botOrders(app, { say, call }) {
   const goneList = (shop, lang, at) => { const W = ow(lang), all = soldOut(shop), pages = Math.max(1, Math.ceil(all.length / PAGE)), page = Math.min(Math.max(0, at), pages - 1); return { text: all.length ? W.tellPick : W.tellThere, keyboard: [...all.slice(page * PAGE, page * PAGE + PAGE).map((k) => [btn(k.name, `c:wait:${k.id}`)]), ...(pages > 1 ? [[...(page ? [btn(W.earlier, `c:gone:${page - 1}`)] : []), ...(page < pages - 1 ? [btn(W.later, `c:gone:${page + 1}`)] : [])]] : [])] }; };
   return {
     wait,
+    // Somebody typed only a number. When a request of theirs waits for the number of its payment, they are asked whether this is it. Returns true when the message
+    // needs no other answer. It goes to no AI, and the shop hears of it only after the press.
+    async paid(b, shop, row, text, lang) {
+      const open = app.orders.noRef(row), sent = db.get("SELECT * FROM orders WHERE chat_id=? AND ref!='' AND ref=? AND paid_at IS NULL AND status!='cancelled' AND wiped_at IS NULL", row.id, plainDigits(text)), P = pw(lang);
+      if (sent) { await say(b, row.tg_chat, fill(P.sent, sent.ref)); return true; }
+      const typed = open.length && likeRef(text, db.all("SELECT topic||' '||body t FROM facts WHERE shop_id=? UNION ALL SELECT p.name||' '||k.name FROM products p JOIN kinds k ON k.product_id=p.id WHERE p.shop_id=?", shop.id, shop.id).map((x) => x.t).join('\n')); if (!typed) return false;
+      const of = open.map((o) => ({ o, r: readRef(typed, [o.phone, app.getpaid.snapshot(o).telebirr?.number]) })), ok = of.filter((x) => x.r.ref);
+      if (!ok.length) { if (of[0].r.error !== 'secret') return false; await say(b, row.tg_chat, P.secret); return true; }
+      const one = ok.length === 1;
+      await say(b, row.tg_chat, `${one ? fill(P.refAsk, ok[0].o.number, typed) : fill(P.refMany, typed)}\n\n${P.refElse}`, { reply_markup: { inline_keyboard: ok.map(({ o }) => [btn(one ? P.refYes : `${fill(P.refFor, o.number)}${o.due === null ? '' : `: ${showPrice(o.due, o.currency, lang)}`}`, `c:ref:${o.id}:${typed}`)]) } });
+      return true;
+    },
     // The buttons under the box where people type: what the shop takes, before its own suggestions.
     // With everything sold out there is nothing to order, and the one thing to do is to wait for it.
     buttons: (shop, lang) => { const now = openNow(shop); return [...now.map((m) => [{ text: ow(lang)[m] }]), ...(!now.includes('order') && app.orders.open(shop).includes('order') && soldOut(shop).length ? [[{ text: ow(lang).tellMe }]] : [])]; },
@@ -161,6 +174,15 @@ export function botOrders(app, { say, call }) {
         if (o) await say(b, chat, o.did === 'ask' ? fill(pw(lang, o.kind).asksCancel, o.number) : `${fill(ow(lang, o.kind).tookBack, o.number)}${o.paid_at || o.ref ? `\n\n${refund(lang)}` : ''}`);
         else { const now = db.get('SELECT * FROM orders WHERE id=? AND chat_id=?', id, row.id); if (now && !now.by_customer) { if (['new', 'confirmed'].includes(now.status)) await still(b, chat, now, lang); else await say(b, chat, `${now.number}: ${now.missed_at ? pw(lang, now.kind).ended : ow(lang, now.kind)[now.status]}`); } }
         return quiet();
+      }
+      // The number of a payment that was typed here. It is the customer who says that it is one, with this press, and only for a request of their own.
+      if (what === 'ref') {
+        const [, id, typed] = /^(\d{1,15}):([a-z\d]{8,30})$/i.exec(value) || [], o = id && db.get('SELECT * FROM orders WHERE id=? AND chat_id=?', Number(id), row.id), P = pw(lang, o?.kind); if (!o || o.wiped_at) return quiet();
+        if (o.ref && o.ref !== typed && !o.paid_at) return change(`${fill(P.sent, o.ref)}\n\n${P.other}: ${app.getpaid.link(o)}`);
+        if (o.paid_at || o.status === 'cancelled') return change(o.status === 'cancelled' ? P.over : fill(P.saidPaid, o.number));
+        const r = readRef(typed, [o.phone, app.getpaid.snapshot(o)?.telebirr?.number]); if (r.error) return change(P[r.error]);
+        if (r.ref !== o.ref && !app.limiter.ok(`ref:${o.id}`, 10, 3600000)) return change(P.wait);
+        return app.orders.setRef(o, r.ref) ? change(fill(P.sent, r.ref)) : quiet();
       }
       if (what === 'wait' || what === 'unwait' || what === 'gone') {
         const id = /^\d{1,15}$/.test(value) ? Number(value) : 0;

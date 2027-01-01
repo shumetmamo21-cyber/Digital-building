@@ -8,7 +8,7 @@ import { AM_SHOW, OM_SHOW, ethiopianDate, readDate } from './calendar.js';
 import { plainDigits } from './digits.js';
 import { asked, fill, ow } from './order-words.js';
 import { pw, refund } from './pay-words.js';
-import { anyWay } from './getpaid.js';
+import { anyWay, onAccount } from './getpaid.js';
 import { bw } from './book-words.js';
 import { AHEAD, MOST_NIGHTS } from './bookings.js';
 import { isDate } from './shop-page.js';
@@ -195,6 +195,8 @@ export function orders(app) {
     },
     // The newest request of a customer that is not over yet.
     toPay: (chat) => db.get("SELECT * FROM orders WHERE chat_id=? AND status IN ('confirmed','done') AND pay!='' AND paid_at IS NULL AND wiped_at IS NULL ORDER BY id DESC LIMIT 1", chat.id),
+    // Those that wait for the number of a payment, the newest first.
+    noRef: (chat) => db.all("SELECT * FROM orders WHERE chat_id=? AND status IN ('confirmed','done') AND pay!='' AND paid_at IS NULL AND wiped_at IS NULL AND ref='' ORDER BY id DESC LIMIT 5", chat.id).filter((o) => onAccount(app.getpaid.snapshot(o))),
     lately: (chat) => db.get("SELECT * FROM orders WHERE chat_id=? AND status IN ('new','confirmed') AND wiped_at IS NULL ORDER BY id DESC LIMIT 1", chat.id),
     // A line in the customer's own chat about their request. The AI never reads these.
     tell(o, text) {
