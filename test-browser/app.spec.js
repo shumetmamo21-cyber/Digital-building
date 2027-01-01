@@ -99,7 +99,7 @@ test('a photo of a price list: one choice, and each line stands beside it', asyn
   // What a real AI would say is written here. The picture is a real one, and the browser makes it smaller by itself.
   s.app.lists.read = async (photo) => { got = photo; return { lines: [['Shiro', '120 birr', true], ['Tibs', '35?', false], ...Array.from({ length: 12 }, (_, i) => [`Dish number ${i + 1}`, String(100 + i), true])].map(([name, said, clear]) => ({ name, kind: '', said, unit: '', stock: 1, clear })), more: false, cost: 0 }; };
   await signIn(page, s, o); await page.goto(s.base + o.at('/start?at=facts')); await accessible(page, 'the photo card'); await fits(page, 'the photo card'); await shot(page, 'photo-card');
-  const picture = await page.screenshot(); await page.locator('#list-photo').setInputFiles({ name: 'menu.png', mimeType: 'image/png', buffer: picture });
+  const picture = await withTool(page, () => page.screenshot()); await page.locator('#list-photo').setInputFiles({ name: 'menu.png', mimeType: 'image/png', buffer: picture });
   await expect(page.getByRole('heading', { name: 'Check these 14 products' })).toBeVisible(); expect(got.type).toBe('image/jpeg'); const photo = page.getByRole('link', { name: 'Your photo' });
   await expect.poll(() => photo.locator('img').evaluate((i) => i.naturalWidth)).toBeGreaterThan(100); await accessible(page, 'the list beside the photo'); await fits(page, 'the list beside the photo'); await shot(page, 'photo-list');
   await page.locator('#n13').scrollIntoViewIfNeeded(); await expect(photo).toBeInViewport(); await expect(page.locator('#p1')).toHaveValue('');
