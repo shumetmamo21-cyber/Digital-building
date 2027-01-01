@@ -328,6 +328,9 @@ CREATE TABLE holidays(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE
 CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'done', print TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL);
 CREATE INDEX runs_kind ON runs(kind, id);
 INSERT INTO runs(kind,at,data) SELECT CASE name WHEN 'accuracy_test' THEN 'accuracy' WHEN 'second_check' THEN 'second' ELSE 'cost' END, coalesce(json_extract(value,'$.at'),0), value FROM settings WHERE name IN ('accuracy_test','second_check','cost_test') AND json_valid(value) AND json_type(value)='object';
+`,
+// rehearsals: the app's owner plays through the app once with an account made only for that (src/rehearsal.js). `done` holds which steps really happened, and when.
+`CREATE TABLE rehearsals(id INTEGER PRIMARY KEY AUTOINCREMENT, admin TEXT NOT NULL DEFAULT '', email TEXT NOT NULL UNIQUE, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, started_at INTEGER NOT NULL, ended_at INTEGER, done TEXT NOT NULL DEFAULT '{}');
 `];
 
 export const VERSION = MIGRATIONS.length;

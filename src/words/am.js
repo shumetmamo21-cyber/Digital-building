@@ -2662,4 +2662,7 @@ export default {
   "How it goes on": "እንዴት እንደሚቀጥል",
   "What happens at the end": "ሲያበቃ ምን ይሆናል",
   "What you paid stands on the page Plan, and you can print each payment. That page is not a tax invoice.": "የከፈሉት ጥቅል በሚለው ገጽ ላይ ይገኛል፣ እያንዳንዱን ክፍያም ማተም ይችላሉ። ያ ገጽ የታክስ ደረሰኝ አይደለም።",
+  "This is the rehearsal.": "ይህ የልምምድ ሙከራ ነው።",
+  "The address below is made up and stays as it is. Emails to it come to you, the owner of the app.": "ከታች ያለው አድራሻ የተፈጠረ ነው፣ እንዳለ ይቆያል። ወደ እሱ የሚላኩ ኢሜይሎች ወደ እርስዎ፣ ወደ መተግበሪያው ባለቤት ይመጣሉ።",
+  "Please leave the address as it is. It belongs to the rehearsal.": "እባክዎ አድራሻውን እንዳለ ይተዉት። የልምምዱ ነው።",
 };

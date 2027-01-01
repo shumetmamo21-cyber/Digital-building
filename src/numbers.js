@@ -68,6 +68,8 @@ export function numbers(app) {
     // The sums for some days, both ends included.
     sum(from, to) {
       const o = Object.fromEntries(db.all('SELECT what, sum(n) n FROM counts WHERE day>=? AND day<=? GROUP BY what', from, to).map((r) => [r.what, r.n]));
+      // The answers of a rehearsal were added up like all others. They are taken off here, and for good when it ends.
+      for (const r of app.rehearsal?.counted() || []) if (r.day >= from && r.day <= to && o[r.what]) { o[r.what] -= r.n; if (o[r.what] <= 0) delete o[r.what]; }
       o.ai = db.get('SELECT coalesce(sum(cost_micro),0) n FROM spend WHERE day>=? AND day<=?', from, to).n;
       return o;
     },

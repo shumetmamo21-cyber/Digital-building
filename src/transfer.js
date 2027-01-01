@@ -98,7 +98,7 @@ export function transfers(app) {
     // The app's owner hears of each payment, by email and in their own Telegram, and of a few corrections a day. The page always shows the newest number.
     tell(t, changed) {
       if (changed && !app.limiter.ok(`transfer:${t.account_id}`, MOST_A_DAY, DAY)) return;
-      const title = changed ? `${t.email} corrected the number of a payment` : `${t.email} says they paid ${showPrice(t.amount, t.currency)}`, link = `${config.baseUrl}/admin/transfers`;
+      const title = (db.get('SELECT tester FROM accounts WHERE id=?', t.account_id)?.tester === 1 ? 'Test account: ' : '') + (changed ? `${t.email} corrected the number of a payment` : `${t.email} says they paid ${showPrice(t.amount, t.currency)}`), link = `${config.baseUrl}/admin/transfers`;
       const text = `${PLANS[t.plan].name}, ${t.months} ${t.months === 1 ? 'month' : 'months'}, ${showPrice(t.amount, t.currency)}.${t.swap ? ` It takes the place of the plan that they have now, and ${showPrice(t.credit, t.currency)} of that one were taken off the price.` : ''}\nThe number of the payment: ${t.ref}\n\nLook into your telebirr or bank account first. When the money is there, press "Received". The plan starts then, and not before.`;
       for (const to of config.adminEmails) app.mail({ to, subject: `${config.appName}: ${title}`, body: `${text}\n\n${link}` });
       const bot = app.setup.get().alertBot; if (bot?.chat && !app.held()) app.alerts.send(bot, `${title}\n\n${text}\n\n${link}`);

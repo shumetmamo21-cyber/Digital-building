@@ -11,7 +11,7 @@ import { empty, menu, named, tongue } from './parts.js';
 const at = (ms) => `${showTime(ms, 'UTC')} UTC`, n = (x) => Number(x || 0).toLocaleString('en-US');
 const long = (f, k, max) => String(f.get(k) ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
 // Unconfirmed accounts are deleted after 14 days, so there are never more than two weeks of them.
-export const unconfirmed = (db) => db.all('SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 200');
+export const unconfirmed = (db) => db.all('SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NULL AND email NOT LIKE \'%@rehearsal.invalid\' ORDER BY created_at DESC, id DESC LIMIT 200');
 
 export function adminSupport(app, router, { admin }) {
   const { db, config } = app, S = app.support;

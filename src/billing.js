@@ -176,6 +176,13 @@ export function billing(app) {
       changing.set(account.id, work);
       try { await work; } finally { changing.delete(account.id); }
     },
+    // Whether Polar still has every plan that is on sale here. It only reads, and costs nothing. Returns true when something is wrong, and throws when Polar does
+    // not answer.
+    async probe() {
+      await settled();
+      for (const k of wanted()) { const id = products()[k], p = id && await api('GET', `/v1/products/${encodeURIComponent(id)}`, undefined, true).catch((e) => { if (/answered 40[13]/.test(e.message)) return null; throw e; }); if (!p || p.is_archived) return true; }
+      return !secret();
+    },
     // What Polar says about one subscription now, with its times as numbers.
     async subscription(account) {
       const s = await api('GET', `/v1/subscriptions/${encodeURIComponent(account.polar_subscription_id)}`);

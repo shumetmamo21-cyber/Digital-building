@@ -41,6 +41,7 @@ export const notes = (list) => (list.length > 1 ? html`<div class="note bad" rol
 const live = html`<p class="sr" id="live" role="status"></p>`;
 // These stand on Admin, which is in English.
 const ADMIN_NOTES = {
+  checked: 'Everything was tried. This is what came out.', checking: 'This takes a little longer. Refresh this page in half a minute.', rehearsed: 'Everything of the rehearsal is deleted.',
   newlink: 'The new link is ready. The old one works no more.', notthere: 'Put away. The customer got an email, if the account still exists.',
   admoved: 'The account has its new address, and an email about it is on its way.', askedagain: 'The link is on its way again.', answered: 'Your answer is on its way.', answereddone: 'Your answer is on its way, and the message is marked as done.', supportdone: 'Marked as done.', supportopen: 'It is open again.', supportgone: 'The message is deleted.', morningon: 'You get the message each morning when something needs you.', morningoff: 'The message in the morning is off.',
   exacton: 'Exact words are on. Now run all tests again.', exactoff: 'Exact words are off. Now run all tests again.', fresh: 'The test with fresh questions is running. Refresh this page in a few minutes.', freshset: 'Your questions are saved. Now run the test.', hard: 'The hard ones are being asked again. Refresh this page in a few minutes.',

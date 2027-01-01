@@ -2662,4 +2662,7 @@ export default {
   "How it goes on": "Akkamitti itti fufa",
   "What happens at the end": "Dhuma irratti maaltu ta'a",
   "What you paid stands on the page Plan, and you can print each payment. That page is not a tax invoice.": "Wanti kaffaltan fuula Paakeejii irra jira, kaffaltii tokkoon tokkoon isaas maxxansuu dandeessu. Fuulli sun nagahee taaksii miti.",
+  "This is the rehearsal.": "Kun shaakala dha.",
+  "The address below is made up and stays as it is. Emails to it come to you, the owner of the app.": "Teessoon armaan gadii kalaqame, akkuma jirutti hafa. Imeelonni gara isaatti ergaman gara keessan, gara abbaa appii dhufu.",
+  "Please leave the address as it is. It belongs to the rehearsal.": "Maaloo teessoo akkuma jirutti dhiisaa. Kan shaakalaa ti.",
 };

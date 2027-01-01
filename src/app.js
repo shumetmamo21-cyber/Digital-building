@@ -45,6 +45,8 @@ import { runs } from './runs.js';
 import { fresh } from './fresh.js';
 import { sale } from './sale.js';
 import { testers } from './testers.js';
+import { rehearsal } from './rehearsal.js';
+import { check } from './check.js';
 import { letters } from './letters.js';
 import { tips } from './tips.js';
 import { hands } from './hand.js';
@@ -89,6 +91,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.auth = auth(app);
   app.sale = sale(app);
   app.testers = testers(app);
+  app.rehearsal = rehearsal(app);
   app.telegram = telegram(app);
   app.posts = planner(app);
   app.payers = payers(app);
@@ -119,6 +122,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.twoStep = twoStep(app);
   app.outside = outside(app);
   app.jobs = jobs(app);
+  app.check = check(app);
   app.runPosts = () => app.posts.run().catch((e) => app.log('error', { error: String(e) }));
   afterRestore(app);
   app.twoStep.offFromServer();
@@ -268,7 +272,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     clearTimeout(force);
     // A post that is being sent right now gets a few seconds, so its result is saved.
     let wait;
-    await Promise.race([Promise.all([Promise.resolve(app.posts.running).catch(() => {}), app.bots.idle(), app.alerts.idle(), app.push.idle()]), new Promise((r) => { wait = setTimeout(r, 8000); })]);
+    await Promise.race([Promise.all([Promise.resolve(app.posts.running).catch(() => {}), app.bots.idle(), app.alerts.idle(), app.push.idle(), app.check.running]), new Promise((r) => { wait = setTimeout(r, 8000); })]);
     clearTimeout(wait);
     app.closed = true;
     await app.mailer.flush().catch(() => {});

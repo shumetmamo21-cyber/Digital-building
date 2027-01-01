@@ -9,7 +9,7 @@ const SHARE = 0.7;
 
 export function letters(app) {
   const { db, config } = app;
-  const people = () => db.all('SELECT id, email FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL ORDER BY id');
+  const people = () => db.all('SELECT id, email FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND email NOT LIKE \'%@rehearsal.invalid\' ORDER BY id');
   const text = (l) => `${l.body}\n\nYou get this because you have an account at ${config.appName}. It is about the service itself, and it is not advertising.\n${config.baseUrl}`;
   const self = {
     people: () => people().length,

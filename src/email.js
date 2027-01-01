@@ -45,7 +45,10 @@ export function mailer(app) {
       if (!m.tried_at) db.run('UPDATE outbox SET tried_at=? WHERE id=?', now, m.id);
       const from = performance.now();
       try {
-        await deliver(m);
+        // What goes to the made-up address of a rehearsal reaches the app's owner instead, and nobody when that is over.
+        const real = app.rehearsal ? app.rehearsal.mail(m) : m;
+        if (!real) { db.run("UPDATE outbox SET status='stopped', body=NULL WHERE id=?", m.id); continue; }
+        await deliver(real);
         // The text is wiped once sent, since it can hold a sign-in link or a visitor's question.
         db.run("UPDATE outbox SET status='sent', body=NULL, error=NULL, sent_at=? WHERE id=?", app.now(), m.id);
         // After an outage of ten minutes or more, what waits goes out now, not at its next turn many hours later. Once for each outage,

@@ -36,7 +36,7 @@ export function pages(db) {
     agree: (shopId, what, key) => { let all = {}; try { all = JSON.parse(db.get('SELECT agreed a FROM pages WHERE shop_id=?', shopId)?.a || '{}') || {}; } catch { /* begins anew */ } db.run('UPDATE pages SET agreed=? WHERE shop_id=?', JSON.stringify({ ...all, [what]: key }), shopId); },
     turn: (shopId, on, now) => db.run('UPDATE pages SET is_on=?, changed_at=? WHERE shop_id=?', on ? 1 : 0, now, shopId).changes > 0,
     // Pages that search engines may list. The page of a paused account is not one of them.
-    listed: () => db.all('SELECT s.key FROM pages p JOIN shops s ON s.id=p.shop_id JOIN accounts a ON a.id=s.account_id WHERE p.is_on=1 AND p.listed=1 AND a.paused_at IS NULL AND a.is_system=0 ORDER BY s.id LIMIT 20000'),
+    listed: () => db.all('SELECT s.key FROM pages p JOIN shops s ON s.id=p.shop_id JOIN accounts a ON a.id=s.account_id WHERE p.is_on=1 AND p.listed=1 AND a.paused_at IS NULL AND a.is_system=0 AND a.tester!=1 ORDER BY s.id LIMIT 20000'),
   };
   return self;
 }

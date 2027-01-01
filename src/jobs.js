@@ -269,6 +269,7 @@ export function jobs(app) {
         await self.safely('tips', () => app.tips.work());
         await self.safely('hands', () => app.hands.work());
         await self.safely('transfers', () => app.transfers.work());
+        await self.safely('rehearsal', () => app.rehearsal.work());
         await self.safely('prepared', () => app.prepared.work());
         await self.safely('credits', () => app.hands.credit());
         await self.safely('invites', () => app.invites.work());
