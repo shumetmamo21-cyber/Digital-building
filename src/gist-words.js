@@ -1,7 +1,18 @@
 // More things, services, kinds and rules of everyday shops in the eight languages, for src/gist.js. Like the lists of src/anchors.js, each line begins with the
 // name that plain code uses for it. "~" stands before a word that only tells two things of one kind apart, such as "wedding" or "second-hand", and "!" before
 // what somebody does. Nothing in it is about one question or one shop, and no native speaker has read it yet.
-export const MORE = `dry cleaning|dry[- ]?clean\\p{L}*|limpieza en seco|nettoyage à sec|(?:limpeza|lavagem) a seco|chemisch\\p{L}* reinig\\p{L}*|textilreinigung|ደረቅ እጥበት\\p{L}*|ድራይ ?ክሊን\\p{L}*|ላውንደሪ\\p{L}*|تنظيف جاف|دراي كلين
+export const MORE = `helmet|helmets?|helmeetii\\p{L}*|cascos?|casques?|capacetes?|helme?|ሄልሜት\\p{L}*|የራስ ቁር|خوذة
+rental contract|(?:rent(?:al)?|lease) (?:contracts?|agreements?)|waliigaltee kiraa\\p{L}*|contratos? de (?:alquiler|arrendamiento|aluguel|arrendamento)|contrats? de location|bail|mietvertr\\p{L}*|የ?ኪራይ ውል\\p{L}*|عقد (?:ال)?إيجار
+sales contract|(?:sales?|purchase) (?:contracts?|agreements?)|waliigaltee gurgurtaa\\p{L}*|contratos? de (?:venta|compraventa|venda)|contrats? de vente|kaufvertr\\p{L}*|የ?ሽያጭ ውል\\p{L}*|عقد (?:ال)?بيع
+contract|contracts?|waliigaltee\\p{L}*|contratos?|contrats?|vertr[aä]g\\p{L}*|ውል|ውሉ|ውሎች|عقد|عقود
+court|courts?|mana murtii\\p{L}*|tribunal\\p{L}*|juzgados?|gericht(?!e)\\p{L}*|ፍርድ ቤት\\p{L}*|محكمة
+banner|banners?|baanarii\\p{L}*|pancartas?|bannières?|banderoles?|faixas?|ባነር\\p{L}*|لافتة
+business cards|(?:business|visiting|name) cards?|kaardii (?:bizinesii|daldalaa)\\p{L}*|tarjetas? de (?:visita|presentación)|cartes? de visite|cartões? de visita|visitenkarten?|ቢዝነስ ካርድ\\p{L}*|بطاقات? (?:عمل|شخصية)
+design|designs?|dizaayin\\p{L}*|diseños?|conception graphique|design gráfico|entwurf|entwürfe|ዲዛይን\\p{L}*|تصميم
+Word file|word (?:files?|documents?)|(?:faayilii|sanada) word|(?:archivos?|documentos?|arquivos?|ficheiros?) (?:de )?word|(?:fichiers?|documents?) word|word[- ]?(?:datei\\p{L}*|dokument\\p{L}*)|የ?ወርድ ፋይል\\p{L}*|ملف وورد
+~live|live (?:chickens?|hens?|sheep|goats?|ox|oxen|animals?|fish)|alive|lubbuu(?:n|dhaan)|viv[oa]s?|vivante?s?|lebend\\p{L}*|በሕይወት|የቁም|ሕያው|حي
+~cleaned|cleaned (?:ones?|chickens?|fish)|slaughtered|plucked|qalam\\p{L}*|limpi[oa]|sacrificad[oa]|plumé|nettoyé|abatid[oa]|geschlachtet|ausgenommen|የታረደ\\p{L}*|مذبوح
+dry cleaning|dry[- ]?clean\\p{L}*|limpieza en seco|nettoyage à sec|(?:limpeza|lavagem) a seco|chemisch\\p{L}* reinig\\p{L}*|textilreinigung|ደረቅ እጥበት\\p{L}*|ድራይ ?ክሊን\\p{L}*|ላውንደሪ\\p{L}*|تنظيف جاف|دراي كلين
 ~express|express|urgent\\p{L}*|ariifach\\p{L}*|hatattam\\p{L}*|urgencia|dringend|eilig\\p{L}*|ኤክስፕረስ\\p{L}*|አስቸኳይ\\p{L}*|ፈጣን|سريع|مستعجل
 coat|coats?|kootii\\p{L}*|abrigos?|manteaux?|sobretudos?|mäntel|mantel|ካፖርት\\p{L}*|ኮት|ኮቱ|معطف
 tablecloth|tablecloths?|manteles|nappes?|toalhas? de mesa|tischdecken?|የጠረጴዛ ልብስ\\p{L}*

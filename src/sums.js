@@ -33,6 +33,7 @@ function wanted(asked) {
   for (const m of asked.matchAll(re(`([\\p{L}'’-]{3,})\\s+(\\d{1,4}|${OM_WORD})(?![\\p{L}\\d:])`, 'giu'))) { const things = [...gist(m[1]).keys()].filter((x) => isThing(x) && !service(x)); if (things.length) out.push({ n: val(m[2]), things }); }
   return out.filter((x) => x.n > 1 && x.n < 10000);
 }
+const price = (p) => Math.min(...p.q.filter(money).map((x) => Number(x.slice(1))));
 // Nothing in the facts says another price for so many. Parts that speak of another thing by name do not count.
 function certain(n, unit, part, parts) {
   const mine = [...part.main].filter((x) => isThing(x));
@@ -41,6 +42,8 @@ function certain(n, unit, part, parts) {
     if (p === part) return !BULK.test(p.text) && !FROM.test(p.text.replace(/በ\p{L}+|ከነ\p{L}*/gu, ' ')) && !MOST.test(p.text) && !LEAST.test(p.text) && !p.hard;
     const at = []; for (const u of unit ? [unit] : []) for (const m of [...p.text.matchAll(u.behind), ...p.text.matchAll(u.before)]) at.push(val(m[1]));
     const k = at.find((x) => x > 1);
+    // "80 birr an hour or 400 birr a day": for six hours the day costs less, so nobody knows which of them the shop takes.
+    if (unit && LENGTH[unit.k] && p.q.some(money) && UNITS.some((u) => LENGTH[u.k] > LENGTH[unit.k] && u.one.test(p.text)) && n * price(part) >= price(p)) return false;
     if (k === undefined) return !BULK.test(p.text) && !(unit ? false : p.hard && p.q.some(money)) ;
     return LEAST.test(p.text) ? n >= k : MOST.test(p.text) ? n <= k : FROM.test(p.text) ? n < k : false;
   });

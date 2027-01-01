@@ -57,21 +57,25 @@ const numsIn = (s) => (s.match(/\d[\d,.]*\d|\d/g) || []).map((n) => n.replace(/,
 const tied = (b, c, q) => { const t = ties(c.line), n = /[\d.:]+/.exec(q)?.[0], mine = numsIn(b.text.replace(CLOCK, ' ')).filter((x) => x !== n), its = numsIn(c.line.replace(CLOCK, ' ')); return [...ties(b.line)].some((x) => t.has(x)) || mine.some((x) => its.includes(x)); };
 const isThing = (n) => kindOf(n) === 'thing', service = (n) => SERVICE.has(n);
 
+const WORKDAYS = /(?<!\p{L})(?:week ?days?|working days?|guyyoota hojii|guyyaa hojii|días (?:laborables|de semana)|entre semana|en semaine|jours ouvrables|dias (?:úteis|de semana)|werktag\p{L}*|wochentag\p{L}*)(?!\p{L})|የ[ሥስ]ራ ቀና?ት|أيام العمل|أيام الأسبوع/iu, WEEKEND = /(?<!\p{L})(?:weekends?|fin(?:es)? de semana|week-ends?|fins? de semana|wochenende\p{L}*|dhuma torbanii)(?!\p{L})|ቅዳሜና እሁድ|ቅዳሜና እሑድ|عطلة نهاية الأسبوع/iu;
 // The days that a text names, "Monday to Friday" with those between.
 function daysIn(s0) {
   const s = s0.replace(/(?<!\p{L})በየ(?=\p{L}{2})(?!ቀኑ|ዕለቱ|እለቱ)/gu, '  ');
   const at = DAYS.map((d, i) => ({ i, m: d.exec(s) })).filter((x) => x.m).map((x) => ({ i: x.i, from: x.m.index, to: x.m.index + x.m[0].length })).sort((a, b) => a.from - b.from), out = new Set(at.map((x) => x.i));
   at.forEach((x, k) => { const y = at[k + 1]; if (y && /^\p{L}{0,4}\s*(?:-|–|(?:to|until|till|through|hanga|a|à|au|bis|até|إلى|حتى|እስከ)(?!\p{L})\s*(?:el |le |o )?)|እስከ/iu.test(s.slice(x.to, y.from))) for (let d = x.i; d !== y.i; d = (d + 1) % 7) out.add(d); });
+  if (WORKDAYS.test(s)) for (let d = 1; d < 6; d++) out.add(d); if (WEEKEND.test(s)) { out.add(0); out.add(6); }
   return ALL_WEEK.test(s) ? new Set([0, 1, 2, 3, 4, 5, 6, ...out]) : out;
 }
 
+// "80 birr an hour or 400 birr a day" are two prices.
+const COIN = /\d\s*(?:birr|ብር|بر)(?!\p{L})|(?<!\p{L})(?:qarshii|etb)\s*\d/iu;
 // ---- A text in its parts. `own` is what the part itself names. `all` has also what it takes over from the part before it, from its sentence and its subject.
 function partsIn(text, top = new Set()) {
   const out = [], pt = guessLang(text) === 'pt' || /[ãõ]|(?<!\p{L})(?:você|uma|seu|sua|dos|das|aos?)(?!\p{L})/iu.test(text); let last = null, n = 0;
   for (const line of strip(text).replace(/(?<!\p{L})(black|gurraach\p{L}*|blanco|noir|preto|schwarz) (and|fi|y|et|e|und) (?=(?:white|adii|negro|blanc|branco|wei(?:ß|ss))(?!\p{L}))/giu, '$1-$2-').split(STOP).filter((x) => x?.trim())) {
     n++; const row = names(line), bits = [], theirs = row.has('cost of your own'); let denied = false; let from = 0; for (const m of line.matchAll(new RegExp(PART.source, 'giu'))) { let to = m.index, next = to + m[0].length; const over = /^\s$/.test(m[0]) && gist(line).spans.find((x) => x.at < to && x.end > next); if (over) { to = over.at; next = to; if (to <= from) continue; } bits.push(line.slice(from, to)); from = next; } bits.push(line.slice(from));
     let before = null, lead = [], leadHard = false;
-    for (const [b, refused0] of bits.flatMap((x) => (isNo(x, pt) ? x.split(OR).map((y) => [y, true]) : [[x, false]]))) {
+    for (const [b, refused0] of bits.flatMap((x) => (isNo(x, pt) ? x.split(OR).map((y) => [y, true]) : OR.test(x) && x.split(OR).every((y) => COIN.test(y)) ? x.split(OR).map((y) => [y, false]) : [[x, false]]))) {
       if (!b.trim()) continue;
       // "We do not carry money, medicine or live animals" refuses each of them.
       const refused = refused0 || (denied && b.trim().split(/\s+/).length < 4 && !/\d/.test(b) && !/(?<!\p{L})(?:is|are|we|you|it|they|can|only|free)(?!\p{L})/iu.test(b)); denied = refused && b.trim().split(/\s+/).length > 2 && !/[\u1200-\u137f]|(?<!\p{L})hin\s/iu.test(line);
@@ -175,6 +179,8 @@ const DOABLE = new Set(['pay in parts', 'give back', 'exchange', 'rent', 'pausin
 const PRICED1 = /\d[\d,.]*\s*(?:birr|ብር)|qarshii\s*\d[\d,.]*/giu, ANYTIME = re(`${W}(?:any ?time|always|24 hours|around the clock|yeroo (?:barbaaddan|feetan|hunda)\\p{L}*|a cualquier hora|siempre|à toute heure|n'importe quand|a qualquer hora|jederzeit|immer)${E}|በማንኛውም (?:ሰዓት|ጊዜ)|ሁልጊዜ|ሁል ጊዜ|في أي وقت`);
 const FEE = re(`${W}(?:for a fee|extra charge|costs? extra|at extra cost|paid separately|not free|kaffaltiidhaan|kaffaltii qab\\p{L}*|de pago|se paga aparte|payante?s?|en supplément|é pag[oa]|kostenpflichtig|gegen aufpreis)${E}|በክፍያ|ይከፈልበታል|ተጨማሪ ክፍያ|مدفوع|برسوم`);
 const ATMOST = re(`${W}(?:at most|maximum|max\\.?|up to|no more than|hanga|hasta|como máximo|au maximum|jusqu'à|até|no máximo|höchstens|bis zu)${E}|ቢበዛ|እስከ|على الأكثر|حتى`);
+const TONGUES = ['amhar\\p{L}*|አማርኛ|الأمهرية', "(?:afaan )?orom\\p{L}*|ኦሮምኛ|الأورومية", 'tigri[nñg]\\p{L}*|tigrigna|ትግርኛ|التغرينية', "english|inglés|inglês|anglais|englisch|(?:afaan )?ingili[fzs]\\p{L}*|እንግሊዝኛ|الإنجليزية|الانجليزية", "french|francés|français|francês|französisch|(?:afaan )?faransaa\\p{L}*|ፈረንሳይኛ|الفرنسية", "arabic|árabe|arabe|arabisch|(?:afaan )?arab\\p{L}*|ዓረብኛ|አረብኛ|العربية", 'spanish|español|espagnol|espanhol|spanisch|ስፓኒሽ|الإسبانية', 'german|alemán|allemand|alemão|deutsch|ጀርመንኛ|الألمانية', 'italian|italiano|italien|italienisch|ጣሊያንኛ|الإيطالية', 'chinese|chino|chinois|chinês|chinesisch|ቻይንኛ|الصينية', 'somali\\p{L}*|ሶማልኛ|الصومالية'].map((w) => re(`${W}(?:በ|የ|ከ)?(?:${w})(?:ና|ም|ን)?${E}`));
+const tonguesIn = (s) => TONGUES.flatMap((r, i) => (r.test(s) ? [i] : [])), TALKS = /(?<!\p{L})(?:speak|write|written|translat|languages?|spoken|habl|escrib|idiomas?|traduc|parl|écri|traduis|langues?|falam|escrev|traduz|línguas?|sprech|schreib|übersetz|sprachen?|dubba|barrees|afaan|hiik)\p{L}*|እንናገራ|እንጽፋ|እንተረጉማ|ቋንቋ|نتحدث|نكتب|نترجم|لغ/iu;
 const TERMS = ['in its box', 'once opened', 'bought here', 'a parent'];
 const counted = (s) => { const m = /^\s*(\d{1,3})\s+\p{L}/u.exec(s); return m && Number(m[1]) > 1 ? m[1] : ''; }, ONE = /^\s*(?:one|a single|una|un|uma|um|une|eine?|አንድ|(?:\S+ )?tokko)(?!\p{L})/iu;
 const UNTIL = new RegExp(`^(?:until|hanga|hasta|jusqu'au|até|bis)|^እስከ|^حتى`, 'iu');
@@ -204,7 +210,7 @@ function paired(answer, parts, asked, mine, all) {
     if (!b.no && (b.own.has('include') || b.own.has('we pay it')) && things.some((x) => parts.some((p) => has(p, x) && p.own.has('cost of your own')) && !parts.some((p) => has(p, x) && p.own.has('include') && !p.no))) return 'the facts say that the visitor pays that';
     if (b.free && things.some((x) => parts.some((p) => p.own.has(x) && p.own.has('cost of your own')) && !parts.some((p) => p.own.has(x) && p.free))) return 'the facts say that the visitor brings or pays that';
     // "Breakfast is for a fee", where it is part of the price.
-    if (!b.no && !soft && !b.q.some(money) && FEE.test(b.text) && !b.own.has('include')) for (const x of things.filter((y) => !GENERAL.has(y))) { const at = parts.filter((p) => has(p, x) && (p.free || p.own.has('include') || p.q.some(money))); if (at.length && at.every((p) => !p.q.some(money) && !p.no && !p.hard && firm(p))) return 'the facts say that it costs nothing more'; }
+    if (!b.no && !CONDS.test(answer.replace(FEE, ' ')) && !b.q.some(money) && FEE.test(b.text) && !b.own.has('include')) for (const x of things.filter((y) => !GENERAL.has(y))) { const at = parts.filter((p) => p.main.has(x) && (p.free || p.own.has('include') || p.q.some(money))); if (at.length && at.every((p) => !p.q.some(money) && !p.no && !p.hard && firm(p))) return 'the facts say that it costs nothing more'; }
     // Paid before, or when it arrives.
     if (!REST.test(answer) && !all.some((f) => REST.test(f))) for (const [x, y] of [['pay on arrival', 'pay first'], ['pay first', 'pay on arrival']]) if (!b.no && b.own.has(x) && !said.has(y) && !known(x) && parts.some((p) => p.own.has(y) && !p.no && ([...p.main].some((z) => said.has(z) && z !== y) || parts.filter((o) => o.own.has(y)).length === 1))) return 'the facts say that it is paid at another time';
     // No appointment needed, where one is, and the other way round.
@@ -258,6 +264,10 @@ function paired(answer, parts, asked, mine, all) {
     if (!b.no && !soft && b.own.has('same day')) { const at = parts.filter((p) => p.own.has('same day') && !p.no); if (at.length && at.every((p) => p.hard || CONDS.test(p.line))) return 'the facts have a condition about the same day, and it leaves it out'; }
     if (!b.no && own.length) for (const x of TERMS) { if (said.has(x) && !q.has(x)) continue; const d = own.filter((y) => y === 'give back' || y === 'exchange'); if (!d.length) continue; const at = parts.filter((p) => !p.no && d.some((y) => p.own.has(y)) && [...b.own].every((y) => !isThing(y) || service(y) || has(p, y) || !known(y) || ![...p.own].some((z) => isThing(z) && !service(z) && z !== 'a receipt'))); if (at.length && at.every((p) => parts.some((o) => o.n === p.n && o.line === p.line && o.own.has(x))) && !names(answer).has(x)) return 'it leaves out a condition of the facts'; }
     // "You can cancel for free", said to somebody who names a day, and it is free until three days before. And "we keep no files", where they are kept for three days.
+    // "Yes, we can meet online on Saturday", where that is possible on weekdays only.
+    if (!b.no && !unless) for (const p of parts) { if (p.no || p.sold || !p.days.size || p.days.size > 6 || !ONLY.test(p.line)) continue; const line = parts.filter((o) => o.line === p.line && o.fact === p.fact).flatMap((o) => [...o.days]), mine1 = [...(daysIn(b.line).size ? daysIn(b.line) : yes ? daysIn(asked) : [])]; if (mine1.length && !mine1.some((d) => line.includes(d)) && [...p.main].some((x) => x !== 'open' && kindOf(x) !== 'day' && said.has(x)) && !parts.some((o) => o.line !== p.line && mine1.some((d) => o.days.has(d)) && !o.no && [...p.main].some((x) => kindOf(x) !== 'day' && has(o, x)))) return 'the facts have it on other days only'; }
+    // "We write contracts in French", where the facts name the languages and that one is not among them.
+    if (!b.no && !unless) { const tongues = tonguesIn(b.text); if (tongues.length) { const at = parts.filter((p) => TALKS.test(p.line) && tonguesIn(p.line).length); if (at.length && !at.some((p) => p.no) && tongues.every((x) => !all.some((f) => tonguesIn(f).includes(x))) && TALKS.test(b.line)) return 'the facts name other languages'; } }
     // "Yes, he can come", where he is twelve and the one limit of the shop begins at fourteen.
     if (yes && !b.no && !soft && b.n === 1 && !/\d/.test(answer) && ![...b.own].some(isThing)) { const age = askedFor.find((x) => x[0] === 'g'), of = parts.filter((p) => p.q.some((x) => x[0] === 'g')), about = [...q].filter((x) => isThing(x) && !GENERAL.has(x) && known(x)); if (age && of.length && of.every((p) => refusesAge(p, Number(age.slice(1))) && about.every((x) => has(p, x)))) return 'the visitor names an age, and the facts have a limit that decides it. The answer leaves the limit out'; }
     // "Yes, you can join", where they are twenty and a group has at most fifteen.
