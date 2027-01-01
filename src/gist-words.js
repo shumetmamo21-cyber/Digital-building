@@ -27,7 +27,7 @@ tent|tents?|dunkaana\\p{L}*|carpas?|tentes?|tendas?|zelte?|ድንኳን\\p{L}*|�
 check-out|check(?:ing)?[- ]?out|ba'iinsa\\p{L}*|salida|départ|saída|abreise|auschecken|መውጫ\\p{L}*|ቼክ ?አውት\\p{L}*|المغادرة
 check-in|check(?:ing)?[- ]?in|galmee seensaa|entrada al hotel|arrivée|anreise|einchecken|መግቢያ ሰዓት\\p{L}*|ቼክ ?ኢን\\p{L}*|تسجيل الوصول
 ~late|late|later than|barfat\\p{L}*|tarde en|retrasos?|en retard|tardif|atras\\p{L}*|verspät\\p{L}*|spät\\p{L}*|ዘግይ\\p{L}*|ከዘገዩ\\p{L}*|ካረፈዱ\\p{L}*|متأخر\\p{L}*|تأخر\\p{L}*
-~second time|second (?:visit|time|one|child)|yeroo lammaffaa|segunda (?:visita|vez)|deuxième (?:visite|fois)|zweite[rn]? (?:besuch|mal)|ሁለተኛ (?:ጊዜ|ጉብኝት|ጉብኝቱ)|ዳግም|الزيارة الثانية
+~second time|second|lammaffaa\\p{L}*|segund[oa]|deuxième|second[e]?|zweite[nrs]?|الثاني[ةه]?|yeroo lammaffaa|segunda (?:visita|vez)|deuxième (?:visite|fois)|zweite[rn]? (?:besuch|mal)|ሁለተኛ\\p{L}*|ዳግም|الزيارة الثانية
 emergency|emergenc\\p{L}*|balaa tasaa\\p{L}*|emergencias?|urgences?|notf\\p{L}*|ድንገተኛ\\p{L}*|طوارئ
 check-up|check[- ]?ups?|examination|consultations?|qorannoo\\p{L}*|consultas?|revisión|contrôle|untersuchung\\p{L}*|ምርመራ\\p{L}*|كشف|معاينة
 vaccine|vaccin\\p{L}*|talaallii\\p{L}*|vacun\\p{L}*|vacin\\p{L}*|impf\\p{L}*|ክትባት\\p{L}*|لقاح|تطعيم
@@ -119,7 +119,7 @@ eyelashes|(?:eye)?lash(?:es)?|pestañas|cils|cílios|pestanas|wimpern\\p{L}*|ሽ
 removing old gel|remov\\p{L}*|baasuu|baasuun|quitar\\p{L}*|retirar|retrait|enlever|dépose|remoção|remover|entfern\\p{L}*|ማስወገድ\\p{L}*|ማንሳት\\p{L}*|ማስለቀቅ|ለማስወገድ|إزالة
 personal trainer|(?:personal )?(?:trainers?|coach(?:es)?)|leenjisaa\\p{L}*|entrenador\\p{L}*|entraîneurs?|treinador\\p{L}*|trainer\\p{L}*|አሰልጣኝ\\p{L}*|مدرب
 swimming lesson|swimming (?:lessons?|class\\p{L}*)|barumsa daakkaa|clases de natación|cours de natation|aulas de natação|schwimmkurs\\p{L}*|የዋና (?:ትምህርት|ስልጠና)\\p{L}*|دروس سباحة
-lesson|(?:lesson|class|classe)s|lessons?|barnoot\\p{L}*|barumsa\\p{L}*|clases?|leçons?|aulas?|unterricht\\p{L}*|stunden unterricht|ትምህርት\\p{L}*|درس|دروس
+lesson|(?:lesson|class|classe)s|teach\\p{L}*|barsii\\p{L}*|enseñ\\p{L}*|enseign\\p{L}*|ensin\\p{L}*|unterrichten|(?:እና|አና|ያ|የምና)?ስተም[ርሩ]\\p{L}*|lessons?|barnoot\\p{L}*|barumsa\\p{L}*|clases?|leçons?|aulas?|unterricht\\p{L}*|stunden unterricht|ትምህርት\\p{L}*|درس|دروس
 ~private|private|one[- ]to[- ]one|dhuunfaa\\p{L}*|particular\\p{L}*|privad\\p{L}*|privée?s?|privat\\p{L}*|(?:የ|በ)?ግል|خاص|خاصة
 ~in a group|groups?|garee\\p{L}*|grupos?|groupes?|gruppen?|(?:የ|በ)?ቡድን\\p{L}*|مجموعة
 ~online|online|onlaay?in\\p{L}*|toora interneetii|en línea|en ligne|ኦንላይን\\p{L}*|أونلاين|عبر الإنترنت
@@ -142,6 +142,15 @@ catering|cater\\p{L}*|keetarin\\p{L}*|traiteur|ኬተሪንግ\\p{L}*|ምግብ 
 beef|beef|foon (?:loonii|sangaa)\\p{L}*|carne de res|bœuf|carne (?:bovina|de vaca)|rindfleisch|የበሬ [ሥስ]ጋ\\p{L}*|لحم (?:ال)?بقر\\p{L}*
 goat meat|goat(?: meat)?|lamb|mutton|foon (?:re'ee|hoolaa)\\p{L}*|carne de (?:cabra|cordero)|agneau|mouton|lamm\\p{L}*|ziegenfleisch|የ(?:ፍየል|በግ) [ሥስ]ጋ\\p{L}*|لحم (?:ال)?(?:غنم|ماعز|ضأن)\\p{L}*
 meat|meat|foon\\p{L}*|carne|viande|bœuf|fleisch\\p{L}*|(?:የ)?[ሥስ]ጋ|لحم
+kitfo|kitfo|kitifoo\\p{L}*|ክትፎ\\p{L}*|كتفو
+tibs|tibs|xibsii\\p{L}*|waaddii\\p{L}*|ጥብስ\\p{L}*|تبس
+chicken stew|doro ?wat|ittoo lukkuu\\p{L}*|ዶሮ ?ወጥ\\p{L}*
+beans|ful|fuulii\\p{L}*|ፉል\\p{L}*|فول
+sambusa|sam[bp]us\\p{L}*|ሳምቡሳ\\p{L}*|سمبوسة
+firfir|firfir|fir'?fir\\p{L}*|ፍርፍር\\p{L}*
+sandwich|sandwich\\p{L}*|saandiwiich\\p{L}*|sándwich\\p{L}*|bocadillos?|sanduíches?|ሳንድዊች\\p{L}*|ساندويتش
+avocado|avocados?|avokaadoo\\p{L}*|abbukaadoo|aguacates?|avocats?|abacates?|አቮካዶ\\p{L}*|أفوكادو
+mango|mangoe?s?|maangoo\\p{L}*|mangues?|ማንጎ\\p{L}*|مانجو
 injera|injeras?|buddeen\\p{L}*|biddeen\\p{L}*|እንጀራ\\p{L}*|إنجيرا
 shiro|shiro|shirroo\\p{L}*|ሽሮ\\p{L}*|شيرو
 berbere|berbere|barbaree\\p{L}*|በርበሬ\\p{L}*|بربري
@@ -166,7 +175,7 @@ cancelling|cancel\\p{L}*|haq\\p{L}*|cancel\\p{L}*|anul\\p{L}*|annul\\p{L}*|storn
 ~same day|same day|har'uma\\p{L}*|guyyuma (?:sana|san)|(?:el )?mismo día|(?:le )?jour même|(?:no )?mesmo dia|(?:am )?(?:selben|gleichen) tag|በዕለቱ|በእለቱ|በዚያው ቀን|በዛው ቀን|ዛሬውኑ|نفس اليوم
 ~holidays|(?:public )?holidays?|ayyaana\\p{L}*|festivos?|feriados?|jours? fériés?|feiertag\\p{L}*|(?:በ|የ)?በዓ[ልላሉ]\\p{L}*|العطل|أعياد|العيد
 ~fresh|fresh(?:ly)?|tikus|haaraa|frescos?|frais|fraîche?s?|frisch\\p{L}*|ትኩስ\\p{L}*|طازج\\p{L}*
-~once opened|(?:was|is|are|been|not|if|once) (?:not )?(?:opened|unsealed)|unopened|sealed|(?:hin )?ban(?:am|ne|eer)\\p{L}*|(?:sin )?abrir|abiert[oa] el|(?:non|pas) ouvert\\p{L}*|(?:não )?abert[oa]s?|ungeöffnet|(?:nicht )?geöffnet wurde|(?:ያል|የ)?ተከፈተ\\p{L}*|ካልተከፈተ\\p{L}*|ከፍቼ\\p{L}*|مفتوح|مختوم
+~once opened|offene[nrs]?|(?:was|is|are|been|not|if|once) (?:not )?(?:opened|unsealed)|unopened|sealed|(?:hin )?ban(?:am|ne|eer)\\p{L}*|(?:sin )?abrir|abiert[oa] el|(?:non|pas) ouvert\\p{L}*|(?:não )?abert[oa]s?|ungeöffnet|(?:nicht )?geöffnet wurde|(?:ያል|የ)?ተከፈተ\\p{L}*|ካልተከፈተ\\p{L}*|ከፍቼ\\p{L}*|مفتوح|مختوم
 ~in its box|in (?:its|the)(?: original)? (?:box|packaging)|saanduqa isaa\\p{L}*|en su caja|dans sa boîte|na (?:sua )?caixa|in der (?:original)?verpackung|በሳጥኑ\\p{L}*|ከነ ?ሳጥኑ|በካርቶኑ|في (?:علبته|صندوقه|علبتها)
 ~with the receipt|receipts?|nagahee\\p{L}*|recibos?|reçus?|ticket de caisse|quittung\\p{L}*|kassenbon|ደረሰኝ\\p{L}*|إيصال|فاتورة
 ~showroom alone|showrooms?|sala de exposici\\p{L}*|nuestra sala|notre salle|ausstellungsraum|የማሳያ ክፍል\\p{L}*|ሾውሩም\\p{L}*|معرض
@@ -178,8 +187,9 @@ reserving|reserv\\p{L}*|qabachi\\p{L}*|réserv\\p{L}*|reservier\\p{L}*|vormerk\\
 ~per extra|extra (?:km|person|hour|bag|guest)|each (?:km|hour|person) more|(?:kiiloomeetira|nama|sa'aatii) dabalat\\p{L}*|adicional\\p{L}*|supplémentaires?|adicionais|zusätzlich\\p{L}*|(?:ለ)?ተጨማሪ\\p{L}*|إضافي\\p{L}*`.split('\n');
 
 // What a shop does, allows or asks for. The same deed has one name whatever the words: "we take your old laptop" and "we accept it".
-export const DEEDS = `bring it over|bring(?:ing)? (?!back|your|it back)\\p{L}+ to|send(?:ing)? \\p{L}* ?to
-include|includ\\p{L}*|part of (?:the|it)|inside the price|in the price|comes? with|dabalat\\p{L}*|dabalam\\p{L}*|(?:gatii )?(?:isaa )?keessa (?:hin )?jir\\p{L}*|haammat\\p{L}*|inclu\\p{L}*|incluíd\\p{L}*|compris\\p{L}*|enthalten|inbegriffen|inklusive|(?:[አይየስ]\\p{L}{0,2})?ተካ[ተት]\\p{L}*|ካተት\\p{L}*|ካትታ\\p{L}*|ካተተ\\p{L}*|ያጠቃልላ\\p{L}*|(?:በዚህ|ዋጋው|በዋጋው) ውስጥ|مشمول\\p{L}*|يشمل|تشمل|متضمن\\p{L}*|ضمن السعر
+export const DEEDS = `pausing|paus(?:e|ed|ing)|freez\\p{L}*|addaan kut\\p{L}*|dhaab\\p{L}* yeroo|pausar|suspend\\p{L}*|(?:mettre en )?pause|pausier\\p{L}*|ማቋረጥ|ለጊዜው ማቆም|تجميد|إيقاف
+bring it over|bring(?:ing)? (?!back|your|it back)\\p{L}+ to|send(?:ing)? \\p{L}* ?to
+include|includ\\p{L}*|part of (?:the|it)|inside the price|in the price|comes? with|dabalat\\p{L}*|dabalam\\p{L}*|(?:gatii )?(?:isaa )?keessa (?:hin )?jir\\p{L}*|haammat\\p{L}*|inclu\\p{L}*|incluíd\\p{L}*|compris\\p{L}*|enthalten|inbegriffen|inklusive|(?:[አይየስ]\\p{L}{0,2})?ተካ[ተትቷ]\\p{L}*|ካተት\\p{L}*|ካትታ\\p{L}*|ካተተ\\p{L}*|ያጠቃልላ\\p{L}*|(?:በዚህ|ዋጋው|በዋጋው) ውስጥ|مشمول\\p{L}*|يشمل|تشمل|متضمن\\p{L}*|ضمن السعر
 deliver|erg(?:in|u|an|it)\\p{L}*|deliver\\p{L}*|ship(?:s|ping|ped)?|geess\\p{L}*|geejjib\\p{L}*|entreg\\p{L}*|env[ií]\\p{L}*|livr(?:er|ons|ez|é\\p{L}*|aison\\p{L}*)|liefer\\p{L}*|ማድረስ\\p{L}*|\\p{L}*(?:ና|ታ|ማ|ያ)ደር[ሳሰስ]\\p{L}*|ማድረሻ\\p{L}*|توصيل|نوصل|نوصّل
 sell|sells?|sold(?! out)|selling|for sale|gurgur\\p{L}*|vend\\p{L}*|verkauf\\p{L}*|ሸጣ\\p{L}*|ሸጥ\\p{L}*|ሽያጭ|نبيع|تبيع|يباع|بيع
 repair|repair\\p{L}*|fix(?:ing|es|ed)?|mend\\p{L}*|suph\\p{L}*|haaroms\\p{L}*|repar\\p{L}*|arregl\\p{L}*|répar\\p{L}*|consert\\p{L}*|reparier\\p{L}*|(?:እን|አን|ት|ይ|መ)?ጠግ[ናን]\\p{L}*|ጥገና\\p{L}*|نصلح|تصليح|إصلاح
@@ -192,7 +202,7 @@ rent|rent\\p{L}*|hir(?:e|ing)|kireess\\p{L}*|kira[ay]\\p{L}*|kireeff\\p{L}*|alqu
 cut hair|hair ?cuts?|(?:cut|cuts|cutting) (?:\\p{L}+'s )?hair|\\p{L}* hair cuts?|rifeensa \\p{L}{0,8} ?mur\\p{L}*|murn[ua]\\p{L}*|cort\\p{L}*(?: (?:de|el) (?:pelo|cabello))?|coup\\p{L}* (?:les |de )?cheveux|coupes?|cort\\p{L}* (?:de |o )?cabelo|haarschnitt\\p{L}*|haare (?:\\p{L}+ )?schneid\\p{L}*|(?:ፀጉር|ጸጉር)\\p{L}*[^።?]{0,18}ቆር[ጣጥ]\\p{L}*|(?:መ|እን|አን|ት|ይ)ቆር[ጣጥጠ]\\p{L}*|قص الشعر|نقص
 print|print\\p{L}*|maxxans\\p{L}*|imprim\\p{L}*|impress\\p{L}*|druck\\p{L}*|ማተም\\p{L}*|አትማ\\p{L}*|(?:አና|እና|ታ)ትም\\p{L}*|ህትመት\\p{L}*|ሕትመት\\p{L}*|نطبع|طباعة
 take old things|(?:take|buy|accept)(?: \\p{L}+){0,2} old|old \\p{L}+ (?:is |are )?(?:taken|bought|accepted)|moofaa\\p{L}* (?:\\p{L}+ )?(?:fudh|bitn|bit)\\p{L}*|አሮጌ \\p{L}+(?: \\p{L}+)? ?(?:እን|አን|ት)?(?:ቀበ|ገዛ)\\p{L}*|(?:نأخذ|نشتري|نقبل) \\p{L}* ?(?:ال)?قديم\\p{L}*
-book|book(?:ed|ing|ings)?(?! (?:costs?|is))|appointments?|reserv\\p{L}*|beellam\\p{L}*|qabachi\\p{L}*|citas?|rendez-vous|marcaç\\p{L}*|hora marcada|marcar|termin|termine|terminen|anmeld\\p{L}*|ቀጠሮ\\p{L}*|(?:ማ|አስ)ያዝ\\p{L}*|موعد|حجز
+reserve it|book(?:ed|ing|ings)?(?! (?:costs?|is))|appointments?|reserv\\p{L}*|beellam\\p{L}*|qabachi\\p{L}*|citas?|rendez-vous|marcaç\\p{L}*|hora marcada|marcar|termin|termine|terminen|anmeld\\p{L}*|ቀጠሮ\\p{L}*|(?:ማ|አስ)ያዝ\\p{L}*|موعد|حجز
 without booking|without (?:an? )?(?:appointments?|booking)|walk[- ]?ins?|(?:no|not) (?:need )?(?:an? |any )?(?:appointments?|booking)|beellama malee|sin cita|sans rendez-vous|sem marcação|sem hora marcada|ohne termin|ያለ ቀጠሮ|ቀጠሮ አያስፈልግ\\p{L}*|بدون موعد
 without prescription|without (?:a |any )?prescription|no prescription|waraqaa(?: ajaja\\p{L}*)? malee|sin receta|sans ordonnance|sem receita|ohne rezept|ያለ (?:ሐኪም |ሀኪም |የሐኪም )?ማዘዣ|ማዘዣ አያስፈልግ\\p{L}*|بدون وصفة
 with prescription|(?:only )?with (?:a )?prescription|ajaja (?:hakiim|doktar|ogeess)\\p{L}* qofa\\p{L}*|(?:solo |sólo )?con receta|(?:seulement )?avec ordonnance|(?:só )?com receita|(?:nur )?mit rezept|auf rezept|በ(?:ሐኪም |ሀኪም )?ማዘዣ ብቻ|በማዘዣ|بوصفة
@@ -209,7 +219,7 @@ give money back|(?:give |pay )?(?:your |the )?money back|refund\\p{L}*|(?:paid|p
 wash|wash(?:es|ed|ing)?|miic\\p{L}*|lav(?:ar|er|a|amos|ons|é\\p{L}*|ado|agem|age)|wasch\\p{L}*|(?:እና|አና|ይ|ማ)?[ጥጠ][ብባቡ]\\p{L}*ለን|ማጠብ\\p{L}*|(?:እና|አና)ጥብ\\p{L}*|እጥበት\\p{L}*|نغسل|غسيل|غسل
 keep|ke(?:ep|pt|eps)|stor(?:e|ed|age)|(?:ol)?kaaw\\p{L}*|kuus\\p{L}*|guard\\p{L}*|conserv\\p{L}*|gard(?:er|ons|ez|é\\p{L}*)|aufbewahr\\p{L}*|speicher\\p{L}*|ማስቀመጥ\\p{L}*|(?:እና|አና|ይ|ታ)?ስቀም[ጣጥ]\\p{L}*|نحتفظ|حفظ
 open|open\\p{L}*|bana\\p{L}*|abr(?:imos|en|e|ir)|abiert\\p{L}*|ouvert\\p{L}*|ouvr\\p{L}*|abert\\p{L}*|geöffnet|offen|ክፍት\\p{L}*|(?:እን|አን|ይ)ከፍ[ታት]\\p{L}*|مفتوح\\p{L}*|نفتح
-cost of your own|(?:pay|buy|bring)[^.,;]{0,24} (?:yourself|yourselves|on your own)|at your own (?:cost|expense)|(?:mataan|ofiin) (?:keessan|isaa)\\p{L}*|por su cuenta|à votre charge|à vos frais|por sua conta|auf ihre kosten|selbst (?:zahlen|bezahlen)|በራስዎ|እርስዎ (?:ነዎት|ነው|ይከፍላሉ)[^።]{0,10}|على حسابك|على نفقتك
+cost of your own|(?:pay|buy|bring)[^.,;]{0,24} (?:yourself|yourselves|on your own)|(?:bring|have) your own|at your own (?:cost|expense)|(?:mataan|ofiin) (?:keessan|isaa)\\p{L}*|por su cuenta|à votre charge|à vos frais|por sua conta|auf ihre kosten|selbst (?:zahlen|bezahlen)|በራስዎ|እርስዎ (?:ነዎት|ነው|ይከፍላሉ)[^።]{0,10}|على حسابك|على نفقتك
 we pay it|we (?:pay|cover)(?: for)?|nuti (?:ni )?kaffal\\p{L}*|pagamos nosotros|nous payons|nous prenons en charge|nós pagamos|wir (?:be)?zahlen|(?:እኛ )?እንከፍላለን|እኛ ነን የምንከፍለው|نحن ندفع
 pay first|(?:pay|paid)(?: \\p{L}+){0,3} (?:first|before|in advance|upfront)|after (?:you have paid|you pay|payment)|(?:paid|pay)(?: \\p{L}+){0,2} before|in advance|upfront|dursaa\\p{L}*|dursan\\p{L}*|(?:pago|pagar) (?:por adelantado|antes)|por adelantado|(?:payé?\\p{L}*|paiement) (?:d'avance|avant)|à l'avance|adiantad\\p{L}*|antes da|im voraus|vorab|ቅድሚያ\\p{L}*|አስቀድ\\p{L}*|በቅድሚያ|مقدما|مسبقا
 pay on arrival|(?:pay|paid|payment)(?: \\p{L}+){0,3} (?:when (?:it|they|we) (?:arrives?|come|deliver)|on (?:arrival|delivery)|after (?:it arrives|delivery|the pick-up))|cash on delivery|(?:yeroo|erga) (?:isin ?(?:bira )?)?(?:ga'\\p{L}*|geess\\p{L}*)(?: \\p{L}+)? kaffal\\p{L}*|contra ?reembolso|al recibir|à la livraison|na entrega|bei (?:lieferung|erhalt)|nach der (?:lieferung|abholung)|(?:ሲደርስ\\p{L}*|ሲረከቡ|ከደረሰ\\p{L}* በኋላ)[^።]{0,20}(?:ይ|መ)?ከፍ\\p{L}*|عند (?:الاستلام|التسليم|الوصول)

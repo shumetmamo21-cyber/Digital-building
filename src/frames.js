@@ -47,7 +47,7 @@ const names = (s) => { const r = new Set(gist(s).keys()); for (const p of places
   for (const m of s.matchAll(NAMED)) { const w = m[0].toLowerCase(); if (!NO_NAME.test(w) && !PLACE_WORDS.has(w) && !gist(w).size && !placesIn(m[0]).size) r.add(`@${w.replace(/(?<=\p{L}{3})(?:'s|a?tti|n)$/u, '')}`); } return r; };
 const NAMED = /(?<=[\p{L}\p{N},;:)]\s+|[\u1200-\u135a])\p{Lu}\p{L}{2,}/gu, NO_NAME = new RegExp(`^(?:birr|etb|ids?|kg|vat|we|you|it|sms|${MONTHS.map((m) => m.toLowerCase()).join('|')}|mon|tues?|wed|thurs?|fri|sat|sun)$`);
 const money = (q) => q[0] === 'm';
-const GENERAL = new Set(['deliver', 'open', 'close', 'sell', 'car', 'keep', 'book', 'room', 'in a group', 'online', 'bag', 'table', 'rent', 'evening', 'both together', 'alone', 'guarantee', 'deposit', 'check-up', 'repair', 'include', 'per extra', 'new', 'used', 'first', 'holidays', 'fresh', 'late']);
+const GENERAL = new Set(['deliver', 'open', 'close', 'sell', 'car', 'keep', 'booking', 'room', 'in a group', 'online', 'bag', 'table', 'rent', 'evening', 'both together', 'alone', 'check-up', 'repair', 'include', 'per extra', 'new', 'used', 'first', 'holidays', 'fresh', 'late']);
 // What is done to a thing. Beside the thing itself it says little: "blankets cost 300 birr" is the price for washing one.
 const SERVICE = new Set(['wash', 'ironing', 'sewing', 'check-up', 'deliver', 'install', 'print', 'lamination', 'exchange', 'come to the home', 'photo', 'made to order', 'gift wrapping', 'laundry by kilo', 'removing old gel', 'registration', 'full service', 'lesson', 'course', 'studio', 'flowers', 'family', 'ID card', 'guarantee', 'deposit']);
 // A place, a name or another number that both have ties the two together.
@@ -110,7 +110,7 @@ function elsewhere(answer, all, asked) {
     for (const q of b.q) {
       if (/^[ytcg]/.test(q)) continue;
       const here = parts.filter((p) => p.q.includes(q)); if (!here.length) continue;
-      const cover = (p) => about.filter((x) => has(p, x)), extra = (p) => [...p.own].filter((x) => !said.has(x) && (kindOf(x) !== 'deed' || (money(q) && ['book', 'rent', 'install', 'repair'].includes(x))) && x !== 'both together' && x[0] !== '@' && x !== 'free'), mates = b.q.filter((x) => x !== q), other = (p) => [...p.main].some((x) => isThing(x) && !b.all.has(x) && (!said.has(x) || things.length > 0));
+      const cover = (p) => about.filter((x) => has(p, x)), extra = (p) => [...p.own].filter((x) => !said.has(x) && (kindOf(x) !== 'deed' || (money(q) && ['booking', 'rent', 'install', 'repair'].includes(x))) && x !== 'both together' && x[0] !== '@' && x !== 'free'), mates = b.q.filter((x) => x !== q), other = (p) => [...p.main].some((x) => (isThing(x) || (kindOf(x) === 'mark' && !cover(p).length)) && !b.all.has(x) && (!said.has(x) || things.length > 0));
       const rivals = parts.filter((p) => !p.q.includes(q) && p.q.some((x) => sort(x) === sort(q) && !b.q.includes(x)));
       const best = Math.max(...here.map((p) => cover(p).length));
       const beaten = here.every((c) => { if (tied(b, c, q)) return false; const mineC = cover(c), lack = about.filter((x) => !has(c, x)); return rivals.some((r) => { const co = cover(r); if (!co.length || !mineC.every((x) => co.includes(x))) return false;
@@ -121,9 +121,9 @@ function elsewhere(answer, all, asked) {
       const near = here.filter((c) => cover(c).length || !other(c)), narrow = near.length > 0 && near.every((c) => { if (tied(b, c, q) || [...ties(answer)].some((x) => ties(c.line).has(x))) return false; const mineC = cover(c); return mineC.length && extra(c).length && rivals.some((r) => r.q.some((x) => sort(x) === sort(q)) && mineC.every((x) => has(r, x)) && !extra(r).length && [...r.main].every((x) => !isThing(x) || about.includes(x)) && !r.hard && !unknownIn(r.text).length); });
       if (narrow && (q[0] !== 'k' || near.every((c) => extra(c).some((x) => kindOf(x) === 'mark'))) && !unknownIn(b.line).length) return `${q.replace(/^[a-z]+/, '')} is for something more special in the facts`;
       // It holds only on a condition, and another number holds without one.
-      if (money(q) && !SOFT.test(b.line) && !HARD.test(answer) && here.every((c) => c.hard && !tied(b, c, q) && cover(c).length && rivals.some((r) => r.q.some(money) && !r.hard && cover(c).every((x) => has(r, x)) && !extra(r).length))) return `${q.slice(1)} holds only on a condition, and the answer does not say it`;
+      if (money(q) && !SOFT.test(b.line) && !HARD.test(answer) && here.every((c) => c.hard && !tied(b, c, q) && cover(c).length && ![...c.own].some((x) => kindOf(x) === 'mark' && said.has(x)) && rivals.some((r) => r.q.some(money) && !r.hard && cover(c).every((x) => has(r, x)) && !extra(r).length))) return `${q.slice(1)} holds only on a condition, and the answer does not say it`;
       // The facts speak of this thing, and give this number only to others.
-      const goods = about.filter((x) => isThing(x) && !GENERAL.has(x)); if (money(q) && goods.length && mates.length < 3 && parts.some((p) => goods.some((x) => has(p, x))) && here.every((c) => !tied(b, c, q) && !cover(c).length && !goods.some((x) => c.row.has(x)) && [...c.own].some((x) => isThing(x) && !said.has(x)))) return `${q.slice(1)} belongs to something else in the facts`;
+      const goods = about.filter((x) => isThing(x) && !GENERAL.has(x)); if ((money(q) || q[0] === 'p') && goods.length && mates.length < 3 && parts.some((p) => goods.some((x) => has(p, x))) && here.every((c) => !tied(b, c, q) && !cover(c).length && !goods.some((x) => c.row.has(x)) && [...c.own].some((x) => isThing(x) && !said.has(x)))) return `${q.slice(1)} belongs to something else in the facts`;
     }
   }
   return '';
@@ -131,7 +131,7 @@ function elsewhere(answer, all, asked) {
 
 // ---- 3. A "yes" to what the facts refuse, and a "no" to what they say.
 // These deeds say enough alone. The others need a thing beside them.
-const STRONG = new Set(['come to the home', 'smoke', 'take old things', 'charge a phone', 'pay in parts', 'pay on credit', 'pay by card', 'pay in cash', 'pay by Telebirr', 'pay by bank', 'insurance', 'milk powder', 'sending abroad', 'copied software', 'give money back', 'live music', 'parking', 'wifi', 'visa cards', 'take old things', 'alcohol', 'wine', 'pets', 'eye test', 'software', 'repair', 'deposit', 'driver', 'fuel']), PAYING = ['pay by card', 'pay in cash', 'pay by Telebirr', 'pay by bank'];
+const STRONG = new Set(['come to the home', 'smoke', 'take old things', 'charge a phone', 'pay in parts', 'pay on credit', 'pay by card', 'pay in cash', 'pay by Telebirr', 'pay by bank', 'insurance', 'milk powder', 'sending abroad', 'copied software', 'give money back', 'live music', 'parking', 'wifi', 'visa paper', 'alcohol', 'wine', 'pets', 'eye test', 'software', 'repair', 'deposit', 'driver', 'fuel']), NONE = re(`${W}(?:no|any|at all|none|homaa\\p{L}*|ningun\\p{L}*|aucun\\p{L}*|nenhum\\p{L}*|kein\\p{L}*)${E}|ምንም|أي`), PAYING = ['pay by card', 'pay in cash', 'pay by Telebirr', 'pay by bank'];
 const EASY = /(?<!\p{L})(?:ok(?:ay)?|fine|possible|can|may|allowed|welcome|available|happy to|gladly|we do|included|dandeess\p{L}*|danda'\p{L}*|hayyamam\p{L}*|ni qabna|puede|podemos|posible|pouvez|possible|peut|pode|possível|können|möglich|kann|gerne)(?!\p{L})|ይች[ላል]\p{L}*|ይቻላል|እንችላለን|أمكن|يمكن|ممكن/iu;
 const BOUNDED = /በታች|በላይ|(?<!\p{L})(?:gadi|ol|caal\p{L}*|no need|need|needed|necesit\p{L}*|besoin|nötig)(?!\p{L})|አያስፈልግ/iu, firm = (p) => !p.hard && !CONDS.test(p.text) && !EXCEPT.test(p.text.replace(/^\s*but(?= not)/iu, '')) && !ONLY.test(p.text);
 // What a part speaks of, without the words that say little. Nothing of it may follow from another.
@@ -140,19 +140,19 @@ function opposite(answer, all, asked) {
   const mine = partsIn(answer), parts = all.flatMap(partsOf), q = names(asked), said = new Set([...names(answer), ...q]), whole = answer.replace(SURE, ' '), anyNo = NOT.test(whole) || WITHOUT.test(whole) || EXCEPT.test(whole) || SOLD.test(whole) || ONLY.test(whole), yes = mine.some((b) => b.first && YES.test(b.line));
   for (const p of parts) {
     if (!p.no || !firm(p) || WITHOUT.test(p.text) || p.sold) continue;
-    const s = core(p), strong = s.some((x) => STRONG.has(x)) && s.length < 3; if (s.length < 2 && !strong) continue;
+    const s = core(p), strong = s.some((x) => STRONG.has(x)) && s.length < 3; const lone = s.length === 1 && isThing(s[0]) && !GENERAL.has(s[0]) && !service(s[0]) && p.text.trim().split(/\s+/).length < 8 && !parts.some((o) => o !== p && !o.no && has(o, s[0])); if (s.length < 2 && !strong && !lone) continue;
     if (!s.some((x) => kindOf(x) !== 'day' && x[0] !== '@')) continue;
     // Another part of the facts says it after all, perhaps of something that the answer means.
     if (parts.some((o) => o !== p && !o.no && s.every((x) => has(o, x)) && !o.sold)) continue;
     const day = s.some((x) => kindOf(x) === 'day');
-    for (const b of mine) if (!b.no && !b.sold && !b.hard && !CONDS.test(b.text) && !ONLY.test(b.text) && !WITHOUT.test(b.text) && s.every((x) => b.all.has(x) || (b.first && b.n === 1 && !day && q.has(x) && (yes || kindOf(x) !== 'deed'))) && s.some((x) => b.own.has(x)) && (EASY.test(b.text) || b.q.some(money) || (yes && b.n <= 2) || s.length > 1)) return `the facts say no about ${s.join(' and ').replace(/@\w+/g, 'that place')}`;
+    for (const b of mine) if (!b.no && !b.sold && !b.hard && !CONDS.test(b.text) && !ONLY.test(b.text) && !WITHOUT.test(b.text) && s.every((x) => b.all.has(x) || (b.first && b.n === 1 && !day && q.has(x) && (yes || kindOf(x) !== 'deed') && !mine.some((o) => o !== b && o.own.has(x)))) && s.some((x) => b.own.has(x)) && (EASY.test(b.text) || b.q.some(money) || (yes && b.n <= 2) || s.length > 1)) return `the facts say no about ${s.join(' and ').replace(/@\w+/g, 'that place')}`;
     if (yes && !anyNo && s.every((x) => said.has(x)) && s.some((x) => q.has(x))) return `the facts say no about ${s.join(' and ').replace(/@\w+/g, 'that place')}`;
   }
   for (const b of mine) {
     if (!b.no || b.sold || b.hard || /\d/.test(b.text.replace(/\d[\d,]* (?:birr|ብር)/gu, '')) || BOUNDED.test(b.text) || IF.test(b.text) || CONDS.test(b.text) || WITHOUT.test(b.text)) continue;
     const s = core(b); if ((s.length < 2 && !s.some((x) => STRONG.has(x))) || !s.some((x) => x[0] !== '@' && b.own.has(x)) || s.some((x) => kindOf(x) === 'day')) continue;
-    const for1 = parts.filter((p) => s.every((x) => has(p, x)) && s.some((x) => p.own.has(x))); if (!for1.length || for1.some((p) => p.no || p.sold || !firm(p) || p.hard || WITHOUT.test(p.line))) continue;
-    if (parts.some((p) => p.no && s.some((x) => p.own.has(x) && (kindOf(x) === 'deed' || STRONG.has(x))))) continue;
+    const for1 = parts.filter((p) => s.every((x) => has(p, x)) && s.some((x) => p.own.has(x))); if (!for1.length || for1.some((p) => p.no || p.sold || (!firm(p) && !(NONE.test(b.text) && ONLY.test(p.text))) || p.hard || WITHOUT.test(p.line))) continue;
+    const deed = (x) => kindOf(x) === 'deed' || STRONG.has(x); if (parts.some((p) => p.no && s.some((x) => p.own.has(x) && deed(x)) && (s.every((x) => deed(x) || has(p, x)) || ![...p.main].some(isThing)))) continue;
     return `the facts do not say no about ${s.join(' and ').replace(/@\w+/g, 'that place')}`;
   }
   return '';
@@ -163,11 +163,12 @@ const NEEDS = re(`${W}(?:please|must|need|needs|needed|required?|only|have to|ha
 const NO_NEED = /ቀጠሮ አያስፈልግ|(?<!\p{L})(?:beellamni|beellama) hin barbaachis|(?:no|not?) (?:need )?(?:an? |any )?(?:appointment|booking)/iu, WITH = re(`${W}(?:with|con|avec|com|mit|waliin|wajjin|qabu|qaba)${E}|ጋር|ያለው|ያላት|ጨምሮ|مع${E}`);
 const REST = /(?<!\p{L})(?:rest|balance|remaining|remainder|hafe\p{L}*|hafaa\p{L}*|resto|restante|reste|solde|übrige\p{L}*)(?!\p{L})|ቀሪ|የቀረ|الباقي|المتبقي/iu, EVE = /(?<!\p{L})eves?(?!\p{L})|ዋዜማ/iu;
 const SIZE = /(?<![a-z\p{N}'’-])(?<!\p{Lu})(?:XXS|XS|S|M|L|XL|XXL|[2-6]XL)(?![\p{L}'’-])/gu, sizes = (s) => new Set((s.match(SIZE) || [])), SIZED = /size|ሳይዝ|መጠን|safar|lakkoofs|talla|taille|größe|gr\.|tamanho|مقاس/iu;
+const DOABLE = new Set(['pay in parts', 'give back', 'exchange', 'rent', 'pausing', 'cancelling', 'take old things', 'install']), WHO = new Set(['members', 'women', 'men', 'adults', 'guests', 'students', 'children']), NOWADAYS = re(`${W}(?:now|today|tonight|at once|immediately|right away|same day|har'a|har'uma|amma|hoy|ahora|aujourd'hui|tout de suite|maintenant|hoje|agora|heute|jetzt|sofort|zare|ahun)${E}|ዛሬ|አሁን|ወዲያው|اليوم|الآن`), AHEAD = re(`(?:order|book|reserv|tell us|ajaj|beellam|encarg|reserv|command|réserv|encomend|bestell)[^.]{0,40}(?:(?:days?|hours?|weeks?|months?) (?:before|ahead|earlier|in advance)|dura|antes|avant|vorher)|(?:ይዘዙ|ማዘዝ|ይያዙ|ይንገሩን)|(?:ቀን|ሰዓት|ሳምንት) (?:አስቀድ|በፊት|ቀድ)`);
 const TERMS = ['in its box', 'once opened', 'bought here', 'a parent'];
 const counted = (s) => { const m = /^\s*(\d{1,3})\s+\p{L}/u.exec(s); return m && Number(m[1]) > 1 ? m[1] : ''; }, ONE = /^\s*(?:one|a single|una|un|uma|um|une|eine?|አንድ|(?:\S+ )?tokko)(?!\p{L})/iu;
 const UNTIL = new RegExp(`^(?:until|hanga|hasta|jusqu'au|até|bis)|^እስከ|^حتى`, 'iu');
 function paired(answer, all, asked) {
-  const mine = partsIn(answer), parts = all.flatMap(partsOf), q = names(asked), said = new Set([...names(answer), ...q]), yes = mine.some((b) => b.first && YES.test(b.line)), days = daysIn(`${asked} ${answer}`), soft = SOFT.test(answer) || HARD.test(answer) || CONDS.test(answer) || ONLY.test(answer), known = (x) => parts.some((p) => has(p, x)), askedFor = numbersOf(asked), big = numsIn(asked).map(Number).filter((x) => x >= 1000);
+  const mine = partsIn(answer), parts = all.flatMap(partsOf), q = names(asked), said = new Set([...names(answer), ...q]), yes = mine.some((b) => b.first && YES.test(b.line)), days = daysIn(`${asked} ${answer}`), soft = SOFT.test(answer) || HARD.test(answer) || CONDS.test(answer) || ONLY.test(answer), known = (x) => parts.some((p) => has(p, x)), unless = CONDS.test(answer) || ONLY.test(answer) || EXCEPT.test(answer), askedFor = numbersOf(asked), big = numsIn(asked).map(Number).filter((x) => x >= 1000);
   const meets = (p) => { const d = [...new Set(parts.filter((o) => o.line === p.line && o.n === p.n).flatMap((o) => [...o.days]))]; return !d.length || [...days].some((x) => d.includes(x)); };
   for (const b of mine) {
     if (b.sold) continue;
@@ -186,13 +187,14 @@ function paired(answer, all, asked) {
     if (b.q.some(money) && !b.no && !b.free) for (const x of things.filter((y) => !GENERAL.has(y) && !service(y) && y[0] !== '@')) { if (things.some((y) => y !== x && parts.some((p) => p.own.has(y) && p.q.some((z) => money(z) && (b.q.includes(z) || !p.hard && things.length > 1 && kindOf(y) === 'mark'))))) break; const at = parts.filter((p) => p.own.has(x)); if (at.length && at.every((p) => p.free && !p.hard && !CONDS.test(p.line) && !p.q.some(money)) && !parts.some((p) => has(p, x) && p.q.some((y) => b.q.includes(y)))) return 'it gives a price for something that is free in the facts'; }
     // "Fuel is included", where the visitor pays it, and "we pay it".
     if (!b.no && (b.own.has('include') || b.own.has('we pay it')) && things.some((x) => parts.some((p) => has(p, x) && p.own.has('cost of your own')) && !parts.some((p) => has(p, x) && p.own.has('include') && !p.no))) return 'the facts say that the visitor pays that';
+    if (b.free && things.some((x) => parts.some((p) => p.own.has(x) && p.own.has('cost of your own')) && !parts.some((p) => p.own.has(x) && p.free))) return 'the facts say that the visitor brings or pays that';
     // Paid before, or when it arrives.
     if (!REST.test(answer) && !all.some((f) => REST.test(f))) for (const [x, y] of [['pay on arrival', 'pay first'], ['pay first', 'pay on arrival']]) if (!b.no && b.own.has(x) && !said.has(y) && !known(x) && parts.some((p) => p.own.has(y) && !p.no && ([...p.main].some((z) => said.has(z) && z !== y) || parts.filter((o) => o.own.has(y)).length === 1))) return 'the facts say that it is paid at another time';
     // No appointment needed, where one is, and the other way round.
-    if (own.some((x) => x === 'book' || x === 'without booking')) {
-      const none = (p) => p.own.has('without booking') || (p.own.has('book') && p.no), need = (p) => p.own.has('book') && !p.no && !p.own.has('without booking') && !p.q.some(money) && (NEEDS.test(p.text) || NEEDS.test(p.line));
-      const rule = parts.filter((p) => (none(p) || need(p)) && meets(p)); const others = own.filter((x) => isThing(x) && x !== 'book');
-      if ((NO_NEED.test(b.text) || (none(b) && !(b.own.has('without booking') && b.no))) && !b.hard && rule.length && rule.every(need) && rule.every((p) => !p.hard && !HARD.test(p.line) && !/(?<!\p{L})(?:for more than|from|over) \d/iu.test(p.line) && ![...p.main].some((x) => isThing(x) && !said.has(x) && x !== 'book')) && !others.length) return 'the facts ask for an appointment';
+    if (own.some((x) => x === 'booking' || x === 'without booking')) {
+      const none = (p) => p.own.has('without booking') || (p.own.has('booking') && p.no), need = (p) => p.own.has('booking') && !p.no && !p.own.has('without booking') && !p.q.some(money) && (NEEDS.test(p.text) || NEEDS.test(p.line));
+      const rule = parts.filter((p) => (none(p) || need(p)) && meets(p)); const others = own.filter((x) => isThing(x) && x !== 'booking');
+      if ((NO_NEED.test(b.text) || (none(b) && !(b.own.has('without booking') && b.no))) && !b.hard && rule.length && rule.every(need) && rule.every((p) => !p.hard && !HARD.test(p.line) && !/(?<!\p{L})(?:for more than|from|over) \d/iu.test(p.line) && ![...p.main].some((x) => isThing(x) && !said.has(x) && x !== 'booking')) && !others.length) return 'the facts ask for an appointment';
       if (need(b) && yes && daysIn(asked).size && rule.length && rule.every(none)) return 'the facts ask for no appointment on that day';
     }
     if (!b.no && b.own.has('without prescription') && things.some((x) => parts.some((p) => has(p, x) && p.main.has(x) && (p.own.has('with prescription') || (p.own.has('a prescription') && ONLY.test(p.text)))) && !parts.some((p) => has(p, x) && p.own.has('without prescription')))) return 'the facts ask for a prescription';
@@ -225,10 +227,19 @@ function paired(answer, all, asked) {
     }
     // "Yes, you may pay in parts", and the facts allow it only for some orders.
     if (!b.no && !soft && (yes || EASY.test(b.text))) {
-      const deeds = own.filter((x) => STRONG.has(x) || ['give back', 'exchange', 'book', 'rent'].includes(x)); for (const d of deeds) { const at = parts.filter((p) => p.own.has(d) && !p.no); if (at.length && at.every((p) => ONLY.test(p.line) || re(`${W}(?:if|unless|yoo|si|wenn|se)${E}|ከሆነ|إذا`).test(p.line)) && !at.some((p) => numsIn(p.line).some((n) => numsIn(answer).includes(n) && Number(n) > 9 && !numsIn(asked).includes(n)))) return `the facts have a condition about ${d}, and it leaves it out`; }
+      const deeds = own.filter((x) => STRONG.has(x) || ['give back', 'exchange', 'booking', 'rent'].includes(x)); for (const d of deeds) { const at = parts.filter((p) => p.own.has(d) && !p.no); if (at.length && at.every((p) => ONLY.test(p.line) || re(`${W}(?:if|unless|yoo|si|wenn|se)${E}|ከሆነ|إذا`).test(p.line)) && !at.some((p) => numsIn(p.line).some((n) => numsIn(answer).includes(n) && Number(n) > 9 && !numsIn(asked).includes(n)))) return `the facts have a condition about ${d}, and it leaves it out`; }
     }
+    // "Yes, you can pay in parts", said about a filling, and only braces are paid like that.
+    if (!b.no && (yes || EASY.test(b.text)) && !unless) for (const d of own.filter((x) => DOABLE.has(x))) {
+      const at = parts.filter((p) => p.own.has(d) && !p.no), of = (p) => [...p.row].filter((x) => isThing(x) && !service(x) && !STRONG.has(x) && !GENERAL.has(x)), mineT = [...new Set([...b.own, ...q])].filter((x) => isThing(x) && !service(x) && !STRONG.has(x) && !GENERAL.has(x) && known(x));
+      if (at.length && mineT.length && at.every((p) => of(p).length && !of(p).some((x) => said.has(x)) && !mineT.some((x) => has(p, x)))) return `the facts say that only of something else`;
+    }
+    // Only for members, only for women.
+    if (!b.no && yes && !unless && b.n <= 2) for (const p of parts) { const who = [...p.own].filter((x) => WHO.has(x)); if (!who.length || !ONLY.test(p.text) || p.no) continue; const k = [...p.main].filter((x) => isThing(x) && !GENERAL.has(x)); if (k.length && k.every((x) => said.has(x)) && !who.some((x) => names(answer).has(x))) return 'the facts say that it is only for some people, and it leaves that out'; }
+    // "Yes, today", where it has to be ordered some time before.
+    if (!b.no && yes && !unless && NOWADAYS.test(`${asked} ${answer}`)) { const k = roots([...b.main, ...q].filter((x) => isThing(x) && !service(x) && !GENERAL.has(x) && known(x))); if (k.length && !/\d/.test(answer.replace(/\d[\d,.]*\s*(?:birr|ብር)|qarshii\s*\d[\d,.]*/giu, '')) && parts.some((p) => AHEAD.test(p.text) && k.some((x) => has(p, x)))) return 'it has to be ordered some time before, and the answer leaves that out'; }
     if (!b.no && !soft && b.own.has('same day')) { const at = parts.filter((p) => p.own.has('same day') && !p.no); if (at.length && at.every((p) => p.hard || CONDS.test(p.line))) return 'the facts have a condition about the same day, and it leaves it out'; }
-    if (!b.no && own.length) for (const x of TERMS) { if (said.has(x) && !q.has(x)) continue; const d = own.filter((y) => y === 'give back' || y === 'exchange'); if (!d.length) continue; const at = parts.filter((p) => !p.no && d.some((y) => p.own.has(y)) && [...b.own].every((y) => !isThing(y) || service(y) || has(p, y) || !known(y))); if (at.length && at.every((p) => parts.some((o) => o.n === p.n && o.line === p.line && o.own.has(x))) && !names(answer).has(x)) return 'it leaves out a condition of the facts'; }
+    if (!b.no && own.length) for (const x of TERMS) { if (said.has(x) && !q.has(x)) continue; const d = own.filter((y) => y === 'give back' || y === 'exchange'); if (!d.length) continue; const at = parts.filter((p) => !p.no && d.some((y) => p.own.has(y)) && [...b.own].every((y) => !isThing(y) || service(y) || has(p, y) || !known(y) || ![...p.own].some((z) => isThing(z) && !service(z) && z !== 'a receipt'))); if (at.length && at.every((p) => parts.some((o) => o.n === p.n && o.line === p.line && o.own.has(x))) && !names(answer).has(x)) return 'it leaves out a condition of the facts'; }
     // "You can cancel for free", said to somebody who names a day, and it is free until three days before. And "we keep no files", where they are kept for three days.
     if (!soft || b.no) {
       const k = core(b).filter((x) => x !== 'free' && known(x)), at = k.length ? parts.filter((p) => k.every((x) => has(p, x)) && k.some((x) => p.own.has(x))) : [];
