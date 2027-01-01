@@ -161,6 +161,8 @@ a parent|parents?|maatii wajjin|warra (?:isaa|ishee|wajjin)|(?:padre|madre|padre
 office|offices?|waajjir\\p{L}*|biiroo\\p{L}*|oficinas?|bureaux?|escritórios?|büros?|ቢሮ\\p{L}*|مكتب
 warehouse|warehouses?|stores? room|mana kuusaa\\p{L}*|almac[eé]n\\p{L}*|entrepôts?|armazé\\p{L}*|lager|መጋዘን\\p{L}*|مستودع
 factory|factor(?:y|ies)|warshaa\\p{L}*|fábricas?|usines?|fabrik\\p{L}*|ፋብሪካ\\p{L}*|مصنع
+cancelling|cancel\\p{L}*|haq\\p{L}*|cancel\\p{L}*|anul\\p{L}*|annul\\p{L}*|stornier\\p{L}*|absag\\p{L}*|መሰረዝ\\p{L}*|(?:እ|ይ|ት|ብ|ቢ|ከ|ካ)?ሰር[ዝዙዘ]\\p{L}*|إلغاء|ألغي
+~something missing|missing|lost|damaged|dhabam\\p{L}*|bade\\p{L}*|hir'at\\p{L}*|perdid\\p{L}*|falta|manqu\\p{L}*|perdu\\p{L}*|faltando|fehlt|verloren|የጠፋ\\p{L}*|ጠፍቶ\\p{L}*|የተጎዳ\\p{L}*|مفقود|ضائع
 ~holidays|(?:public )?holidays?|ayyaana\\p{L}*|festivos?|feriados?|jours? fériés?|feiertag\\p{L}*|(?:በ|የ)?በዓ[ልላሉ]\\p{L}*|العطل|أعياد|العيد
 ~fresh|fresh(?:ly)?|tikus|haaraa|frescos?|frais|fraîche?s?|frisch\\p{L}*|ትኩስ\\p{L}*|طازج\\p{L}*
 ~once opened|(?:was|is|are|been|not|if|once) (?:not )?(?:opened|unsealed)|unopened|sealed|(?:hin )?ban(?:am|ne|eer)\\p{L}*|(?:sin )?abrir|abiert[oa] el|(?:non|pas) ouvert\\p{L}*|(?:não )?abert[oa]s?|ungeöffnet|(?:nicht )?geöffnet wurde|(?:ያል|የ)?ተከፈተ\\p{L}*|ካልተከፈተ\\p{L}*|ከፍቼ\\p{L}*|مفتوح|مختوم
