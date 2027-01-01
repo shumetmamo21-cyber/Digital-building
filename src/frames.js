@@ -8,7 +8,7 @@
 // Each speaks only when the facts leave no doubt. All else is left to the two looks of the AI.
 import { CONDS, IF, NOT, STOP, SURE, WITHOUT, YES, quantities, strip } from './belongs.js';
 import { ALL_WEEK, DAYS, EXCEPT, FREE } from './claims.js';
-import { MONTHS } from './calendar.js';
+import { MONTHS, monthsNamed } from './calendar.js';
 import { gist, kindOf, roots } from './gist.js';
 import { strangeWords } from './everyday.js';
 import { guessLang } from './lang.js';
@@ -179,6 +179,7 @@ const DOABLE = new Set(['pay in parts', 'give back', 'exchange', 'rent', 'pausin
 const PRICED1 = /\d[\d,.]*\s*(?:birr|ብር)|qarshii\s*\d[\d,.]*/giu, ANYTIME = re(`${W}(?:any ?time|always|24 hours|around the clock|yeroo (?:barbaaddan|feetan|hunda)\\p{L}*|a cualquier hora|siempre|à toute heure|n'importe quand|a qualquer hora|jederzeit|immer)${E}|በማንኛውም (?:ሰዓት|ጊዜ)|ሁልጊዜ|ሁል ጊዜ|في أي وقت`);
 const FEE = re(`${W}(?:for a fee|extra charge|costs? extra|at extra cost|paid separately|not free|kaffaltiidhaan|kaffaltii qab\\p{L}*|de pago|se paga aparte|payante?s?|en supplément|é pag[oa]|kostenpflichtig|gegen aufpreis)${E}|በክፍያ|ይከፈልበታል|ተጨማሪ ክፍያ|مدفوع|برسوم`);
 const ATMOST = re(`${W}(?:at most|maximum|max\\.?|up to|no more than|hanga|hasta|como máximo|au maximum|jusqu'à|até|no máximo|höchstens|bis zu)${E}|ቢበዛ|እስከ|على الأكثر|حتى`);
+const monthsOf = once(monthsNamed), OUTSIDE = /(?<!\p{L})(?:outside|beyond|ala|alaa|fuera de|hors de|en dehors de|fora de|außerhalb)(?!\p{L})|ውጭ|ውጪ|خارج/iu;
 const TONGUES = ['amhar\\p{L}*|አማርኛ|الأمهرية', "(?:afaan )?orom\\p{L}*|ኦሮምኛ|الأورومية", 'tigri[nñg]\\p{L}*|tigrigna|ትግርኛ|التغرينية', "english|inglés|inglês|anglais|englisch|(?:afaan )?ingili[fzs]\\p{L}*|እንግሊዝኛ|الإنجليزية|الانجليزية", "french|francés|français|francês|französisch|(?:afaan )?faransaa\\p{L}*|ፈረንሳይኛ|الفرنسية", "arabic|árabe|arabe|arabisch|(?:afaan )?arab\\p{L}*|ዓረብኛ|አረብኛ|العربية", 'spanish|español|espagnol|espanhol|spanisch|ስፓኒሽ|الإسبانية', 'german|alemán|allemand|alemão|deutsch|ጀርመንኛ|الألمانية', 'italian|italiano|italien|italienisch|ጣሊያንኛ|الإيطالية', 'chinese|chino|chinois|chinês|chinesisch|ቻይንኛ|الصينية', 'somali\\p{L}*|ሶማልኛ|الصومالية'].map((w) => re(`${W}(?:በ|የ|ከ)?(?:${w})(?:ና|ም|ን)?${E}`));
 const tonguesIn = (s) => TONGUES.flatMap((r, i) => (r.test(s) ? [i] : [])), TALKS = /(?<!\p{L})(?:speak|write|written|translat|languages?|spoken|habl|escrib|idiomas?|traduc|parl|écri|traduis|langues?|falam|escrev|traduz|línguas?|sprech|schreib|übersetz|sprachen?|dubba|barrees|afaan|hiik)\p{L}*|እንናገራ|እንጽፋ|እንተረጉማ|ቋንቋ|نتحدث|نكتب|نترجم|لغ/iu;
 const TERMS = ['in its box', 'once opened', 'bought here', 'a parent'];
@@ -266,6 +267,12 @@ function paired(answer, parts, asked, mine, all) {
     // "You can cancel for free", said to somebody who names a day, and it is free until three days before. And "we keep no files", where they are kept for three days.
     // "Yes, we can meet online on Saturday", where that is possible on weekdays only.
     if (!b.no && !unless) for (const p of parts) { if (p.no || p.sold || !p.days.size || p.days.size > 6 || !ONLY.test(p.line)) continue; const line = parts.filter((o) => o.line === p.line && o.fact === p.fact).flatMap((o) => [...o.days]), mine1 = [...(daysIn(b.line).size ? daysIn(b.line) : yes ? daysIn(asked) : [])]; if (mine1.length && !mine1.some((d) => line.includes(d)) && [...p.main].some((x) => x !== 'open' && kindOf(x) !== 'day' && said.has(x)) && !parts.some((o) => o.line !== p.line && mine1.some((d) => o.days.has(d)) && !o.no && [...p.main].some((x) => kindOf(x) !== 'day' && has(o, x)))) return 'the facts have it on other days only'; }
+    // "Registration is in September", where no fact names that month.
+    if (!b.no && monthsOf(b.text).size) { const mine1 = [...monthsOf(b.text)], have = new Set(all.flatMap((f) => [...monthsOf(f)])), ask = monthsOf(asked); if (have.size && !mine1.some((m) => have.has(m) || ask.has(m))) return 'it names a month that stands in no fact'; }
+    // "Lunch on Friday", where each sentence about lunch names its days and that one is not among them.
+    if (!b.no && !soft && !unless) for (const x of own.filter((y) => isThing(y) && !GENERAL.has(y))) { const at = parts.filter((p) => p.own.has(x) && !p.no), on = new Set(at.flatMap((p) => [...p.days])), mine1 = [...(b.days.size ? b.days : yes ? daysIn(asked) : [])]; if (at.length && at.every((p) => p.days.size > 1) && mine1.length && !mine1.some((d) => on.has(d))) return 'the facts give other days for it'; }
+    // "We deliver to Addis Ababa", where a sentence refuses all that lies outside another town.
+    if (!b.no && own.includes('deliver')) { const to = own.filter((x) => x[0] === '@' && placesIn(b.text).has(x.slice(1))); if (to.length) for (const p of parts) if (p.no && p.own.has('deliver') && OUTSIDE.test(p.text)) { const home = [...p.own].filter((x) => x[0] === '@' && placesIn(p.text).has(x.slice(1))); if (home.length && !to.some((x) => home.includes(x)) && !parts.some((o) => !o.no && to.some((x) => o.own.has(x) || o.own.has('other towns')))) return 'the facts say no about deliver and that place'; } }
     // "We write contracts in French", where the facts name the languages and that one is not among them.
     if (!b.no && !unless) { const tongues = tonguesIn(b.text); if (tongues.length) { const at = parts.filter((p) => TALKS.test(p.line) && tonguesIn(p.line).length); if (at.length && !at.some((p) => p.no) && tongues.every((x) => !all.some((f) => tonguesIn(f).includes(x))) && TALKS.test(b.line)) return 'the facts name other languages'; } }
     // "Yes, he can come", where he is twelve and the one limit of the shop begins at fourteen.

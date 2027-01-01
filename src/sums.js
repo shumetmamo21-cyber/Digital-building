@@ -26,10 +26,13 @@ const BULK = /%|percent|በመቶ|discount|ቅናሽ|hir'ina|cheaper|reduc|rabat
 const SAID = { kilo: ['a kilo', 'በኪሎ', 'kiiloo tokkotti', 'por kilo', 'par kilo', 'por quilo', 'pro Kilo', 'للكيلو'], gram: ['a gram', 'በግራም', 'giraama tokkotti', 'por gramo', 'par gramme', 'por grama', 'pro Gramm', 'للجرام'], litre: ['a litre', 'በሊትር', 'liitira tokkotti', 'por litro', 'par litre', 'por litro', 'pro Liter', 'للتر'], day: ['a day', 'በቀን', 'guyyaa tokkotti', 'por día', 'par jour', 'por dia', 'pro Tag', 'في اليوم'], hour: ['an hour', 'በሰዓት', "sa'aatii tokkotti", 'por hora', 'par heure', 'por hora', 'pro Stunde', 'في الساعة'], night: ['a night', 'በአዳር', 'halkan tokkotti', 'por noche', 'par nuit', 'por noite', 'pro Nacht', 'لليلة'], week: ['a week', 'በሳምንት', 'torbanitti', 'por semana', 'par semaine', 'por semana', 'pro Woche', 'في الأسبوع'], month: ['a month', 'በወር', "ji'atti", 'por mes', 'par mois', 'por mês', 'pro Monat', 'في الشهر'], person: ['per person', 'ለአንድ ሰው', 'nama tokkoof', 'por persona', 'par personne', 'por pessoa', 'pro Person', 'للشخص'], page: ['a page', 'በገጽ', 'fuula tokkotti', 'por página', 'par page', 'por página', 'pro Seite', 'للصفحة'], metre: ['a metre', 'በሜትር', 'meetira tokkotti', 'por metro', 'par mètre', 'por metro', 'pro Meter', 'للمتر'] }, LANGS = ['en', 'am', 'om', 'es', 'fr', 'pt', 'de', 'ar'];
 const show = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
+// "Three kilos of coffee" and "three bags of coffee" are no three coffees.
+const PACK = re(`${W}(?:bags?|box(?:es)?|packs?|packets?|sacks?|trays?|bottles?|jars?|dozens?|cartons?|crates?|sets?|pairs?|baag\\p{L}*|saanduqa|qaruuraa|bolsas?|cajas?|paquetes?|botellas?|sacs?|boîtes?|bouteilles?|sacos?|caixas?|garrafas?|beutel|kisten?|flaschen?|säcke?)${E}|ከረጢት|ሳጥን|ካርቶን|ፓኬት|ጠርሙስ|ደርዘን|ጆንያ|ጥንድ|كيس|أكياس|صندوق|علبة|زجاجة`);
+const measured = (s) => UNITS.some((u) => { u.behind.lastIndex = 0; const m = u.behind.exec(s); u.behind.lastIndex = 0; return m?.index === 0; });
 // What the visitor asked for, with its number: { n, unit } or { n, things }.
 function wanted(asked) {
   const out = []; for (const u of UNITS) { for (const m of [...asked.matchAll(u.behind), ...asked.matchAll(u.before)]) out.push({ n: val(m[1].replace(/^(\d+)f$/, '$1')), unit: u }); }
-  for (const m of asked.matchAll(re(`${W}(\\d{1,4}|${WORD})\\s+((?:[\\p{L}'’-]+\\s*){1,3})`, 'giu'))) { const things = [...gist(m[2]).keys()].filter((x) => isThing(x) && !service(x)); if (things.length) out.push({ n: val(m[1]), things }); }
+  for (const m of asked.matchAll(re(`${W}(\\d{1,4}|${WORD})\\s+((?:[\\p{L}'’-]+\\s*){1,3})`, 'giu'))) { const things = [...gist(m[2]).keys()].filter((x) => isThing(x) && !service(x)); if (things.length && !measured(m[0]) && !PACK.test(m[2])) out.push({ n: val(m[1]), things }); }
   for (const m of asked.matchAll(re(`([\\p{L}'’-]{3,})\\s+(\\d{1,4}|${OM_WORD})(?![\\p{L}\\d:])`, 'giu'))) { const things = [...gist(m[1]).keys()].filter((x) => isThing(x) && !service(x)); if (things.length) out.push({ n: val(m[2]), things }); }
   return out.filter((x) => x.n > 1 && x.n < 10000);
 }
@@ -60,7 +63,7 @@ export function workedOut(answer, sources, all, asked, lang = 'en') {
     for (const p of parts) if (w.unit && p.own.has('per extra') && p.q.some(money)) for (const o of parts) if (o.fact === p.fact && MOST.test(o.text)) for (const m of [...o.text.matchAll(w.unit.behind), ...o.text.matchAll(w.unit.before)]) { const k = val(m[1]); if (k < w.n) out.push({ n: w.n - k, unit: w.unit, over: p }); } return out; };
   for (const s of strange) for (const w of want.flatMap(extra)) {
     if (put.some((x) => x.s === s)) break;
-    const c = parts.find((p) => p.q.filter(money).length === 1 && Number(p.q.find(money).slice(1)) * w.n === s.v && !p.no && !p.sold && (w.over ? p === w.over : w.unit ? w.unit.one.test(p.text) : w.things.some((x) => p.own.has(x)) && numsIn(p.text).length === 1 && !UNITS.some((u) => u.one.test(p.text))) && (w.over || certain(w.n, w.unit, p, every)));
+    const c = parts.find((p) => p.q.filter(money).length === 1 && Number(p.q.find(money).slice(1)) * w.n === s.v && !p.no && !p.sold && (w.over ? p === w.over : w.unit ? w.unit.one.test(p.text) : w.things.some((x) => p.own.has(x)) && numsIn(p.text).length === 1 && !PACK.test(p.text) && !UNITS.some((u) => u.one.test(p.text))) && (w.over || certain(w.n, w.unit, p, every)));
     if (c) put.push({ s, w, p: c.q.find(money).slice(1) });
   }
   // A total of exactly what stands before it.

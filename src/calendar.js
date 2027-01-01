@@ -168,3 +168,7 @@ export function monthsIn(text, et = true) {
   }
   return out;
 }
+// The months that a text names with no day, "in August", as numbers from 1 to 12. An Ethiopian month begins in one of ours and ends in the next, so it stands
+// for both. Names of three letters, such as "may" and "ter", are words of their own too and do not count.
+const NAMED_MONTH = new RegExp(`(?<![\\p{L}\\p{M}])(?:ከ|እስከ|በ|ለ|የ)?(${[...NAME.keys()].filter((w) => w.length > 3 || /[\u1200-\u137f]/.test(w)).sort((a, b) => b.length - a.length).join('|')})(?:ን|ም|tti|itti|n|s)?(?![\\p{L}\\p{M}])`, 'giu');
+export const monthsNamed = (text) => new Set([...text.matchAll(NAMED_MONTH)].flatMap((m) => { const { kind, m: n } = NAME.get(m[1].toLowerCase()), first = kind === 'et' ? Math.min(n, 12) + 8 : n; return (kind === 'world' ? [first] : [first, first + 1]).map((x) => ((x - 1) % 12) + 1); }));

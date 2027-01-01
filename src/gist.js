@@ -51,7 +51,7 @@ export const gist = once((text) => {
   const t = s.replace(/(?<!\p{L})በየ(?=\p{L}{2})/gu, '  '); DAYS.forEach((d, i) => { const m = d.exec(t); if (m) hits.push({ n: `day${i}`, at: m.index, end: m.index + m[0].length }); });
   // "Please book a day before" speaks of no book.
   const verb = (h) => h.n === 'book' && /^book$/.test(s.slice(h.at, h.end)) && !/(?:the|an?|this|that|your|our|each|per|one|of|and|\p{L}{4,}y|text|course|exercise|first|second) $/u.test(s.slice(0, h.at)) && !/^ (?:is|costs?|for|in|and|with)(?!\p{L})/u.test(s.slice(h.end));
-  const out = new Map(); for (const h of hits) if (!verb(h) && !hits.some((o) => o.end - o.at > h.end - h.at && o.at <= h.at && o.end >= h.end && !((KINDS.get(o.n) === 'deed' || o.n === 'cut hair') && KINDS.get(h.n) === 'mark') && !/^(?:silver|gold)$/.test(o.n)) && !out.has(h.n)) out.set(h.n, h);
+  const out = new Map(); for (const h of hits) if (!verb(h) && !hits.some((o) => o.end - o.at > h.end - h.at && o.at <= h.at && o.end >= h.end && !((KINDS.get(o.n) === 'deed' || o.n === 'cut hair') && KINDS.get(h.n) === 'mark') && !/^(?:silver|gold|cost of your own)$/.test(o.n)) && !out.has(h.n)) out.set(h.n, h);
   for (const n of [...out.keys()]) for (const x of TOO.get(n) || []) if (!out.has(x)) out.set(x, out.get(n));
   out.spans = hits; return out;
 }, 20000);

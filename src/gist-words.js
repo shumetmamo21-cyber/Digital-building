@@ -1,7 +1,16 @@
 // More things, services, kinds and rules of everyday shops in the eight languages, for src/gist.js. Like the lists of src/anchors.js, each line begins with the
 // name that plain code uses for it. "~" stands before a word that only tells two things of one kind apart, such as "wedding" or "second-hand", and "!" before
 // what somebody does. Nothing in it is about one question or one shop, and no native speaker has read it yet.
-export const MORE = `helmet|helmets?|helmeetii\\p{L}*|cascos?|casques?|capacetes?|helme?|ሄልሜት\\p{L}*|የራስ ቁር|خوذة
+export const MORE = `~red|red|diimaa\\p{L}*|roj[oa]s?|rouges?|vermelh[oa]s?|rote?[nrs]?|ቀይ|ቀዩ|ቀይዋ|أحمر|حمراء
+~white|white|adii\\p{L}*|blanc[oa]s?|blancs?|blanches?|branc[oa]s?|wei(?:ß|ss)e?[nrs]?|ነጭ|ነጩ|ነጯ|أبيض|بيضاء
+~black|black|gurraach\\p{L}*|negr[oa]s?|noire?s?|pret[oa]s?|schwarze?[nrs]?|ጥቁር|ጥቁሩ|ጥቁሯ|أسود|سوداء
+~blue|blue|cuquliisa\\p{L}*|azul(?:es)?|bleue?s?|azuis|blaue?[nrs]?|ሰማያዊ\\p{L}*|أزرق|زرقاء
+~green|green|magariisa\\p{L}*|verdes?|verte?s?|grüne?[nrs]?|አረንጓዴ\\p{L}*|أخضر|خضراء
+~short hair|short hair|rifeensa gabaab\\p{L}*|(?:pelo|cabello|cabelo)s? curtos?|cheveux courts|kurze[ns]? haare?|(?:ለ|የ)?አጭር ፀጉር\\p{L}*|(?:ለ|የ)?አጭር ጸጉር\\p{L}*|شعر قصير|الشعر القصير
+~long hair|long hair|rifeensa dheer\\p{L}*|(?:pelo|cabello) largo|cabelos? (?:longos?|compridos?)|cheveux longs|lange[ns]? haare?|(?:ለ|የ)?ረጅም ፀጉር\\p{L}*|(?:ለ|የ)?ረጅም ጸጉር\\p{L}*|(?:ለ|የ)?ረዥም ፀጉር\\p{L}*|شعر طويل|الشعر الطويل
+blood sugar|blood sugar|(?:qorannoo\\p{L}* )?sukkaara dhiigaa\\p{L}*|(?:azúcar|glucosa) en (?:la )?sangre|glycémie|(?:açúcar|glicose|glicemia) no sangue|blutzucker\\p{L}*|(?:የደም )ስኳር\\p{L}*|سكر الدم|السكر في الدم
+uniform|uniforms?|yunifoorm\\p{L}*|uniformes?|uniformen?|ዩኒፎርም\\p{L}*|الزي المدرسي|زي مدرسي
+helmet|helmets?|helmeetii\\p{L}*|cascos?|casques?|capacetes?|helme?|ሄልሜት\\p{L}*|የራስ ቁር|خوذة
 rental contract|(?:rent(?:al)?|lease) (?:contracts?|agreements?)|waliigaltee kiraa\\p{L}*|contratos? de (?:alquiler|arrendamiento|aluguel|arrendamento)|contrats? de location|bail|mietvertr\\p{L}*|የ?ኪራይ ውል\\p{L}*|عقد (?:ال)?إيجار
 sales contract|(?:sales?|purchase) (?:contracts?|agreements?)|waliigaltee gurgurtaa\\p{L}*|contratos? de (?:venta|compraventa|venda)|contrats? de vente|kaufvertr\\p{L}*|የ?ሽያጭ ውል\\p{L}*|عقد (?:ال)?بيع
 contract|contracts?|waliigaltee\\p{L}*|contratos?|contrats?|vertr[aä]g\\p{L}*|ውል|ውሉ|ውሎች|عقد|عقود
@@ -221,7 +230,7 @@ include|includ\\p{L}*|part of (?:the|it)|inside the price|in the price|comes? wi
 deliver|erg(?:in|u|an|it)\\p{L}*|deliver\\p{L}*|ship(?:s|ping|ped)?|geess\\p{L}*|geejjib\\p{L}*|entreg\\p{L}*|env[ií]\\p{L}*|livr(?:er|ons|ez|é\\p{L}*|aison\\p{L}*)|liefer\\p{L}*|ማድረስ\\p{L}*|\\p{L}*(?:ና|ታ|ማ|ያ)ደር[ሳሰስ]\\p{L}*|ማድረሻ\\p{L}*|توصيل|نوصل|نوصّل
 sell|sells?|sold(?! out)|selling|for sale|gurgur\\p{L}*|vend\\p{L}*|verkauf\\p{L}*|ሸጣ\\p{L}*|ሸጥ\\p{L}*|ሽያጭ|نبيع|تبيع|يباع|بيع
 repair|repair\\p{L}*|fix(?:ing|es|ed)?|mend\\p{L}*|suph\\p{L}*|haaroms\\p{L}*|repar\\p{L}*|arregl\\p{L}*|répar\\p{L}*|consert\\p{L}*|reparier\\p{L}*|(?:እን|አን|ት|ይ|መ)?ጠግ[ናን]\\p{L}*|ጥገና\\p{L}*|نصلح|تصليح|إصلاح
-give back|return(?:ed|s|ing)?|(?:come|bring|take|give|get)s?(?: \\p{L}+){0,2} back|refund\\p{L}*|deebi\\p{L}*|deebis\\p{L}*|devol\\p{L}*|devuel\\p{L}*|reembols\\p{L}*|rembours\\p{L}*|retourn\\p{L}*|rendre|rendus?|zurückg\\p{L}*|zurück|መመለስ\\p{L}*|መልሳ\\p{L}*|መለስ\\p{L}*|መለሳ\\p{L}*|إرجاع|ترجيع|استرجاع|استرداد
+give back|return(?:ed|s|ing)?|(?:given|taken|brought) back|(?:come|bring|take|give|get)s?(?: \\p{L}+){0,2} back|refund\\p{L}*|deebi\\p{L}*|deebis\\p{L}*|devol\\p{L}*|devuel\\p{L}*|reembols\\p{L}*|rembours\\p{L}*|retourn\\p{L}*|rendre|rendus?|zurückg\\p{L}*|zurück|መመለስ\\p{L}*|መልሳ\\p{L}*|መለስ\\p{L}*|መለሳ\\p{L}*|إرجاع|ترجيع|استرجاع|استرداد
 exchange|exchang\\p{L}*|swap\\p{L}*|jijjiir\\p{L}*|cambi\\p{L}*|échang\\p{L}*|troc\\p{L}*|umtausch\\p{L}*|መቀየር\\p{L}*|መለወጥ\\p{L}*|ቀየራ\\p{L}*|ቀየር\\p{L}*|ቀይር\\p{L}*|استبدال|تبديل
 install|install\\p{L}*|(?:dhaab|fe)['i]?\\p{L}*uu\\p{L}*|instal\\p{L}*|installier\\p{L}*|መጫን\\p{L}*|\\p{L}{0,2}ጭና\\p{L}*|መግጠም\\p{L}*|\\p{L}{0,2}ገጥማ\\p{L}*|ተከላ\\p{L}*|መትከል\\p{L}*|تركيب|تثبيت
 smoke|smok\\p{L}*|tamboo\\p{L}*|xuux\\p{L}*|fum(?:ar|er|an|é|e)|rauch\\p{L}*|ማጨስ\\p{L}*|ሲጋራ|تدخين
@@ -247,8 +256,8 @@ give money back|(?:give |pay )?(?:your |the )?money back|get (?:everything|it al
 wash|wash(?:es|ed|ing)?|miic\\p{L}*|lav(?:ar|er|a|amos|ons|é\\p{L}*|ado|agem|age)|wasch\\p{L}*|(?:እና|አና|ይ|ማ)?[ጥጠ][ብባቡ]\\p{L}*ለን|ማጠብ\\p{L}*|(?:እና|አና)ጥብ\\p{L}*|እጥበት\\p{L}*|نغسل|غسيل|غسل
 keep|ke(?:ep|pt|eps)|stor(?:e|ed|age)|(?:ol)?kaaw\\p{L}*|kuus\\p{L}*|guard\\p{L}*|conserv\\p{L}*|gard(?:er|ons|ez|é\\p{L}*)|aufbewahr\\p{L}*|speicher\\p{L}*|ማስቀመጥ\\p{L}*|(?:እና|አና|ይ|ታ)?ስቀም[ጣጥ]\\p{L}*|نحتفظ|حفظ
 open|open\\p{L}*|bana\\p{L}*|abr(?:imos|en|e|ir)|abiert\\p{L}*|ouvert\\p{L}*|ouvr\\p{L}*|abert\\p{L}*|geöffnet|offen|ክፍት\\p{L}*|(?:እን|አን|ይ)ከፍ[ታት]\\p{L}*|مفتوح\\p{L}*|نفتح
-cost of your own|(?:pay|buy|bring)[^.,;]{0,24} (?:yourself|yourselves|on your own)|(?:bring|have) your own|at your own (?:cost|expense)|(?:mataan|ofiin) (?:keessan|isaa)\\p{L}*|por su cuenta|à votre charge|à vos frais|por sua conta|auf ihre kosten|selbst (?:zahlen|bezahlen)|በራስዎ|እርስዎ (?:ነዎት|ነው|ይከፍላሉ)[^።]{0,10}|على حسابك|على نفقتك
+cost of your own|(?:pay|buy|bring)s?[^.,;]{0,24} (?:yourself|yourselves|themselves|on your own)|(?:bring|have) your own|at your own (?:cost|expense)|(?:mataan|ofiin) (?:keessan|isaa)\\p{L}*|por su cuenta|à votre charge|à vos frais|por sua conta|auf ihre kosten|selbst (?:zahlen|bezahlen)|በራስዎ|እርስዎ (?:ነዎት|ነው|ይከፍላሉ)[^።]{0,10}|على حسابك|على نفقتك
 we pay it|we (?:pay|cover)(?: for)?|nuti (?:ni )?kaffal\\p{L}*|pagamos nosotros|nous payons|nous prenons en charge|nós pagamos|wir (?:be)?zahlen|(?:እኛ )?እንከፍላለን|እኛ ነን የምንከፍለው|نحن ندفع
-pay first|(?:pay|paid)(?: \\p{L}+){0,3} (?:first|before|in advance|upfront)|after (?:you have paid|you pay|payment)|(?:paid|pay)(?: \\p{L}+){0,2} before|in advance|upfront|dursaa\\p{L}*|dursan\\p{L}*|(?:pago|pagar) (?:por adelantado|antes)|por adelantado|(?:payé?\\p{L}*|paiement) (?:d'avance|avant)|à l'avance|adiantad\\p{L}*|antes da|im voraus|vorab|ቅድሚያ\\p{L}*|አስቀድ\\p{L}*|በቅድሚያ|مقدما|مسبقا
-pay on arrival|(?:pay|paid|payment)(?: \\p{L}+){0,3} (?:when (?:it|they|we) (?:arrives?|come|deliver)|on (?:arrival|delivery)|after (?:it arrives|delivery|the pick-up))|cash on delivery|(?:yeroo|erga) (?:isin ?(?:bira )?)?(?:ga'\\p{L}*|geess\\p{L}*)(?: \\p{L}+)? kaffal\\p{L}*|contra ?reembolso|al recibir|à la livraison|na entrega|bei (?:lieferung|erhalt)|nach der (?:lieferung|abholung)|(?:ሲደርስ\\p{L}*|ሲረከቡ|ከደረሰ\\p{L}* በኋላ)[^።]{0,20}(?:ይ|መ)?ከፍ\\p{L}*|عند (?:الاستلام|التسليم|الوصول)
+pay first|(?:pay|paid)(?: \\p{L}+){0,3} (?:first|before|in advance|upfront)|after (?:you have paid|you pay|payment)|(?:paid|pay)(?: \\p{L}+){0,2} before|in advance|upfront|dursaa\\p{L}*|dursan\\p{L}*|dursit\\p{L}*|(?:pago|pagar) (?:por adelantado|antes)|por adelantado|(?:payé?\\p{L}*|paiement) (?:d'avance|avant)|à l'avance|adiantad\\p{L}*|antes da|im voraus|vorab|ቅድሚያ\\p{L}*|አስቀድ\\p{L}*|በቅድሚያ|مقدما|مسبقا
+pay on arrival|(?:pay|paid|payment)(?: \\p{L}+){0,3} (?:when (?:it|they|we) (?:arrives?|come|deliver)|on (?:arrival|delivery)|after (?:it arrives|delivery|the pick-up)|when [^.,;]{2,24} (?:is|are) (?:ready|done|finished)|at the end|after the work)|cash on delivery|(?:yeroo|erga) (?:isin ?(?:bira )?)?(?:ga'\\p{L}*|geess\\p{L}*)(?: \\p{L}+)? kaffal\\p{L}*|contra ?reembolso|al recibir|à la livraison|na entrega|bei (?:lieferung|erhalt)|nach der (?:lieferung|abholung)|(?:ሲደርስ\\p{L}*|ሲረከቡ|ከደረሰ\\p{L}* በኋላ)[^።]{0,20}(?:ይ|መ)?ከፍ\\p{L}*|عند (?:الاستلام|التسليم|الوصول)
 close|clos(?:e|ed|es)|day off|cuf\\p{L}*|cerr\\p{L}*|ferm\\p{L}*|fech\\p{L}*|geschlossen|ዝግ\\p{L}*|(?:እን|አን|ይ)ዘ[ጋግ]\\p{L}*|مغلق\\p{L}*|نغلق|عطلتنا|إجازة`.split('\n');
