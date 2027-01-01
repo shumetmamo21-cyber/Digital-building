@@ -76,7 +76,13 @@ export function customers(app) {
         const tgs = db.all('SELECT DISTINCT tg_chat t FROM chats WHERE shop_id=? AND id IN (SELECT value FROM json_each(?)) AND tg_chat IS NOT NULL', shop.id, mine).map((c) => c.t);
         const chats = db.all('SELECT id FROM chats WHERE shop_id=? AND (id IN (SELECT value FROM json_each(?)) OR tg_chat IN (SELECT value FROM json_each(?)))', shop.id, mine, JSON.stringify(tgs)).map((c) => c.id);
         // An email to the owner that could not go out yet can speak of them.
-        for (const o of g.orders) for (const x of [o.phone, o.email, o.place, o.note, o.name, o.ref]) if (x.length > 1) db.run("UPDATE outbox SET body=replace(body, ?, '…') WHERE status='waiting' AND to_addr=? AND body IS NOT NULL", x, account.email);
+        // Our own links in it stay whole: somebody can be called "token".
+        const links = new RegExp(`(${app.config.baseUrl.replace(/[^\w]/g, '\\$&')}/\\S+)`);
+        const said = [...new Set(g.orders.flatMap((o) => [o.phone, o.email, o.place, o.note, o.name, o.ref]))].filter((x) => x?.length > 1).sort((a, b) => b.length - a.length);
+        for (const m of db.all("SELECT id, body FROM outbox WHERE status='waiting' AND to_addr=? AND body IS NOT NULL", account.email)) {
+          const body = m.body.split(links).map((part, i) => (i % 2 ? part : said.reduce((t, x) => t.replaceAll(x, '…'), part))).join('');
+          if (body !== m.body) db.run('UPDATE outbox SET body=? WHERE id=?', body, m.id);
+        }
         app.orders.forget('id IN (SELECT value FROM json_each(?))', ids);
         for (const id of chats) {
           db.run('DELETE FROM questions WHERE id IN (SELECT question_id FROM askers WHERE chat_id=?) AND (SELECT count(*) FROM askers WHERE question_id=questions.id)=1', id);
