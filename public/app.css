@@ -356,7 +356,7 @@ h2.after,.after{margin-top:34px}
 }
 @media(min-width:1180px){
  /* Short cards stand in two columns. */
- .items.tight{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.two .find.wide input{flex-basis:130px}.two .find.wide select{flex-basis:110px}
+ .items.tight{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.two .find.wide input{flex-basis:100%}.two .find.wide select{flex-basis:110px}
  /* A long form of several cards stands in two columns. It is still read from top to bottom. */
  .frame main form[data-cols]{max-width:none;columns:2;column-gap:var(--s4)}form[data-cols]>.card{break-inside:avoid}form[data-cols]>.all{column-span:all}
 }
