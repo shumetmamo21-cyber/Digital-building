@@ -507,7 +507,7 @@ test('a customer orders with the keyboard alone: from the page of the shop to th
     // Sent too early: the field that is missing gets the keyboard.
     await tabTo('the name', (r) => r.id === 'f-name'); await page.keyboard.press('Enter'); await expect(box.locator('#f-err')).toBeVisible(); await expect.poll(async () => (await at()).id).toBe('f-name'); await page.keyboard.type('Sara');
     await tabTo('the phone number', (r) => r.id === 'f-phone'); await page.keyboard.type('0911234567'); await tabTo('the place', (r) => r.id === 'f-place'); await page.keyboard.type('Bole'); await save(page, `keys-form-${width}`, false); await tabTo('"Send"', (r) => r.tag === 'BUTTON' && !r.on); await page.keyboard.press('Enter');
-    await expect(box.locator('.m.order')).toBeVisible(); await page.keyboard.press('Escape'); await expect(box).toBeHidden(); expect((await at()).open, 'back at the button that opened it').toBe('order');
+    await expect(box.locator('.m.order'), 'the request stands in the talk, below an earlier one').toHaveCount(width === 390 ? 1 : 2); await expect(box.locator('.m.order').last()).toBeVisible(); await page.keyboard.press('Escape'); await expect(box).toBeHidden(); expect((await at()).open, 'back at the button that opened it').toBe('order');
   }
   expect(s.db.get('SELECT count(*) n FROM orders WHERE shop_id=?', shop.id).n, 'two more than the three that were there').toBe(5);
 });
