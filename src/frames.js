@@ -164,7 +164,7 @@ const TERMS = ['in its box', 'once opened', 'bought here', 'a parent'];
 const counted = (s) => { const m = /^\s*(\d{1,3})\s+\p{L}/u.exec(s); return m && Number(m[1]) > 1 ? m[1] : ''; }, ONE = /^\s*(?:one|a single|una|un|uma|um|une|eine?|አንድ|(?:\S+ )?tokko)(?!\p{L})/iu;
 const UNTIL = new RegExp(`^(?:until|hanga|hasta|jusqu'au|até|bis)|^እስከ|^حتى`, 'iu');
 function paired(answer, all, asked) {
-  const mine = partsIn(answer), parts = all.flatMap(partsOf), q = names(asked), said = new Set([...names(answer), ...q]), yes = mine.some((b) => b.first && YES.test(b.line)), days = daysIn(`${asked} ${answer}`), soft = SOFT.test(answer) || HARD.test(answer) || CONDS.test(answer) || ONLY.test(answer), known = (x) => parts.some((p) => has(p, x));
+  const mine = partsIn(answer), parts = all.flatMap(partsOf), q = names(asked), said = new Set([...names(answer), ...q]), yes = mine.some((b) => b.first && YES.test(b.line)), days = daysIn(`${asked} ${answer}`), soft = SOFT.test(answer) || HARD.test(answer) || CONDS.test(answer) || ONLY.test(answer), known = (x) => parts.some((p) => has(p, x)), askedFor = numbersOf(asked), big = numsIn(asked).map(Number).filter((x) => x >= 1000);
   const meets = (p) => { const d = [...new Set(parts.filter((o) => o.line === p.line && o.n === p.n).flatMap((o) => [...o.days]))]; return !d.length || [...days].some((x) => d.includes(x)); };
   for (const b of mine) {
     if (b.sold) continue;
@@ -192,7 +192,7 @@ function paired(answer, all, asked) {
     }
     if (!b.no && b.own.has('without prescription') && things.some((x) => parts.some((p) => has(p, x) && p.main.has(x) && (p.own.has('with prescription') || (p.own.has('a prescription') && ONLY.test(p.text)))) && !parts.some((p) => has(p, x) && p.own.has('without prescription')))) return 'the facts ask for a prescription';
     // "We only take cash", where the facts name other ways too.
-    if (ONLY.test(b.text) && !b.no) {
+    if (ONLY.test(b.text) && !b.no && !(/\d/.test(asked) && /\d/.test(answer))) {
       if (own.some((x) => PAYING.includes(x)) && parts.some((p) => !p.no && !p.hard && PAYING.some((x) => p.own.has(x) && !said.has(x))) && !/\d/.test(b.text)) return 'it says "only", and the facts name others too';
       if (own.some((x) => PAYING.includes(x)) && PAYING.some((x) => q.has(x) && !own.includes(x) && parts.some((p) => p.own.has(x) && !p.no && !p.hard)) && !/\d/.test(b.text)) return 'it says "only", and the facts name others too';
       const k = b.q.filter((x) => x[0] === 'k'); if (k.length === 1) { const at = parts.filter((p) => p.q.includes(k[0]) && p.q.filter((x) => x[0] === 'k').length === 1 && about1(b, p)); if (at.length && at.every((p) => parts.some((o) => o !== p && o.line === p.line && o.n === p.n && o.fact === p.fact && o.q.filter((x) => x[0] === 'k').length === 1 && !o.hard && !p.hard && !o.q.some((x) => answer.includes(x.slice(1, -1)))))) return 'it says "only", and the facts name another time too'; }
@@ -223,9 +223,29 @@ function paired(answer, all, asked) {
       const deeds = own.filter((x) => STRONG.has(x) || ['give back', 'exchange', 'book', 'rent'].includes(x)); for (const d of deeds) { const at = parts.filter((p) => p.own.has(d) && !p.no); if (at.length && at.every((p) => ONLY.test(p.line) || re(`${W}(?:if|unless|yoo|si|wenn|se)${E}|ከሆነ|إذا`).test(p.line)) && !at.some((p) => numsIn(p.line).some((n) => numsIn(answer).includes(n) && Number(n) > 9 && !numsIn(asked).includes(n)))) return `the facts have a condition about ${d}, and it leaves it out`; }
     }
     if (!b.no && own.length) for (const x of TERMS) { if (said.has(x) && !q.has(x)) continue; const d = own.filter((y) => y === 'give back' || y === 'exchange'); if (!d.length) continue; const at = parts.filter((p) => !p.no && d.some((y) => p.own.has(y)) && [...b.own].every((y) => !isThing(y) || service(y) || has(p, y) || !known(y))); if (at.length && at.every((p) => parts.some((o) => o.n === p.n && o.line === p.line && o.own.has(x))) && !names(answer).has(x)) return 'it leaves out a condition of the facts'; }
+    // "You can cancel for free", said to somebody who names a day, and it is free until three days before. And "we keep no files", where they are kept for three days.
+    if (!soft || b.no) {
+      const k = core(b).filter((x) => x !== 'free' && known(x)), at = k.length ? parts.filter((p) => k.every((x) => has(p, x)) && k.some((x) => p.own.has(x))) : [];
+      if (at.length && !b.no && (yes || EASY.test(b.text) || b.free) && !b.q.length) { const kinds = askedFor.filter((x) => !['m', 'y', 't', 'p'].includes(sort(x))); if (kinds.some((x) => at.every((p) => { const l = parts.filter((o) => o.fact === p.fact && o.n === p.n); return l.some((o) => LIMIT.test(o.text) && o.q.some((y) => sort(y) === sort(x))) && !l.some((o) => o.q.includes(x)); }))) return 'the visitor names a number, and the facts have a limit that decides it. The answer leaves the limit out'; }
+      if (at.length && b.no && !/\d/.test(b.line) && k.length > 1 && at.every((p) => p.no && LIMIT.test(p.text) && /\d/.test(p.text))) return 'it says no, and the facts say so only after a limit';
+    }
+    // 150,000 in cash, where more than 100,000 is only paid by bank.
+    if (!b.no && own.some((x) => PAYING.includes(x)) && big.length) { const at = parts.filter((p) => PAYING.some((x) => p.own.has(x)) && (ONLY.test(p.text) || p.no) && ABOVE.test(p.line)); for (const p of at) { const n = numsIn(p.line).map(Number).filter((x) => x >= 1000); if (n.length && big.some((x) => x > n[0]) && !numsIn(answer).some((x) => Number(x) === n[0]) && own.some((x) => PAYING.includes(x) && (p.no ? p.own.has(x) : !p.own.has(x)))) return 'for so much money the facts allow only another way to pay'; } }
+    // "Ordered after 1 PM it comes the same day", where that holds before it.
+    for (const q1 of b.q.filter(money)) { const t1 = [...b.line.matchAll(WHEN1)].map((x) => [after(x), hourOf(x[1] || x[2] || x[3])]); for (const [side, h] of t1) { const at = parts.filter((p) => p.q.includes(q1)), l = at.map((p) => [...p.line.matchAll(WHEN1)].filter((x) => hourOf(x[1] || x[2] || x[3]) === h).map(after)); if (l.length && l.every((x) => x.length && !x.includes(side))) return 'it says after for before, or the other way round'; } }
+    // A gift box "with wine", where the one of that price is with chocolate, and a sofa "with six chairs" that are not there.
+    if (b.q.some(money) && !b.no && !unknownIn(b.text).length) for (const m1 of b.q.filter(money)) { const at = parts.filter((p) => p.q.includes(m1)), k = roots([...b.own].filter((x) => isThing(x) && !service(x) && !GENERAL.has(x))); if (k.length < 2 || !at.length || b.q.filter(money).length > 1) continue;
+      const lack = k.filter((x) => known(x) && at.every((p) => !has(p, x) && !p.row.has(x))); if (lack.length && lack.length < k.length && !parts.some((p) => k.every((x) => p.row.has(x) || p.top.has(x))) && at.every((p) => k.some((x) => has(p, x)) && !unknownIn(p.text).length && ([...p.own].some((x) => isThing(x) && !said.has(x) && !service(x)) || WITH.test(b.text)))) return 'the facts do not name that together'; }
+    // "Tuesday to Saturday" for "Tuesday to Sunday".
+    if (b.q.some((x) => x[0] === 'k') || b.days.size > 2) { const r1 = spans(b.line), have = all.flatMap(spansOf); if (r1.length === 1 && have.length && !have.some((x) => x[0] === r1[0][0] && x[1] === r1[0][1]) && have.some((x) => x[0] === r1[0][0]) && !b.no) { const r = have.filter((x) => x[0] === r1[0][0]); if (r.every((x) => (x[1] + 7 - x[0]) % 7 > (r1[0][1] + 7 - r1[0][0]) % 7) && !parts.some((p) => p.days.size && p.days.size < 3 && !p.own.has('close') && !p.no) && !daysIn(answer).has(r[0][1])) return 'the facts name more days'; } }
   }
   return '';
 }
+const LIMIT = re(`${W}(?:until|up to|before|within|from|after|at least|at most|older|younger|hanga|dura|booda|keessatti|irraa|hasta|antes|después|desde|jusqu'à|avant|après|dès|até|depois|bis|vor|nach|ab|innerhalb)${E}|በፊት|በኋላ|ውስጥ|እስከ|ጀምሮ|ከ\\s?\\d|قبل|بعد|خلال|حتى|من`);
+const ABOVE = re(`${W}(?:over|above|more than|from|ol|caal\\p{L}*|más de|plus de|mais de|acima|über|mehr als)${E}|በላይ|أكثر من|فوق`);
+// A time of day with "after" or "before" beside it.
+const WHEN1 = /(?<!\p{L})(?:after|después de(?: las?)?|après|depois d[ae]s?|nach|بعد) ?(\d{1,2}(?::\d\d)? ?[AP]M)|(?<!\p{L})(?:before|by|antes de(?: las?)?|avant|antes d[ae]s?|vor|قبل) ?(\d{1,2}(?::\d\d)? ?[AP]M)|(?<=ከ ?)(\d{1,2}(?::\d\d)? ?[AP]M) (በኋላ|በፊት)/gu, after = (x) => (x[1] || x[4] === 'በኋላ' ? 'a' : 'b'), hourOf = (s) => String(s || '').replace(/:00| /g, '');
+const spans = (s0) => { const s = s0.replace(/(?<!\p{L})በየ(?=\p{L}{2})/gu, '  '), at = DAYS.map((d, i) => ({ i, m: d.exec(s) })).filter((x) => x.m).map((x) => [x.i, x.m.index, x.m.index + x.m[0].length]).sort((a, b) => a[1] - b[1]), out = []; at.forEach((x, k) => { const y = at[k + 1]; if (y && /^\p{L}{0,4}\s*(?:-|–|(?:to|until|till|through|hanga|a|à|au|bis|até|إلى|حتى|እስከ)(?!\p{L})\s*(?:el |le |o )?)$|^\p{L}{0,2}\s*እስከ\s*$/iu.test(s.slice(x[2], y[1]))) out.push([x[0], y[0]]); }); return out; }, spansOf = once(spans);
 const about1 = (b, p) => { const k = [...b.main].filter((x) => isThing(x)); return !k.length || k.some((x) => has(p, x)); };
 export const inside = { unknownIn, ties };
 export function frames(answer, all, asked = '') { return elsewhere(answer, all, asked) || opposite(answer, all, asked) || paired(answer, all, asked); }
