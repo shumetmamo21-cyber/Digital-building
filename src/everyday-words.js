@@ -144,7 +144,15 @@ nails, gel, spa|gel esmalte~ henna masaje~ sauna|gel vernis henné massage~ saun
 gym, music|gimnasio entrenador~ toalla~ candado~ música vivo membresía|gym salle-de-sport entraîneur~ serviette~ cadenas musique adhésion abonnement~|academia ginásio treinador~ toalha~ cadeado~ música vivo mensalidade~|fitnessstudio studio trainer~ handtuch handtücher schloss musik mitgliedschaft~|صاله رياضيه مدرب منشفه قفل موسيقى عضويه اشتراك المدرب الشخصي
 printer, computer parts|impresora~ tinta teclado~ ratón disco~ usad~|imprimante~ encre clavier~ souris disque~ occasion|impressora~ tinta teclado~ mouse disco~ usad~|drucker~ tinte tastatur~ maus festplatte~ gebraucht~|طابعه حبر لوحه مفاتيح فاره قرص مستعمل
 smoke, terrace, reserve|fum+ humo terraza~ cenicero|fum+ fumée terrasse~|fum+ fumaça terraço~|rauch+ rauchen terrasse~|تدخين يدخن شرفه
-present, voucher|vale~ cupón tarjeta-regalo regal+|bon-cadeau bon~ chèque-cadeau offr+|vale~ vale-presente cupom presente~|gutschein~ geschenkkarte~|قسيمه بطاقه هديه`.split('\n').map((l) => l.split('|'));
+present, voucher|vale~ cupón tarjeta-regalo regal+|bon-cadeau bon~ chèque-cadeau offr+|vale~ vale-presente cupom presente~|gutschein~ geschenkkarte~|قسيمه بطاقه هديه
+come from, hold, become|provien+ proceden viene vienen|viennent venons viendra viendront proviennent tiennent tenons contient contiennent devien+ deviennent reçoi+ reçoivent boivent pren+ prennent part+ met+ mettent sert servent|provém provêm vem vêm contém contêm|kommt stammen stammt enthält enthalten hält|ياتي تاتي يحتوي تحتوي
+video, photo|vídeo~ video~ fotografía~ filmación|vidéo~ photographie~ film~|vídeo~ video~ fotografia~ filmagem|video~ videos filme~ fotografie~|فيديو فيديوهات تصوير
+glasses, frame|montura~ cristal~ gafas lente~ marco~ aro~|monture~ verre~ lunettes cadre~|armaç~ armação armações lente~ óculos aro~ quadro~|rahmen~ gestell~ glas gläser~ linse~ brille~|نظاره نظارات اطار الاطار عدسه عدسات
+bike parts|freno~ cadena~ rueda~ neumátic~ sillín|frein~ chaîne~ roue~ pneu~ selle|freio~ travão travões corrente~ roda~ pneu~ selim|bremse~ kette~ reifen~ schlauch sattel rad räder|فرامل عجله عجلات اطارات سلسله
+normal, usual|normal habitual|normal normale habituel~|normal habitual|normal~ üblich~|عادي عاديه معتاد
+hours in words, with us||||| واحده ثانيه ثالثه رابعه خامسه سادسه سابعه ثامنه تاسعه عاشره الواحده الثانيه الثالثه الرابعه الخامسه السادسه السابعه الثامنه التاسعه العاشره النصف والنصف الربع والربع بنا لنا عندنا الينا معنا منا اليك لك
+lithium, off we go|litio plomo arranca+|lithium plomb|lítio chumbo h hs|lithium blei los losgehen losgeht|ليثيوم رصاص
+case, holiday|caso~ festivo~|cas congé~|caso~ folga~ feriado~|fall fälle ruhetag~ feiertag~|حاله حالات طوارئ طارئه طارئ عطله عطلتنا عطلات اجازه اجازتنا`.split('\n').map((l) => l.split('|'));
 const five = (i) => FIVE.map((c) => [c[0], (c[i] || '').split(' ').filter(Boolean)]).filter((c) => c[1].length);
 
 const list = (s) => s.split('\n').map((l) => { const [en, w] = l.split('|'); return [en, w.split(' ').filter(Boolean)]; });
@@ -292,7 +300,14 @@ of the shop|=ሱቃችንን =ደንበኞቻችን =ሠራተኞቻችን =ሰ�
 size words|=ስፋት =ስፋቱ =ቁመት =ቁመቱ =ርዝመቱ =ውፍረት =ክብደቱ =ኢንች =ጫማ =ሴ.ሜ =ሴ =ሜ =ኪ =ሜትርካሬ =ካሬሜትር =ዲያሜትር =አቅም =ፍጥነት
 paid parts|=ቀብዱ =ቀብዱን =ክፍያዎን =ክፍያውን =ግማሹ =ግማሹን =ሩቡ =ቅድመክፍያ =የመጀመሪያውን =ቀሪው =ሒሳብዎን =ሂሳብዎን =የሚከፈልበት =የሚከፍሉት =እንዲከፍሉ =የተከፈለ =ሳይከፈል =በክፍያ =ያለክፍያ =ተከፍሎ
 broken, new one|=ተሰብሮ =ተሰብሮብኝ =ከተሰበረ =ሲሰበር =ቢሰበር =ይሰበራል =ተበላሽቶ =ከተበላሹ =ይበላሻል =በአዲስ =አዲሱን =ተለውጦ =ይለወጣል =መለወጥ =እንለውጣለን =ይለወጥልዎታል =ጉድለት =ስህተት
-yes, of course|=በሚገባ =እንዴታ =በደስታ =እሺታ =ይቻላልና =መልካምቀን =ምሳሌ =ያማክሩን =ይምጡና =እንጠብቅዎታለን =ያስፈልግዎት =ያስፈልግዎ =ያስፈልገኛል =ያስፈልገናል`);
+yes, of course|=በሚገባ =እንዴታ =በደስታ =እሺታ =ይቻላልና =መልካምቀን =ምሳሌ =ያማክሩን =ይምጡና =እንጠብቅዎታለን =ያስፈልግዎት =ያስፈልግዎ =ያስፈልገኛል =ያስፈልገናል
+treat, look after|ሕክምና ህክምና በሽታ ሕመም ህመም =እናክማለን =አናክምም =የምናክመው =የምናክማቸው =እናሳክማለን =ይታከማል =አይታከምም =ማከም =ለማከም =እናሳድራለን =አናሳድርም =ያሳድራሉ =ማሳደር =ለማሳደር =የምናሳድረው =እንንከባከባለን
+print, lend, widen|=እናትማለን =አናትምም =የምናትመው =ማተም =ለማተም =ይታተማል =አይታተምም =እናውሳለን =አናውስም =እናውስዎታለን =ማዋስ =እናበድራለን =አናበድርም =እናሰፋለን =እናሰፋልዎታለን =እናጠባለን =እናጠብልዎታለን =ማስፋት =ማጥበብ =ይሰፋል =ይጠባል
+what we do, what it holds|=የምናጥበው =የምናጥብ =የምንገዛው =የምንሸጠው =የምንጠግነው =የምንቀይረው =የምናከራየው =የያዘ =የያዘው =የያዙ =የሚይዘው =የያዘች =አንቀይርም =አንመልስም
+not yet done|=ያልበለጠ =ያልበለጡ =ያላለፈ =ያላለፈው =ያልተከፈተ =ያልተከፈተውን =ያልተጠቀሙበት =ያልተጠቀሙበትን =ባልተጠቀሙበት =ባልተጠቀሙበትም =ካልተጠቀሙበት =ያልለበሱት =ያልታጠበ
+for you we wash, bigger|=እናጥብልዎታለን =እንጠግንልዎታለን =እንቀይርልዎታለን =እናትምልዎታለን =እንሠራልዎታለን =እንሰራልዎታለን =እናመጣልዎታለን =እናደርስልዎታለን =እናስይዝልዎታለን =እንገዛዎታለን
+at our place|=ጋ =እኛጋ =እናንተጋ =እርስዎጋ =እኛዘንድ
+frame, clear, animals|ፍሬም ግልፅ ግልጽ ጥንቸል ፈረስ አህያ ግመል በሬ ላም በግ ፍየል ድመት ውሻ ሌንስ መነጽር መነፅር ጎማ ፍሬን ፍሬሙ`);
 // Afaan Oromo
 const OM = list(`is, are|dha dhaa ti miti ture turan turte ta'+ ta'a ta'e ta'uu ta'anii ta'us ta'uunis ta'ee yoo ta'an ta'uun ta'ii ta'eef ta'aniif
 there is, have|jir+ jira jiru jirti jirra jirtu jiran jiraa jiraata jiraatti jiraachuu hinjiru qab+ qaba qabna qabdu qabda qabu qabaachuu qabaatu qabaattan qabaatan qabaattu qabatee qabatanii qabatamaan qabaa qabamuu qabsiis+ qabatu qabatti qabatan qabachuu qabadhaa
@@ -408,5 +423,9 @@ body and care|ilkaan~ ija~ gurra~ funyaan~ harka~ miila~ luka~ mormaa~ areeda~ r
 workers|ogummaa~ ogeessota~ ogeettii~ hojjetaa~ teknishaana~ konkolaachisaa~ barreessaa~ hiikaa~ abukaatoo~ suuraa-kaasaa eegduu~ to'ataa~ bulchaa~ gorsaa~ daldalaa~ gurgurtaa~ bitataa~ bitattoota~ liqeessaa~
 time of a day|barii~ ganamaa~ waareen saafaa~ dhihaa~ halkanuu guyyuu~ torbanuu ji'uma waggaadhaan dhufu dhufuu dhufaatti darbe darbee itti-aanutti itti-aanaa~ ammuma yeroon-isaa sa'aatileen sa'aatilee~ daqiiqaawwan
 parts of a sum|qabdii~ qabdiin hafaa~ hafaan haftee~ hafteen walakkeessa~ walakkeessi kurmaana~ dhibbantaa~ dhibbeentaan ida'ama~ ida'uu waliigalatti walumaagalatti lakkoofsaan lakkaa'amee
-other small words|akkasuma akkasumatti akkasitti akkuma akkuma-barbaaddanitti hamma-ammaatti kophaatti addumaan addaatti dabalataanis kana-malee kana-irraa sababa~ sababni sababii~ kaayyoo~ faayidaa~ bu'aa~ miidhaa~ yaada~ yaadni gahee~ mirga~ dirqama~ dirqamaan heeraan seera~ akka akkanatti jalaa irrattis irraayis keessaas waliinis isaaniinis nuyi nutis isinis ishiin ofuma`);
+other small words|akkasuma akkasumatti akkasitti akkuma akkuma-barbaaddanitti hamma-ammaatti kophaatti addumaan addaatti dabalataanis kana-malee kana-irraa sababa~ sababni sababii~ kaayyoo~ faayidaa~ bu'aa~ miidhaa~ yaada~ yaadni gahee~ mirga~ dirqama~ dirqamaan heeraan seera~ akka akkanatti jalaa irrattis irraayis keessaas waliinis isaaniinis nuyi nutis isinis ishiin ofuma
+from abroad, by bus|alaa~ alaatii alaatti biyya-alaa baasii~ atoobusii~ atoobusiin awutoobusii~ awutoobusiin taaksii~ taaksiin baabura~ xiyyaara~
+fast, express|ariifachiis+ ariifachiisaa~ ariifachiisoo~ ariifachiisaan ariifachiisaanis ariitii~ ariitiin daddaffii~ daddaffiin saffisa~ saffisaan hatattama~ hatattamaan
+wait, waiting|eeg+ eegdanuu eegduu eegdanii eegduutti eegamu eegamaa
+hole, while, before|uraa~ urate uratee urateera qaawwa~ utuma utuu odoo osuma yammuu yommuu yaal+ yaalla tallaansa~ tallaansi dhukkuba~ dhukkubni`);
 export const WORDS = { am: AM, om: OM, es: five(1), fr: five(2), pt: five(3), de: five(4), ar: five(5) };

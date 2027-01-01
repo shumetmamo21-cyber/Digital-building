@@ -36,6 +36,14 @@ export function withoutReturn(text, sources) {
   return '';
 }
 
+// "New ones come on Sunday", where the facts say Saturday. Only when every fact that speaks of something sold out names a day of the week, and none that one.
+export function otherReturn(text, sources) {
+  if (!SOLD.test(text) || !BACK.test(text)) return '';
+  const days = (s) => DAYS.flatMap((d, i) => (d.test(s) ? [i] : [])), mine = days(text); if (mine.length !== 1 || DAYED.test(text)) return '';
+  const all = sources.filter((f) => SOLD.test(f)), have = all.map((f) => days(f));
+  return have.length && have.every((l) => l.length && !l.includes(mine[0])) ? 'it says that it is back on another day than the facts' : '';
+}
+
 // Whether this fact says now that its own subject is sold out. A date in it that has passed, or that has no year, makes that uncertain.
 function gone(f, today) {
   const topic = names(f.topic);

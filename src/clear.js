@@ -14,6 +14,11 @@ export const withClock = (shop, s, clock) => [...(shop.clock || '').split(' ').f
 const OPENING = /\b(?:open|opening|hours|öffnungszeiten|geöffnet|horario|horaires?|horário|abiert\w+|ouvert\w*|abert\w+)\b|ክፍት|እንከፍታለን|የሥራ ሰዓት|የስራ ሰዓት|banaa|مفتوح/iu, REST = /\b(?:lunch|break|happy)\b|ምሳ|እረፍት/iu;
 const opening = (s) => OPENING.test(s) && !REST.test(s);
 const NOT_CLEAR = '[the shop has not said which time this is]';
+// "8:30 AM to 7:00 PM (2:30 to 1:00 local time)" says the same hours on both clocks. The ones in brackets are left away when they are six hours from the others,
+// and nobody has to be asked which time they are.
+const HM = '(\\d{1,2})(?::(\\d{2}))?', TO = '\\s*(?:to|until|till|-|–|—|hanga|እስከ)\\s*', BOTH = new RegExp(`${HM} ?[AP]M(?:${TO}${HM} ?[AP]M)?(\\s*\\(\\s*(?:\\p{L}{3,}\\s+)?${HM}(?:${TO}${HM})?(?:\\s*(?:(?:in |on )?(?:the )?(?:local|ethiopian|habesha|ethiopia|ethio)(?: (?:time|clock))?|local|sa'aatii (?:habashaa|itoophiyaa)|በኢትዮጵያ(?: ሰዓት)?|በሀገር ውስጥ ሰዓት))?\\s*\\))`, 'giu');
+const six = (h, m, e, n) => (+h + 6) % 12 === +e % 12 && (m || '00') === (n || '00');
+const oneOfBoth = (s) => s.replace(BOTH, (all, h, m, h2, m2, tail, e, n, e2, n2) => (six(h, m, e, n) && (h2 === undefined ? e2 === undefined : e2 !== undefined && six(h2, m2, e2, n2)) ? all.slice(0, -tail.length) : all));
 const parse = (s) => { try { return JSON.parse(s) || null; } catch { return null; } };
 const kept = new Map();
 
@@ -23,7 +28,7 @@ export function clearFact(f, shop = {}) {
   if (old) return old;
   // The subject is read together with the text below it. A subject that is a customer's question says nothing, so it is left alone.
   const head = f.topic && !/[?？፧؟]/.test(f.topic) ? `${f.topic}\n` : '', all = head + f.body;
-  const both = inEthiopia(shop) || usesEthiopianClock(all), body = even(all), base = dayOf(f.updated_at || Date.now()), saved = parse(f.clear), clock = clockOf(shop, all), open = opening(all);
+  const both = inEthiopia(shop) || usesEthiopianClock(all), body = oneOfBoth(even(all)), base = dayOf(f.updated_at || Date.now()), saved = parse(f.clear), clock = clockOf(shop, all), open = opening(all);
   const times = readTimes(body, { et: both }), dates = readDates(body, { et: both, zone: shop.timezone || '' }), same = saved && saved.raw === rawOf(times, dates);
   let minutes = settle(times, { clock, both, opening: open }).got, days = settleDates(dates, base, shop.calendar || '');
   if (same) { minutes = saved.times?.length === times.length ? saved.times : minutes; days = saved.dates?.length === dates.length ? saved.dates : days; }
@@ -108,8 +113,10 @@ export function clearAnswer(text, lang, facts) {
   if (got.length) s = dates.reduceRight((t, d, i) => { const days = got[i].map(readDate), show = days.map((x) => showDate(x, !!d.y || d.name !== 'world')); return t.slice(0, d.at) + joinDays(show, d, lang) + (/\s$/.test(t.slice(d.at, d.end)) ? ' ' : '') + t.slice(d.end); }, s);
   const times = readTimes(s), minutes = [];
   const numbers = facts.map((f) => f.body).join('\n');
-  for (const t of times) {
-    const can = t.said ? t.std : t.part ? [...t.std, ...t.eth] : t.std, hit = [...new Set(can.filter((m) => have.includes(m)))];
+  for (const [i, t] of times.entries()) {
+    // "ከጠዋቱ 2:00 እስከ 6:30": the part of the day stands at the first of the two, so the second is on the same clock.
+    const before = times[i - 1], joined = before?.part && !t.part && !t.said && /^\s*(?:እስከ|hanga|إلى|حتى|-|–)?\s*$/u.test(s.slice(before.end, t.at));
+    const can = joined ? [...t.std, ...t.eth] : t.said ? t.std : t.part ? [...t.std, ...t.eth] : t.std, hit = [...new Set(can.filter((m) => have.includes(m)))];
     if (hit.length === 1) { minutes.push(hit[0]); continue; }
     if (!hit.length && facts.some((f) => rawTimes(f).includes(t.raw.toLowerCase()))) { minutes.push(-1); continue; }
     // "2 ሰዓት" can also be how long something takes. Then the number has to stand in the facts as it is.

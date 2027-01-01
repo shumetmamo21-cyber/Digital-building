@@ -6,7 +6,7 @@ import { ALL_WEEK, DAYS, EXCEPT, FREE, OPEN, wrongDay } from './claims.js';
 import { oneMark } from './digits.js';
 import { guessLang } from './lang.js';
 import { SOLD } from './sold.js';
-import { ANCHORS, THINGS, thingsIn } from './anchors.js';
+import { ANCHORS, THINGS, thingsIn, REFUSED } from './anchors.js';
 import { once } from './once.js';
 import { SAME, plain, same, thing, words } from './whose.js';
 
@@ -99,6 +99,8 @@ function denied(answer, sources, all) {
       const lines = (list) => list.flatMap((f) => told(f).flatMap((l) => small(l).filter((x) => { const h = words(x); return has(h, w) && (!plain(w) || words(b).filter((y) => useful(y) && has(h, y)).length > 1); }).map((x) => side(x, l))));
       let have = lines(sources); if (!have.length) have = lines(all); if (!have.length || have.includes('?') || new Set([...have, ...lines(all)]).size !== 1 || have[0] === mine) continue;
       if (mine === 'no' && !LETS.test(b)) continue;
+      // "Cars are 1,900 birr without batteries" refuses no car, as long as the answer says that something is not there.
+      if (have[0] === 'no' && (NOT.test(answer) || WITHOUT.test(answer)) && all.every((f) => !told(f).some((l) => has(words(l), w) && NOT.test(l.replace(WITHOUT, ' '))))) continue;
       return have[0] === 'no' ? `the facts say no about "${w.w}"` : `the facts do not say no about "${w.w}"`;
     }
   }
@@ -147,9 +149,12 @@ function flipped(answer, all) {
 }
 // Leather for cotton: a material always has to stand in the facts, as soon as they name one.
 const MADE = ['leather|gogaa\\p{L}*|cuero|piel|cuir|couro|leder|ቆዳ\\p{L}*|جلد', 'cotton|jirbii\\p{L}*|algodón|coton|algodão|baumwolle|ጥጥ|قطن', 'wool|suufii|lana|laine|lã|wolle|ሱፍ|صوف', 'silk|harrii|seda|soie|seide|ሐር|حرير', 'wood\\p{L}*|muka\\p{L}*|madera|bois|madeira|holz|እንጨት\\p{L}*|خشب', 'plastic|plaastikii|plástico|plastique|plastik|ፕላስቲክ|بلاستيك', 'gold|warqee|oro|or|ouro|ወርቅ|ذهب', 'silver|meetii|plata|argent|prata|silber|ብር ጌጥ|فضة', 'metal|sibiila|métal|metall|ብረት|معدن', 'glass|fuullee|vidrio|verre|vidro|glas|ብርጭቆ|زجاج'].map((l) => { const [eth, lat] = [l.split('|').filter((x) => !/^[a-z]/i.test(x)), l.split('|').filter((x) => /^[a-z]/i.test(x))]; return re(`${W}(?:${lat.join('|')})${E}|(?<![\\p{L}])(?:ከ|በ|የ|ال|من ال)?(?:${eth.join('|')})`); });
+const SUIT = re(`${W}suits?${E}`);
 function material(answer, near) {
   const said = strip(answer), mine = MADE.filter((c) => c.test(said)); if (!mine.length || NOT.test(answer)) return '';
   const have = MADE.filter((c) => holds(near, c, true));
+  // ሱፍ is wool, and a suit too.
+  if (/ሱፍ/u.test(said) && holds(near, SUIT)) return '';
   return have.length && mine.some((c) => !have.includes(c)) ? 'it names a material that is not in the facts' : '';
 }
 // The second floor is not the first.
@@ -174,9 +179,9 @@ function turned(answer, sources) {
 // A colour that no fact names, where the facts name the colours: "it comes in black too".
 const COLOURS = ['black|gurraach\\p{L}*|negr[oa]s?|noire?s?|pret[oa]s?|schwarz\\p{L}*|ጥቁር\\p{L}*|أسود|سوداء', 'white|adii\\p{L}*|blanc[oa]s?|blanche?s?|branc[oa]s?|weiß\\p{L}*|ነጭ\\p{L}*|أبيض|بيضاء', 'red|diimaa\\p{L}*|roj[oa]s?|rouges?|vermelh[oa]s?|rot(?:e|en|er|es)?|ቀይ\\p{L}*|أحمر|حمراء', 'blue|cuquliis\\p{L}*|azul(?:es)?|bleue?s?|azuis|blau\\p{L}*|ሰማያዊ\\p{L}*|أزرق|زرقاء', 'green|magariis\\p{L}*|verdes?|verte?s?|grün\\p{L}*|አረንጓዴ\\p{L}*|أخضر|خضراء', 'yellow|keelloo\\p{L}*|amarill[oa]s?|jaunes?|amarel[oa]s?|gelb\\p{L}*|ቢጫ\\p{L}*|أصفر|صفراء', 'gr[ea]y|daalach\\p{L}*|gris\\p{L}*|cinza|grau\\p{L}*|ግራጫ\\p{L}*|رمادي', 'brown|bunnii|marr[oó]n(?:es)?|brun\\p{L}*|marrom|braun\\p{L}*|ቡናማ\\p{L}*|بني'].map((c) => re(`(?<![\\p{L}\\p{M}])[በየከለ]?(?:${c})${E}`));
 function colour(answer, all) {
-  const said = strip(answer); if (!COLOURS.some((c) => c.test(said))) return '';
+  const said = strip(answer).replace(/ጥቁር (?=ሰማያዊ)/gu, ''); if (!COLOURS.some((c) => c.test(said))) return '';
   const have = COLOURS.filter((c) => holds(all, c, true)); if (have.length < 2) return '';
-  for (const b of strip(answer).split(STOP).filter(Boolean).flatMap(small)) if (!NOT.test(b) && COLOURS.some((c) => c.test(b) && !have.includes(c))) return 'it names a colour that is not in the facts'; return '';
+  for (const b of said.split(STOP).filter(Boolean).flatMap(small)) if (!NOT.test(b) && COLOURS.some((c) => c.test(b) && !have.includes(c))) return 'it names a colour that is not in the facts'; return '';
 }
 // "Until January 15 a netela is 550 birr": the price holds only until that day, so the day belongs to it.
 const amounts = once((f) => told(f).map((l) => quantities(l)));
@@ -231,6 +236,7 @@ function opposed(answer, all) {
       if (!a.re.test(b) || (a.thing && !LETS.test(b))) continue;
       const have = all.flatMap((f) => (holds([f], a.re) ? sentencesOf(f).filter((s) => a.re.test(s.x)) : [])); if (!have.length) continue;
       // "You get a receipt for your insurance" does not say that it is accepted.
+      if (mine === 'no' && RULED.some((o) => o !== a && !o.thing && o.re.test(b) && all.some((f) => sentencesOf(f).some((s) => o.re.test(s.x) && side(s.x, s.l) === 'no')))) continue;
       const same1 = TAKES.test(b) && have.some((s) => TAKES.test(s.x)) ? have.filter((s) => TAKES.test(s.x)) : have, sides = new Set(same1.map((s) => side(s.x, s.l)));
       if (sides.size === 1 && !sides.has('?') && !sides.has(mine) && (mine === 'yes' || !have.some((s) => WITHOUT.test(s.x)))) return `the facts say ${[...sides][0]} about ${a.name}`;
       if (mine === 'yes' && have.every((s) => CONDS.test(s.x)) && !IF.test(answer) && !EXCEPT.test(answer) && !/\d/.test(answer)) return `the facts have a condition about ${a.name}, and it leaves it out`;
@@ -238,11 +244,29 @@ function opposed(answer, all) {
   }
   return '';
 }
+// "Yes, we print on canvas" and "a carpet is 300 birr", where a sentence of the facts says no to exactly that. Every sentence with a no is taken with all that it
+// names, such as a thing and a day, "no pick-up on Sunday". It counts when the question and the answer name all of it, no other sentence speaks of the same
+// things, and nothing in the answer says no, "if" or "only".
+const GOOD = new Set([...THINGS.map((t) => t.name).filter((x) => !['delivery', 'washing', 'ironing', 'sewing', 'shortening', 'looking at it', 'parking', 'small', 'large', 'new', 'used', 'male', 'female', 'men', 'women', 'children', 'adults', 'students', 'members', 'guests', 'guarantee', 'deposit', 'card'].includes(x)), 'sending abroad', 'eye test', 'home visit', 'picking up']);
+const YES = re(`^\\s*(?:yes|yeah|sure|of course|gladly|certainly|eey+een?|claro|s[ií]|oui|bien sûr|avec plaisir|sim|com certeza|ja|gerne?|natürlich)${E}|^\\s*(?:አዎ|እሺ|በደስታ|نعم|بالتأكيد|طبعا|أكيد)`), PRICED = /\d\s*(?:birr|br|ብር|بر)(?!\p{L})|(?:qarshii|birr)\s*\d/iu;
+const SURE = /(?:no problem|rakk(?:oo|oon) hin (?:qabu|jiru)|ችግር የለም|sin problema|pas de problème|sem problema|kein problem|لا مشكلة)/giu;
+// "No motorbikes or electric bikes" refuses each of them.
+const refusals = once((f) => sentencesOf(f).flatMap((s) => (NOT.test(s.x) ? s.x.split(/\s(?:or|nor|ykn|yookaan|ወይም|oder|ou|o|أو)\s/iu).map((x, i) => ({ ...s, x: i ? `not ${x}` : x })) : [s])).filter((s) => NOT.test(s.x.replace(WITHOUT, ' ')) && !CONDS.test(s.x) && !EXCEPT.test(s.x)).map((s) => namesOf(s.x)).filter((n) => n.some((x) => GOOD.has(x)) && !(n.includes('delivery') && n.length < 3))), namesOf = once((s) => [...RULED, ...REFUSED].filter((a) => a.re.test(s)).map((a) => a.name));
+function saysYes(answer, all, asked) {
+  // "No problem" says no to nothing, and "if they are unused" helps nothing where the facts refuse it without any condition.
+  const a = answer.replace(SURE, ' '); if (NOT.test(a) || WITHOUT.test(a) || EXCEPT.test(a) || SOLD.test(a) || (!YES.test(answer) && !PRICED.test(answer))) return '';
+  const said = new Set(namesOf(answer)), mine = new Set([...said, ...namesOf(asked)]); if (!mine.size) return '';
+  for (const n of all.flatMap(refusals)) {
+    if (!n.every((x) => mine.has(x)) || (!YES.test(answer) && !n.every((x) => said.has(x)))) continue;
+    if (!all.some((f) => sentencesOf(f).some((s) => { const k = namesOf(s.x); return n.every((x) => k.includes(x)) && !NOT.test(s.x); }))) return `the facts say no about ${n.join(' and ')}`;
+  }
+  return '';
+}
 // ---- The price of something else, across languages: "o café da manhã custa 180 birr", where breakfast costs 220 and the other dish 180. It is a fault only when
 // the facts give that thing another number of the same kind, and this number to something that the answer does not name.
 const SPAN_DAYS = re(`(?:to|until|till|-|–|hanga|a|à|bis|até|إلى|እስከ)\\s*(?:${DAYS.map((d) => d.source).join('|')})`);
 const pricedIn = once((f) => { const top = thingsIn(f.slice(0, Math.max(0, f.indexOf('\n')))); return told(f).flatMap((line) => { const row = thingsIn(line); return line.split(PART).filter((x) => x?.trim()).map((x) => { const own = thingsIn(x); return { q: quantities(x, true), own: own.size ? own : row.size ? row : top, free: FREELY.test(x) && !NOT.test(x), daily: ALL_WEEK.test(line) || SPAN_DAYS.test(line) }; }); }); });
-const RIVALS = [['small', 'large'], ['single room', 'double room'], ['men', 'women', 'children'], ['used', 'new']], FOR = new Set([...RIVALS.flat(), 'students', 'members', 'guests', 'adults']), WHO = new Set(['men', 'women', 'children', 'students', 'members', 'guests', 'adults']);
+const RIVALS = [['small', 'large'], ['single room', 'double room'], ['men', 'women', 'children'], ['used', 'new'], ['male', 'female']], FOR = new Set([...RIVALS.flat(), 'students', 'members', 'guests', 'adults']), WHO = new Set(['men', 'women', 'children', 'students', 'members', 'guests', 'adults']);
 function mispriced(answer, all, asked = '') {
   let parts; const wanted = thingsIn(asked);
   for (const line of strip(answer).split(STOP).filter(Boolean)) for (const [b, , bits] of line.split(PART).filter((x) => x?.trim()).map((x, i, l) => [x, i, l])) {
@@ -270,7 +294,7 @@ const BOUND = new RegExp(`(?:${W}(?:over|above|under|below|up to|until|before|fr
 const boundsOf = once((f) => [...strip(f).replace(DATE, ' ').replace(/(\d):00/g, '$1').matchAll(BOUND)].map((m) => (m[1] || m[2] || m[3] || '').replace(/,/g, '')).filter(Boolean));
 const bareNumbers = (s) => (oneMark(s).replace(/(\d):00/g, '$1').match(/\d[\d,]*(?::\d\d)?/g) || []).map((n) => n.replace(/,/g, ''));
 function overLimit(answer, sources, asked) {
-  const q = bareNumbers(asked); if (!q.length || q.some((n) => n.length > 5)) return '';
+  const q = bareNumbers(asked); if (!q.length || q.some((n) => n.length > 7)) return '';
   const bounds = sources.flatMap(boundsOf); if (!bounds.length) return '';
   const known = sources.flatMap((f) => bareNumbers(f)), said = bareNumbers(answer);
   return q.some((n) => !known.includes(n)) && !bounds.some((n) => said.includes(n)) ? 'the visitor names a number of their own, and the facts have a limit that decides it. The answer leaves the limit out' : '';
@@ -289,4 +313,4 @@ function closest(answer, sources, all) {
   const my = words(strip(answer)).filter(useful), of = (f) => { const p = partsOf(f); return my.filter((w) => p.some((x) => has(x.own, w) || has(x.top, w))).length; }, n = all.map(of), best = Math.max(...n), first = Math.max(0, ...sources.map(of));
   return best > first && best > 1 ? [...sources, ...all.filter((f, i) => n[i] === best && !sources.includes(f))] : sources;
 }
-export function belongs(answer, sources, all = sources, asked = '') { const near = closest(answer, sources, all); return beside(answer, near) || denied(answer, near, all) || turned(answer, all) || opposed(answer, all) || mispriced(answer, all, asked) || overLimit(answer, sources, asked) || untilWhen(answer, all) || reversed(answer, near, asked) || flipped(answer, all) || material(answer, near) || material(answer, all) || floor(answer, all) || others(answer, all) || colour(answer, near) || colour(answer, all) || dated(answer, all) || free(answer, all) || stands(answer, all) || added(answer, all) || unlimited(answer, all) || wrongDay(answer, all.join('\n')); }
+export function belongs(answer, sources, all = sources, asked = '') { const near = closest(answer, sources, all); return beside(answer, near) || denied(answer, near, all) || turned(answer, all) || opposed(answer, all) || saysYes(answer, all, asked) || mispriced(answer, all, asked) || overLimit(answer, sources, asked) || untilWhen(answer, all) || reversed(answer, near, asked) || flipped(answer, all) || material(answer, near) || material(answer, all) || floor(answer, all) || others(answer, all) || colour(answer, near) || colour(answer, all) || dated(answer, all) || free(answer, all) || stands(answer, all) || added(answer, all) || unlimited(answer, all) || wrongDay(answer, all.join('\n')); }

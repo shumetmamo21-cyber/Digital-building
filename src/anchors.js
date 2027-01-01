@@ -26,7 +26,7 @@ exchanging|exchang\\p{L}*|swap\\p{L}*|jijjiir\\p{L}*|cambi\\p{L}*|échang\\p{L}*
 cash back|(?:in|back in) cash|callaan deebi\\p{L}*|en efectivo|en espèces|em dinheiro|in bar|bar auszahl\\p{L}*|በጥሬ|نقدا
 ~alcohol|alcohol|wine|beer|dhugaatii alkoolii|biiraa|wayinii|vino|cerveza|vin|bière|vinho|cerveja|wein|bier|አልኮል|ወይን ጠጅ|ቢራ|كحول|نبيذ
 ~pictures|photos?|pictures?|suura\\p{L}*|fotos?|bilder|ፎቶ|صور
-~homes|(?:your|at) home|home (?:visits?|service)|mana keessan\\p{L}*|a domicilio|à domicile|ao domicílio|hausbesuch\\p{L}*|ቤትዎ|ቤታችሁ|ቤት ድረስ|المنزل|منزلك`.split('\n');
+~homes|(?:your|at) home|home service|mana keessan\\p{L}*|a domicilio|à domicile|ao domicílio|hausbesuch\\p{L}*|ቤትዎ|ቤታችሁ|ቤት ድረስ|المنزل|منزلك`.split('\n');
 export const ANCHORS = LIST.map((l) => {
   const [name0, ...w] = l.split('|'), name = name0.replace('~', ''), local = w.filter((x) => /^[\u0600-\u06ff\u1200-\u137f]/.test(x)), latin = w.filter((x) => !local.includes(x));
   return { name, thing: name0[0] === '~', re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?:${local.join('|')})`, 'iu') };
@@ -100,7 +100,7 @@ book|books?|kitaab\\p{L}*|libros?|livres?|livros?|buch|bücher|መጽሐፍ\\p{L
 exam|exams?|(?:level )?tests?|qormaat\\p{L}*|exámen(?:es)?|pruebas?|examens?|provas?|testes?|prüfung\\p{L}*|ፈተና\\p{L}*|امتحان|اختبار
 certificate|certificates?|waraqaa ragaa\\p{L}*|certificados?|certificats?|zertifikat\\p{L}*|ሰርተፍኬት\\p{L}*|የምስክር ወረቀት|شهادة
 course|courses?|koorsii\\p{L}*|leenjii\\p{L}*|cursos?|cours|kurse?|ኮርስ\\p{L}*|ስልጠና\\p{L}*|دورة
-washing|wash\\p{L}*|miicuu\\p{L}*|lavad\\p{L}*|lavage|lavagem|wäsche|waschen|እጥበት|ማጠብ|غسيل
+washing|wash\\p{L}*|miicuu\\p{L}*|lavad\\p{L}*|lavage|lavagem|wäsche|waschen|እጥበት|ማጠብ|እናጥባ\\p{L}*|ይታጠባ\\p{L}*|غسيل
 ironing|iron\\p{L}*|kaawiyyaa\\p{L}*|planch\\p{L}*|repassage|passar|bügeln|ተኩስ|መተኮስ|كي
 sewing|sew\\p{L}*|tailor\\p{L}*|hodh\\p{L}*|hodhaa\\p{L}*|cos(?:er|tura)|coutures?|costura|nähen|ስፌት|መስፋት|خياطة
 shortening|short\\p{L}*|gabaabs\\p{L}*|acort\\p{L}*|raccourc\\p{L}*|encurt\\p{L}*|kürz\\p{L}*|ማሳጠር|ማሳጠሪያ|تقصير
@@ -121,20 +121,70 @@ children|child(?:ren)?|kids?|ijooll\\p{L}*|daa'im\\p{L}*|niñ[oa]s?|enfants?|cri
 students|students?|barat\\p{L}*|estudiantes?|étudiants?|estudantes?|studenten?|studierende|ተማሪ\\p{L}*|طلاب|طالب
 members|members?|miseens\\p{L}*|miembros?|socios?|membres?|membros?|mitglied\\p{L}*|አባል\\p{L}*|አባላት|أعضاء
 guests|guests?|keessum\\p{L}*|huéspedes|huésped|clients de l'hôtel|hóspedes?|gäste|እንግዳ\\p{L}*|እንግዶች|نزلاء|ضيوف
-used|used|second-?hand|fayyadam\\p{L}*|usad[oa]s?|segunda mano|occasion|gebrauchte?[nrs]?|ያገለገለ\\p{L}*|ያገለገሉ|مستعمل
+used|used|second-?hand|old|moofa\\p{L}*|fayyadam\\p{L}*|usad[oa]s?|segunda mano|occasion|gebrauchte?[nrs]?|አሮጌ|ያረጀ|ያገለገለ\\p{L}*|ያገለገሉ|مستعمل
 small|small(?:er)?|little|xiqq\\p{L}*|pequeñ\\p{L}*|petite?s?|pequen\\p{L}*|kleine?[nrs]?|ትንሽ|ትንሹ|ትንሿ|አነስተኛ|صغير|صغيرة
 large|large|big|gudd\\p{L}*|grandes?|groß\\p{L}*|ትልቅ|ትልቁ|ትልቋ|كبير|كبيرة
 new|new|brand-new|haara\\p{L}*|nuev\\p{L}*|nouve\\p{L}*|nov[oa]s?|neue?[nrs]?|አዲስ|አዲሱ|አዳዲስ|جديد|جديدة
 men|men|men's|dhiir\\p{L}*|hombres?|hommes?|homens?|männer|herren|ወንድ|ወንዶች|رجال|للرجال
 women|women|women's|ladies|dubart\\p{L}*|mujer\\p{L}*|femmes?|mulher\\p{L}*|frauen|damen|ሴት|ሴቶች|نساء|للنساء
 wood|wood\\p{L}*|muk\\p{L}*|madera|bois|madeira|holz|እንጨት|خشب
-fabric|fabrics?|cloth|huccuu\\p{L}*|uffata|tela|tissu|tecido|stoff|ጨርቅ|قماش`.split('\n');
-export const THINGS = GOODS.map((l) => {
+fabric|fabrics?|cloth|huccuu\\p{L}*|uffata|tela|tissu|tecido|stoff|ጨርቅ|قماش
+visa cards|visa|viizaa\\p{L}*|ቪዛ|فيزا
+canvas|canvas|lienzo|toile|leinwand|ካንቫስ\\p{L}*|كانفاس
+carpets|carpets?|rugs?|afaa\\p{L}*|alfombras?|moquettes?|tapis|tapetes?|teppiche?n?|ምንጣፍ\\p{L}*|ስጋጃ|سجادة|سجاد
+blankets|blankets?|uffata halkanii|birdilibsi\\p{L}*|mantas?|cobijas?|couvertures?|cobertor\\p{L}*|decken?|ብርድ ልብስ\\p{L}*|ብርድልብስ|بطانية
+curtains|curtains?|golgaa\\p{L}*|cortinas?|rideaux?|vorhänge?|መጋረጃ\\p{L}*|ستارة|ستائر
+medicine|medicines?|drugs?|qorich\\p{L}*|medicinas?|medicamentos?|médicaments?|remédios?|medikamente?|ማዳኛ|መድኃኒት\\p{L}*|መድሃኒት\\p{L}*|መድሀኒት|دواء|أدوية
+milk powder|(?:baby )?milk powder|formula|aannan daakuu\\p{L}*|leche en polvo|lait en poudre|leite em pó|milchpulver|የዱቄት ወተት|የሕፃን ወተት|حليب بودرة
+silver|silver|meetii\\p{L}*|plata|prata|silber\\p{L}*|የብር (?:ጌጥ|አምባር|ቀለበት|መስቀል|ሐብል|ሀብል)\\p{L}*|فضة|الفضة|فضي|فضية
+gold|gold|warqee\\p{L}*|oro|ouro|ወርቅ\\p{L}*|ذهب|ذهبي
+bicycle|bi(?:cy|)cles?|bikes?|biskileet\\p{L}*|bicicletas?|vélos?|fahrr[aä]d\\p{L}*|ሳይክል\\p{L}*|ብስክሌት\\p{L}*|دراجة|دراجات
+motorbike|motor ?(?:bikes?|cycles?)|mootor(?:saayikil|bisikileet)\\p{L}*|doqdoqqee\\p{L}*|motos?|motocicletas?|motorr[aä]d\\p{L}*|ሞተር ?ሳይክል\\p{L}*|ሞተርሳይክል|دراجة نارية
+electric things|electric|elektirikii\\p{L}*|eléctric[oa]s?|électriques?|elétric[oa]s?|elektro\\p{L}*|elektrisch\\p{L}*|የኤሌክትሪክ|ኤሌክትሪክ|كهربائية|كهربائي
+diesel|diesel|naaftaa\\p{L}*|diésel|gasóleo|ናፍጣ\\p{L}*|ዲዝል|ዲዜል|ديزل
+television|televisions?|tvs?|televizhiinii\\p{L}*|televisor\\p{L}*|téléviseurs?|televisões|fernseher\\p{L}*|ቴሌቪዥን\\p{L}*|ቲቪ|تلفزيون
+guarantee|guarantees?|warrant\\p{L}*|wabii\\p{L}*|garant[ií]a\\p{L}*|garanties?|garantie\\p{L}*|ዋስትና\\p{L}*|ጋራንቲ|ضمان|كفالة
+small lamp|lamps?|ampulii\\p{L}*|lámparas?|lampes?|lâmpadas?|lampen?|መብራት\\p{L}*|مصباح|مصابيح
+cats|cats?|kittens?|adurree\\p{L}*|gat[oa]s?|chats?|katzen?|ድመት\\p{L}*|قطة|قطط
+dogs|dogs?|pupp(?:y|ies)|saree\\p{L}*|perr[oa]s?|chiens?|cachorr[oa]s?|hunde?n?|ውሻ\\p{L}*|ውሾች|كلب|كلاب
+cows|cows?|cattle|farm animals?|loon\\p{L}*|sa'a|beeylad\\p{L}*|vacas?|vaches?|k[uü]he?|ላም\\p{L}*|ከብት\\p{L}*|بقرة|ماشية
+male|male|kormaa|macho|mâle|männlich\\p{L}*|kater|ተባዕት|ذكر
+female|female|dhalaa|hembra|femelle|fêmea|weiblich\\p{L}*|እንስት|أنثى
+ring|rings?|qubeelaa\\p{L}*|anillos?|bagues?|anel|anéis|ringe|ቀለበት\\p{L}*|خاتم
+necklace|necklaces?|amartii\\p{L}*|collar(?:es)?|colliers?|colar(?:es)?|halskette\\p{L}*|ሐብል\\p{L}*|ሀብል\\p{L}*|قلادة|عقد
+bracelet|bracelets?|bitawoo\\p{L}*|pulseras?|pulseiras?|armb[aä]nd\\p{L}*|አምባር\\p{L}*|سوار
+earrings|ear ?rings?|loottii\\p{L}*|pendientes|aretes|boucles d'oreilles?|brincos?|ohrring\\p{L}*|የጆሮ ጌጥ\\p{L}*|أقراط|حلق
+cross|cross|crosses|fannoo\\p{L}*|cru(?:z|ces|zes)|croix|kreuz\\p{L}*|መስቀል\\p{L}*|صليب|الصليب
+watch|wrist ?watch(?:es)?|relojes|montres?|relógios?|armbanduhr\\p{L}*|የእጅ ሰዓት\\p{L}*|ساعة يد
+bag|bags?|boorsaa\\p{L}*|bolsos?|sacs?|bolsas?|taschen?|ቦርሳ\\p{L}*|حقيبة
+lenses|(?:contact )?lens(?:es)?|leensii\\p{L}*|lentillas|lentilles?|kontaktlinsen?|ሌንስ\\p{L}*|عدسات
+frames|(?:glasses )?frames?|fireemii\\p{L}*|monturas?|montures?|armaç\\p{L}*|gestelle?|ፍሬም\\p{L}*|إطار
+tyre|ty?[iy]res?|goommaa\\p{L}*|neumáticos?|pneus?|reifen|ጎማ\\p{L}*|إطارات
+diapers|diapers?|napp(?:y|ies)|daayipparii\\p{L}*|pañales|couches|fraldas?|windeln?|ዳይፐር\\p{L}*|حفاضات
+stroller|strollers?|prams?|cochecitos?|poussettes?|carrinhos?|kinderwagen|የሕፃን ጋሪ|የልጅ ጋሪ|عربة أطفال
+doll|dolls?|boneecas?|boonbee\\p{L}*|muñecas?|poupées?|bonecas?|puppen?|አሻንጉሊት\\p{L}*|دمية
+pump|pumps?|paampii\\p{L}*|bombas?|pompes?|pumpen?|ፓምፕ\\p{L}*|مضخة
+generator|generators?|jenereetar\\p{L}*|generador\\p{L}*|générateurs?|geradores|gerador|ጀነሬተር\\p{L}*|ጄኔሬተር\\p{L}*|مولد
+solar panel|(?:solar )?panels?|paaneel\\p{L}*|paanelii\\p{L}*|paneles|panel solar|panneaux?|painel|painéis|solarmodule?|ፓኔል\\p{L}*|لوح|ألواح`.split('\n');
+// Days, and what is done on them, count only where a fact says no to them: "no home visits on Saturday".
+const ALSO = `sending abroad|abroad|overseas|outside (?:of )?ethiopia|dubai|kenya|nairobi|djibouti|sudan|saudi\\p{L}*|(?:biyya )?alaatti|itoophiyaan ala|al extranjero|à l'étranger|(?:ao|para o) exterior|ins ausland|ውጭ ሀገር|ውጭ አገር|ከኢትዮጵያ ውጪ|ከኢትዮጵያ ውጭ|ዱባይ|ኬንያ|خارج|دبي
+picking up|pick(?:ed|ing)?[- ](?:them |it |your \\p{L}+ )?up|collect\\p{L}*|recog\\p{L}*|abhol\\p{L}*|መጥተን|استلام
+eye test|eye tests?|sight tests?|qorannoo ijaa|(?:examen|exámenes) de la vista|examen de la vue|exames? de vista|sehtests?|የዓይን ምርመራ|የአይን ምርመራ|فحص النظر
+home visit|home visits?|mana keenya|mana keessan(?:itti)?|visitas? a domicilio|visites? à domicile|visitas? ao domicílio|hausbesuch\\p{L}*|ቤትዎ (?:መጥተን|ድረስ)|زيارة منزلية|زيارات منزلية
+Sunday|sundays?|sanbata (?:guddaa|dilbataa?)|dilbata|domingos?|dimanches?|sonntag\\p{L}*|እሁድ|እሑድ|الأحد
+Saturday|saturdays?|sanbata (?:duraa|xiqqaa)|sábados?|sabados?|samedis?|samstag\\p{L}*|ቅዳሜ|السبت
+Friday|fridays?|jimaata|viernes|vendredis?|sextas?|freitag\\p{L}*|ዓርብ|አርብ|الجمعة
+Monday|mondays?|wiixata|lunes|lundis?|segundas?|montag\\p{L}*|ሰኞ|الاثنين|الإثنين
+afternoon|afternoons?|waaree booda|por la tarde|de la tarde|après-midi|à tarde|da tarde|nachmittag\\p{L}*|ከሰዓት በኋላ|ከሰአት በኋላ|بعد الظهر`.split('\n');
+const thing = (l) => {
   const [name, ...w] = l.split('|'), local = w.filter((x) => /^[\u0600-\u06ff\u1200-\u137f]/.test(x)), latin = w.filter((x) => !local.includes(x));
   return { name, re: new RegExp(`${A}(?:${latin.join('|')})${Z}|(?<![\\p{L}\\p{M}])(?:የ|በ|ለ|ከ|ስለ|ال|وال|بال|لل|ل|ب)?(?:${local.join('|') || '@@'})(?:ዎች|ዎቹ|ዎ|ው|ን|ዋ|ና|ም|ስ)?${Z}`, 'iu') };
-});
+};
+export const THINGS = GOODS.map(thing), REFUSED = ALSO.map(thing);
 // Which of them a text names. "Café da manhã" is breakfast and no coffee, so the longer word wins.
+// "10x15" and "A4" are things too, in every language.
+const CODE = /(?<![\p{L}\d])(?:\d{1,3} ?[x×] ?\d{1,3}|a[0-6])(?![\p{L}\d])/giu;
 export function thingsIn(text) {
   const hits = []; for (const t of THINGS) { const m = t.re.exec(text); if (m) hits.push({ n: t.name, at: m.index, end: m.index + m[0].length }); }
-  return new Set(hits.filter((h) => !hits.some((o) => o !== h && o.at <= h.at && o.end >= h.end && o.end - o.at > h.end - h.at)).map((h) => h.n));
+  return new Set(hits.filter((h) => !hits.some((o) => o !== h && o.at <= h.at && o.end >= h.end && o.end - o.at > h.end - h.at)).map((h) => h.n).concat((text.match(CODE) || []).map((c) => `#${c.toLowerCase().replace(/ /g, '').replace('×', 'x')}`)));
 }

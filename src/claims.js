@@ -39,14 +39,15 @@ const clauses = (s) => inPortuguese(s).replace(/(\d [AP]M) (?=[A-Z])/g, '$1. ').
 const ownHours = (text, d) => text.split(/[.!?።;፤\n]\s*/).some((c) => !EXCEPT.test(c) && DAYS[d].test(c) && /\d/.test(c) && !SHUT.test(c));
 const WHEN = /^[\p{L}\p{M}]{0,3}\s*[,(፣]?\s*(?:when|where|only|just|until|till|we (?:close|open)|እስከ|ብቻ|hanga|qofa|cuando|quand|où|quando|wenn|wo|dann)(?!\p{L})[^.!?።]*\d/iu, otherwise = (text, d) => { const m = EXCEPT.exec(text); if (!m) return false; const rest = text.slice(m.index), at = DAYS[d].exec(rest); return !!at && WHEN.test(rest.slice(at.index + at[0].length)); };
 // What a text says about each day named by itself: 'open', 'shut' or both. "Monday to Saturday" says nothing about Sunday here.
-function week(text) {
+function week(text0) {
+  const text = text0.replace(/\[the shop has not said[^\]]*\]/g, ' ');
   const out = DAYS.map(() => new Set()), other = (how) => (how === 'open' ? 'shut' : 'open'); let last = '';
   for (const c of clauses(text)) {
     // "On Sunday we close at 10 PM" says that the shop is open, and "closed from 12 to 2" is a break.
     const o = OPEN.test(c), s = (SHUT.test(c) || SHUTS.test(c)) && !/\d/.test(c), no = NOT.test(c), how = o === s ? '' : o !== no ? 'open' : 'shut';
     const named = DAYS.map((d, i) => (d.test(c) ? i : -1)).filter((i) => i >= 0);
-    // "Open all week. Not on Sunday."
-    if (!how && last && no && named.length === 1) out[named[0]].add(other(last));
+    // "Open all week. Not on Sunday." But "no eye tests on Saturday afternoon" says nothing about the door.
+    if (!how && last && no && named.length === 1 && c.trim().split(/\s+/).length < 6) out[named[0]].add(other(last));
     if (!how) continue;
     last = how;
     // "Every day except Sunday" says something about Sunday.

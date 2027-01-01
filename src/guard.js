@@ -13,7 +13,7 @@ import { noOwner, otherThing, whose } from './whose.js';
 import { wrongHours } from './hours.js';
 import { garbled } from './names.js';
 import { dayUnclear } from './shut.js';
-import { beenSold, withoutReturn } from './sold.js';
+import { beenSold, otherReturn, withoutReturn } from './sold.js';
 import { besideIt } from './beside.js';
 import { mixedTongue, withoutPeople } from './tongue.js';
 import { movedPlace, unmet } from './terms.js';
@@ -296,6 +296,6 @@ export function checkAnswer(reply, all, shop = {}, lang = reply?.language, asked
   const said = bareUnits(c.check || text), sources = used.map(sourceOf), every = facts.map(sourceOf), whole = every.join('\n'), plain = withoutPeople(shopName ? said.replaceAll(shopName, ' ') : said, String(lang || '').slice(0, 2), sources.join('\n'));
   const bad = wrongly(plain, sources, used.flatMap((f) => f.may || []), every, String(lang || '').slice(0, 2) || undefined, asked);
   // An answer may name the wrong fact, so what is turned round is held against all facts too.
-  const odd = bad || turnedRound(plain, sources, every, asked) || (used.length < facts.length && turnedRound(plain, every, every, asked)) || garbled(plain, sources, every, asked) || mixedTongue(plain, String(lang || '').slice(0, 2) || guessLang(plain), whole, asked) || otherPlace(asked, plain, whole) || wrongTown(asked, plain, sources) || otherThing(asked, plain, every) || noOwner(plain, every) || beenSold(plain, sources) || withoutReturn(plain, sources) || movedPlace(plain, every) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || '')) || dayUnclear(asked, plain, sources.join('\n')) || belongs(plain, sources, every, asked);
+  const odd = bad || turnedRound(plain, sources, every, asked) || (used.length < facts.length && turnedRound(plain, every, every, asked)) || garbled(plain, sources, every, asked) || mixedTongue(plain, String(lang || '').slice(0, 2) || guessLang(plain), whole, asked) || otherPlace(asked, plain, whole) || wrongTown(asked, plain, sources) || otherThing(asked, plain, every) || noOwner(plain, every) || beenSold(plain, sources) || withoutReturn(plain, sources) || otherReturn(plain, every) || movedPlace(plain, every) || unmet(asked, plain, sources) || besideIt(asked, plain, sources, clean(reply.missing || '')) || dayUnclear(asked, plain, sources.join('\n')) || belongs(plain, sources, every, asked);
   return odd ? { ok: false, why: odd } : { ok: true, text, shown: showAnswer(text, String(lang || '').slice(0, 2), c.known), used };
 }
