@@ -173,6 +173,23 @@ factory|factor(?:y|ies)|warshaa\\p{L}*|fábricas?|usines?|fabrik\\p{L}*|ፋብ�
 cancelling|cancel\\p{L}*|haq\\p{L}*|cancel\\p{L}*|anul\\p{L}*|annul\\p{L}*|stornier\\p{L}*|absag\\p{L}*|መሰረዝ\\p{L}*|(?:እ|ይ|ት|ብ|ቢ|ከ|ካ)?ሰር[ዝዙዘ]\\p{L}*|إلغاء|ألغي
 ~something missing|missing|lost|damaged|dhabam\\p{L}*|bade\\p{L}*|hir'at\\p{L}*|perdid\\p{L}*|falta|manqu\\p{L}*|perdu\\p{L}*|faltando|fehlt|verloren|የጠፋ\\p{L}*|ጠፍቶ\\p{L}*|የተጎዳ\\p{L}*|مفقود|ضائع
 ~same day|same day|har'uma\\p{L}*|guyyuma (?:sana|san)|(?:el )?mismo día|(?:le )?jour même|(?:no )?mesmo dia|(?:am )?(?:selben|gleichen) tag|በዕለቱ|በእለቱ|በዚያው ቀን|በዛው ቀን|ዛሬውኑ|نفس اليوم
+food|food|nyaat[an]\\p{L}*|comida|nourriture|repas|alimentos|essen|ምግብ\\p{L}*|طعام|أكل
+sending abroad|biyya alaa\\p{L}*|abroad|other countries|ወደ ውጭ|ውጭ ሀገር|ውጭ አገር
+~other towns|other (?:cit(?:y|ies)|towns?|regions?)|outside (?:the )?(?:city|town|addis\\p{L}*)|magaalota? biraa\\p{L}*|magaalaa biraa\\p{L}*|otras ciudades|autres villes|outras cidades|andere\\p{L}* städte\\p{L}*|ሌላ ከተማ\\p{L}*|ሌሎች ከተሞች|ክልል ከተሞች|مدن أخرى|المدن الأخرى
+~inside the town|(?:in|inside|within) (?:the )?(?:city|town)|magaalaa keess\\p{L}*|en la ciudad|en ville|na cidade|in der stadt|ከተማ ውስጥ|በከተማ\\p{L}*|داخل المدينة
+fever|fever|ho'a qaama\\p{L}*|fiebre|fièvre|febre|fieber|ትኩሳት\\p{L}*|حمى|حرارة
+money|money|maallaqa|dinero|argent liquide|dinheiro|geld|ገንዘብ\\p{L}*|نقود
+animals|(?:live )?animals?|bineensa\\p{L}*|animales|animaux|animais|tiere?n?|እንስሳ\\p{L}*|حيوانات
+letter|letters?|documents?|sanad\\p{L}*|xalayaa\\p{L}*|cartas?|documentos?|lettres?|briefe?|dokumente?|ደብዳቤ\\p{L}*|ሰነድ\\p{L}*|رسالة|وثائق
+parcel|parcels?|packages?|paakeejii\\p{L}*|meeshaa ergamu|paquetes?|colis|pacotes?|encomendas?|pakete?|እሽግ\\p{L}*|ጥቅል\\p{L}*|طرد|طرود
+DJ|djs?|ዲጄ\\p{L}*|دي جي
+sound system|sound|sagalee|sonido|sono|som|ሳውንድ\\p{L}*|የድምፅ መሣሪያ\\p{L}*
+~outside only|outside (?:wash|cleaning)|ala qofa|por fuera|extérieur|por fora|außen|ከውጭ|ውጪውን
+~inside|inside (?:wash|cleaning)|interior|intérieur|innen\\p{L}*|ውስጡ\\p{L}*|የውስጥ
+bottle|bottles?|jars?|jerry ?cans?|qaruuraa\\p{L}*|jaarkaanii\\p{L}*|botellas?|bidon\\p{L}*|bouteilles?|garrafas?|garrafões|flaschen?|ጠርሙስ\\p{L}*|ጀሪካን\\p{L}*|قارورة|زجاجة
+~empty|empty|duwwaa|vací[oa]s?|vides?|vazi[oa]s?|leere?[nrs]?|ባዶ|فارغ\\p{L}*
+~full day|full[- ]day|all day|guyyaa guutuu\\p{L}*|día completo|journée complète|dia inteiro|ganztags\\p{L}*|ሙሉ ቀን\\p{L}*|يوم كامل
+~half a day|half (?:a )?day|guyyaa walakkaa\\p{L}*|walakkaa guyyaa\\p{L}*|medio día|demi-journée|meio dia|halbtags\\p{L}*|ግማሽ ቀን\\p{L}*|نصف يوم
 ~holidays|(?:public )?holidays?|ayyaana\\p{L}*|festivos?|feriados?|jours? fériés?|feiertag\\p{L}*|(?:በ|የ)?በዓ[ልላሉ]\\p{L}*|العطل|أعياد|العيد
 ~fresh|fresh(?:ly)?|tikus|haaraa|frescos?|frais|fraîche?s?|frisch\\p{L}*|ትኩስ\\p{L}*|طازج\\p{L}*
 ~once opened|offene[nrs]?|(?:was|is|are|been|not|if|once) (?:not )?(?:opened|unsealed)|unopened|sealed|(?:hin )?ban(?:am|ne|eer)\\p{L}*|(?:sin )?abrir|abiert[oa] el|(?:non|pas) ouvert\\p{L}*|(?:não )?abert[oa]s?|ungeöffnet|(?:nicht )?geöffnet wurde|(?:ያል|የ)?ተከፈተ\\p{L}*|ካልተከፈተ\\p{L}*|ከፍቼ\\p{L}*|مفتوح|مختوم
@@ -193,7 +210,7 @@ include|includ\\p{L}*|part of (?:the|it)|inside the price|in the price|comes? wi
 deliver|erg(?:in|u|an|it)\\p{L}*|deliver\\p{L}*|ship(?:s|ping|ped)?|geess\\p{L}*|geejjib\\p{L}*|entreg\\p{L}*|env[ií]\\p{L}*|livr(?:er|ons|ez|é\\p{L}*|aison\\p{L}*)|liefer\\p{L}*|ማድረስ\\p{L}*|\\p{L}*(?:ና|ታ|ማ|ያ)ደር[ሳሰስ]\\p{L}*|ማድረሻ\\p{L}*|توصيل|نوصل|نوصّل
 sell|sells?|sold(?! out)|selling|for sale|gurgur\\p{L}*|vend\\p{L}*|verkauf\\p{L}*|ሸጣ\\p{L}*|ሸጥ\\p{L}*|ሽያጭ|نبيع|تبيع|يباع|بيع
 repair|repair\\p{L}*|fix(?:ing|es|ed)?|mend\\p{L}*|suph\\p{L}*|haaroms\\p{L}*|repar\\p{L}*|arregl\\p{L}*|répar\\p{L}*|consert\\p{L}*|reparier\\p{L}*|(?:እን|አን|ት|ይ|መ)?ጠግ[ናን]\\p{L}*|ጥገና\\p{L}*|نصلح|تصليح|إصلاح
-give back|return(?:ed|s|ing)?|(?:come|bring|take|give)s?(?: \\p{L}+)? back|refund\\p{L}*|deebi\\p{L}*|deebis\\p{L}*|devol\\p{L}*|devuel\\p{L}*|reembols\\p{L}*|rembours\\p{L}*|retourn\\p{L}*|rendre|rendus?|zurückg\\p{L}*|zurück|መመለስ\\p{L}*|መልሳ\\p{L}*|መለስ\\p{L}*|መለሳ\\p{L}*|إرجاع|ترجيع|استرجاع|استرداد
+give back|return(?:ed|s|ing)?|(?:come|bring|take|give|get)s?(?: \\p{L}+){0,2} back|refund\\p{L}*|deebi\\p{L}*|deebis\\p{L}*|devol\\p{L}*|devuel\\p{L}*|reembols\\p{L}*|rembours\\p{L}*|retourn\\p{L}*|rendre|rendus?|zurückg\\p{L}*|zurück|መመለስ\\p{L}*|መልሳ\\p{L}*|መለስ\\p{L}*|መለሳ\\p{L}*|إرجاع|ترجيع|استرجاع|استرداد
 exchange|exchang\\p{L}*|swap\\p{L}*|jijjiir\\p{L}*|cambi\\p{L}*|échang\\p{L}*|troc\\p{L}*|umtausch\\p{L}*|መቀየር\\p{L}*|መለወጥ\\p{L}*|ቀየራ\\p{L}*|ቀየር\\p{L}*|ቀይር\\p{L}*|استبدال|تبديل
 install|install\\p{L}*|(?:dhaab|fe)['i]?\\p{L}*uu\\p{L}*|instal\\p{L}*|installier\\p{L}*|መጫን\\p{L}*|\\p{L}{0,2}ጭና\\p{L}*|መግጠም\\p{L}*|\\p{L}{0,2}ገጥማ\\p{L}*|ተከላ\\p{L}*|መትከል\\p{L}*|تركيب|تثبيت
 smoke|smok\\p{L}*|tamboo\\p{L}*|xuux\\p{L}*|fum(?:ar|er|an|é|e)|rauch\\p{L}*|ማጨስ\\p{L}*|ሲጋራ|تدخين
@@ -214,8 +231,8 @@ pay in parts|in (?:\\p{L}+ )?parts|instal?l?ments?|pay half now|half now|kutaa k
 pay on credit|on credit|(?:buy|sell) on credit|liqii\\p{L}*|dubee\\p{L}*|a crédito|fiado|à crédit|auf kredit|(?:በ)?ዱቤ\\p{L}*|بالدين|بالآجل
 charge a phone|charg(?:e|es|ing)(?: (?:a|your|the))? phones?|bilbil\\p{L}* (?:ni |hin )?chaarj\\p{L}*|carg\\p{L}* (?:el |un |su )?(?:teléfono|móvil|celular)|recharg\\p{L}*(?: \\p{L}+)? téléphones?|carreg\\p{L}* (?:o |um )?(?:telefone|telemóvel|celular)|(?:handys? )?(?:auf)?lad(?:en|t)(?: \\p{L}+)? ?(?:handys?)?|ስልክ\\p{L}* (?:ቻርጅ|ይሞላ|መሙላት)\\p{L}*|(?:شحن|يشحن|تشحن) (?:ال)?(?:هاتف|جوال|موبايل)
 drive|driv(?:e|ing|en)(?! licen)|oof(?:uu|aa|tu|achi)\\p{L}*|conduc\\p{L}*|manej\\p{L}*|conduire|roul\\p{L}*|dirigir|conduzir|fahren|መንዳት\\p{L}*|(?:ይ|ት|እ)?ነዳ(?![ጅጁጆ])\\p{L}*|قيادة|تقود
-eat|eat(?:ing)?|(?:ni |hin )?nyaat\\p{L}*|nyaachi\\p{L}*|comer|manger|mange|comer|fressen|essen|መብላት\\p{L}*|(?:ይ|ት|እ|አይ)?በላ\\p{L}*|أكل|تأكل|يأكل
-give money back|(?:give |pay )?(?:your |the )?money back|refund\\p{L}*|(?:paid|pay) back in cash|(?:back )?in cash within|maallaq\\p{L}* (?:\\p{L}+ )?deebi\\p{L}*|(?:devol|devuel|reembols)\\p{L}*(?: \\p{L}+)? (?:dinero|dinheiro)|reembols\\p{L}*|rembours\\p{L}*|geld zurück|ገንዘብ\\p{L}* [^።?]{0,14}መ[ለል][ስሳ]\\p{L}*|ገንዘብ\\p{L}* (?:እን|ይ|አን|አይ)መ?[ለል]?[ስሳ]?\\p{L}*|(?:نرد|رد|استرداد|إرجاع) (?:ال)?(?:مال|نقود|مبلغ|أموال)
+eat|eat(?:ing)?|nyaach\\p{L}*|nyaat(?:u|an|tu|ta|amu)|comer|manger|mange|comer|fressen|essen|መብላት\\p{L}*|(?:ይ|ት|እ|አይ)?በላ\\p{L}*|أكل|تأكل|يأكل
+give money back|(?:give |pay )?(?:your |the )?money back|get (?:everything|it all|all of it) back|refund\\p{L}*|(?:paid|pay) back in cash|(?:back )?in cash within|maallaq\\p{L}* (?:\\p{L}+ )?deebi\\p{L}*|(?:devol|devuel|reembols)\\p{L}*(?: \\p{L}+)? (?:dinero|dinheiro)|reembols\\p{L}*|rembours\\p{L}*|geld zurück|ገንዘብ\\p{L}* [^።?]{0,14}መ[ለል][ስሳ]\\p{L}*|ገንዘብ\\p{L}* (?:እን|ይ|አን|አይ)መ?[ለል]?[ስሳ]?\\p{L}*|(?:نرد|رد|استرداد|إرجاع) (?:ال)?(?:مال|نقود|مبلغ|أموال)
 wash|wash(?:es|ed|ing)?|miic\\p{L}*|lav(?:ar|er|a|amos|ons|é\\p{L}*|ado|agem|age)|wasch\\p{L}*|(?:እና|አና|ይ|ማ)?[ጥጠ][ብባቡ]\\p{L}*ለን|ማጠብ\\p{L}*|(?:እና|አና)ጥብ\\p{L}*|እጥበት\\p{L}*|نغسل|غسيل|غسل
 keep|ke(?:ep|pt|eps)|stor(?:e|ed|age)|(?:ol)?kaaw\\p{L}*|kuus\\p{L}*|guard\\p{L}*|conserv\\p{L}*|gard(?:er|ons|ez|é\\p{L}*)|aufbewahr\\p{L}*|speicher\\p{L}*|ማስቀመጥ\\p{L}*|(?:እና|አና|ይ|ታ)?ስቀም[ጣጥ]\\p{L}*|نحتفظ|حفظ
 open|open\\p{L}*|bana\\p{L}*|abr(?:imos|en|e|ir)|abiert\\p{L}*|ouvert\\p{L}*|ouvr\\p{L}*|abert\\p{L}*|geöffnet|offen|ክፍት\\p{L}*|(?:እን|አን|ይ)ከፍ[ታት]\\p{L}*|مفتوح\\p{L}*|نفتح

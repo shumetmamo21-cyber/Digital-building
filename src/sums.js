@@ -49,8 +49,9 @@ const PRICE = /(?<![\d.,:])(\d[\d,.]*\d|\d)(\s*(?:birr|ብር|etb|بر)(?!\p{L})
 const number = (s) => Number(/^\d{1,3}(?:\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s.replace(/,/g, ''));
 // The answer as it would be for one of each, or the answer itself when there is nothing to work out.
 export function workedOut(answer, sources, all, asked, lang = 'en') {
-  if (!asked || !/\d/.test(answer) || !(/\d/.test(asked) || re(`${W}(?:${WORD}|${OM_WORD})${E}`).test(asked) || TOTAL.test(answer))) return answer;
-  const parts = sources.flatMap(partsOf), every = all.flatMap(partsOf), have = new Set(parts.flatMap((p) => numsIn(p.text)).map(Number)), want = wanted(asked); let text = answer, done = [];
+  const as = (text, q = asked) => ({ text, asked: q });
+  if (!asked || !/\d/.test(answer) || !(/\d/.test(asked) || re(`${W}(?:${WORD}|${OM_WORD})${E}`).test(asked) || TOTAL.test(answer))) return as(answer);
+  const parts = sources.flatMap(partsOf), every = all.flatMap(partsOf), have = new Set(parts.flatMap((p) => numsIn(p.text)).map(Number)), want = wanted(asked); let text = answer, q = asked; const done = [];
   const prices = [...answer.matchAll(PRICE)].map((m) => ({ v: number(m[1] || m[4]), at: m.index + (m[3] || '').length, raw: m[1] || m[4] })), strange = prices.filter((p) => !have.has(p.v)), put = [];
   const extra = (w) => { const out = [w]; // "For the two others": people above the number that the price is for.
     for (const p of parts) if (w.unit && p.own.has('per extra') && p.q.some(money)) for (const o of parts) if (o.fact === p.fact && MOST.test(o.text)) for (const m of [...o.text.matchAll(w.unit.behind), ...o.text.matchAll(w.unit.before)]) { const k = val(m[1]); if (k < w.n) out.push({ n: w.n - k, unit: w.unit, over: p }); } return out; };
@@ -61,15 +62,15 @@ export function workedOut(answer, sources, all, asked, lang = 'en') {
   }
   // A total of exactly what stands before it.
   for (const s of strange) if (!put.some((x) => x.s === s)) { const before = prices.filter((p) => p.at < s.at), from = answer.slice(before.at(-1)?.at ?? 0, s.at + 30); if (before.length > 1 && before.length < 6 && before.every((p) => have.has(p.v) || put.some((x) => x.s === p)) && before.reduce((a, p) => a + p.v, 0) === s.v && TOTAL.test(from) && !every.some((p) => BULK.test(p.text) && p.q.every((x) => !money(x)) && ![...p.main].some(isThing))) put.push({ s, total: true }); }
-  if ((strange.length && put.length < strange.length) || (put.some((x) => !x.total) && gist(answer).has('include'))) return answer;
+  if ((strange.length && put.length < strange.length) || (put.some((x) => !x.total) && gist(answer).has('include'))) return as(answer);
   const named = (u) => [u.behind, u.before, u.one].some((r) => { r.lastIndex = 0; const k = r.test(answer); r.lastIndex = 0; return k; });
   for (const x of [...put].sort((a, b) => b.s.at - a.s.at)) {
     const unit = !x.total && x.w.unit && !named(x.w.unit) ? SAID[x.w.unit.k][LANGS.indexOf(lang)] || '' : '', rest = text.slice(x.s.at + x.s.raw.length), coin = /^\s*(?:birr|ብር|etb|بر)/iu.exec(rest)?.[0] || '';
     text = `${text.slice(0, x.s.at)}${unit && lang === 'am' ? `${unit} ` : ''}${x.total ? '¦' : show(x.p)}${coin}${unit && lang !== 'am' ? ` ${unit}` : ''}${rest.slice(coin.length)}`; if (!x.total) done.push(x.w); }
   // A total says no price of its own, so its "birr" goes too.
   text = text.replace(/(?:qarshii|etb)\s*¦|¦\s*(?:birr|ብር|etb|بر)(?!\p{L})/giu, ' ');
-  for (const w of done) text = single(text, w);
-  return text;
+  for (const w of done) { text = single(text, w); q = single(q, w); }
+  return as(text, q);
 }
 // "Three kilos" becomes "one kilo", and "fünf Hemden" loses its number.
 function single(text, w) {
