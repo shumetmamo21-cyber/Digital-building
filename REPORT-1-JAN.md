@@ -65,18 +65,17 @@ Twelve faults in the first version, all before it was on main. The worst: plain 
 2. **Two rules for the AI changed.** The shop's own sentence may name other things beside the one asked about, and a product's name stays as the shop writes it.
 3. **The test of the second check is smaller:** 173 wrong answers now, 191 on 31 December. Plain code stops the others before they reach it.
 4. **An answer is given again without the AI** only when code or the shop wrote it, for the same words at the start of a chat, without a time, a date or "now" in it, and never after somebody called it wrong. Any change of the shop, a switch or the day throws it away.
-5. **Signing up asks for one field less.** The browser that chose the password is not asked for it again when the email is confirmed. Every other browser is.
+5. **Signing up asks for one field less.** The browser that chose the password is not asked for it again when the email is confirmed within an hour. Every other browser is.
 6. **A photo counts as 3 answers of a plan.** It costs the owner at most about 0.7 cents, so every plan stays under your 40%.
 7. **Telegram:** owners and helpers who were linked before have to be allowed once before they can change the shop. Buttons under a new request act at once, as before, and can be undone. Changes of a price, of stock or of the closed day need one more press.
 8. **"Tell me when it is back"** waits 90 days at most. The message goes out after the thing has been back for 2 minutes, in case the owner pressed the wrong button.
 9. **Alerts in Telegram, the backup outside and the rehearsal** are good to have. They don't block the opening.
 10. One old test expected dollars before birr while cards are on. Your text asks for birr first, so that expectation changed.
-
-My advice of 31 December to give Pro 12,000 answers was wrong. It would still cost about 48% or more.
-
 11. **"Write down an order" and "Write down a booking"** have short names, and a salon that takes no orders only gets the second.
 12. **"Check everything" calls the disk fine** when 80% is used but more than 5 GB are free. On a small disk, like the owner's, nothing changes.
 13. **One main button on each page.** Where two stood beside each other, the one that helps a waiting customer won.
+
+My advice of 31 December to give Pro 12,000 answers was wrong. It would still cost about 48% or more.
 
 ## 5. What should change in the legal pages
 
