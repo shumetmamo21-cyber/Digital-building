@@ -10,12 +10,12 @@ import { ANCHORS, THINGS, thingsIn, REFUSED } from './anchors.js';
 import { once } from './once.js';
 import { SAME, plain, same, thing, words } from './whose.js';
 
-const W = '(?<![\\p{L}\\p{M}])', E = '(?![\\p{L}\\p{M}])', re = (s) => new RegExp(s, 'iu');
+export const W = '(?<![\\p{L}\\p{M}])', E = '(?![\\p{L}\\p{M}])', re = (s) => new RegExp(s, 'iu');
 export const NOT = re(`${W}(?:not|no|never|cannot|can't|don't|doesn't|isn't|aren't|won't|unable|miti|hin\\p{L}*|nicht|kein\\p{L}*|pas|aucun\\p{L}*|não|nunca|nem|n'[\\p{L}]+|ليس|ليست|لا|غير|لن)${E}|${W}no${E}|የለ[ምንውበ]|የላ[ቸት]|${W}(?!አይስክሬም|አልጋ|አልበም|አንድ|አንዳ|አልኮል|አንተም|አይብ|አናናስ|አያት|አላማ|አታክልት|አላስፈላጊ|አንደኛም)አ[ንይልትናያላታ][\\p{L}\\p{M}]{1,9}ም${E}|${W}አ(?:ይ|ት)(?!ብ|ስክ)[\\p{L}]{1,5}[ሙሩቡሉቱጡዱኑሱ]${E}`);
-const WITHOUT = re(`${W}(?:without|malee|sans|sem|ohne)${E}|${W}ያለ(?:\\s|ሐ|ሀ|ማ)|የሌለ|بدون|بلا`);
-const IF = re(`${W}(?:if|unless|except|when|only|just|until|within|after|before|from|over|above|under|below|up to|depends?|sometimes|most|some|instead|rather|than|as much|double|twice|other|others|yoo|qofa\\p{L}*|malee|booda|dura|osoo|hanga|gari|irraa|kan biroo|si|solo|sólo|salvo|cuando|hasta|antes|sauf|seulement|quand|avant|autres?|se|só|apenas|quando|exceto|até|antes|wenn|nur|außer|statt|bis|vor|andere\\p{L}*|otr[ao]s?|outr[ao]s?)${E}|ብቻ|በስተቀር|በቀር|ካል|ከሆነ|ፋንታ|ይልቅ|አንዳንድ|ውጭ|ውጪ|እስከ|በኋላ|በፊት|ሌላ|ሌሎች|إذا|فقط|إلا|بعد|قبل|حتى`);
-const STOP = /(?<=[.!?።؟])\s+|\n+/u, PART = /[,;፣፤،]\s+(?!\d)|\s(?:and|but|while|whereas|እና|ግን|ሲሆን|fi|garuu|immoo|yoo ta'u|y|pero|et|mais|e|mas|und|aber|و)\s/iu;
-const strip = (s) => oneMark(String(s || '')).replace(/[^.!?።؟\n]*[?？؟፧]/gu, ' ');
+export const WITHOUT = re(`${W}(?:without|malee|sans|sem|ohne)${E}|${W}ያለ(?:\\s|ሐ|ሀ|ማ)|የሌለ|بدون|بلا`);
+export const IF = re(`${W}(?:if|unless|except|when|only|just|until|within|after|before|from|over|above|under|below|up to|depends?|sometimes|most|some|instead|rather|than|as much|double|twice|other|others|yoo|qofa\\p{L}*|malee|booda|dura|osoo|hanga|gari|irraa|kan biroo|si|solo|sólo|salvo|cuando|hasta|antes|sauf|seulement|quand|avant|autres?|se|só|apenas|quando|exceto|até|antes|wenn|nur|außer|statt|bis|vor|andere\\p{L}*|otr[ao]s?|outr[ao]s?)${E}|ብቻ|በስተቀር|በቀር|ካል|ከሆነ|ፋንታ|ይልቅ|አንዳንድ|ውጭ|ውጪ|እስከ|በኋላ|በፊት|ሌላ|ሌሎች|إذا|فقط|إلا|بعد|قبل|حتى`);
+export const STOP = /(?<=[.!?።؟])\s+|\n+/u, PART = /[,;፣፤،]\s+(?!\d)|\s(?:and|but|while|whereas|እና|ግን|ሲሆን|fi|garuu|immoo|yoo ta'u|y|pero|et|mais|e|mas|und|aber|و)\s/iu;
+export const strip = (s) => oneMark(String(s || '')).replace(/[^.!?።؟\n]*[?？؟፧]/gu, ' ');
 // How long something takes, and how many people fit in: the unit stands behind the number, and in Afaan Oromo before it.
 const UNITS = { min: 'min(?:ute|uto|uten)?s?|minutos?|ደቂቃ\\p{L}*|دقيقة|دقائق', h: 'hours?|hrs?|horas?|heures?|stunden?|ሰዓት\\p{L}*|ሰአት\\p{L}*|ساعة|ساعات', d: 'days?|días?|dias?|jours?|tage?n?|ቀን\\p{L}*|ቀናት|يوم|أيام', w: 'weeks?|semanas?|semaines?|wochen?|ሳምንት\\p{L}*|أسبوع|أسابيع', n: 'months?|mes|meses|mois|monate?n?|mês|ወር\\p{L}*|ወራት|شهر|أشهر|شهور', a: 'years?|años?|ans?|jahre?n?|anos?|ዓመት\\p{L}*|አመት\\p{L}*|سنة|سنوات', c: 'people|persons?|guests?|personas?|personnes?|pessoas?|personen|gäste|ሰው|ሰዎች|أشخاص|شخص' };
 const OM_UNITS = { min: 'daqiiqaa', h: "sa'aa(?:tii)?", d: 'guyyaa', w: 'torban(?:ee)?', n: "ji'a|ji’a", a: 'waggaa', c: 'nama|namoota' };
@@ -32,7 +32,7 @@ const holds = (list, re, whole = false) => list.some((f) => { const m = marksOf(
 const DATE = new RegExp(`(?:${MONTHS.join('|')})\\s+\\d{1,2}(?:,\\s*\\d{4})?`, 'giu'), MONEY = /(?:qarshii|etb)\s*(\d[\d,]*(?:\.\d+)?)|(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(?:birr|ብር|etb|بر)(?![\p{L}])/giu, TIMED = /^#[\d.]+(?:mo|y)$/, HUNDRED = /(\d+(?:\.\d+)?)\s*(?:%|percent|በመቶ|por ciento|pour cent|por cento|prozent)|dhibbeentaa\s*(\d+)/giu;
 const LONG = Object.entries(UNITS).map(([k, u]) => [k, new RegExp(`(?<![\\p{L}\\d.,:])(\\d+)[ -]?(?:${u})(?![\\p{L}])|(?<!\\p{L})(?:${OM_UNITS[k]}) (\\d+)(?![\\d:.]*\\s?(?:am|pm)|[\\d:])`, 'giu')]);
 const NEXT_DAY = re(`${W}(?:(?:the )?next day|guyyaa itti aanu\\p{L}*|al día siguiente|le lendemain|no dia seguinte|am nächsten tag)${E}|በማግስቱ|በሚቀጥለው ቀን|في اليوم التالي`);
-function quantities(s, days = false) {
+export function quantities(s, days = false) {
   const out = []; for (const m of s.matchAll(MONEY)) out.push(`m${(m[1] || m[2]).replace(/,/g, '')}`); for (const m of s.matchAll(DATE)) out.push(`t${m[0].toLowerCase().replace(/,?\s*\d{4}$/, '').replace(/\s+/g, ' ')}`); for (const m of s.matchAll(HUNDRED)) out.push(`p${m[1] || m[2]}`);
   if (days) DAYS.forEach((d, i) => { if (d.test(s)) out.push(`y${i}`); });
   if (days && NEXT_DAY.test(s)) out.push('d1');
@@ -89,7 +89,7 @@ function beside(answer, facts) {
 const LETS = re(`${W}(?:includ\\p{L}*|allow\\p{L}*|available|accept\\p{L}*|part of|dabalat(?!aan)\\p{L}*|dabalam\\p{L}*|hayyam\\p{L}*|inclu\\p{L}*|compris\\p{L}*|permi\\p{L}*|incluíd\\p{L}*|enthalten|inklusive|erlaubt|disponib\\p{L}*|disponív\\p{L}*|verfügbar)${E}|ተካት|ካተት|ፈቀድ|ፈቀዳ|የለም|የለን|مشمول|يشمل|مسموح|متوفر`), SHUT = /(?<!\p{L})(?:clos\p{L}*|cuf\p{L}*|cerr\p{L}*|ferm\p{L}*|fech\p{L}*|geschlossen|schließ\p{L}*)|ዝግ|ዘጋ|مغلق/iu;
 // "An unused item" says no to nothing.
 const UNUSED = /(?<!\p{L})hin\s?\p{L}+(?:ne|nee|nne|in)(?=\s+\p{L})|غير ال\p{L}+/giu;
-const side = (s0, wide = s0, s = s0.replace(UNUSED, ' ')) => (IF.test(s) || EXCEPT.test(s) || OPEN.test(wide) || SHUT.test(wide) || SOLD.test(wide) || /\d\s*(?:am|pm)\b/i.test(s) ? '?' : NOT.test(s.replace(WITHOUT, ' ')) !== WITHOUT.test(s) ? 'no' : 'yes');
+export const side = (s0, wide = s0, s = s0.replace(UNUSED, ' ')) => (IF.test(s) || EXCEPT.test(s) || OPEN.test(wide) || SHUT.test(wide) || SOLD.test(wide) || /\d\s*(?:am|pm)\b/i.test(s) ? '?' : NOT.test(s.replace(WITHOUT, ' ')) !== WITHOUT.test(s) ? 'no' : 'yes');
 const small = (line) => line.split(/[.!።;:፤፣,،؛()]+(?:\s|$)|\s(?:but|because|since|while|garuu|kanaaf|sababiin|pero|porque|mais|car|mas|aber|denn|weil|لكن|ولكن|لأن|ግን|ስለዚህ)\s/iu).map((x) => (x || '').trim()).filter(Boolean);
 function denied(answer, sources, all) {
   for (const line of strip(answer).split(STOP).filter(Boolean)) for (const b of small(line)) {
@@ -228,7 +228,7 @@ function unlimited(answer, near) {
 const sentencesOf = once((f) => told(f).flatMap((l) => small(l).map((x) => ({ x, l, top: f.slice(0, Math.max(0, f.indexOf('\n'))) }))));
 const RULED = [...ANCHORS, ...THINGS.map((t) => ({ ...t, thing: true }))];
 const TAKES = re(`${W}(?:accept\\p{L}*|take|takes|fudh\\p{L}*|acept\\p{L}*|aceit\\p{L}*|nehmen|akzept\\p{L}*|prenons)${E}|ቀበ[ልላ]|نقبل`);
-const CONDS = re(`${W}(?:only|if|unless|when you|qofa|yoo|malee|solo|sólo|si|seulement|se|só|apenas|wenn|nur)${E}|ብቻ|ከሆነ|ካል|إذا|فقط|إلا`);
+export const CONDS = re(`${W}(?:only|if|unless|when you|qofa|yoo|malee|solo|sólo|si|seulement|se|só|apenas|wenn|nur)${E}|ብቻ|ከሆነ|ካል|إذا|فقط|إلا`);
 function opposed(answer, all) {
   for (const line of strip(answer).split(STOP).filter(Boolean)) for (const b of small(line)) {
     const mine = side(b, line); if (mine === '?' || FREELY.test(b)) continue;
@@ -248,8 +248,8 @@ function opposed(answer, all) {
 // names, such as a thing and a day, "no pick-up on Sunday". It counts when the question and the answer name all of it, no other sentence speaks of the same
 // things, and nothing in the answer says no, "if" or "only".
 const GOOD = new Set([...THINGS.map((t) => t.name).filter((x) => !['delivery', 'washing', 'ironing', 'sewing', 'shortening', 'looking at it', 'parking', 'small', 'large', 'new', 'used', 'male', 'female', 'men', 'women', 'children', 'adults', 'students', 'members', 'guests', 'guarantee', 'deposit', 'card'].includes(x)), 'sending abroad', 'eye test', 'home visit', 'picking up']);
-const YES = re(`^\\s*(?:yes|yeah|sure|of course|gladly|certainly|eey+een?|claro|s[ií]|oui|bien sûr|avec plaisir|sim|com certeza|ja|gerne?|natürlich)${E}|^\\s*(?:አዎ|እሺ|በደስታ|نعم|بالتأكيد|طبعا|أكيد)`), PRICED = /\d\s*(?:birr|br|ብር|بر)(?!\p{L})|(?:qarshii|birr)\s*\d/iu;
-const SURE = /(?:no problem|rakk(?:oo|oon) hin (?:qabu|jiru)|ችግር የለም|sin problema|pas de problème|sem problema|kein problem|لا مشكلة)/giu;
+export const YES = re(`^\\s*(?:yes|yeah|sure|of course|gladly|certainly|eey+een?|claro|s[ií]|oui|bien sûr|avec plaisir|sim|com certeza|ja|gerne?|natürlich)${E}|^\\s*(?:አዎ|እሺ|በደስታ|نعم|بالتأكيد|طبعا|أكيد)`), PRICED = /\d\s*(?:birr|br|ብር|بر)(?!\p{L})|(?:qarshii|birr)\s*\d/iu;
+export const SURE = /(?:no problem|rakk(?:oo|oon) hin (?:qabu|jiru)|ችግር የለም|sin problema|pas de problème|sem problema|kein problem|لا مشكلة)/giu;
 // "No motorbikes or electric bikes" refuses each of them.
 const refusals = once((f) => sentencesOf(f).flatMap((s) => (NOT.test(s.x) ? s.x.split(/\s(?:or|nor|ykn|yookaan|ወይም|oder|ou|o|أو)\s/iu).map((x, i) => ({ ...s, x: i ? `not ${x}` : x })) : [s])).filter((s) => NOT.test(s.x.replace(WITHOUT, ' ')) && !CONDS.test(s.x) && !EXCEPT.test(s.x)).map((s) => namesOf(s.x)).filter((n) => n.some((x) => GOOD.has(x)) && !(n.includes('delivery') && n.length < 3))), namesOf = once((s) => [...RULED, ...REFUSED].filter((a) => a.re.test(s)).map((a) => a.name));
 function saysYes(answer, all, asked) {

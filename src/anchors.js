@@ -3,7 +3,7 @@
 // "~" stands before a thing. It counts only where the answer also says that it is there, part of it or allowed.
 // This is a dictionary for every shop. Nothing in it is about one question or one shop.
 const A = '(?<![\\p{L}\\p{M}])', Z = '(?![\\p{L}\\p{M}])';
-const LIST = `insurance|insurances?|inshuraans\\p{L}*|seguros?|assurances?|mutuelle|versicherung\\p{L}*|krankenversicherung\\p{L}*|ኢንሹራንስ|መድን|تأمين|التأمين
+export const LIST = `insurance|insurances?|inshuraans\\p{L}*|seguros?|assurances?|mutuelle|versicherung\\p{L}*|krankenversicherung\\p{L}*|ኢንሹራንስ|መድን|تأمين|التأمين
 being part of it|includ\\p{L}*|part of the (?:price|fee)|dabalat\\p{L}*|dabalam\\p{L}*|inclu\\p{L}*|compris\\p{L}*|enthalten|inbegriffen|inklusive|ተካት|ካተት|مشمول|يشمل|متضمن
 giving back|(?:be )?return(?:ed|s)?|give back|deebi\\p{L}*|devol\\p{L}*|devuel\\p{L}*|retourn\\p{L}*|rendre|repris\\p{L}*|zurückgeb\\p{L}*|zurückgegeben|መመለስ|ይመለስ|አይመለስ|ይመለሳ|أرجع|إرجاع
 paying in parts|in (?:[\\p{L}\\d]+ )?parts|instal?lments?|monthly payments?|kutaa kutaa\\p{L}*|kaffaltii kutaa|plazos|cuotas|plusieurs fois|parcelas|prestações|raten|ratenzahlung|በክፍል|በክፍያ በክፍያ|በየወሩ መክፈል|بالتقسيط|تقسيط|أقساط
@@ -33,7 +33,7 @@ export const ANCHORS = LIST.map((l) => {
 });
 
 // Everyday things and services that have a price, an hour or a rule of their own.
-const GOODS = `breakfast|breakfasts?|ciree\\p{L}*|desayunos?|petit[- ]déjeuner|café da manhã|pequeno-almoço|frühstück|ቁርስ\\p{L}*|فطور|إفطار
+export const GOODS = `breakfast|breakfasts?|ciree\\p{L}*|desayunos?|petit[- ]déjeuner|café da manhã|pequeno-almoço|frühstück|ቁርስ\\p{L}*|فطور|إفطار
 lunch|lunch\\p{L}*|laaqan\\p{L}*|almuerzos?|déjeuner|almoços?|mittagessen|ምሳ|غداء
 dinner|dinners?|irbaat\\p{L}*|cenas?|dîner|jantar\\p{L}*|abendessen|እራት|ራት|عشاء
 coffee|coffee|buna\\p{L}*|café|kaffee|ቡና\\p{L}*|قهوة
@@ -165,9 +165,9 @@ stroller|strollers?|prams?|cochecitos?|poussettes?|carrinhos?|kinderwagen|የሕ
 doll|dolls?|boneecas?|boonbee\\p{L}*|muñecas?|poupées?|bonecas?|puppen?|አሻንጉሊት\\p{L}*|دمية
 pump|pumps?|paampii\\p{L}*|bombas?|pompes?|pumpen?|ፓምፕ\\p{L}*|مضخة
 generator|generators?|jenereetar\\p{L}*|generador\\p{L}*|générateurs?|geradores|gerador|ጀነሬተር\\p{L}*|ጄኔሬተር\\p{L}*|مولد
-solar panel|(?:solar )?panels?|paaneel\\p{L}*|paanelii\\p{L}*|paneles|panel solar|panneaux?|painel|painéis|solarmodule?|ፓኔል\\p{L}*|لوح|ألواح`.split('\n');
+solar panel|(?:solar )?panels?|paaneel\\p{L}*|paanelii\\p{L}*|paneles|panel solar|panneaux?|painel|painéis|solarmodule?|ፓኔል\\p{L}*|ፓነል\\p{L}*|لوح|ألواح`.split('\n');
 // Days, and what is done on them, count only where a fact says no to them: "no home visits on Saturday".
-const ALSO = `sending abroad|abroad|overseas|outside (?:of )?ethiopia|dubai|kenya|nairobi|djibouti|sudan|saudi\\p{L}*|(?:biyya )?alaatti|itoophiyaan ala|al extranjero|à l'étranger|(?:ao|para o) exterior|ins ausland|ውጭ ሀገር|ውጭ አገር|ከኢትዮጵያ ውጪ|ከኢትዮጵያ ውጭ|ዱባይ|ኬንያ|خارج|دبي
+export const ALSO = `sending abroad|abroad|overseas|outside (?:of )?ethiopia|dubai|kenya|nairobi|djibouti|sudan|saudi\\p{L}*|(?:biyya )?alaatti|itoophiyaan ala|al extranjero|à l'étranger|(?:ao|para o) exterior|ins ausland|ውጭ ሀገር|ውጭ አገር|ከኢትዮጵያ ውጪ|ከኢትዮጵያ ውጭ|ዱባይ|ኬንያ|خارج|دبي
 picking up|pick(?:ed|ing)?[- ](?:them |it |your \\p{L}+ )?up|collect\\p{L}*|recog\\p{L}*|abhol\\p{L}*|መጥተን|استلام
 eye test|eye tests?|sight tests?|qorannoo ijaa|(?:examen|exámenes) de la vista|examen de la vue|exames? de vista|sehtests?|የዓይን ምርመራ|የአይን ምርመራ|فحص النظر
 home visit|home visits?|mana keenya|mana keessan(?:itti)?|visitas? a domicilio|visites? à domicile|visitas? ao domicílio|hausbesuch\\p{L}*|ቤትዎ (?:መጥተን|ድረስ)|زيارة منزلية|زيارات منزلية
