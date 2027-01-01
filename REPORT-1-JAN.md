@@ -107,6 +107,6 @@ All real tests run on one version, the one at the top of this report. They cost 
 ## 8. What I am unsure of
 
 - Whether the real AI chooses the right fact as well as the script did. If it chooses a wrong one, the two looks have to stop it.
-- How much the shorter replies and the answers given again save. My feeling is: a little, and not enough to bring Pro under 40% by themselves.
+- How much the shorter replies and the answers given again save. I think it is a little, and not enough to bring Pro under 40% by themselves.
 - Whether the lists of everyday words stop too many right answers in Amharic and Afaan Oromo. A stopped answer is not a wrong one: the question goes to the shop.
 - Whether the real AI reads a handwritten price list well enough to be useful.
