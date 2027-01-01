@@ -5,7 +5,7 @@ import { startApp } from './helpers.js';
 import { HAND_TEXTS } from '../src/hand-texts.js';
 import { PLACES } from '../src/first-shops.js';
 
-const DAY = 24 * 3600000, PW = 'correct horse battery', to = (r) => r.headers.get('location'), NEW = { name: 'Selam Baskets', trade: 'crafts', lang: 'am', day: '2026-12-20', note: 'Near the post office. Come again on Friday.' };
+const DAY = 24 * 3600000, PW = 'correct horse battery', NEW = { name: 'Selam Baskets', trade: 'crafts', lang: 'am', day: '2026-12-20', note: 'Near the post office. Come again on Friday.' };
 const start = async (t, { open = true } = {}) => {
   const s = await startApp(); t.after(s.stop); s.config.companyName = 'Hanna'; const boss = await s.owner('boss@example.com', { shop: null }); s.db.run('UPDATE accounts SET free=1'); if (open) s.app.setup.canSignUp = () => true;
   const add = async (v = {}) => { const r = await boss.post('/admin/first-shops', { ...NEW, ...v }); return r.status === 303 ? s.db.get('SELECT max(id) n FROM visited').n : r; }, x = (id) => s.app.first.get(id), page = async (p = '') => (await boss.get(`/admin/first-shops${p}`)).html;

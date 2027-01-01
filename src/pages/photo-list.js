@@ -34,16 +34,16 @@ export function photoRoutes(app, router, { own, checkPage }) {
     db.tx(() => { for (let i = 0; i < PHOTO_ANSWERS; i++) take(db, a, 'answers', now); });
     return '';
   };
+  const threeBack = (a, now) => db.tx(() => { for (let i = 0; i < PHOTO_ANSWERS; i++) giveBack(db, a.id, 'answers', now); });
   const readOne = async (ctx, shop, photo) => {
     const now = app.now(), a = ctx.account, no = takeThree(ctx, now); if (no) return { error: no, status: 429 };
-    const back = () => db.tx(() => { for (let i = 0; i < PHOTO_ANSWERS; i++) giveBack(db, a.id, 'answers', now); });
     try {
       const r = await lists.read(photo); app.alerts.ai(); addCost(db, a.id, r.cost, now); return r;
     } catch (e) {
       addCost(db, a.id, e.cost || 0, now, true);
       app.log('photo_failed', { shop: shop.id, error: String(e.message).slice(0, 200) });
       if (e.byPhoto) return { error: e.long ? T('There is too much on this photo for one time. Take a photo of each half.') : T('The AI did not read this photo. Take another one, or write the products yourself.'), status: 422 };
-      back(); app.alerts.ai(e);
+      threeBack(a, now); app.alerts.ai(e);
       return { error: T('The AI did not respond. Please try again in a minute.'), status: 502, again: true };
     }
   };
@@ -65,7 +65,8 @@ export function photoRoutes(app, router, { own, checkPage }) {
       if (!r.lines.length) return say(T('No products were found on this photo. Take it again from nearer, in good light.'), 422);
       // The shop can be deleted while the AI reads.
       if (!db.get('SELECT 1 FROM shops WHERE id=?', shop.id)) throw new HttpError(404, 'There is no such shop in your account.');
-      lists.keep(shop, look.type, data, { lines: r.lines, more: r.more });
+      // The disk may be full by now. What was read can't be compared without the photo, so it counts for nothing.
+      try { lists.keep(shop, look.type, data, { lines: r.lines, more: r.more }); } catch (e) { app.log('error', { job: 'photo list', error: e.stack || String(e) }); threeBack(ctx.account, app.now()); return say(T(WRONG.full), 507); }
       return json({ to: at });
     } finally { lists.busy.delete(shop.id); }
   });

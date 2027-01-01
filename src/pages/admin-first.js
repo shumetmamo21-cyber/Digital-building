@@ -63,6 +63,7 @@ ${x.v && html`<form class="row after" method="post" action="${at}">${csrf(ctx)}<
   router.post('/admin/first-shops/:id', async (ctx) => {
     const x = of(ctx), f = await ctx.form(), what = f.get('do'), back = '/admin/first-shops';
     if (what === 'save') { const v = read(f), bad = wrongIn(v); if (bad) return one(ctx, x, v, bad, 422); return redirect(`${back}/${X.save(x, { ...v, agreed: v.agreed || !!x.p || !!x.a })}?ok=visitsaved`); }
+    if (!x.v) throw new HttpError(400, 'That is not possible here.');
     if (what === 'join') return X.join(x, say(f, 'email', 200).toLowerCase()) ? redirect(`${back}/${x.id}?ok=visitsaved`) : one(ctx, x, null, 'There is no confirmed account of a customer with this address, or it belongs to another visit already.', 422);
     if (what === 'close' || what === 'open') { X.close(x, what === 'close'); return redirect(`${back}?ok=${what === 'close' ? 'visitclosed' : 'visitopen'}`); }
     if (what === 'delete') { X.drop(x); return redirect(`${back}?ok=deleted`); }
