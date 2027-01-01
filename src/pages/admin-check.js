@@ -13,10 +13,11 @@ const PATIENCE = 25000;
 const clock = (ms) => `${showTime(ms, ZONE)} in Addis Ababa`;
 // A button that leads to where something is done. Another website opens beside this one.
 const go = (to, label, main) => html`<a class="btn${main ? ' go' : ''}" href="${to}"${/^https:/.test(to) ? raw(' target="_blank" rel="noopener"') : ''}>${label}</a>`;
-// The one next step. It stands at the top of each of these pages, and it is the same everywhere. `here` is the page that it stands on.
-export const nextBox = (app, here = '') => {
+// The one next step. It stands at the top of each of these pages, and it is the same everywhere. `here` is the page that it stands on. `press` is the
+// button for "Check everything", so that nobody has to go to another page for it first.
+export const nextBox = (app, here = '', press = '') => {
   const n = app.check.next(); if (!n) return '';
-  return html`<div class="note" id="next"><p><b>Your next step:</b> ${n.say}</p>${n.to !== here && html`<p>${go(n.to, n.button, !(here === '/admin' && /^\/admin\?do=/.test(n.to)))}</p>`}</div>`;
+  return html`<div class="note" id="next"><p><b>Your next step:</b> ${n.say}</p>${press && n.key === 'check' ? press : n.to !== here && html`<p>${go(n.to, n.button, !(here === '/admin' && /^\/admin\?do=/.test(n.to)))}</p>`}</div>`;
 };
 export const checkButton = (ctx, app, main = false) => (app.check.running ? html`<p class="soft">Everything is being checked right now. Refresh this page in half a minute.</p>` : html`<form class="inline" method="post" action="/admin/check" data-wait="Trying everything…">${csrf(ctx)}<button class="${main ? 'go' : ''}">Check everything</button></form>`);
 
@@ -60,7 +61,7 @@ export function adminCheck(app, router, { admin }) {
     if (!r) return show(ctx, 'Rehearsal', html`${note('bad', error)}<p>Play through the whole app once, as a shop owner and as a customer: sign up, ask, order, confirm, pay and renew. It takes about ten minutes. Each step gets its tick when it has really happened.</p>
 <ul><li>The app makes an account only for this, with a made-up address. All emails to it come to you.</li><li>It counts in none of your numbers, and no other shop is touched.</li><li>You send no real money. One or two answers of the AI cost you less than a cent each.</li><li>At the end, one press deletes all of it. If you forget that, it goes by itself after a day.</li></ul>
 ${last && html`<div class="note ${last.whole ? 'good' : ''}"><p>${last.whole ? `You did all ${STEPS.length} steps on ${clock(last.at)}, in ${last.minutes} ${last.minutes === 1 ? 'minute' : 'minutes'}. Everything of it is deleted.` : `Last time you did ${last.n} of ${STEPS.length} steps. Everything of it is deleted.`}</p></div>`}
-${no ? note('warn', no) : html`<form method="post" action="/admin/rehearsal">${csrf(ctx)}<button class="go" name="do" value="start">${last ? 'Do it again' : 'Begin the rehearsal'}</button></form>`}`, status);
+${(last?.whole || no) && nextBox(app, '/admin/rehearsal')}${no ? note('warn', no) : html`<form method="post" action="/admin/rehearsal">${csrf(ctx)}<button class="${last?.whole ? '' : 'go'}" name="do" value="start">${last ? 'Do it again' : 'Begin the rehearsal'}</button></form>`}`, status);
     const s = app.rehearsal.state(r), n = STEPS.filter((k) => s.done[k]).length;
     return show(ctx, 'Rehearsal', html`${note('bad', error)}${s.whole ? html`<div class="note good"><p><b>You did all of it.</b> A shop can sign up, answer, sell, pay and renew. Now delete what you made.</p></div>` : html`<p><b>${n} of ${STEPS.length} steps are done.</b> Do the open one in the other window, then come back here.</p>`}
 <h2 class="sr">The steps</h2><ol class="steplist">${STEPS.map((k) => { const ok = !!s.done[k], now = k === s.next; return html`<li class="${ok ? 'ok' : ''}"${now && raw(' id="now"')}><i aria-hidden="true">${ok ? '✓' : ''}</i><div><h3>${HOW[k][0]}<span class="sr">: ${ok ? 'done' : now ? 'the next one' : 'comes later'}</span></h3>${ok ? html`<p class="soft small">Seen on ${clock(s.done[k])}.</p>` : now && html`${HOW[k][1](r, s)}`}</div></li>`; })}</ol>

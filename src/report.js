@@ -11,7 +11,8 @@ export function numbersFor(db, shopId, from, until) {
   const c = (sql) => db.get(sql, shopId, from, to).n;
   const base = "FROM messages m JOIN chats c ON c.id=m.chat_id WHERE c.shop_id=? AND c.is_test=0 AND m.created_at>=? AND m.created_at<?";
   return {
-    asked: c(`SELECT count(*) n ${base} AND m.role='visitor'`),
+    // "Hello" and "thank you" are no questions. Otherwise the sum would be more than what was answered and passed on.
+    asked: Math.max(0, c(`SELECT count(*) n ${base} AND m.role='visitor'`) - c(`SELECT count(*) n ${base} AND m.role='bot' AND m.status='greeting'`)),
     answered: c(`SELECT count(*) n ${base} AND m.role='bot' AND m.status IN ('answered','partial')`),
     passed: c(`SELECT count(*) n ${base} AND m.role='bot' AND m.status='passed'`),
     wrong: c(`SELECT count(*) n ${base} AND m.helpful=0`),

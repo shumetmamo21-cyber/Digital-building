@@ -1,6 +1,40 @@
 # Progress
 
-Last updated: 23 December 2026
+Last updated: 1 January 2027. The newest state comes first. What stands under "Stage 1" to "Stage 8" was written on the days of those stages, and some numbers there are older.
+
+## Where it stands on 1 January 2027
+
+**New since 30 December, built and tested here with made-up services:**
+
+- **Answers.** The AI chooses the facts, and plain code or the shop's own sentence is the answer ("Exact words", on from the start). Every word of a weaker language is looked at. The same question on the same day can be answered again without the AI. Each result has a fingerprint, so that an old one counts for nothing. The last ten stay. There are two new tests: fresh questions from a file, and the hard ones again.
+- **A photo of a price list** becomes products that the owner checks line by line. It is off.
+- **The shop from Telegram** with /shop: requests, paid, questions, one price, sold out or back, closed for today, each with "Undo".
+- **Customers who come back:** "Tell me when it is back" by Telegram or email, a list of customers with what is unpaid and a private note, and deleting one person with one press.
+- **Money in birr** on the price page, the plan page and in the emails.
+- **Setup:** "Check everything", one next step, and a rehearsal that deletes itself.
+- **The first ten shops:** visits, prepared shops, what comes next, and texts to send by hand in three languages.
+- **A clean start, walked twice** (test/clean-start.test.js): a new shop with a text and with a photo, a salon, a shop in Telegram, customers in Amharic and Afaan Oromo, and the owner of the app from the first page to opening. The walks were made by AI with made-up services. No person has done them.
+
+**What was tried for real, and what was not:**
+
+| Part | Tried for real? |
+|---|---|
+| Answers with the real AI | Yes, but only older versions. The last time was 31 December on `32a702e`: 473, 470 and 471 of 486 right, 1 wrong in each round. **The answers were changed a lot after that, and nobody has run the real tests on them yet** |
+| The second check and the third look | The same: on 31 December they stopped 191 of 191, and let 31 of 47 right answers through |
+| Cost | Measured on 31 December at full use: Starter 14%, Growth 35%, Pro 60% of the price. Growth and Pro are off. The savings of 1 January are not measured |
+| Fresh questions, the hard ones again | Not yet. The file has to come from the planner |
+| A photo of a price list | Not with the real AI. How often a price is read wrong is not known |
+| Telegram, email, telebirr, Polar, a storage of your own | Not with real accounts in these tests. Copies of these services were used, built from their own documents. "Check everything" tries the real ones |
+| A real phone, notifications, a screen reader | No |
+| Amharic and Afaan Oromo texts, and the word lists of the checks | No native speaker has read them |
+| Terms, privacy page and PRIVACY-DRAFT.md | No lawyer has read them, and the owner has not approved the draft |
+
+**Known, and not changed:**
+
+- "በርበሬ አይኑርበት" (please no hot pepper) typed in the chat gets the line for an emergency. Plain code takes the beginning of "አይኑር" for "his eye". Repairing it needs a file of the answers, which are frozen.
+- An answer in Afaan Oromo can say the part of the day twice: "sa'aatii 8:30 AM (ganama 2:30) ganama". The files are frozen here too.
+- A customer who types the number of a payment into the Telegram chat is taken for somebody with a question. The link in the message of the shop has the right place for it.
+
 
 ## Works, and is tested automatically
 
@@ -143,7 +177,7 @@ What only the second AI check can catch, because plain code can't know it: the p
 - **One second try.** When a check stops an answer, the AI is asked once more with the reason, and the new answer goes through all the same checks. Never for health, danger, "unknown" or facts that disagree. It counts as one answer, and its cost counts everywhere.
 - **The test of the second check** on the Setup page sends the 203 wrong answers that plain code can't stop to the real second AI check, with the price beside the button. The app opens only when all are stopped.
 - **The accuracy test** grew from 99 to 372 questions over seven made-up shops, in Stage 4 to 402 over eight, and to 486 on 24 December. Beside it, about 310 answers written by hand, right and wrong, are checked by the plain code in each test run.
-- **Not done:** the test with the real AI after these fixes. The owner runs it on the Setup page.
+- The real tests after these fixes ran on 25, 29 and 31 December. Their results stand at the top of this page and in PLAN.md.
 
 ## Stage 2: the design
 
@@ -160,8 +194,8 @@ What only the second AI check can catch, because plain code can't know it: the p
 
 ## Test results
 
-- Automatic tests: 476 of 476 pass.
-- Browser checks: all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
+- Automatic tests on 1 January 2027: 907 pass here, in 86 files. The one with fifty people at once is left to GitHub, because it measures time. GitHub has not run this version yet.
+- Browser checks (older version): all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
 - The container builds, starts, is set up and restarts on GitHub.
 - Each stage had a strict review, and there were three attacks. The last check went through everything twice. All of it was done by AI, not by people. What was found is fixed, except what stands above as a choice and under "Later" in PLAN.md.
 - The data of the older version was opened with this one, and nothing was lost. The older version was also started once by hand on the newer data, and it ran.
@@ -172,7 +206,7 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Not tested yet
 
-- **Real AI answers after the fixes of 24 December.** Here only a simple stand-in and written answers were used. The accuracy test has 486 questions over eight made-up shops, and it has to be right three times. 84 of them are kept apart and are never tuned for. It is one press on the Setup page.
+- **Real AI answers after the changes of 1 January 2027.** Here only a simple stand-in and written answers were used. The accuracy test has 486 questions over eight made-up shops, and it has to be right three times. 84 of them are kept apart and are never tuned for. It is one press on the Setup page.
 - **How many tokens Amharic really takes.** There is no way to count them without an AI key. The app measures it by itself when you connect the AI, and shows it on Admin.
 - **A real outside storage and a real authenticator app.** The codes match the official test numbers.
 - **Real Telegram, Polar, Resend and Railway accounts.** Copies of these services were used, built from their own documents.
@@ -189,4 +223,4 @@ No app is free of all errors. These checks make them rare, and the parts below s
 
 ## Next
 
-See the checklist in [PLAN.md](PLAN.md). The eight stages are done. What is left needs your own accounts: Railway, the AI key and the real accuracy test first. The report for the planner is in [REPORT.md](REPORT.md).
+See the checklist in [PLAN.md](PLAN.md), and "What to do next" in [LAUNCH.md](LAUNCH.md). First come the real tests on this version.
