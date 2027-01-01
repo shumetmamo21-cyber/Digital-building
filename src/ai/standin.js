@@ -2,9 +2,10 @@
 // gives back a fact's own text. It is not intelligent, and the app will not use it in production by accident.
 import { oneMark } from '../digits.js';
 import { guessLang } from '../lang.js';
+import { once } from '../once.js';
 
 const STOP = new Set('the a an is are do does you your can i my me it to of in on for and or how much what where there we with have this that will if at be cost costs price one item anything when which any please tell about ነው ስንት ብር እቃ እችላለሁ meeqa meeshaa nan ni kana dha hanga keessatti qarshii guyyaa'.split(' '));
-export const words = (s) => oneMark(s.toLowerCase()).replace(/'/g, '').split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length > 1 && !STOP.has(w));
+export const words = once((s) => oneMark(s.toLowerCase()).replace(/'/g, '').split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length > 1 && !STOP.has(w)), 20000);
 const hit = (a, b) => {
   if (a === b) return 1;
   if (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a))) return 0.9;

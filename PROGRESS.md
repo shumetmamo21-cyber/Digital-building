@@ -13,6 +13,7 @@ Last updated: 1 January 2027. The newest state comes first. What stands under "S
 - **Money in birr** on the price page, the plan page and in the emails.
 - **Setup:** "Check everything", one next step, and a rehearsal that deletes itself.
 - **The first ten shops:** visits, prepared shops, what comes next, and texts to send by hand in three languages.
+- **Attacked, stopped and replayed:** attacks on everything new, a server that stops in the middle of things, and a month with 50 shops in which every number was compared with what happened (test/attack-31.test.js, test/broken-31.test.js, test/month.js).
 - **A clean start, walked twice** (test/clean-start.test.js): a new shop with a text and with a photo, a salon, a shop in Telegram, customers in Amharic and Afaan Oromo, and the owner of the app from the first page to opening. The walks were made by AI with made-up services. No person has done them.
 
 **What was tried for real, and what was not:**
@@ -31,8 +32,7 @@ Last updated: 1 January 2027. The newest state comes first. What stands under "S
 
 **Known, and not changed:**
 
-- "በርበሬ አይኑርበት" (please no hot pepper) typed in the chat gets the line for an emergency. Plain code takes the beginning of "አይኑር" for "his eye". Repairing it needs a file of the answers, which are frozen.
-- An answer in Afaan Oromo can say the part of the day twice: "sa'aatii 8:30 AM (ganama 2:30) ganama". The files are frozen here too.
+- An answer in Afaan Oromo can say the part of the day twice: "sa'aatii 8:30 AM (ganama 2:30) ganama". Repairing it needs a file of the answers, which are frozen.
 - A customer who types the number of a payment into the Telegram chat is taken for somebody with a question. The link in the message of the shop has the right place for it.
 
 
@@ -194,7 +194,7 @@ What only the second AI check can catch, because plain code can't know it: the p
 
 ## Test results
 
-- Automatic tests on 1 January 2027: 907 pass here, in 86 files. The one with fifty people at once is left to GitHub, because it measures time. GitHub has not run this version yet.
+- Automatic tests on 1 January 2027: 949 pass here, in 92 files, the one with fifty people at once too. GitHub runs them again at every change.
 - Browser checks (older version): all pass on GitHub. 13 journeys run in Chrome at desktop size, in Chrome at phone size, and in Safari's engine at phone size. 20 more checks of the design run in Chrome at four sizes. They look whether each page fits the screen, and test the rules for screen readers that a program can test.
 - The container builds, starts, is set up and restarts on GitHub.
 - Each stage had a strict review, and there were three attacks. The last check went through everything twice. All of it was done by AI, not by people. What was found is fixed, except what stands above as a choice and under "Later" in PLAN.md.

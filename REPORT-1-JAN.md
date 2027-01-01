@@ -1,6 +1,6 @@
 # Report for the planner, 1 January 2027
 
-TODO: version on main, number of tests, six checks.
+**Version:** the one on main that holds this report (the copy that the owner got names its number). 949 automatic tests pass here, and the same tests, the container and the journeys in three browsers ran on GitHub. After this report main stays as it is, so that all real tests run on one version.
 
 Everything below was tested by a machine. No person outside has reviewed it, and **no real AI has tried this version yet.** The results of 31 December belong to the older version `32a702e`.
 
@@ -21,7 +21,7 @@ Everything below was tested by a machine. No person outside has reviewed it, and
 - What still gets through: a limit or condition left out, a length of time that belongs to another product, a deposit given as the price, and an answer to another question.
 - About ten of the 16 right answers that are still stopped name a sum that the AI worked out, or the visitor's own number. That stays strict on purpose.
 
-**Frozen:** the files of the answers have not changed since `9cb4471` (`node scripts/frozen.js` shows it). TODO: say it again for the last version.
+**Frozen:** the files of the answers have not changed since `b8ea8dc` (`node scripts/frozen.js` shows it). They changed in three places since the third count. One only makes them faster: 50 people at once in very large shops waited a moment too long. The other two: a shop that is closed today no longer answers "Are you open today?" with its usual hours, and "no hot pepper, please" in Amharic no longer brings up the line for emergencies. The three sets were counted again afterwards, with the same numbers as in the sentence above, and no right answer of the older tests is stopped by it.
 
 ## 2. Each item
 
@@ -41,16 +41,23 @@ Everything below was tested by a machine. No person outside has reviewed it, and
 | B4 money in birr | Done | Tests. It needs the prices of the owner |
 | B5 check everything, and the rehearsal | Done | With stand-ins. A real certificate, real cards and real email were not tried |
 | B6 the first ten shops | Done | Tests |
-| B7 look and feel | TODO | |
-| C1 attack | TODO | |
-| C2 break | TODO | |
-| C3 a month in one hour | TODO | |
-| C4 a clean start | TODO | |
-| C5 papers | TODO | |
+| B7 look and feel | Done | Three rounds over pictures of every screen at 360, 390, 768 and 1440 pixels, light and dark, in all three languages, empty and very full. An order with the keyboard alone in three browsers. Pressing and errors are tested. Screen readers were tested only by a program that checks the rules, not by a person who uses one |
+| C1 attack | Done | 14 groups of attacks on everything new. Nine faults found and repaired |
+| C2 break | Done | The app as a process of its own, stopped in the middle of orders, payments, questions, photos and a migration, with a full disk, the AI and Telegram away for an hour, and a clock that jumps. No order, payment or question was lost. One case stays, see section 6 |
+| C3 a month in one hour | Done | 34 days with 50 shops, by hand, and 33 days with 25 shops at every change. Every number on 2,559 pages, in the emails and in the data was compared with what had happened: 30,023 values, none wrong. Posts, yearly plans and the stand of the disk are not in it |
+| C4 a clean start | Done, twice | As an owner, a salon, a Telegram shop, an Amharic and an Afaan Oromo customer, and as the owner of the app on Admin. With stand-ins for the AI and for Telegram |
+| C5 papers | Done | LAUNCH.md, README.md, PROGRESS.md, and seven sentences in PRIVACY-DRAFT.md that wait for the owner's yes |
 
 ## 3. What a strict review found in part A, and what was done
 
 Twelve faults in the first version, all before it was on main. The worst: plain code wrote "Yes" to "Are you open on Saturday afternoon?" although the shop closes at noon, cut off "Tax of 15% comes on top", and gave a WhatsApp number as a number to call. GitHub's check then found that 50 people at once in large shops waited too long. All of it is repaired, each with a test.
+
+**In part C** about 45 more were found and repaired. The worst were these:
+
+- At the moment in which somebody confirmed their email address, a stranger who had signed up with the same address could get into the account. That was in the live version too. It needed an exact moment, and nothing shows that it ever happened.
+- A stop in the middle of a Telegram message could lose or double a change.
+- A clock that jumped a year ahead could delete old data. Now the app waits until it is sure of the time.
+- A card that had failed for more than a week was missing in the sums on Admin.
 
 ## 4. What I chose without you
 
@@ -67,7 +74,9 @@ Twelve faults in the first version, all before it was on main. The worst: plain 
 
 My advice of 31 December to give Pro 12,000 answers was wrong. It would still cost about 48% or more.
 
-TODO: choices of B7 and C1 to C5.
+11. **"Write down an order" and "Write down a booking"** have short names, and a salon that takes no orders only gets the second.
+12. **"Check everything" calls the disk fine** when 80% is used but more than 5 GB are free. On a small disk, like the owner's, nothing changes.
+13. **One main button on each page.** Where two stood beside each other, the one that helps a waiting customer won.
 
 ## 5. What should change in the legal pages
 
@@ -87,20 +96,25 @@ I did not touch them. They need the owner's yes, and somebody who knows the law.
 - The check of the AI key can't see whether there is money left. Its line says so.
 - The pages for each kind of shop show example answers in dollars.
 - No native speaker has read the Amharic and Afaan Oromo.
-
-TODO: bring this list in line after C1 to C5.
+- **A message can go out twice** when the app stops in the very moment after Telegram took it. The other way round, a message could get lost, which is worse.
+- On an almost full disk, a question from a shop's website that failed and is asked again can count twice in the shop's plan.
+- With two or more sold-out products in Amharic, the line "sold out right now" can be missing when a question goes to the shop. The question still arrives.
+- Afaan Oromo hours can say "ganama" (morning) twice in one sentence.
+- A customer who types the number of a payment into the Telegram chat is taken for somebody with a question. The link in the shop's message has the right place for it.
+- On a tablet, prices in Afaan Oromo take two lines.
+- "Stop these emails" counts for every shop, not only for the one that wrote.
 
 ## 7. What only the owner can do, one small step at a time
 
-All real tests run on one version, the one at the top of this report. They cost money on the owner's AI key. The prices come from the tests of 31 December and may differ a little.
+All real tests run on one version, the one at the top of this report. They cost money on the owner's AI key, together about $2.20 to $2.40. The most that the app may spend in one day stays at $5 on that day. The prices come from the tests of 31 December and may differ a little.
 
 1. Open your app on Railway and wait until it runs the version at the top of this report. The Setup page shows it under **Accuracy test**, as "The app that runs now".
 2. On the Setup page, press **Check everything**. It costs nothing. Do what the top line says, if it is about the storage, the backup, email or the AI key.
-3. Open **Test of the second check** and run it. It costs at most $0.36 and takes a few minutes. All 173 wrong answers have to be stopped.
-4. Open **Accuracy test** and press **Run it three times**. It costs about $1.40. It has to show 0 wrong in all three rounds.
-5. Open **Plans for sale** and run the **cost test**. It costs about 15 cents. It shows what Starter, Growth and Pro really cost now.
-6. Your planner writes the file with fresh questions (the format is in FRESH-SET.md). Choose it under **Fresh questions** and run it. With 100 questions it costs about 30 cents. The page shows the price before it starts.
-7. Press **Ask the hard ones again**. The page shows the price first.
+3. Go back to the Setup page. In the step **Accuracy test**, press **Run it three times**. It costs about $1.40. It has to show 0 wrong in all three rounds. Wait until it has ended.
+4. In the step **Test of the second check**, press the button. It costs at most $0.36 and takes a few minutes. All 173 wrong answers have to be stopped.
+5. In the step **Fresh questions**, choose the file that your planner wrote (the format is in FRESH-SET.md) and run it. With 100 questions it costs about 30 to 40 cents. The page shows the price before it starts. If the file is not there yet, go on and do this later.
+6. Press **Ask the hard ones again**. The page shows the price first.
+7. Open **Plans for sale** and run the **cost test**. It costs about 15 cents. It shows what Starter, Growth and Pro really cost now.
 8. Press **All results, to copy** and give it to your planner. If one answer is wrong, stop here. Nothing is opened.
 9. Later, and one at a time: your birr prices and who gets the money, the rehearsal, the legal pages, a native speaker, and your own web address.
 

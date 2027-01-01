@@ -167,10 +167,13 @@ function elsewhere(text, all, asked) {
 // "Pay 2,000 birr first": that is no price of the thing.
 const NUMBER = '(\\d{1,3}(?:,\\d{3})+|\\d+)', MONEY = '(?:birr|ብር|qarshii|etb)', FIRST = re(`${W}(?:first|deposit\\p{L}*|advance|upfront|up front|down payment|before\\p{L}*|half|rest|remaining|balance|part|dursa\\p{L}*|dura|qabdii|anticipo|adelantado|señal|depósito|resto|acompte|avance|caution|sinal|adiantado|adiantamento|anzahlung|vorher|kaution|zuerst|im voraus)${E}|ቅድሚያ|ቅድመ|ቀድመ|ቀድሞ|አስቀድ|በፊት|መጀመሪያ|ያስያዙ|ማስያዝ|ለመያዝ|በቅድሚያ|ቀሪ|ማስያዣ|ቀብድ|مقدم|عربون|تأمين|مسبق|أولا`);
 const PART_FIRST = new RegExp(`(?<!\\p{L})(?:pay|deposit(?: of| is)?)\\s+(?:a deposit of\\s+)?${NUMBER}\\s*${MONEY}(?:\\s+(?:first|in advance|upfront|before\\p{L}*))|(?<!\\p{L})deposit(?: of| is)?\\s+${NUMBER}\\s*${MONEY}|${NUMBER}\\s*ብር\\s+(?:በቅድሚያ|ቅድሚያ|ቀብድ)|(?:ቅድሚያ|ቀብድ)\\S*\\s+${NUMBER}\\s*ብር|qarshii\\s+${NUMBER}\\s+(?:dursaa|dursee|dursee?\\p{L}*)`, 'giu');
+const partsIn = once((f) => [...f.matchAll(PART_FIRST)].map((m) => m.slice(1).find(Boolean).replace(/,/g, '')));
 function onlyFirst(text, facts, asked) {
   if (FIRST.test(text) || FIRST.test(asked)) return '';
+  // What is paid first is read once for each fact: a shop can have 800 of them, and fifty people can ask at the same time.
+  const parts = facts.flatMap(partsIn).filter((n) => text.includes(n) || /\d,\d/.test(text)); if (!parts.length) return '';
   const all = facts.join('\n'), count = (s, n) => [...s.matchAll(new RegExp(`(?<![\\d,.])${NUMBER}(?![\\d]|,\\d)`, 'g'))].filter((m) => m[1].replace(/,/g, '') === n).length;
-  for (const m of all.matchAll(PART_FIRST)) { const n = m.slice(1).find(Boolean).replace(/,/g, ''); if (count(all, n) === 1 && count(text, n)) return `${n} is only the part that is paid first`; }
+  for (const n of parts) { if (count(text, n) && count(all, n) === 1) return `${n} is only the part that is paid first`; }
   return '';
 }
 const paperIn = once((f) => paper(f));

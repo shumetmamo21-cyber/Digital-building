@@ -28,11 +28,15 @@ Main started at `b4d1d74` (the A to Z round, six green checks). The three real t
 - [x] B4 money in birr (src/paying.js, test/paying-31.test.js). The price in birr stands first as soon as the owner has typed one in. No price was made up. Polar is named only while card payment is on. What should change in the legal pages is in the report
 - [x] B5 check everything, and the rehearsal (src/check.js, src/rehearsal.js). Stand-ins played email, Telegram, the AI and Polar. The certificate of a real address was not tried
 - [x] B6 the first ten shops (src/first-shops.js, src/hand-texts.js, /admin/first-shops). The app sends nothing to strangers
-- [ ] B7 look and feel
-- [ ] C1 attack, C2 break, C3 a month, C4 a clean start, C5 papers
-- [ ] REPORT-1-JAN.md
+- [x] B7 look and feel: three rounds over every screen at four widths, light and dark, in three languages, empty and very full (test/look-feel.test.js, a journey with the keyboard alone, and pictures on the branch `pictures`)
+- [x] C1 attack (test/attack-31.test.js). Nine faults repaired, one of them a way into somebody's account at the moment of confirming an address
+- [x] C2 break (test/broken-31.test.js, test/real.js): the app as a process of its own, stopped, with a full disk, without the AI or Telegram, and with a clock that jumps
+- [x] C3 a month (test/month.js, test/month-31.test.js): 50 shops for 34 days by hand, 25 shops for 33 days at every change
+- [x] C4 a clean start, twice (test/clean-start.test.js)
+- [x] C5 papers: LAUNCH.md, README.md, PROGRESS.md and PRIVACY-DRAFT.md
+- [x] REPORT-1-JAN.md
 
-**Next step:** part A is on main as `a54f12c`, and B1 to B6 follow as one version (see REPORT-1-JAN.md). Then B7 and C1 to C5. The files of the answers are frozen (`node scripts/frozen.js`).
+**Next step:** everything of this plan is built and on main. Main stays as it is until the owner has run the real tests on it: the second check, three rounds, the cost, the fresh questions and the hard ones, in the order of section 7 of REPORT-1-JAN.md. Nobody changes a file of the answers before that (`node scripts/frozen.js`). If an answer is wrong, its kind is repaired on a branch and everything is counted again.
 
 What the planner should know about part A:
 - A strict review broke the first version in 12 ways. The worst: plain code wrote "Yes" for "Are you open on Saturday afternoon?" when the shop closes at noon, and a sentence such as "Tax of 15% comes on top" was cut off. Both are repaired, with tests. "Yes" or "no" now stands in front only when the AI said it too and the question asks for just that, and a sentence is left out only when it names another thing of its own and holds no rule.
