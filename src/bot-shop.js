@@ -2,7 +2,7 @@
 // Each change is said in clear words first, counts with one press, and can be taken back. Only people whom the owner allowed on the app's own page
 // can do it, and that is looked at again with every press. How customers pay the shop is not in here at all, and never should be: whoever has somebody's
 // phone in the hand for a minute must not be able to send the shop's money elsewhere.
-import { randomToken } from './crypto.js';
+import { randomToken, sha256 } from './crypto.js';
 import { isStop, wantsOrder } from './bot-order.js';
 import { WAITS, localDay, stateOf as stateWord } from './orders.js';
 import { currencyOf, kindsOf, nameOf, otherMoney, readPrice, saveProduct, setStock, showPrice, withUnit } from './products.js';
@@ -194,8 +194,8 @@ export function botShop(app, { say, call, isStaff, get, orderTo, questionTo }) {
       if (!a) { await change(T('This button is too old. Nothing was changed.'), [home()]); return; }
       if (what === 'no') { if (a.state === 'ask') became(a, 'no'); await change(a.state === 'done' ? a.data.said || T('Done.') : T('Nothing was changed.'), a.state === 'done' ? [[btn(T('Undo'), `s:undo:${a.code}`)], home()] : [home()]); return; }
       await app.inTurn(shop.id, async () => {
-        // Looked at again, now that it is this one's turn: a second press, or the same button on another device.
-        const now = act(shop.id, chat, a.code), how = HOW[now?.what], own = db.get('SELECT * FROM shops WHERE id=?', shop.id); if (!now || !own) return;
+        // Looked at again, now that it is this one's turn: a second press, the same button on another device, or somebody who was taken off while it waited.
+        const now = act(shop.id, chat, a.code), how = HOW[now?.what], own = db.get('SELECT * FROM shops WHERE id=?', shop.id); if (!now || !own || !isStaff(get(shop.id), chat) || !(self.may(shop.id, chat) || ['order', 'learn'].includes(now.what))) return;
         const shown = () => change(now.state === 'undone' ? now.data.gone || T('It was taken back already.') : now.data.said || T('Done.'), now.state === 'done' ? [[btn(T('Undo'), `s:undo:${now.code}`)], home()] : [home()]);
         if (what === 'yes') {
           if (now.state !== 'ask') { await (now.state === 'no' ? change(T('Nothing was changed.'), [home()]) : shown()); return; }
@@ -213,13 +213,13 @@ export function botShop(app, { say, call, isStaff, get, orderTo, questionTo }) {
   };
   // What was pressed under a request. It can be taken back as long as nothing else happened to the request, and the customer hears of it.
   async function undoOrder(b, shop, a, change, chat) {
-    const o = app.orders.get(shop.id, a.data.id), is = o && JSON.stringify(stateOf(o)) === JSON.stringify(a.data.now), told = a.state === 'done' && is && fresh(a.done_at, UNDO_MS) ? app.orders.takeBackPress(shop, o, a.data.did, a.data.was) : '';
+    const o = app.orders.get(shop.id, a.data.id), is = o && stateOf(o) === a.data.now, told = a.state === 'done' && is && fresh(a.done_at, UNDO_MS) ? app.orders.takeBackPress(shop, o, a.data.did, a.data.was) : '';
     if (told && told !== 'full') { const gone = `${T('Taken back.')} ${self.pressedSay(app.orders.get(shop.id, o.id), '')}`; became(a, 'undone', { ...a.data, gone }); await change(gone); } else await change(!o ? T('That request is no longer here.') : a.state === 'undone' ? a.data.gone || T('It was taken back already.') : told === 'full' ? T('Somebody else has this time or room by now, so nothing was changed.') : T('It is too late to take this back, or it was changed again since. Nothing was changed now.'));
     // The message with the request itself shows how it stands now.
     if (o) await orderTo(o.id, chat, false, a.data.note);
   }
   return self;
 }
-// What says whether something happened to a request since.
-export const stateOf = (o) => [o.status, o.paid_at, o.back_at, o.wish_at, o.missed_at, o.changed_at, o.ref, o.wiped_at, o.by_customer];
+// What says whether something happened to a request since. Only a fingerprint: the number of a customer's payment is kept with the request alone.
+export const stateOf = (o) => sha256(JSON.stringify([o.status, o.paid_at, o.back_at, o.wish_at, o.missed_at, o.changed_at, o.ref, o.wiped_at, o.by_customer]));
 const UNPAID = "status IN ('confirmed','done') AND paid_at IS NULL AND wiped_at IS NULL AND (pay!='' OR kind='order')";

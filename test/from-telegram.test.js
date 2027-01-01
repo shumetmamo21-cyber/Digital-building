@@ -80,6 +80,8 @@ test('a request is answered, paid and given back in Telegram, and each of these 
   // Without a way to pay written down, it is in the list of what is unpaid all the same.
   const unpaid = await x.press(999, 's:pay'); assert.ok(keys(unpaid[0]).includes(`o:p:${id}`)); const paid = await after('p'); assert.ok(now().paid_at); assert.match(paid.text, /^Request 101: Paid/); await x.press(999, key(u, 'undo')); assert.equal(now().status, 'confirmed', 'it was paid since, so the older step stays'); await x.press(999, key(paid, 'undo')); assert.equal(now().paid_at, null); assert.equal(await says(), fill(P.saidUnpaid));
   u = await after('d'); assert.equal(now().status, 'done'); await x.press(999, key(u, 'undo')); assert.equal(now().status, 'confirmed'); await after('p'); await x.press(999, `o:y:${id}`); u = await after('q'); assert.equal(now().status, 'cancelled'); const back = await after('b'); assert.ok(now().back_at); await x.press(999, key(back, 'undo')); assert.equal(now().back_at, null); assert.equal(await says(), fill(P.saidNotBack));
+  // The number of a payment stands with the request alone, and not in what is kept for "Undo".
+  db.run("UPDATE orders SET ref='DKC7TRACE9' WHERE id=?", id); const held = await after('b'); assert.ok(held); await x.press(999, key(held, 'undo')); assert.equal(now().back_at, null); assert.doesNotMatch(JSON.stringify(db.all('SELECT * FROM bot_acts')), /DKC7TRACE9|Sara|0911/);
   // Too late after a day, and nobody else's press counts.
   const v = await after('b'); await x.press(5, key(v, 'undo')); assert.ok(now().back_at); s.clock.t += DAY + 1; await x.press(999, key(v, 'undo')); assert.ok(now().back_at); assert.ok(g.edits.some((e) => /too late to take this back/.test(e.text)));
   await x.press(999, 's:req'); assert.match(last(g).text, /^No request waits/); await x.press(999, 's:pay'); assert.match(last(g).text, /^Nothing is unpaid/);
@@ -111,6 +113,11 @@ test('only whom the owner allowed, and only as long as they are allowed', async 
   const r = await x.s.owner('two@example.com', { shop: 'Two', website: 'two.example' }); await r.post(o.at('/telegram/may'), { chat: '501', on: 'yes' }); await r.post(r.at('/telegram/may'), { chat: '501', on: 'yes' }); await o.post(o.at('/telegram/may'), { chat: '12345', on: 'yes' }); assert.equal(db.get('SELECT count(*) n FROM bot_helpers WHERE may=1').n, 0);
 });
 
+test('somebody is taken off while their press waits for its turn', async (t) => {
+  const x = await start(t), { s, o, db } = x; await x.helper(501); await o.post(o.at('/telegram/may'), { chat: '501', on: 'yes' }); const ask = await x.ask(501, 'Coffee', '777'), was = x.price('Coffee'); let free; const wait = s.app.inTurn(o.shopId, () => new Promise((r) => { free = r; })), press = x.press(501, key(ask, 'yes'));
+  await new Promise((r) => setTimeout(r, 150)); db.run('UPDATE bot_helpers SET may=0'); free(); await wait; await press; assert.equal(x.price('Coffee'), was); assert.equal(db.get("SELECT count(*) n FROM bot_acts WHERE state='done'").n, 0);
+});
+
 test('forged, old and forwarded: none of them changes anything', async (t) => {
   const x = await start(t), { g, db, s, o } = x, id = x.kind('Coffee').id; const r = await s.owner('two@example.com', { shop: 'Two', website: 'two.example' }); await r.post(r.at('/products/new'), { name: 'Theirs', kid: '', kprice: '5', kstock: '0', do: 'save' }); const theirs = db.get("SELECT k.* FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.name='Theirs'");
   for (const k of [`s:ki:${theirs.id}`, `s:pi:${theirs.id}`]) { await x.press(999, k); assert.match(last(g).text, /no longer in your list/); } await x.write(999, '900'); assert.deepEqual({ ...db.get('SELECT price, stock FROM kinds WHERE id=?', theirs.id) }, { price: 500, stock: 1 });
@@ -131,7 +138,7 @@ test('forged, old and forwarded: none of them changes anything', async (t) => {
 });
 
 test('how customers pay is out of reach, whatever is pressed or written', async (t) => {
-  const x = await start(t), { g, db, o } = x; await o.post(o.at('/pay'), { telebirr: '0911223344', telebirr_name: 'Abebe', password: 'correct horse battery' }); const was = JSON.stringify(db.all('SELECT * FROM pay')) + JSON.stringify(db.all('SELECT * FROM areas'));
+  const x = await start(t), { g, db, o } = x; await o.post(o.at('/pay'), { telebirr: '0911223344', telebirrName: 'Abebe', password: 'correct horse battery' }); const was = JSON.stringify(db.all('SELECT * FROM pay')) + JSON.stringify(db.all('SELECT * FROM areas')); assert.match(was, /0911223344|telebirr/);
   for (const say of ['/pay', '/shop pay', 'change telebirr to 0900000000', 'telebirr 0900000000', '/telebirr 0900000000']) await x.write(999, say); for (const k of ['s:pay', 's:pay:1', 's:bank', 's:telebirr:0900000000']) await x.press(999, k);
   await x.press(999, `s:pi:${x.kind('Coffee').id}`); await x.write(999, 'telebirr 0900000000'); assert.equal(JSON.stringify(db.all('SELECT * FROM pay')) + JSON.stringify(db.all('SELECT * FROM areas')), was); assert.ok(!g.sent.some((m) => m.reply_markup?.inline_keyboard && key(m, 'yes')));
 });

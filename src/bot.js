@@ -261,7 +261,7 @@ export function bots(app) {
         if (to === 'y' && (o.paid_at || o.ref) && o.status === 'confirmed') { await self.orderNote(o.id, q.message.message_id, true, chat); return; }
         if (to === 'p') app.orders.setPaid(shop, o, true); else if (to === 'k') app.orders.keep(shop, o); else if (to === 'm') app.orders.miss(shop, o); else if (to === 'b') app.orders.giveBack(shop, o); else if (o.status === from) app.orders.setStatus(shop, o, want);
         // Only what this press really changed can be taken back with the button below it.
-        const now = app.orders.get(shopId, o.id), did = { q: 'y', x: 'x' }[to] || to, changed = now && JSON.stringify(stateOf(now)) !== JSON.stringify(stateOf(o));
+        const now = app.orders.get(shopId, o.id), did = { q: 'y', x: 'x' }[to] || to, changed = now && stateOf(now) !== stateOf(o);
         await self.orderNote(o.id, q.message.message_id, false, chat);
         if (changed) { const said = shopkeeper.pressedSay(now, did); await say(b, chat, said, { reply_markup: { inline_keyboard: [shopkeeper.undoKey(shopId, chat, 'order', { id: o.id, number: o.number, did, said, note: q.message.message_id, was: { status: o.status, wish_at: o.wish_at }, now: stateOf(now) })] } }); }
         return;
