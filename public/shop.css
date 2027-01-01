@@ -61,7 +61,7 @@ section{min-width:0}
 .goods.words{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
 /* Without photos, the button stands beside the words, so a long list is half as long. */
 .goods.words>li{flex-direction:row;align-items:center}.goods.words>li>.btn{flex:none;margin:12px 12px 12px 0;max-width:45%}
-.find{display:flex;gap:8px;margin-top:14px;max-width:460px}.find input{flex:1;min-width:0;min-height:50px;border:1px solid var(--edge);border-radius:14px;background:var(--card);color:inherit;font:inherit;padding:8px 16px}.find input::placeholder{color:var(--soft);opacity:1}.find button{padding:10px 14px}
+.find{display:flex;gap:8px;margin-top:14px;max-width:460px}.find input{flex:1;min-width:0;min-height:50px;border:1px solid var(--edge);border-radius:14px;background:var(--card);color:inherit;font:inherit;padding:8px 16px}.find input:placeholder-shown{text-overflow:ellipsis}.find input::placeholder{color:var(--soft);opacity:1}.find button{padding:10px 14px}
 .find+.soft{margin-top:12px}
 .more{margin-top:18px;display:flex;align-items:center;gap:14px}
 
