@@ -2851,4 +2851,5 @@ export default {
   "1 hour and {2} minutes": "1 ሰዓት ከ{2} ደቂቃ",
   "Tick \"Order products\". Without it, they can only ask questions": "\"ዕቃዎችን ማዘዝ\" የሚለውን ምልክት ያድርጉበት። ያለዚህ ጥያቄ ብቻ መጠየቅ ይችላሉ",
   "Your products are there. Tick \"Order products\". Customers pick them, and you confirm.": "ዕቃዎችዎ አስቀድመው አሉ። \"ዕቃዎችን ማዘዝ\" የሚለውን ምልክት ያድርጉበት። ደንበኞች ይመርጣሉ፣ እርስዎ ያረጋግጣሉ።",
+  "It also gets the photo when you take one of your price list. We delete that photo after 24 hours at the latest.": "የዋጋ ዝርዝርዎን ፎቶ ሲያነሱ ያንን ፎቶም ያገኛል። ፎቶውን ቢዘገይ በ24 ሰዓት ውስጥ እንሰርዘዋለን።",
 };

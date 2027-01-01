@@ -19,6 +19,8 @@ const DAY = 86400000, MB = 1048576;
 const HOLDS = DAY, AGAIN = 7 * DAY;
 // How long each one may take, and how far the clock of the server may be off.
 const WAIT = 20000, COPY = 60000, OFF = 2 * 60000;
+// With this much free space, a disk is not full, however large it is.
+const ROOM = 5 * 1024 * 1048576;
 export const at = (k) => `/admin?do=${k}#do-${k}`;
 const size = (b) => (b >= 1024 * MB ? `${(b / 1024 / MB).toFixed(1)} GB` : `${Math.round(b / MB)} MB`);
 const good = (say) => ({ ok: true, say }), bad = (say, to = '', button = '', soft = false) => ({ ok: false, say, to, button, soft });
@@ -51,7 +53,8 @@ export function check(app) {
       const file = path.join(config.dataDir, `download-${randomToken(8)}.db`), data = crypto.randomBytes(65536);
       try { fs.writeFileSync(file, data, { mode: 0o600, flush: true }); if (!fs.readFileSync(file).equals(data)) return bad('Restart the app and check again, because the disk did not give back what was written.', ...server()); } catch { return bad('Make the volume of this app larger, because nothing more can be written to the disk.', ...server()); } finally { fs.rmSync(file, { force: true }); }
       const used = app.jobs.disk(), left = app.jobs.left(), free = left === null ? '' : `${size(left)} are free`;
-      return used >= 0.8 ? bad(`Make the volume of this app larger, because ${Math.round(used * 100)}% of it is used${free && ` and only ${free}`}.`, ...server()) : good(`Writing and reading works, ${Math.round(used * 100)}% is used${free && `, and ${free}`}.`);
+      // On a large disk that others share, one part in five is still plenty.
+      return used >= 0.8 && !(left > ROOM) ? bad(`Make the volume of this app larger, because ${Math.round(used * 100)}% of it is used${free && ` and only ${free}`}.`, ...server()) : good(`Writing and reading works, ${Math.round(used * 100)}% is used${free && `, and ${free}`}.`);
     },
     async memory() {
       const held = process.constrainedMemory?.() || 0, m = app.memory?.() || { used: process.memoryUsage.rss(), limit: held > 0 && held < os.totalmem() ? held : os.totalmem() }, say = `${size(m.used)} of ${size(m.limit)}`;

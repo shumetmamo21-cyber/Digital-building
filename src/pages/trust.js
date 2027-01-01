@@ -26,7 +26,7 @@ export const safetyPage = ({ config, card, cards = true }) => html`<div class="w
 <h2>Your shop and your customers</h2><ul>
 <li><b>Each shop on its own.</b> An account sees only its own shops, chats and requests. Automatic tests try to reach another shop's data each time the app changes, to check that they can't. Whoever runs this app can reach the data, to keep it working.</li>
 <li><b>We delete customers' details.</b> The name, phone number, place and note in a request are deleted 30 days after it is finished, and 90 days after it was sent at the latest. Chats are deleted ${config.chatRetentionDays} days after their last message. Copies in the shop's own email and Telegram stay there.</li>
-<li><b>The AI service doesn't get the order form.</b> It gets what a customer types in the chat, the last messages there, and the shop's facts and products. It also gets a text or a website when you ask it to find facts in it, and your facts when you ask for a post.</li>
+<li><b>The AI service doesn't get the order form.</b> It gets what a customer types in the chat, the last messages there, and the shop's facts and products. It also gets a text or a website when you ask it to find facts in it, and your facts when you ask for a post.${config.ai.photoList && ` ${T('It also gets the photo when you take one of your price list. We delete that photo after 24 hours at the latest.')}`}</li>
 <li><b>No ads.</b> We don't show ads, and we don't sell personal information.</li></ul>
 <h2>Your account</h2><ul>
 <li><b>Passwords.</b> We keep only a scrambled form of your password, which can't be turned back. A long password is still harder to guess.</li>

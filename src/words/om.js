@@ -2851,4 +2851,5 @@ export default {
   "1 hour and {2} minutes": "Sa'aatii 1 fi daqiiqaa {2}",
   "Tick \"Order products\". Without it, they can only ask questions": "\"Meeshaalee ajajuu\" jedhu irratti mallattoo godhaa. Kana malee gaaffii qofa gaafachuu danda'u",
   "Your products are there. Tick \"Order products\". Customers pick them, and you confirm.": "Meeshaaleen keessan duraan jiru. \"Meeshaalee ajajuu\" jedhu irratti mallattoo godhaa. Maamiltoonni filatu, isin ni mirkaneessitu.",
+  "It also gets the photo when you take one of your price list. We delete that photo after 24 hours at the latest.": "Yeroo suuraa tarree gatii keessanii kaastan, suuraa sanas ni argata. Suuraa sana yoo ture illee sa'aatii 24 keessatti ni haqna.",
 };

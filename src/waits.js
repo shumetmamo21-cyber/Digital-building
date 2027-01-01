@@ -28,7 +28,7 @@ export function waits(app) {
   const isYes = (id, k) => !!k && safeEqual(String(k), key('yes', id));
   const self = {
     // Whether customers of this shop can ask for it at all.
-    open(shop) { if (!shop?.chat_on || isDemo(db, shop) || isPaused(db, shop)) return false; const a = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id); return !!a.verified_at && entitlement(a, app.now()).active; },
+    open(shop) { if (!shop?.chat_on || isDemo(db, shop) || isPaused(db, shop)) return false; const a = db.get('SELECT * FROM accounts WHERE id=?', shop.account_id); return !!a?.verified_at && entitlement(a, app.now()).active; },
     // How the message can reach them: the link into the shop's bot without the number of the thing, and whether email works here.
     ways(shop) { const b = app.bots.get(shop.id); return { tg: b && !b.problem ? `https://t.me/${b.username}?start=back_` : '', mail: config.email.provider !== 'none' }; },
     can: (shop) => { if (!self.open(shop)) return false; const w = self.ways(shop); return !!(w.tg || w.mail); },
@@ -37,10 +37,9 @@ export function waits(app) {
     soldOut: (shop) => db.all('SELECT k.id, k.name, p.name product FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.shop_id=? AND k.stock=0 ORDER BY p.name COLLATE NOCASE, k.place, k.id', shop.id).map((k) => ({ id: k.id, name: nameOf({ name: k.product }, k) })),
     // What an answer of the chat called sold out.
     inAnswer(shop, r) {
-      if (r.danger || !self.can(shop)) return [];
       // The question went to the shop, and the customer heard that much: this is sold out. The answer has its name alone.
-      if (r.status === 'passed' && r.sold) { const l = self.soldOut(shop).filter((k) => k.name.toLowerCase() === String(r.sold).toLowerCase()); return l.length === 1 ? l : []; }
-      if (!['answered', 'partial'].includes(r.status) || !r.factIds?.length) return [];
+      if (r.status === 'passed' && r.sold) { const l = r.danger || !self.can(shop) ? [] : self.soldOut(shop).filter((k) => k.name.toLowerCase() === String(r.sold).toLowerCase()); return l.length === 1 ? l : []; }
+      if (!['answered', 'partial'].includes(r.status) || !r.factIds?.length || !self.can(shop)) return [];
       return db.all('SELECT k.id, k.name, p.name product FROM facts f JOIN kinds k ON k.id=f.kind_id JOIN products p ON p.id=k.product_id WHERE f.shop_id=? AND k.stock=0 AND f.id IN (SELECT value FROM json_each(?)) ORDER BY k.id LIMIT 3', shop.id, JSON.stringify(r.factIds)).map((k) => ({ id: k.id, name: nameOf({ name: k.product }, k) }));
     },
     // How many wait for each thing. Only those who said yes count.
