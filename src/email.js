@@ -43,7 +43,8 @@ export function mailer(app) {
       if (m.letter_id && m.tried_at && now - m.tried_at > LETTER_MS) { db.run("UPDATE outbox SET status='failed', body=NULL, error='Given up after a day, so that nobody gets it twice.' WHERE id=?", m.id); continue; }
       if (m.until && now > m.until) { db.run("UPDATE outbox SET status='failed', body=NULL, error='The link in it had ended before it could go out.' WHERE id=?", m.id); continue; }
       if (m.off_url && !isWaitMail(m) && !app.tips.still(m)) { db.run("UPDATE outbox SET status='stopped', body=NULL WHERE id=?", m.id); continue; }
-      if (!m.tried_at) db.run('UPDATE outbox SET tried_at=? WHERE id=?', now, m.id);
+      // When not even this can be written down, the disk is full. Then nothing goes out now, or the same email would go out every few seconds.
+      db.run('UPDATE outbox SET tried_at=? WHERE id=?', m.tried_at || now, m.id);
       const from = performance.now();
       try {
         // What goes to the made-up address of a rehearsal reaches the app's owner instead, and nobody when that is over.
@@ -81,6 +82,8 @@ export function mailer(app) {
       db.run('INSERT INTO outbox(to_addr,subject,body,reply_to,next_at,idem,created_at,target_id,letter_id,alert,off_url,until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', to, subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body, replyTo, now, idem, now, targetId, letterId, alert, offUrl, until);
       setImmediate(() => { if (!app.closed) this.flush().catch((e) => app.log('error', { error: String(e) })); });
     },
+    // For the one moment when nothing can be written down: an alert about a full disk. Nobody hears of it when this fails too.
+    straight: (to, subject, body) => (['none', 'log'].includes(cfg.provider) ? Promise.resolve() : deliver({ to_addr: to, subject, body, idem: randomToken(16) }).catch((e) => app.log('email_failed', { error: String(e.message).slice(0, 300) }))),
     // Tries new settings with one real email, before they are saved. Returns the problem in plain words, or ''.
     async tryOut(use, to) {
       try {

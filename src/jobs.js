@@ -264,7 +264,7 @@ export function jobs(app) {
         await self.safely('clock', self.clock);
         if (app.now() - (self.looked || 0) >= 600000 || app.now() < self.looked) { self.looked = app.now(); await self.safely('disk', self.room); }
         await self.safely('polar', () => app.billing.work());
-        await self.safely('bots', () => app.bots.check());
+        await self.safely('bots', () => { app.bots.resume(); return app.bots.check(); });
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail', 'trialOverMail', 'cardMail']) await self.safely(n, self[n]);
         await self.safely('orders', () => app.orders.mail());
         await self.safely('reminders', () => app.bookings.remind());

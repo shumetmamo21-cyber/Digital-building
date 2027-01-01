@@ -77,11 +77,15 @@ export function botShop(app, { say, call, isStaff, get, orderTo, questionTo }) {
     close: {
       ask: (shop, d) => [d.from === d.to ? T`Close for today, ${dayOf(d.from)}?` : T`You are closed from tomorrow. Close from today on, until ${dayOf(d.to)}?`, T('The chat tells customers, your page shows it, and nobody can book on these days. It is only for these days, and ends by itself.'), booked(shop, d.from, d.from)],
       yes: () => T('Yes, we are closed'),
-      async go(shop, d) {
+      // Looked at before anything is saved, because this part may have to wait for the AI.
+      async ready(shop, d) {
         const c = closing(shop); if (!c.from || c.from !== d.from || c.to !== d.to) return { no: T('That is no longer so, and nothing was changed. Please start again.') };
         const f = app.holidays.factWith(shop, d), no = room(shop, f.topic, f.body, f.old); if (no) return { no };
         const facts = [...db.all('SELECT id, topic, body FROM facts WHERE shop_id=? AND id!=?', shop.id, f.old?.id || 0), { id: 1e9, topic: f.topic, body: f.body }];
         if (!(await Promise.resolve(app.ai.fits ? app.ai.fits({ shop, facts }) : true).catch(() => true))) return { no: T('Your facts are full, so nothing was changed. Shorten or delete a few in the app first.') };
+        return null;
+      },
+      go(shop, d) {
         app.holidays.set(shop, { from: d.from, to: d.to }); return { said: d.from === d.to ? T('Done. Customers now hear that you are closed today.') : T`Done. Customers now hear that you are closed until ${dayOf(d.to)}.` };
       },
       back(shop, d) { if (!same(app.holidays.kept(shop), d)) return {}; if (d.was) app.holidays.set(shop, d.was); else app.holidays.over(shop); return { said: T('Taken back. Customers no longer hear that you are closed today.') }; },
@@ -200,21 +204,22 @@ export function botShop(app, { say, call, isStaff, get, orderTo, questionTo }) {
         if (what === 'yes') {
           if (now.state !== 'ask') { await (now.state === 'no' ? change(T('Nothing was changed.'), [home()]) : shown()); return; }
           if (!fresh(now.at, ASK_MS)) { became(now, 'no'); await change(T('This is from a while ago, so nothing was changed. Please start again.'), [home()]); return; }
-          const r = await how.go(own, now.data); if (r.no) { became(now, 'no'); await change(r.no, [home()]); return; }
-          became(now, 'done', { ...now.data, said: r.said }); await change(r.said, [[btn(T('Undo'), `s:undo:${now.code}`)], home()]); return;
+          // The change and the note that it was made are saved together. A stop between the two would leave a change that nobody can take back.
+          const no = await how.ready?.(own, now.data), r = no || db.tx(() => { const x = how.go(own, now.data); if (!x.no) became(now, 'done', { ...now.data, said: x.said }); return x; }); if (r.no) { became(now, 'no'); await change(r.no, [home()]); return; }
+          await change(r.said, [[btn(T('Undo'), `s:undo:${now.code}`)], home()]); return;
         }
         if (now.what === 'order') { await undoOrder(b, own, now, change, chat); return; }
         if (now.state !== 'done') { await shown(); return; }
-        const r = fresh(now.done_at, UNDO_MS) ? how.back(own, now.data) : {};
+        const r = db.tx(() => { const x = fresh(now.done_at, UNDO_MS) ? how.back(own, now.data) : {}; if (x.said) became(now, 'undone', { ...now.data, gone: x.said }); return x; });
         if (!r.said) { await change(`${r.no || T('It is too late to take this back, or it was changed again since. Nothing was changed now.')}`, [home()]); return; }
-        became(now, 'undone', { ...now.data, gone: r.said }); await change(r.said, [home()]);
+        await change(r.said, [home()]);
       });
     },
   };
   // What was pressed under a request. It can be taken back as long as nothing else happened to the request, and the customer hears of it.
   async function undoOrder(b, shop, a, change, chat) {
-    const o = app.orders.get(shop.id, a.data.id), is = o && stateOf(o) === a.data.now, told = a.state === 'done' && is && fresh(a.done_at, UNDO_MS) ? app.orders.takeBackPress(shop, o, a.data.did, a.data.was) : '';
-    if (told && told !== 'full') { const gone = `${T('Taken back.')} ${self.pressedSay(app.orders.get(shop.id, o.id), '')}`; became(a, 'undone', { ...a.data, gone }); await change(gone); } else await change(!o ? T('That request is no longer here.') : a.state === 'undone' ? a.data.gone || T('It was taken back already.') : told === 'full' ? T('Somebody else has this time or room by now, so nothing was changed.') : T('It is too late to take this back, or it was changed again since. Nothing was changed now.'));
+    const o = app.orders.get(shop.id, a.data.id), is = o && stateOf(o) === a.data.now, gone = () => `${T('Taken back.')} ${self.pressedSay(app.orders.get(shop.id, o.id), '')}`, told = db.tx(() => { const x = a.state === 'done' && is && fresh(a.done_at, UNDO_MS) ? app.orders.takeBackPress(shop, o, a.data.did, a.data.was) : ''; if (x && x !== 'full') became(a, 'undone', { ...a.data, gone: gone() }); return x; });
+    if (told && told !== 'full') await change(gone()); else await change(!o ? T('That request is no longer here.') : a.state === 'undone' ? a.data.gone || T('It was taken back already.') : told === 'full' ? T('Somebody else has this time or room by now, so nothing was changed.') : T('It is too late to take this back, or it was changed again since. Nothing was changed now.'));
     // The message with the request itself shows how it stands now.
     if (o) await orderTo(o.id, chat, false, a.data.note);
   }

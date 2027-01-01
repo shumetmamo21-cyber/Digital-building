@@ -40,13 +40,16 @@ export function alerts(app) {
   const quiet = (at, now) => at && now - at < QUIET;
   const self = {
     admins,
-    // On a full disk not even this can be written down. Then it goes straight to the owner's Telegram, at most once in six hours.
+    // On a full disk not even this can be written down. Then it goes straight to the owner's Telegram and email, at most once in six hours.
     raise(kind, detail = '') {
       if (app.closed) return;
       try { self.note(kind, detail); } catch (e) {
         app.log('error', { where: 'alert', kind, error: String(e.message || e) });
         const t = app.setup.get().alertBot, now = app.now(), text = /full|disk|readonly|I\/O/i.test(String(e.message)) ? KINDS.disk90 : KINDS[kind];
-        if (t?.chat && !quiet(self.cried, now)) { self.cried = now; self.send(t, `${text.title}\n\n${text.text}\n\n${config.baseUrl}/admin`); }
+        if (quiet(self.cried, now)) return; self.cried = now;
+        if (t?.chat) self.send(t, `${text.title}\n\n${text.text}\n\n${config.baseUrl}/admin`);
+        // An email can't wait in the list now, so it goes straight out.
+        for (const to of admins()) app.mailer.straight(to, `${config.appName}: ${text.title}`, `${text.text}\n\nOpen Admin: ${config.baseUrl}/admin`);
       }
     },
     note(kind, detail) {
