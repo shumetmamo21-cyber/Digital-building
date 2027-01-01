@@ -11,6 +11,7 @@
 .goods li,.req{border:1px solid var(--line);border-radius:18px;padding:12px 14px}
 .top2{display:flex;gap:12px;align-items:flex-start}.top2 img{width:72px;height:72px;object-fit:cover;border-radius:12px;flex:none;background:var(--say)}.top2 div{flex:1;min-width:0;overflow-wrap:anywhere}
 .kind{display:flex;align-items:center;gap:10px;min-height:46px;margin-top:4px}.kind>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.kind+.kind{border-top:1px solid var(--line);padding-top:4px}
+.kind .none{text-align:end}.kind .tell{display:block;min-height:44px;margin:2px 0 0 auto;padding:4px 12px;border:1px solid var(--edge);border-radius:14px;background:none;color:var(--ink);font-weight:600}a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .kind b{display:block;font-weight:650}.kind .none{color:var(--soft);font-weight:600;font-size:14.5px}
 .step{display:flex;align-items:center;flex:none}.step button{width:44px;height:44px;border:1px solid var(--edge);border-radius:14px;background:none;font-size:21px;line-height:1;font-weight:600}.step button:hover{background:var(--say)}.step output{min-width:34px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .sum{display:flex;align-items:center;gap:12px;padding:12px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}.sum p{margin:0;flex:1;min-width:0;line-height:1.3}.sum b{display:block;font-size:19px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -19,7 +20,7 @@
 .fd input:focus,.fd textarea:focus,.fd select:focus{outline:2px solid var(--ring);outline-offset:-1px}.fd [aria-invalid=true]{border:2px solid var(--bad)}
 .pair{display:flex;flex-wrap:wrap;gap:12px}.pair .fd{flex:1 1 130px}.pair.wide .fd{flex-basis:100%}
 .told{background:var(--wait);border-radius:16px;padding:12px 14px;font-size:15px;line-height:1.45}.told+.told{margin-top:-4px}
-.pan .err{padding:0}.pan .go{align-self:stretch}
+.pan .err{padding:0}.pan .go{align-self:stretch}.pan .alt{min-height:50px;border:1px solid var(--edge);border-radius:16px;background:none;font-weight:650}
 .tag{display:inline-block;border-radius:10px;padding:3px 10px;font-size:14px;font-weight:650;background:var(--wait)}.tag.confirmed,.tag.done{background:var(--shop)}.tag.cancelled{background:var(--say);color:var(--soft)}
 .req{display:flex;flex-direction:column;gap:8px}.req p{white-space:pre-line;overflow-wrap:anywhere}.req a.lk{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px}.req button{align-self:flex-start;min-height:44px;border:1px solid var(--edge);border-radius:14px;background:none;padding:6px 16px;font-weight:600}`;
 
@@ -37,11 +38,13 @@
     const whole = () => { const t = total(); return t === null ? null : t + fee(t); };
     const total = () => { const on = kinds().filter((k) => picked.get(k.id) && k.price !== null); return on.length ? on.reduce((n, k) => n + k.price * picked.get(k.id), 0) : null; };
     const leave = () => { for (const e of [pan, foot]) if (e) e.remove(); pan = foot = null; hide(false); };
+    // Where the button at the top of the next page leads, when it is not the talk.
+    let way = null;
     // Puts one page in the place of the talk, and tells a screen reader its name.
     const page = (title, ...kids) => {
       for (const e of [pan, foot]) if (e) e.remove(); foot = null; hide(true);
-      const h = el('h2', { tabindex: '-1' }, title);
-      pan = el('div', { class: 'pan' }, el('button', { class: 'bk', type: 'button', onclick: leave }, icon('M19 12H5M11 6l-6 6 6 6'), menu.text.back), h, ...kids);
+      const h = el('h2', { tabindex: '-1' }, title), up = way; way = null;
+      pan = el('div', { class: 'pan' }, el('button', { class: 'bk', type: 'button', onclick: up || leave }, icon('M19 12H5M11 6l-6 6 6 6'), up ? menu.text.change : menu.text.back), h, ...kids);
       box.append(pan); letters(pan.textContent); h.focus({ preventScroll: true });
       return pan;
     };
@@ -67,7 +70,7 @@
           if (by > 0 && !picked.has(k.id) && picked.size >= menu.most) { put(said, W().tooMany); return; }
           const n = Math.max(0, Math.min(99, (picked.get(k.id) || 0) + by)); if (n) picked.set(k.id, n); else picked.delete(k.id); out.textContent = n; fresh(); show(); };
         return el('div', { class: 'kind' }, el('span', { dir: 'auto' }, k.name ? el('b', null, k.name) : null, el('span', { class: k.price === null ? 'soft' : '' }, k.shown || W().noPrice)),
-          k.stock ? el('span', { class: 'step' }, el('button', { type: 'button', 'aria-label': fill(W().less, name), onclick: move(-1) }, '−'), out, el('button', { type: 'button', 'aria-label': fill(W().more, name), onclick: move(1) }, '+')) : el('span', { class: 'none' }, W().soldOut));
+          k.stock ? el('span', { class: 'step' }, el('button', { type: 'button', 'aria-label': fill(W().less, name), onclick: move(-1) }, '−'), out, el('button', { type: 'button', 'aria-label': fill(W().more, name), onclick: move(1) }, '+')) : el('span', { class: 'none' }, W().soldOut, menu.tell ? el('button', { class: 'tell', type: 'button', 'aria-label': `${name}: ${W().tellMe}`, onclick: () => tell(k.id).catch((e) => put(said, el('span', { class: 'err' }, e.say || cfg.text.error))) }, W().tellMe) : null));
       };
       page(W().pick, el('p', { class: 'soft' }, W().notice), el('ul', { class: 'goods' }, ...menu.products.map((p) => el('li', { 'data-id': p.id },
         el('div', { class: 'top2' }, p.photo ? el('img', { src: `${base}/w/v1/${key}/photo/${p.photo}`, alt: '', loading: 'lazy', width: '72', height: '72', onerror: (e) => e.target.remove() }) : null, el('div', { dir: 'auto' }, el('h3', { lang: p.lang || null }, p.name), p.about ? el('p', { class: 'soft' }, p.about) : null)),
@@ -162,6 +165,22 @@
         return el('div', { class: 'req' }, el('h3', null, r.number), el('span', null, el('span', { class: `tag ${r.status}` }, r.says)), el('p', { dir: 'auto' }, r.lines), r.note ? el('p', { class: 'soft', dir: 'auto' }, r.note) : null, r.pay ? el('span', null, el('span', { class: `tag ${r.paid ? 'done' : ''}` }, r.pay)) : null, r.link ? el('a', { class: 'lk', href: r.link, target: '_blank', rel: 'noopener' }, menu.says ? menu.says.ask : r.number) : null, back);
       }));
     };
+    // Something is sold out. The customer hears once when it is back, in Telegram or by email, and the way back leads to where they came from.
+    const tell = async (id) => {
+      const from = pan && pan.querySelector('ul.goods') && menu.products.find((p) => p.kinds.some((k) => k.id === id));
+      let r; try { r = await api(`tell?kind=${id}&lang=${encodeURIComponent(cfg.lang)}`); } catch (e) { throw Object.assign(new Error('gone'), { say: e.status === 404 ? W().tellGone : '' }); }
+      const input = el('input', { id: 'f-mail', type: 'email', autocomplete: 'email', maxlength: '200', dir: 'ltr', required: true }), err = el('p', { class: 'err', id: 'f-err', role: 'alert', hidden: true }), send = el('button', { class: r.tg ? 'alt' : 'go', type: 'submit' }, W().tellGo);
+      input.addEventListener('input', () => right(input));
+      const form = el('form', { class: 'goods', novalidate: true, onsubmit: async (e) => {
+        e.preventDefault(); if (send.disabled) return; send.disabled = true; err.hidden = true;
+        try { const x = await api('tell', { kind: id, email: input.value.trim(), lang: cfg.lang }), said = el('p', { class: 'told', role: 'status', tabindex: '-1' }, x.said); put(form, said); said.focus({ preventScroll: true }); } catch (x) {
+          err.textContent = x.status === 429 ? cfg.text.slow : (x.status && x.message) || cfg.text.error; err.hidden = false; send.disabled = false;
+          if (x.what === 'tellBad') { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'f-err'); input.focus(); }
+        }
+      } }, el('div', { class: 'fd' }, el('label', { for: 'f-mail' }, r.tg ? `${W().tellOr}: ${W().tellMail}` : W().tellMail), input), err, send);
+      if (from) way = () => goods(from.id);
+      page(W().tellMe, el('h3', { dir: 'auto', lang: r.lang || null }, r.name), ...(r.there ? [el('p', { class: 'told' }, W().tellThere)] : [el('p', { class: 'soft' }, W().tellHow), r.tg ? el('a', { class: 'go', href: r.tg, target: '_blank', rel: 'noopener' }, W().tellTg) : null, r.mail ? form : null]).filter(Boolean));
+    };
     const load = async () => { menu = await api(`menu?lang=${encodeURIComponent(cfg.lang)}`); };
     const go = async (what, about) => {
       await load();
@@ -170,6 +189,7 @@
       if (what === 'order' && about && own && picked.get(own) === 1) { picked.delete(own); own = 0; }
       const one = what === 'order' && about && menu.products.find((p) => p.id === about && p.kinds.length === 1 && p.kinds[0].stock); if (one && !picked.has(one.kinds[0].id) && picked.size < menu.most) { own = one.kinds[0].id; picked.set(own, 1); fresh(); }
       // The shop may have turned this off while the page was open.
+      if (what === 'tell') return tell(about);
       if (what !== 'mine' && !menu.modes.includes(what)) throw Object.assign(new Error('shut'), { say: menu.text.shut });
       if (what === 'mine') return mine((await api('requests', { chat: chat(), lang: cfg.lang })).requests);
       return what === 'order' ? goods(about) : details(what);

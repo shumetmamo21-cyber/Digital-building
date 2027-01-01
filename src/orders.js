@@ -71,6 +71,8 @@ const whole = (v, least, most) => (Number.isInteger(v) && v >= least && v <= mos
 export const short = (s) => (s.length > 60 ? `${s.slice(0, 59).replace(/[\ud800-\udbff]$/, '')}…` : s);
 export const localTime = (t, lang) => { const [h, m] = t.split(':').map(Number), s = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; return ours(lang) ? `${s} (${ethiopian(h * 60 + m, lang)})` : ['en', 'ar'].includes(lang) ? s : t; };
 const ours = (lang) => lang === 'am' || lang === 'om';
+// The words of the emails and of the Telegram bot are not needed in the chat box.
+const wordsFor = (lang) => Object.fromEntries(Object.entries(ow(lang)).filter(([k]) => !/^tell(?:On|Stop|Off|Pick|Back|Now|Many|Ask|Wrote|Press|NotYou|Yes|Sure|Done|Over|Last|Never|NeverAsk|NeverDid|Again|AgainDid)$/.test(k)));
 // In Afaan Oromo two calendars share the name of a month, so the usual date stands in numbers there.
 export const localDay = (d, lang) => { const ms = Date.parse(`${d}T00:00:00Z`); return lang === 'om' ? `${ethiopianDate(readDate(d), lang)} (${d.split('-').reverse().map(Number).join('/')})` : ours(lang) ? `${ethiopianDate(readDate(d), lang)} (${withLang(lang, () => showDay(ms, 'UTC'))})` : new Intl.DateTimeFormat(`${lang}-u-nu-latn`, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(ms); };
 
@@ -92,7 +94,7 @@ export function orders(app) {
     menu(shop, lang) {
       const cur = currencyOf(shop), today = localParts(app.now(), shop.timezone).date, modes = self.open(shop);
       return {
-        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: ow(lang), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup } : {}), ...(modes.length ? { says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask, lost }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask, lost }))(pw(lang, modes.includes('order') ? 'order' : 'visit')) } : {}), book: { visit: modes.includes('visit') && app.bookings.picks(shop, 'visit'), stay: modes.includes('stay') && app.bookings.picks(shop, 'stay') ? app.bookings.rooms(shop.id).map((s) => s.id) : null }, ...(modes.some((m) => m !== 'order') ? { ask: (({ room, looking, none, email, atOnce }) => ({ room, looking, none, email, atOnce: app.bookings.get(shop.id)?.auto ? atOnce : '' }))(bw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
+        modes, most: MOST_THINGS, ...(ours(lang) && modes.length ? { months: lang === 'am' ? AM_SHOW : OM_SHOW, times: Array.from({ length: 48 }, (_, n) => { const i = (n + 12) % 48, t = `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`; return [t, localTime(t, lang)]; }) } : {}), text: wordsFor(lang), tell: app.waits.can(shop), asked: asked(lang), currency: cur, money: showPrice(123400, cur, lang).split(amount(123400, lang)), way: WAY[lang] || 'en-US', ...(modes.includes('order') ? { areas: app.getpaid.choices(shop, cur, lang), pickup: !!shop.pickup } : {}), ...(modes.length ? { says: (({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask, lost }) => ({ goes, pickup, pickedUp, delivery, free, street, notThere, later, ask, lost }))(pw(lang, modes.includes('order') ? 'order' : 'visit')) } : {}), book: { visit: modes.includes('visit') && app.bookings.picks(shop, 'visit'), stay: modes.includes('stay') && app.bookings.picks(shop, 'stay') ? app.bookings.rooms(shop.id).map((s) => s.id) : null }, ...(modes.some((m) => m !== 'order') ? { ask: (({ room, looking, none, email, atOnce }) => ({ room, looking, none, email, atOnce: app.bookings.get(shop.id)?.auto ? atOnce : '' }))(bw(lang)) } : {}), today, last: new Date(Date.parse(`${today}T00:00:00Z`) + 365 * DAY).toISOString().slice(0, 10),
         products: (modes.length ? shelf(db, shop.id) : []).map((p) => ({ id: p.id, name: p.name, lang: guessLang(p.name) || undefined, about: p.about, unit: p.unit, photo: p.photo, per: unitOf(p.unit), kinds: p.kinds.map((k) => ({ id: k.id, name: k.name, price: k.price, shown: k.price === null ? '' : withUnit(showPrice(k.price, cur, lang), p.unit), stock: !!k.stock })) })),
       };
     },
@@ -247,6 +249,18 @@ export function orders(app) {
     // The customer asked to cancel, and the shop keeps the request.
     keep(shop, o) {
       return db.tx(() => (db.run("UPDATE orders SET wish_at=NULL WHERE id=? AND shop_id=? AND status='confirmed' AND wish_at IS NOT NULL", o.id, shop.id).changes ? self.say(shop, o, fill(pw(o.lang, o.kind).saidKept, o.number)) : ''));
+    },
+    // Takes back what was pressed a moment ago in Telegram. `was` is the request before the press. It works only while nothing else has happened to it, and
+    // the customer, who had heard of the press, hears of this too. Returns what setStatus returns, 'full', or ''.
+    takeBackPress(shop, o, did, was) {
+      const P = pw(o.lang, o.kind), now = app.now();
+      if (did === 'p') return self.setPaid(shop, o, false);
+      if (did === 'b') return db.tx(() => (db.run('UPDATE orders SET back_at=NULL WHERE id=? AND shop_id=? AND back_at IS NOT NULL', o.id, shop.id).changes ? self.say(shop, o, fill(P.saidNotBack, o.number)) : ''));
+      if (did === 'k') return db.tx(() => (db.run("UPDATE orders SET wish_at=? WHERE id=? AND shop_id=? AND status='confirmed' AND wish_at IS NULL", was.wish_at || now, o.id, shop.id).changes ? self.say(shop, o, fill(P.asksCancel, o.number)) : ''));
+      if (did === 'd' || was.status === 'confirmed') return db.tx(() => { const told = self.setStatus(shop, o, 'confirmed', o.due); if (told && told !== 'full' && was.wish_at) db.run('UPDATE orders SET wish_at=? WHERE id=?', was.wish_at, o.id); return told; });
+      // It waits for the shop's answer again. The place of a booking can be gone by now.
+      if (o.wiped_at || o.by_customer || (o.status === 'cancelled' && o.kind !== 'order' && app.bookings.clash(shop, o.kind, o, linesOf(o.id)[0]?.kind_id || 0, o.id))) return o.wiped_at || o.by_customer ? '' : 'full';
+      return db.tx(() => (db.run("UPDATE orders SET status='new', due=NULL, pay='', said='', changed_at=? WHERE id=? AND shop_id=? AND status=? AND paid_at IS NULL AND ref=''", now, o.id, shop.id, o.status).changes ? self.say(shop, o, fill(ow(o.lang, o.kind).saidNew, o.number)) : ''));
     },
     // What stands in an SMS or in a message that the owner sends with their own phone: how it stands now, the sum and the link. No name, no note, no account.
     brief(shop, o) {

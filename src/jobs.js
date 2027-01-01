@@ -207,7 +207,7 @@ export function jobs(app) {
       const part = (fn) => { try { fn(); } catch (e) { wrong.push(e); } };
       for (const [sql, ...v] of [
         ['DELETE FROM carts WHERE at<?', now - 2 * DAY], ['DELETE FROM finds WHERE at<?', now - 14 * DAY], ['DELETE FROM sessions WHERE expires_at<?', now], ['DELETE FROM tokens WHERE expires_at<?', now],
-        ['DELETE FROM bot_seen WHERE at<?', now - 2 * DAY], ['DELETE FROM days WHERE day<?', dayKey(now - 60 * DAY)], ['DELETE FROM chats WHERE last_at<?', long], ["DELETE FROM questions WHERE status!='open' AND closed_at<?", long],
+        ['DELETE FROM bot_seen WHERE at<?', now - 2 * DAY], ['DELETE FROM bot_acts WHERE at<?', now - 7 * DAY], ['DELETE FROM bot_steps WHERE at<?', now - DAY], ['DELETE FROM days WHERE day<?', dayKey(now - 60 * DAY)], ['DELETE FROM chats WHERE last_at<?', long], ["DELETE FROM questions WHERE status!='open' AND closed_at<?", long],
         // An open question goes with the last chat that asked it.
         ['DELETE FROM questions WHERE created_at<? AND NOT EXISTS(SELECT 1 FROM askers WHERE question_id=questions.id)', long],
         ["DELETE FROM outbox WHERE status!='waiting' AND letter_id IS NULL AND created_at<?", now - 30 * DAY],
@@ -216,6 +216,8 @@ export function jobs(app) {
         ["DELETE FROM events WHERE status!='waiting' AND created_at<?", now - 60 * DAY], ['DELETE FROM accounts WHERE verified_at IS NULL AND is_system=0 AND created_at<?', now - 14 * DAY],
       ]) part(() => db.run(sql, ...v));
       part(() => app.orders.wipe());
+      // A note about a customer goes when nothing else of that customer is left.
+      part(() => app.customers.clean());
       part(() => app.support.clean());
       part(() => {
         for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 90 * DAY)) {
@@ -265,6 +267,7 @@ export function jobs(app) {
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail', 'trialOverMail', 'cardMail']) await self.safely(n, self[n]);
         await self.safely('orders', () => app.orders.mail());
         await self.safely('reminders', () => app.bookings.remind());
+        await self.safely('waits', () => app.waits.work());
         await self.safely('letters', () => app.letters.work());
         await self.safely('tips', () => app.tips.work());
         await self.safely('hands', () => app.hands.work());

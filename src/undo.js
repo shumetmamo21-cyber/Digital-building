@@ -37,7 +37,7 @@ export function undo(app) {
     fact(shop, f) { const fact = take('facts', 'id=?', f.id), pairs = pairsOf(String(Number(f.id))); return () => { put(fact); join(pairs); }; },
     product(shop, p) {
       const ids = `SELECT id FROM kinds WHERE product_id=${Number(p.id)}`, facts = take('facts', `kind_id IN (${ids})`);
-      const all = [take('products', 'id=?', p.id), take('kinds', 'product_id=?', p.id), facts, take('services', `kind_id IN (${ids})`)], pairs = pairsOf(facts.rows.map((f) => f.id).join(',') || '0'), lines = db.all(`SELECT rowid id, kind_id kind FROM order_lines WHERE kind_id IN (${ids})`);
+      const all = [take('products', 'id=?', p.id), take('kinds', 'product_id=?', p.id), facts, take('services', `kind_id IN (${ids})`), take('waits', `kind_id IN (${ids})`)], pairs = pairsOf(facts.rows.map((f) => f.id).join(',') || '0'), lines = db.all(`SELECT rowid id, kind_id kind FROM order_lines WHERE kind_id IN (${ids})`);
       return () => {
         all.forEach(put); join(pairs);
         for (const l of lines) db.run('UPDATE order_lines SET kind_id=? WHERE rowid=? AND kind_id IS NULL', l.kind, l.id);
@@ -119,6 +119,8 @@ export function undo(app) {
       if (!kept.delete(key)) return { to: k.list, ok: 'undolate' };
       try { db.tx(() => { k.back(k.at); rejoin(); if (k.pic) app.posts.putBack(k.shop, k.photo, k.pic); }); return { to: k.to, ok: 'undone' }; } catch (e) { app.log('undo_failed', { why: String(e.code || e.message).slice(0, 60) }); return { to: k.list, ok: 'undolate' }; }
     },
+    // A customer was deleted for good. What was deleted of them a moment before must not come back either.
+    drop(shopId) { for (const [key, k] of kept) if (k.shop === shopId) kept.delete(key); },
     stop() { kept.clear(); apart = []; },
     size: () => kept.size,
   };

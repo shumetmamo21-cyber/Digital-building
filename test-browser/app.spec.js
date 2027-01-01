@@ -438,3 +438,15 @@ test('a customer orders in the chat box, the owner confirms it, and the customer
   await page.getByRole('dialog').locator('.acts button').last().click(); await expect(page.getByRole('dialog').locator('.tag.confirmed')).toBeVisible();
   await site.close();
 });
+
+test('customers who come back: one waits for a sold out thing, and the owner has a list with a private note', async ({ page, s }) => {
+  const o = await s.owner(), { key } = o.shop(); await o.post(o.at('/products/new'), { name: 'Coffee beans', unit: 'kg', kid: '', kprice: '800', kstock: '0', do: 'save' }); await o.post(o.at('/products/settings'), { asks: 'order', currency: 'ETB' }); const kind = s.db.get('SELECT id FROM kinds').id;
+  const sent = await s.widget(o.shop(), 'order', { lang: 'en', idem: 'a'.repeat(24), kind: 'order', currency: 'ETB', name: 'Sara', phone: '0911 23 45 67', place: 'Bole', total: 80000, lines: [{ kind, count: 1 }] }); expect(sent.status, JSON.stringify(sent.data)).toBe(200);
+  s.db.run('UPDATE kinds SET stock=0 WHERE id=?', kind);
+  // The customer types an address, and presses the link in the email.
+  await page.goto(`${s.base}/c/${key}/back/${kind}`); await fits(page, 'tell me'); await accessible(page, 'tell me'); await shot(page, 'tell-me'); await page.locator('#email').fill('sara@example.org'); await page.locator('form button').click(); await expect(page.locator('.note.good')).toBeVisible();
+  const mail = s.db.get("SELECT off_url, id FROM outbox WHERE to_addr='sara@example.org'"); expect(mail).toBeTruthy(); await page.goto(mail.off_url.replace(/^https?:\/\/[^/]+/, s.base)); await fits(page, 'never again'); await accessible(page, 'never again'); await expect(page.locator('form button')).toBeVisible();
+  await signIn(page, s, o); await page.goto(s.base + o.at('/customers')); await expect(page.getByRole('heading', { name: 'Sara' })).toBeVisible(); await fits(page, 'customers'); await accessible(page, 'customers'); await shot(page, 'customers');
+  await page.getByRole('link', { name: 'Open: Sara' }).click(); await page.locator('#note').fill('Likes it strong'); await fits(page, 'one customer'); await accessible(page, 'one customer'); await shot(page, 'customer'); await page.getByRole('button', { name: 'Save the note' }).click(); await expect(page.locator('#note')).toHaveValue('Likes it strong');
+  await page.getByRole('link', { name: 'Delete this customer' }).click(); await expect(page.getByRole('heading', { name: 'Delete Sara for good?' })).toBeVisible(); await fits(page, 'delete a customer'); await accessible(page, 'delete a customer'); await page.getByRole('button', { name: 'Delete for good' }).click(); await expect(page.getByText('No customers yet')).toBeVisible();
+});

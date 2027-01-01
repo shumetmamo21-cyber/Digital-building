@@ -22,6 +22,8 @@ const stops = new Set(Object.values(ORDER).map((w) => w.stop.toLowerCase()));
 export const isStop = (text) => stops.has(text.toLowerCase()) || /^(?:\/?(?:stop|cancel)|አቁም|ይቅር|ተወው|ሰርዝ|ይሰረዝ|dhaabi|dhaabaa|dhiisi|dhiisaa|haqi|haqaa)[.!።]?$/i.test(text);
 // A question without a question mark, where a name is asked for.
 const ASKS = /(?<!\p{L})(?:ስንት|የት|መቼ|እንዴት|ምን|አላችሁ|meeqa|eessa|yoom|maal|akkam|how much|where|when)(?!\p{L})/iu;
+const tells = new Set(Object.values(ORDER).map((w) => w.tellMe));
+export const wantsTell = (text) => tells.has(text);
 export const wantsOrder = (text) => labels.get(text) || (/^\/order\b/.test(text) ? 'order' : '');
 
 export function botOrders(app, { say, call }) {
@@ -47,7 +49,7 @@ export function botOrders(app, { say, call }) {
     const r = app.orders.priced(shop, Object.entries(c.lines).map(([k, n]) => ({ kind: Number(k), count: n })));
     const text = [W.pick, r.lines.length ? r.lines.map((l) => lineOf(l, cur, W, lang)).join('\n') : W.tap, r.total !== null && `${W.total}: ${showPrice(r.total, cur, lang)}${r.open ? ` (${W.open})` : ''}`].filter(Boolean).join('\n\n');
     const keys = all.slice(at * PAGE, at * PAGE + PAGE).flatMap((k) => { const n = c.lines[k.id]; return [[priceBtn(k.name, money(k), `c:add:${k.id}`)], ...(n ? [[btn('−', `c:sub:${k.id}`), btn(n, `c:add:${k.id}`), btn('+', `c:add:${k.id}`)]] : [])]; });
-    return { text, keyboard: [...keys, ...(pages > 1 ? [[...(at ? [btn(W.earlier, `c:page:${at - 1}`)] : []), ...(at < pages - 1 ? [btn(W.later, `c:page:${at + 1}`)] : [])]] : []), ...(r.lines.length ? [[btn(W.next, 'c:go')]] : []), stop(W)] };
+    return { text, keyboard: [...keys, ...(pages > 1 ? [[...(at ? [btn(W.earlier, `c:page:${at - 1}`)] : []), ...(at < pages - 1 ? [btn(W.later, `c:page:${at + 1}`)] : [])]] : []), ...(r.lines.length ? [[btn(W.next, 'c:go')]] : []), ...(soldOut(shop).length ? [[btn(W.tellMe, 'c:gone:0')]] : []), stop(W)] };
   };
   const input = (c, lang) => ({ kind: c.mode, idem: c.idem, name: c.name, phone: c.phone, place: c.place, day: c.day, time: c.time, nights: c.nights, people: c.people, goes: c.goes, total: c.total, currency: c.currency, lines: Object.entries(c.lines).map(([k, n]) => ({ kind: Number(k), count: n })), lang });
   // What is asked next, in this order.
@@ -98,15 +100,31 @@ export function botOrders(app, { say, call }) {
     if (c.step === 'phone') return send(W.askPhone, null, { reply_markup: { keyboard: [[{ text: W.share, request_contact: true }], [{ text: W.stop }]], resize_keyboard: true, one_time_keyboard: true } });
     return send(c.step === 'name' ? W.askName : app.getpaid.areas(shop.id).length ? pw(lang).street : `${W.place}\n${W.placeHint}`, [stop(W)]);
   }
+  // Who wants to hear that something is back. One press here is enough, because it is their own chat.
+  const soldOut = (shop) => (app.waits.open(shop) ? app.waits.soldOut(shop) : []);
+  const wait = async (b, shop, row, id, lang) => {
+    const W = ow(lang), chat = row.tg_chat;
+    if (row.is_test) { await say(b, chat, T('This was only a try, so nobody waits now. A customer who presses this gets one message when it is back.')); return; }
+    const r = app.limiter.ok(`wait-tg:${shop.id}:${chat}`, 30, 3600000) ? app.waits.byChat(shop, chat, id, lang) : { error: 'slow' };
+    await say(b, chat, r.say ? fill(W.tellOn, r.name) : r.error === 'slow' ? STRINGS[lang].slow : W[r.error], r.say ? { reply_markup: { inline_keyboard: [[btn(W.tellStop, `c:unwait:${r.wait}`)]] } } : {});
+  };
+  const goneList = (shop, lang, at) => { const W = ow(lang), all = soldOut(shop), pages = Math.max(1, Math.ceil(all.length / PAGE)), page = Math.min(Math.max(0, at), pages - 1); return { text: all.length ? W.tellPick : W.tellThere, keyboard: [...all.slice(page * PAGE, page * PAGE + PAGE).map((k) => [btn(k.name, `c:wait:${k.id}`)]), ...(pages > 1 ? [[...(page ? [btn(W.earlier, `c:gone:${page - 1}`)] : []), ...(page < pages - 1 ? [btn(W.later, `c:gone:${page + 1}`)] : [])]] : [])] }; };
   return {
+    wait,
     // The buttons under the box where people type: what the shop takes, before its own suggestions.
-    buttons: (shop, lang) => openNow(shop).map((m) => [{ text: ow(lang)[m] }]),
+    // With everything sold out there is nothing to order, and the one thing to do is to wait for it.
+    buttons: (shop, lang) => { const now = openNow(shop); return [...now.map((m) => [{ text: ow(lang)[m] }]), ...(!now.includes('order') && app.orders.open(shop).includes('order') && soldOut(shop).length ? [[{ text: ow(lang).tellMe }]] : [])]; },
     // Returns true when the message belonged to a request.
     async message(b, shop, row, m, text, lang) {
       const c = cartOf(row), W = ow(lang, c?.mode), mode = wantsOrder(text);
+      if (tells.has(text)) { const l = goneList(shop, lang, 0); await say(b, row.tg_chat, l.text, l.keyboard.length ? { reply_markup: { inline_keyboard: l.keyboard } } : {}); return true; }
       if (mode || (text.startsWith('/order') && modesOf(shop).length)) {
         const open = openNow(shop), use = open.includes(mode) ? mode : text.startsWith('/order') ? open[0] : '';
-        if (!use) { await say(b, row.tg_chat, W.shut); return true; }
+        if (!use) {
+          await say(b, row.tg_chat, W.shut); if (mode !== 'order' || !app.orders.open(shop).includes('order') || !soldOut(shop).length) return true;
+          // Everything is sold out. What they came for may come back.
+          const l = goneList(shop, lang, 0); await say(b, row.tg_chat, l.text, { reply_markup: { inline_keyboard: l.keyboard } }); return true;
+        }
         const start = { step: 'start', mode: use, lines: {}, page: 0, idem: randomToken(12) };
         if (use === 'order') await show(b, shop, row, { ...start, step: 'pick' }, lang); else await next(b, shop, row, start, lang);
         return true;
@@ -143,6 +161,13 @@ export function botOrders(app, { say, call }) {
         if (o) await say(b, chat, o.did === 'ask' ? fill(pw(lang, o.kind).asksCancel, o.number) : `${fill(ow(lang, o.kind).tookBack, o.number)}${o.paid_at || o.ref ? `\n\n${refund(lang)}` : ''}`);
         else { const now = db.get('SELECT * FROM orders WHERE id=? AND chat_id=?', id, row.id); if (now && !now.by_customer) { if (['new', 'confirmed'].includes(now.status)) await still(b, chat, now, lang); else await say(b, chat, `${now.number}: ${now.missed_at ? pw(lang, now.kind).ended : ow(lang, now.kind)[now.status]}`); } }
         return quiet();
+      }
+      if (what === 'wait' || what === 'unwait' || what === 'gone') {
+        const id = /^\d{1,15}$/.test(value) ? Number(value) : 0;
+        if (what === 'unwait') { app.waits.stop(shop.id, chat, id); return change(W.tellOff); }
+        if (!shop.chat_on) return quiet();
+        if (what === 'wait') return wait(b, shop, row, id, lang);
+        const l = goneList(shop, lang, id); return q.message.text === ow(lang).tellPick ? change(l.text, l.keyboard) : say(b, chat, l.text, l.keyboard.length ? { reply_markup: { inline_keyboard: l.keyboard } } : {});
       }
       const c = had;
       // A second tap, or a button from before. The request may be with the shop already, so nothing is said about it here.

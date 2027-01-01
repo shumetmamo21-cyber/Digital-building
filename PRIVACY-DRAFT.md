@@ -91,3 +91,23 @@ Nobody has put these on the page. They are written by AI, and no lawyer has read
 > We keep the last day on which you were here while signed in, only the day and not the time. If you signed up and did not confirm your email address, we remind you once by email. After 14 days we delete a sign-up that was never confirmed.
 
 *For the owner to decide:* how long you keep the emails in your own support mailbox, and who may read them.
+
+**For "Tell me when it is back" (1 January 2027), under "What a customer leaves with a shop"**
+
+> When something is sold out, you can ask for one message when it is back, in Telegram or by email. An email address counts only after you press the link in the email that we send to it. Without that press it is deleted after two days.
+
+> We use the address, or your Telegram chat, for this one message and for nothing else. It is deleted when the message goes out, or after 90 days if the thing does not come back. The shop sees only how many people wait, and not who they are.
+
+> Every one of these emails has a link that stops them with one press. Then we delete the address, and keep only a scrambled mark of it, so that nobody can put the same address on a list again. You can take that back on the same page.
+
+*For the owner to decide:* the mark has no end, because it has to keep working for as long as somebody doesn't want these emails. The same page deletes it when the person allows the emails again.
+
+**For the list of customers (1 January 2027), under "What a customer leaves with a shop"**
+
+> The shop sees your requests and bookings together when your phone number or your email address is the same. It can write a private note about you. The note is deleted together with your name and phone number.
+
+> You can ask the shop to forget you. With one button it deletes your name, phone number, email address, place, notes, chats and questions. What was asked for and its value stay in the numbers of the shop, without your name. Copies of the database that still hold your details are gone 7 days later. What the shop has in its own mailbox or its own Telegram, it has to delete there.
+
+**For running a shop from Telegram (1 January 2027), under "If you have an account"**
+
+> If you connect a Telegram bot, you can change prices, mark things as sold out, close for today and answer requests from your own Telegram chat. Only you and the helpers whom you allow can do this. We keep each of these changes for 7 days, so that you can undo it and so that a button works only once.

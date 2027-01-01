@@ -53,7 +53,7 @@ export const tips = (app) => {
         body: [...(again ? [T('This is still the most useful next step for you.')] : []), ...tip.lines, tip.link, `${help} ${config.baseUrl}/guides`, `${T('You get at most three of these emails, all in your free trial. Turn them off:')} ${self.off(a)}`].join('\n\n'),
       };
     },
-    stop: (a) => db.run("UPDATE outbox SET status='stopped', body=NULL WHERE off_url IS NOT NULL AND status='waiting' AND to_addr=?", a.email),
+    stop: (a) => db.run("UPDATE outbox SET status='stopped', body=NULL WHERE off_url LIKE '%/emails/off?%' AND status='waiting' AND to_addr=?", a.email),
     // Looked at right before one leaves: is it still wanted, and still true?
     still(m) { const a = db.get('SELECT * FROM accounts WHERE email=?', m.to_addr); return !!a && !a.tips_off && !a.paused_at && !a.free && !pays(a, app.now()) && app.now() - m.created_at < FRESH; },
     // Is it daytime where the shop is? Without a shop nobody told us where they are. These hours are daytime from West Africa and Europe to East Africa and Arabia.

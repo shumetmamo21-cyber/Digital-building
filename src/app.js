@@ -34,6 +34,8 @@ import { getPaid } from './getpaid.js';
 import { bookings } from './bookings.js';
 import { holidays } from './pages/holiday.js';
 import { orders } from './orders.js';
+import { waits } from './waits.js';
+import { customers } from './customers.js';
 import { alerts } from './alerts.js';
 import { support } from './support.js';
 import { today } from './today.js';
@@ -53,6 +55,7 @@ import { worth } from './worth.js';
 import { prepared } from './prepared.js';
 import { readyRoutes } from './pages/ready.js';
 import { leafletRoutes } from './pages/leaflet.js';
+import { waitRoutes } from './pages/wait.js';
 import { numbers } from './numbers.js';
 import { invites } from './invites.js';
 import { twoStep } from './totp.js';
@@ -100,6 +103,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.bookings = bookings(app);
   app.holidays = holidays(app);
   app.orders = orders(app);
+  app.waits = waits(app);
+  app.customers = customers(app);
   app.worth = worth(app);
   app.prepared = prepared(app);
   app.pages = pages(db);
@@ -156,6 +161,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   siteRoutes(app, router);
   readyRoutes(app, router);
   leafletRoutes(app, router);
+  waitRoutes(app, router);
   ownerRoutes(app, router);
   adminRoutes(app, router);
 
@@ -206,7 +212,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
     ctx.checkCsrf = (t) => { if (!ctx.account || !(safeEqual(unmasked(t || ''), mark) || safeEqual(t || '', mark))) throw new HttpError(403, 'This page is out of date. Go back and copy what you typed. Then reload the page, and paste it in again.'); };
     // A form has to come from our own pages. Other websites can't send one for a signed-in owner.
     // A mail program that turns helpful emails off by itself is the one exception. Its link carries its own proof, and it can do nothing else.
-    if (method === 'POST' && !(p === '/emails/off' && !ctx.account)) {
+    if (method === 'POST' && !((p === '/emails/off' || p === '/wait/off') && !ctx.account)) {
       const from = req.headers.origin, site = req.headers['sec-fetch-site'];
       if (from ? from !== new URL(ctx.base).origin : site !== 'same-origin') throw new HttpError(403, 'This form was not sent from our own page.');
     }
