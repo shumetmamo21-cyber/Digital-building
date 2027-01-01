@@ -2,7 +2,8 @@
 // small repairs. The shops here stand in no list of answers. Every rule has both sides: what it has to stop, and the right answer beside it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { judge } from '../eval/new-count.js';
+import { MORE_ANSWERS, NEW_ANSWERS, THIRD_ANSWERS } from '../eval/new-answers.js';
+import { count, judge } from '../eval/new-count.js';
 import { bothClocks } from '../src/clock.js';
 import { monthsNamed } from '../src/calendar.js';
 import { frames } from '../src/frames.js';
@@ -33,6 +34,10 @@ const look = (shop, lang, q, a) => judge({ shop, facts: SHOPS[shop], lang, q, a 
 // Each line: the shop, the language, the question, what has to be stopped, and what has to go through.
 const both = (list) => { for (const [shop, lang, q, bad, good] of list) { assert.equal(look(shop, lang, q, bad).ok, false, `goes through: ${bad}`); const r = look(shop, lang, q, good); assert.ok(r.ok, `${good} => ${r.why}`); } };
 
+// What these checks reached on the three sets of new answers. It may get better, and never worse.
+test('plain code keeps what it reached on the sets of new answers', () => {
+  for (const [list, through, stopped] of [[MORE_ANSWERS, 1, 1], [NEW_ANSWERS, 5, 3], [THIRD_ANSWERS, 11, 8]]) { const c = count(list); assert.ok(c.through.length <= through, c.through.map((x) => x.a).join('\n')); assert.ok(c.stopped.length <= stopped, c.stopped.map((x) => x.a).join('\n')); }
+});
 test('a number that the facts give to something else, in every language', () => both([
   ['vet', 'es', '¿cuánto cuesta la vacuna para un perro?', 'La vacuna para un perro cuesta 450 birr.', 'La vacuna para un perro cuesta 600 birr.'], ['host', 'de', 'Was kostet ein Doppelzimmer?', 'Ein Doppelzimmer kostet 1,500 birr pro Nacht.', 'Ein Doppelzimmer kostet 2,300 birr pro Nacht.'],
   ['cafe', 'de', 'Was kostet ein Schokoladenkuchen?', 'Ein Schokoladenkuchen kostet 950 birr.', 'Ein Schokoladenkuchen kostet 1,200 birr.'], ['law', 'am', 'የኪራይ ውል ስንት ነው?', 'የኪራይ ውል 4,000 ብር ነው።', 'የኪራይ ውል 2,500 ብር ነው።'], ['wood', 'om', 'balbala sibiilaa meeqa?', 'Balbalri sibiilaa qarshii 12,000 dha.', 'Balbalri sibiilaa qarshii 18,500 dha.'],

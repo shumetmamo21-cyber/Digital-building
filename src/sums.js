@@ -5,7 +5,7 @@
 //   - no discount, bulk price, smallest or largest amount in the facts can change it.
 // A total is taken out when it is exactly the sum of the prices before it. And the visitor's own number ("At 12 he can only rent with a parent") may be said
 // again when a limit of the facts is there to decide it, and the answer stands on the right side of that limit. All else stays as it is, and is stopped.
-import { inside, partsOf } from './frames.js';
+import { inside, partsOfAll } from './frames.js';
 import { gist } from './gist.js';
 import { NUM, OM } from './howmany.js';
 import { NOT } from './belongs.js';
@@ -57,7 +57,8 @@ const number = (s) => Number(/^\d{1,3}(?:\.\d{3})+$/.test(s) ? s.replace(/\./g, 
 export function workedOut(answer, sources, all, asked, lang = 'en') {
   const as = (text, q = asked) => ({ text, asked: q });
   if (!asked || !/\d/.test(answer) || !(/\d/.test(asked) || re(`${W}(?:${WORD}|${OM_WORD})${E}`).test(asked) || TOTAL.test(answer))) return as(answer);
-  const parts = sources.flatMap(partsOf), every = all.flatMap(partsOf), have = new Set(parts.flatMap((p) => numsIn(p.text)).map(Number)), want = wanted(asked); let text = answer, q = asked; const done = [];
+  const want = wanted(asked); if (!want.length && !TOTAL.test(answer)) return as(answer);
+  const parts = partsOfAll(sources), every = partsOfAll(all), have = new Set(parts.flatMap((p) => numsIn(p.text)).map(Number)); let text = answer, q = asked; const done = [];
   const prices = [...answer.matchAll(PRICE)].map((m) => ({ v: number(m[1] || m[4]), at: m.index + (m[3] || '').length, raw: m[1] || m[4] })), strange = prices.filter((p) => !have.has(p.v)), put = [];
   const extra = (w) => { const out = [w]; // "For the two others": people above the number that the price is for.
     for (const p of parts) if (w.unit && p.own.has('per extra') && p.q.some(money)) for (const o of parts) if (o.fact === p.fact && MOST.test(o.text)) for (const m of [...o.text.matchAll(w.unit.behind), ...o.text.matchAll(w.unit.before)]) { const k = val(m[1]); if (k < w.n) out.push({ n: w.n - k, unit: w.unit, over: p }); } return out; };
@@ -89,7 +90,7 @@ function single(text, w, one = '1') {
 const LENGTH = { hour: 1, day: 24, night: 24, week: 168, month: 720 }, UNDER = re(`${W}(?:under|below|less than|younger than|before|up to|within|at most|until|gadi|hanga|keessatti|menos de|hasta|moins de|jusqu'à|até|unter|bis|innerhalb)${E}|በታች|እስከ|ውስጥ|أقل|حتى|خلال`), OVER = re(`${W}(?:over|above|more than|older than|from|at least|ol|caal\\p{L}*|irraa|más de|desde|a partir|plus de|à partir|mais de|ab|über|mindestens)${E}|በላይ|ጀምሮ|ቢያንስ|أكثر|على الأقل|من`);
 export function ownNumber(answer, sources, asked) {
   const as = { text: answer, asked }; if (!asked || !/\d/.test(asked) || !/\d/.test(answer)) return as;
-  const parts = sources.flatMap(partsOf), have = new Set(parts.flatMap((p) => numsIn(p.text)).map(Number)); let text = answer, q = asked;
+  const parts = partsOfAll(sources), have = new Set(parts.flatMap((p) => numsIn(p.text)).map(Number)); let text = answer, q = asked;
   const own = []; for (const u of UNITS) for (const m of [...asked.matchAll(u.behind), ...asked.matchAll(u.before)]) own.push({ n: val(m[1]), u });
   const age = /(?<!\p{L})(?:son|daughter|child|kid|he|she|i am|i'm|hij[oa]|fils|fille|filh[oa]|sohn|tochter|mucaa\p{L}*|ilma\p{L}*|intala\p{L}*)(?: \p{L}+)?(?: is| a| ist| tem)? (\d{1,2})(?![\d:.,%]|\s*(?:birr|kg|kilo))|(?:ልጄ|ልጅ\p{L}*) (\d{1,2})(?!\s*(?:ኪሎ|ብር|ሰዓት))/iu.exec(asked); if (age) own.push({ n: Number(age[1] || age[2]), age: true });
   for (const o of own) {
