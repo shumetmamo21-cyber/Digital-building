@@ -9,7 +9,7 @@ import { same, words } from './whose.js';
 
 const L = '(?<![\\p{L}\\p{M}\\d.,:])', E = '(?![\\p{L}\\p{M}\\d])', re = (s, f = 'giu') => new RegExp(s, f);
 const list = (s, from) => s.split(' ').map((w, i) => [w, from + i]);
-const NUM = new Map([
+export const NUM = new Map([
   ...list('one two three four five six seven eight nine ten eleven twelve', 1), ['fifteen', 15], ['twenty', 20], ['a couple of', 2],
   ...list('አንድ ሁለት ሦስት አራት አምስት ስድስት ሰባት ስምንት ዘጠኝ አስር', 1), ['ሶስት', 3], ['አሥር', 10], ['ሃያ', 20],
   ...list('un dos tres cuatro cinco seis siete ocho nueve diez', 1), ['uno', 1], ['una', 1], ...list('deux trois quatre cinq six sept huit neuf dix', 2), ['une', 1],
@@ -17,7 +17,7 @@ const NUM = new Map([
   ...list('ثلاث أربع خمس ست سبع ثماني تسع عشر', 3), ...list('ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة', 3), ['اثنان', 2], ['اثنين', 2], ['واحد', 1], ['واحدة', 1],
   ...['half a', 'half an', 'half', 'ግማሽ', 'medio', 'media', 'demi', 'demie', 'une demi', 'un demi', 'meio', 'meia', 'halbes', 'halbe', 'halber', 'halben', 'نصف', 'نص'].map((w) => [w, 0.5]), ['anderthalb', 1.5], ['eineinhalb', 1.5],
 ]);
-const OM = new Map([...list('tokko lama sadii afur shan jaha torba saddeet sagal kudhan', 1), ["ja'a", 6], ['digdama', 20], ['walakkaa', 0.5]]);
+export const OM = new Map([...list('tokko lama sadii afur shan jaha torba saddeet sagal kudhan', 1), ["ja'a", 6], ['digdama', 20], ['walakkaa', 0.5]]);
 const OM_END = "(?:oon|on|n|oof|f|af|an|iif|if|oo|a|aaf|aa|aan|ii|iin|in|tti|atti|otti|ootti|itti|iitti)?", OM_NUM = `(\\d{1,3}(?:[.,]\\d+)?|${[...OM.keys()].sort((a, b) => b.length - a.length).join('|')})${OM_END}`;
 const many = (w) => { const s = w.toLowerCase().replace(/\s+/g, ' '); return /^\d/.test(s) ? Number(s.replace(',', '.')) : NUM.get(s) ?? OM.get(s) ?? 0; };
 // [family, how many of the smallest one, the words, the words of Afaan Oromo, "two of them" in one word of Arabic]
