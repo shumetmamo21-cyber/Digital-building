@@ -29,6 +29,8 @@ export function rehearsal(app) {
     },
     // Whether an account belongs to a rehearsal. Nothing but this one is ever touched here.
     account: (r = row()) => (r?.account_id ? db.get('SELECT * FROM accounts WHERE id=? AND tester=1 AND email=?', r.account_id, r.email) : null),
+    // The address that the payment company gets. It takes no made-up one, so it is the one of the owner with a mark in it. Everybody else has their own.
+    mailbox: (a) => { if (!a.email.endsWith(MADE_UP)) return a.email; const r = row(), [name, host] = (r?.admin || config.adminEmails[0] || a.email).split('@'); return `${name}+${a.email.slice(0, -MADE_UP.length)}@${host}`; },
     // What its chats added to the sums of the app so far, by day: answers, questions that were passed on, and answers that somebody marked as wrong.
     counted(r = row()) {
       const a = self.account(r); if (!a) return [];
@@ -37,7 +39,8 @@ export function rehearsal(app) {
     // Right before an email leaves: one for the made-up address goes to the owner who began. When that is over, it goes nowhere.
     mail(m) {
       if (!String(m.to_addr).endsWith(MADE_UP)) return m;
-      const r = row(); return r && r.email === m.to_addr && config.adminEmails.includes(r.admin) ? { ...m, to_addr: r.admin, subject: `Rehearsal: ${m.subject}`.slice(0, 200), off_url: null } : null;
+      // The owner may have another address by now.
+      const r = row(), to = r && (config.adminEmails.includes(r.admin) ? r.admin : app.alerts.admins()[0]); return to && r.email === m.to_addr ? { ...m, to_addr: to, subject: `Rehearsal: ${m.subject}`.slice(0, 200), off_url: null } : null;
     },
     // What has really happened so far. `facts`, `goods` and `asks` say what is still missing in the shop, and `sent` that a payment waits.
     state(r = row()) {

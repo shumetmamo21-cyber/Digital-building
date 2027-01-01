@@ -156,7 +156,7 @@ export function billing(app) {
       await settled();
       if (app.held() || !config.polar.token || !products()[item] || !secret()) throw new HttpError(503, 'Paid plans are not open yet.');
       const c = await friendly(() => api('POST', '/v1/checkouts/', {
-        products: [products()[item]], customer_email: account.email, external_customer_id: account.external_id,
+        products: [products()[item]], customer_email: app.rehearsal.mailbox(account), external_customer_id: account.external_id,
         success_url: `${config.baseUrl}/app/billing?paid=1`, return_url: `${config.baseUrl}/app/billing`, metadata: { plan: item },
       }));
       db.run('UPDATE accounts SET checkout_at=? WHERE id=?', app.now(), account.id);

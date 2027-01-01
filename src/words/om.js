@@ -1967,7 +1967,6 @@ export default {
   "You can take it back for one minute.": "Hanga daqiiqaa tokkootti waan gootan kana gara duraatti deebisuu dandeessu.",
   "What you typed": "Waan barreessitan",
   "It was not saved. Copy what you need.": "Hin olkaa'amne. Waan isin barbaachisu garagalchaa.",
-  "{1} <1>Pick a plan</1>": "{1} <1>Paakeejii filadhaa</1>",
   "Show my place on the page": "Bakki koo fuula irratti haa mul'atu",
   "Show my phone number, with a button to call": "Lakkoofsi bilbilaa koo furtuu bilbiluu waliin haa mul'atu",
   "<1>And a third time, in another way</1>At the same moment, it writes down what was asked, which fact decides that, and what the answer says. When these don't match, the answer isn't sent.": "<1>Akkasumas yeroo sadaffaa, karaa biraatiin</1>Yeruma sana, maal akka gaafatame, odeeffannoon isa murteessu isa kam akka ta'ee fi deebiin sun maal akka jedhu ni barreessa. Yoo kunneen wal hin simanne, deebiin sun hin ergamu.",
@@ -2651,7 +2650,6 @@ export default {
   "When you pay by card, the money goes to Polar, a payment company that sells the plan for us and handles the tax.": "Yeroo kaardiin kaffaltan, maallaqichi gara Polar, dhaabbata kaffaltii paakeejicha nuuf gurguruu fi dhimma taaksii qabatuutti deema.",
   "It goes on by itself: Polar charges your card again when the time that you paid for is over, until you cancel.": "Ofuma isaatiin itti fufa: yeroon kaffaltan yommuu dhumu, hanga isin addaan kuttanitti Polar ammas kaardii keessan irraa kaffalchiisa.",
   "When you cancel, the plan works until the end of the time that you paid for, and after that your chat passes every question to you.": "Yommuu addaan kuttan, paakeejichi hanga yeroon kaffaltan dhumutti hojjeta, sana booda haasaan keessan gaaffii hunda isinitti dabarsa.",
-  "You can't pay in birr here yet. Write to {1}, and ask for the price in birr and how to pay.": "Asitti birriin kaffaluun ammaaf hin danda'amu. {1} irratti barreessaatii, gatii birriin jiruu fi akkaataa itti kaffalan gaafadhaa.",
   "{1}: {2} a month, or ${3} by card": "{1}: ji'atti {2}, yookaan kaardiin ${3}",
   "{1}: {2} a month": "{1}: ji'atti {2}",
   "{1}: ${2} a month, by card": "{1}: ji'atti ${2}, kaardiin",
@@ -2665,4 +2663,7 @@ export default {
   "This is the rehearsal.": "Kun shaakala dha.",
   "The address below is made up and stays as it is. Emails to it come to you, the owner of the app.": "Teessoon armaan gadii kalaqame, akkuma jirutti hafa. Imeelonni gara isaatti ergaman gara keessan, gara abbaa appii dhufu.",
   "Please leave the address as it is. It belongs to the rehearsal.": "Maaloo teessoo akkuma jirutti dhiisaa. Kan shaakalaa ti.",
+  "No price in birr stands here yet. You can pay another way. Write to <1>{1}</1>, and ask for the price in birr and how to pay.": "Gatiin birriin ammaaf as hin barreeffamne. Karaa biraatiin kaffaluu dandeessu. <1>{1}</1> irratti barreessaatii, gatii birriin jiruu fi akkaataa itti kaffalan gaafadhaa.",
+  "No price in birr stands here yet. You can pay another way. Write to {1}, and ask for the price in birr and how to pay.": "Gatiin birriin ammaaf as hin barreeffamne. Karaa biraatiin kaffaluu dandeessu. {1} irratti barreessaatii, gatii birriin jiruu fi akkaataa itti kaffalan gaafadhaa.",
+  "{1} <1>Pick a plan</1>": "{1} <1>Paakeejii filadhaa</1>",
 };

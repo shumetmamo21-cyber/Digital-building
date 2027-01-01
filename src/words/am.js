@@ -1967,7 +1967,6 @@ export default {
   "You can take it back for one minute.": "እስከ አንድ ደቂቃ ድረስ መቀልበስ ይችላሉ።",
   "What you typed": "የጻፉት",
   "It was not saved. Copy what you need.": "አልተቀመጠም። የሚፈልጉትን ይቅዱ።",
-  "{1} <1>Pick a plan</1>": "{1} <1>ጥቅል ይምረጡ</1>",
   "Show my place on the page": "ቦታዬ በገጹ ላይ ይታይ",
   "Show my phone number, with a button to call": "ስልክ ቁጥሬ ከመደወያ ቁልፍ ጋር ይታይ",
   "<1>And a third time, in another way</1>At the same moment, it writes down what was asked, which fact decides that, and what the answer says. When these don't match, the answer isn't sent.": "<1>እንዲሁም ለሦስተኛ ጊዜ፣ በሌላ መንገድ</1>በዚያው ቅጽበት ምን እንደተጠየቀ፣ ያንን የሚወስነው መረጃ የትኛው እንደሆነ እና መልሱ ምን እንደሚል ይጽፋል። እነዚህ ካልተዛመዱ መልሱ አይላክም።",
@@ -2651,7 +2650,6 @@ export default {
   "When you pay by card, the money goes to Polar, a payment company that sells the plan for us and handles the tax.": "በካርድ ሲከፍሉ ገንዘቡ Polar ወደተባለ የክፍያ ድርጅት ይሄዳል፤ እሱም ጥቅሉን በእኛ ፈንታ ይሸጣል፣ የታክስ ጉዳዩንም ይይዛል።",
   "It goes on by itself: Polar charges your card again when the time that you paid for is over, until you cancel.": "በራሱ ይቀጥላል፦ የከፈሉለት ጊዜ ሲያበቃ Polar እስኪያቋርጡት ድረስ ከካርድዎ እንደገና ያስከፍላል።",
   "When you cancel, the plan works until the end of the time that you paid for, and after that your chat passes every question to you.": "ሲያቋርጡ ጥቅሉ የከፈሉለት ጊዜ እስኪያበቃ ድረስ ይሠራል፣ ከዚያ በኋላ ውይይትዎ ሁሉንም ጥያቄዎች ወደ እርስዎ ያስተላልፋል።",
-  "You can't pay in birr here yet. Write to {1}, and ask for the price in birr and how to pay.": "እዚህ በብር መክፈል ገና አይቻልም። ወደ {1} ይጻፉ፣ የብር ዋጋውን እና እንዴት እንደሚከፈል ይጠይቁ።",
   "{1}: {2} a month, or ${3} by card": "{1}፦ በወር {2}፣ ወይም በካርድ ${3}",
   "{1}: {2} a month": "{1}፦ በወር {2}",
   "{1}: ${2} a month, by card": "{1}፦ በወር ${2}፣ በካርድ",
@@ -2665,4 +2663,7 @@ export default {
   "This is the rehearsal.": "ይህ የልምምድ ሙከራ ነው።",
   "The address below is made up and stays as it is. Emails to it come to you, the owner of the app.": "ከታች ያለው አድራሻ የተፈጠረ ነው፣ እንዳለ ይቆያል። ወደ እሱ የሚላኩ ኢሜይሎች ወደ እርስዎ፣ ወደ መተግበሪያው ባለቤት ይመጣሉ።",
   "Please leave the address as it is. It belongs to the rehearsal.": "እባክዎ አድራሻውን እንዳለ ይተዉት። የልምምዱ ነው።",
+  "No price in birr stands here yet. You can pay another way. Write to <1>{1}</1>, and ask for the price in birr and how to pay.": "እዚህ የብር ዋጋ ገና አልተጻፈም። በሌላ መንገድ መክፈል ይችላሉ። ወደ <1>{1}</1> ይጻፉ፣ የብር ዋጋውን እና እንዴት እንደሚከፈል ይጠይቁ።",
+  "No price in birr stands here yet. You can pay another way. Write to {1}, and ask for the price in birr and how to pay.": "እዚህ የብር ዋጋ ገና አልተጻፈም። በሌላ መንገድ መክፈል ይችላሉ። ወደ {1} ይጻፉ፣ የብር ዋጋውን እና እንዴት እንደሚከፈል ይጠይቁ።",
+  "{1} <1>Pick a plan</1>": "{1} <1>ጥቅል ይምረጡ</1>",
 };

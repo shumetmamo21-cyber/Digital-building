@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { costTest, startApp } from './helpers.js';
+import { polar } from './polar.js';
 import { openDb } from '../src/db.js';
 
 const DAY = 86400000, PW = 'correct horse battery', IDEM = () => Array.from({ length: 24 }, () => 'abcdefgh'[Math.floor(Math.random() * 8)]).join('');
@@ -72,4 +73,11 @@ test('when Polar does not answer, nothing is half deleted, and the next try fini
 test('older data opens with the new table, and the version before still works with it', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'shop-app-')), 'a.db'), add = "INSERT INTO accounts(id,email,pass_hash,external_id,trial_ends_at,created_at) VALUES(?,?,'x',?,1,1)"; let db = openDb(file, 28); db.run(add, 1, 'a@b.c', 'e1'); db.close(); db = openDb(file); assert.ok(db.get('PRAGMA user_version').user_version >= 29); assert.equal(db.get('SELECT email FROM accounts').email, 'a@b.c'); db.run("INSERT INTO rehearsals(email,account_id,started_at) VALUES('r@rehearsal.invalid',1,1)"); db.close();
   db = openDb(file, 28); db.run(add, 2, 'b@b.c', 'e2'); db.run('DELETE FROM accounts WHERE id=1'); assert.equal(db.get('SELECT account_id FROM rehearsals').account_id, null); db.close();
+});
+test('with practice cards it is played through as well, and the payment company never gets a made-up address', async (t) => {
+  const { s, boss, html, ticks } = await start(t, { birr: false }), p = polar(s.world), inner = s.world.polar; s.world.polar = (c) => inner({ ...c, path: c.path.replace('/sandbox', '') }); Object.assign(s.config.polar, { token: 'polar_test', apiUrl: `${s.world.url}/polar/sandbox` }); assert.equal((await boss.post('/admin/polar')).status, 303); assert.equal(s.app.billing.ready(), true);
+  assert.equal(await s.app.billing.probe(), false); delete p.products.starter; assert.equal(await s.app.billing.probe(), true); p.products.starter = {};
+  const { p: shop, email, confirm } = await signUp(s, boss); await confirm(); s.db.run('UPDATE rehearsals SET done=?', JSON.stringify(Object.fromEntries(['signup', 'shop', 'ask', 'order', 'confirm'].map((k) => [k, s.clock.t])))); assert.match(await html(), /practice card/); assert.equal((await shop.post('/app/billing/buy/starter')).status, 303);
+  const a = s.db.get('SELECT * FROM accounts WHERE email=?', email); assert.equal(p.made.at(-1).customer_email, `boss+${email.split('@')[0]}@example.com`); p.subs.set('sub_r', { id: 'sub_r', who: a.external_id, status: 'active', product_id: 'prod_starter', current_period_end: new Date(s.clock.t + 30 * DAY).toISOString(), cancel_at_period_end: false });
+  await s.app.billing.refresh(a.external_id); assert.deepEqual(ticks().slice(-2), ['pay', 'renew']); assert.equal(s.app.numbers.income().customers, 0); assert.equal(s.app.payers.count(), 0); await boss.post('/admin/rehearsal', { do: 'end' }); assert.equal(p.subs.get('sub_r').status, 'canceled', 'the practice plan ends too'); assert.ok(!s.db.get('SELECT 1 FROM accounts WHERE email=?', email));
 });

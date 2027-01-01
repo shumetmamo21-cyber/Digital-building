@@ -64,6 +64,13 @@ Two things to check first:
 
 ## 4. Try it yourself before you open
 
+At the top of the Setup page stands your one next step. Below it are two buttons:
+
+- **Check everything** tries for real what costs nothing: the disk, the memory, a backup that is made and opened again, the clock, your AI key, email, your Telegram alerts, your web address and your way of payment. Each line is green, or says in one sentence what to do. It sends one email to you and one message to your own Telegram.
+- **Rehearsal** leads you in about ten minutes through signing up, asking, ordering, confirming, paying and renewing, with an account made only for that. Send no real money there. It ticks each step when it has really happened, counts in no number, and deletes everything at the end, or by itself after a day.
+
+To let other people try the app, or to look more closely:
+
 While the app is closed, open **Testers** on Admin to make a private sign-up link. It works once, for one person, and ends after 7 days. Testers can buy a plan by card only while practice payments are connected. Before you open, the app asks you to delete or keep each test account.
 
 1. Make a test shop, go through its steps, and ask it things from your phone.

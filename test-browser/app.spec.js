@@ -245,7 +245,9 @@ test('the owner’s safety pages fit the screen and are accessible', async ({ pa
   await page.goto(s.base + '/admin');
   await expect(page.getByText('Someone paid without an account here')).toBeVisible();
   await look('/admin', 'admin-alert');
-  for (const [p, name] of [['/admin/alerts', 'alerts'], ['/admin/accounts', 'accounts'], [`/admin/account/${id}`, 'account-one'], ['/admin/outside', 'outside'], ['/admin/news', 'news']]) await look(p, name);
+  await page.goto(s.base + '/admin/check'); await page.getByRole('button', { name: 'Check everything' }).click(); await expect(page.getByText('Everything was tried')).toBeVisible({ timeout: 40000 });
+  s.app.rehearsal.start({ email: 'boss@example.com' });
+  for (const [p, name] of [['/admin/check', 'check'], ['/admin/rehearsal', 'rehearsal'], ['/admin/alerts', 'alerts'], ['/admin/accounts', 'accounts'], [`/admin/account/${id}`, 'account-one'], ['/admin/outside', 'outside'], ['/admin/news', 'news']]) await look(p, name);
 
   // Two-step sign-in, from the first press to signing in with it.
   await look('/admin/two-step', 'two-step');

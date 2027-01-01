@@ -27,12 +27,12 @@ export function paying(app) {
       end: T('When you cancel, the plan works until the end of the time that you paid for, and after that your chat passes every question to you.'),
     }),
     // How to ask, where nobody can pay in birr yet. Empty when there is nobody to write to.
-    ask: () => (app.transfers.open || !config.supportEmail ? '' : T`You can't pay in birr here yet. Write to ${config.supportEmail}, and ask for the price in birr and how to pay.`),
+    ask: () => (app.transfers.open || !config.supportEmail ? '' : html`<p>No price in birr stands here yet. You can pay another way. Write to <a href="mailto:${config.supportEmail}">${config.supportEmail}</a>, and ask for the price in birr and how to pay.</p>`),
     // The same as paragraphs of an email: each plan with its price, then the three sentences for each way. `a` is the account that reads it.
     lines(a) {
       const birr = self.birr(a.lang || 'en'), card = self.card(), ways = [self.byBirr(), self.byCard()].filter(Boolean), out = [];
       if (ways.length) out.push(self.shown(birr).map((k) => `- ${birr[k] ? (card ? T`${PLANS[k].name}: ${birr[k]} a month, or $${priceOf(k)} by card` : T`${PLANS[k].name}: ${birr[k]} a month`) : T`${PLANS[k].name}: $${priceOf(k)} a month, by card`}`).join('\n'), ...ways.map((w) => `${w.who} ${w.more} ${w.end}`));
-      if (self.ask()) out.push(self.ask());
+      if (self.ask()) out.push(T`No price in birr stands here yet. You can pay another way. Write to ${config.supportEmail}, and ask for the price in birr and how to pay.`);
       return out.filter(Boolean);
     },
     // Can this be paid in the app at all, and is there a plan to pick?

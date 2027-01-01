@@ -38,12 +38,12 @@ test('with both ways, birr comes first on every page and in every email, and a p
   await mails(); s.clock.t = o.account().trial_ends_at - DAY; s.app.jobs.trialMail(); const [m] = await mails(); order(m.text, /- Starter: 2,900 birr a month, or \$19 by card/, /- Growth: \$39 a month, by card/, WHO, CARD[0], CARD[2]);
 });
 test('with cards only, nothing invents a price in birr, and the page says how to ask', async (t) => {
-  const { s, o } = await start(t, { birr: false, card: true }), v = s.browser(), ASK = /You can't pay in birr here yet\. Write to help@example\.com/;
+  const { s, o } = await start(t, { birr: false, card: true }), v = s.browser(), ASK = /No price in birr stands here yet\. You can pay another way\. Write to help@example\.com ?, and ask/;
   for (const p of ['/pricing', '/guides/plans']) { const h = plain((await v.get(p)).html); assert.match(h, CARD[0]); assert.doesNotMatch(h, WHO); } const h = plain((await v.get('/pricing')).html); assert.match(h, ASK); assert.match(h, /\$19/); assert.doesNotMatch(h, /[\d,]+ birr/);
   assert.match(plain((await o.get('/app/billing')).html), ASK);
 });
 test('with no way to pay yet, no page and no email speaks of Polar, a card or a pick that leads nowhere', async (t) => {
-  const { s, o, mails } = await start(t, { birr: false }), v = s.browser(), ASK = /You can't pay in birr here yet\. Write to help@example\.com/;
+  const { s, o, mails } = await start(t, { birr: false }), v = s.browser(), ASK = /No price in birr stands here yet\. You can pay another way\. Write to help@example\.com ?, and ask/;
   for (const p of PAGES) assert.doesNotMatch((await v.get(p)).html, /Polar/, p); for (const p of ['/pricing', '/guides/plans']) assert.match(plain((await v.get(p)).html), ASK, p); const plan = plain((await o.get('/app/billing')).html); assert.match(plan, ASK); assert.doesNotMatch(plan, /Polar|by card/);
   await mails(); s.clock.t = o.account().trial_ends_at - DAY; s.app.jobs.trialMail(); let [m] = await mails(); assert.match(m.text, ASK); assert.match(m.text, /See your plan/); assert.doesNotMatch(m.text, /Polar|Pick a plan:|\$19|by card/);
   // A plan that was paid by hand ends: the way from before is named, and no card.
