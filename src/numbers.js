@@ -31,7 +31,8 @@ export function numbers(app) {
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND (plan_status!='none' OR hand_until>?)", now)) {
         if (!real(a) || !pays(a, now)) continue;
         customers++;
-        const k = entitlement(a, now).key; plans[k] = (plans[k] || 0) + 1;
+        // Somebody whose card failed for more than a week has no plan that runs, and still counts as a customer of it, as long as Polar tries again.
+        const key = entitlement(a, now).key, k = PAID.includes(key) ? key : a.plan; plans[k] = (plans[k] || 0) + 1;
         if (a.plan_status !== 'none' && PAID.includes(a.plan) && a.polar_scope !== 'sandbox') sums.USD += monthlyOf(a.plan, a.plan_every) * 100;
         for (const r of handNow(a.id, now)) sums[r.currency] = (sums[r.currency] || 0) + r.amount / r.months;
       }

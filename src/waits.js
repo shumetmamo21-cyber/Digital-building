@@ -63,6 +63,8 @@ export function waits(app) {
       const mark = key('mail', email), old = db.get("SELECT * FROM waits WHERE kind_id=? AND email=? AND chat=''", k.id, email), now = app.now(), said = { say: 'tellCheck', name: k.full };
       if (old?.yes_at || db.get('SELECT 1 FROM waits_off WHERE mark=?', mark)) return said;
       if (!old && (db.get('SELECT count(*) n FROM waits WHERE mark=? AND yes_at IS NULL', mark).n >= MOST_OPEN || db.get('SELECT count(*) n FROM waits WHERE mark=? AND shop_id=?', mark, shop.id).n >= MOST_MINE)) return said;
+      // A finger that presses twice gets one email.
+      if (old && Math.abs(now - old.made_at) < 30000) return said;
       if (!app.limiter.ok(`wait-mail:${mark}`, MOST_MAILS, DAY)) return said;
       const safe = safeFor(shop), trial = safe('a.example') !== 'a.example';
       if (!app.limiter.ok(`wait-from:${shop.account_id}`, trial ? FROM.trial : FROM.paid, DAY)) return { error: 'slow' };
