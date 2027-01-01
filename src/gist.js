@@ -14,7 +14,7 @@ function ways(s) { const out = []; let deep = 0, from = 0; for (let i = 0; i <= 
 const row = (w) => { const last = w.at(-1); if (!ETH.test(last) || w.length < 2) return w; const c = (last.codePointAt(0) - 0x1200) & ~7; return `${w.slice(0, -1)}[${String.fromCodePoint(0x1200 + c)}-${String.fromCodePoint(0x1207 + c)}]`; };
 const AM_FRONT = '(?:የ|በ|ለ|ከ|ስለ|እስከ|በየ|ያለ|ባለ|እና)?', AM_END = '(?:ዎች|ዎቹ|ዎችን|ዎቹን|ችን|ችሁ|ዎ|ዎን|ው|ዋ|ውን|ዋን|ን|ና|ም|ስ|ቹ|ች|ቹን|ችን|ቻችን|ቻችሁ|ያችን|ዎም|ውም|ንም|ሽ|ህ)?', AR_FRONT = '(?:و|ف)?(?:ال|بال|لل|كال|ب|ل)?', AR_END = '(?:ها|ه|نا|كم|ك|ات|ين)?';
 const open = (w) => w.replace(/([\u1200-\u135a])(?=\\p\{L\}\*$)/u, (c) => { const k = (c.codePointAt(0) - 0x1200) & ~7; return `[${String.fromCodePoint(0x1200 + k)}-${String.fromCodePoint(0x1207 + k)}]`; });
-const shape = (w) => (ETH.test(w) ? `${AM_FRONT}(?:${/[\\[(?*+]/.test(w) ? w : row(w)})${AM_END}` : LOCAL.test(w) ? `${AR_FRONT}(?:${w})${AR_END}` : w);
+const shape = (w) => (ETH.test(w) ? `${AM_FRONT}(?:${/[\\[(?*+]/.test(w) ? open(w) : row(w)})${AM_END}` : LOCAL.test(w) ? `${AR_FRONT}(?:${w})${AR_END}` : w);
 const SPACE = /[ ]|\\s|\(\?[<=!]|\[- \]/;
 // One name for one thing, whichever list it came from.
 const ONE = { delivery: 'deliver', washing: 'wash', homes: 'come to the home', 'home visit': 'come to the home', smoking: 'smoke', installing: 'install', exchanging: 'exchange', 'giving back': 'give back', 'cash back': 'give money back', 'being part of it': 'include', 'an appointment': 'book', reserving: 'book', haircut: 'cut hair', pictures: 'photo', 'paying in parts': 'pay in parts', 'looking at it': 'check-up', 'a driver': 'driver', 'bring it over': 'deliver', 'with the receipt': 'a receipt', 'showroom alone': 'showroom', towels: 'towel', 'opening hours': 'open' };
