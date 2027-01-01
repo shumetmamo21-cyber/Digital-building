@@ -40,3 +40,12 @@ test('the cost test, the accuracy test and the price rule count only for the set
   const put = (more) => s.db.run("INSERT OR REPLACE INTO settings(name,value) VALUES('accuracy_test',?)", JSON.stringify({ ...acc, ...stamp(s, 'anthropic', { thirdLook: more.third }), ...more })), missing = () => s.app.setup.missing().join(' ');
   put({}); assert.equal(s.app.setup.accuracyOk(), false, 'a result of before the third look'); assert.match(missing(), /Run the accuracy test again: the last one ran with the third look switched off/); put({ third: true }); assert.equal(s.app.setup.accuracyOk(), true); put({ third: false }); assert.equal(s.app.setup.accuracyOk(), false); s.config.ai.thirdLook = false; assert.equal(s.app.setup.accuracyOk(), true);
 });
+test('a third look that says no and names nothing wrong is asked once more, for words of the shop alone, and never counts as a yes by itself', async () => {
+  const run = async (replies, { own = true, check = true } = {}) => { let n = 0; const r = await looks({ check: async () => ({ data: { supported: check, reason: 'no' }, cost: 5 }), look: async () => { const d = replies[Math.min(n++, replies.length - 1)]; if (d instanceof Error) throw d; return { data: d, cost: 7 }; } }, { doubleCheck: true, thirdLook: true }, { own }); return { ...r, n }; };
+  const a = await run([look(false), look(true)]); assert.equal(a.no, null); assert.equal(a.n, 2); assert.equal(a.cost, 19, 'both are paid for');
+  const b = await run([look(false)]); assert.deepEqual(b.no.all, ['look']); assert.equal(b.n, 2, 'once more, and no third time');
+  assert.equal((await run([look(false), look(true)], { own: false })).n, 1, "the AI's own words get no second look"); assert.ok((await run([look(false), look(true)], { own: false })).no);
+  assert.equal((await run([look(false), look(true)], { check: false })).n, 1, 'the second check said no'); assert.ok((await run([look(false), look(true)], { check: false })).no);
+  for (const first of [{ ...look(false), wrong: 'another price' }, { ...look(false), decides: 'none' }, { ...look(false), says: 'nothing' }, { ...look(false), wants: 'unclear' }, { ...look(true), match: undefined }, {}]) { const r = await run([first, look(true)]); assert.equal(r.n, 1, JSON.stringify(first)); assert.ok(r.no); }
+  for (const again of [{ ...look(true), wrong: 'the price of something else' }, {}, Object.assign(new Error('down'), { cost: 3 })]) assert.ok((await run([look(false), again])).no, 'only a full yes counts');
+});

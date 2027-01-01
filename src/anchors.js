@@ -6,7 +6,7 @@ const A = '(?<![\\p{L}\\p{M}])', Z = '(?![\\p{L}\\p{M}])';
 const LIST = `insurance|insurances?|inshuraans\\p{L}*|seguros?|assurances?|mutuelle|versicherung\\p{L}*|krankenversicherung\\p{L}*|ኢንሹራንስ|መድን|تأمين|التأمين
 being part of it|includ\\p{L}*|part of the (?:price|fee)|dabalat\\p{L}*|dabalam\\p{L}*|inclu\\p{L}*|compris\\p{L}*|enthalten|inbegriffen|inklusive|ተካት|ካተት|مشمول|يشمل|متضمن
 giving back|(?:be )?return(?:ed|s)?|give back|deebi\\p{L}*|devol\\p{L}*|devuel\\p{L}*|retourn\\p{L}*|rendre|repris\\p{L}*|zurückgeb\\p{L}*|zurückgegeben|መመለስ|ይመለስ|አይመለስ|ይመለሳ|أرجع|إرجاع
-paying in parts|in (?:\\p{L}+ )?parts|instal?lments?|monthly payments?|kutaa kutaa\\p{L}*|kaffaltii kutaa|plazos|cuotas|plusieurs fois|parcelas|prestações|raten|ratenzahlung|በክፍል|በክፍያ በክፍያ|በየወሩ መክፈል|بالتقسيط|تقسيط|أقساط
+paying in parts|in (?:[\\p{L}\\d]+ )?parts|instal?lments?|monthly payments?|kutaa kutaa\\p{L}*|kaffaltii kutaa|plazos|cuotas|plusieurs fois|parcelas|prestações|raten|ratenzahlung|በክፍል|በክፍያ በክፍያ|በየወሩ መክፈል|بالتقسيط|تقسيط|أقساط
 an appointment|appointments?|bookings?|beellam\\p{L}*|citas?|rendez-vous|marcaç\\p{L}*|hora marcada|termin|termine|terminen|ቀጠሮ|موعد
 a prescription|prescriptions?|ajaja (?:hakiim|doktar)\\p{L}*|waraqaa (?:hakiim|ajaj)\\p{L}*|recetas?|ordonnances?|receita médica|rezepte?|ማዘዣ|وصفة
 smoking|smok\\p{L}*|tamboo\\p{L}*|xuux\\p{L}*|fum\\p{L}*|rauch\\p{L}*|ማጨስ|ማጤስ|ሲጋራ|تدخين

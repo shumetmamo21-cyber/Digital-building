@@ -2,7 +2,7 @@
 // say about a thing, "at least" for "at most", "after" for "before", the whole for the half, a colour or an "only" that is not there, and a price without the
 // date until which it holds. Each speaks only when the facts that name the thing leave no doubt. All else is left to the two looks of the AI.
 import { MONTHS } from './calendar.js';
-import { DAYS, EXCEPT, FREE, OPEN, wrongDay } from './claims.js';
+import { ALL_WEEK, DAYS, EXCEPT, FREE, OPEN, wrongDay } from './claims.js';
 import { oneMark } from './digits.js';
 import { guessLang } from './lang.js';
 import { SOLD } from './sold.js';
@@ -240,7 +240,8 @@ function opposed(answer, all) {
 }
 // ---- The price of something else, across languages: "o café da manhã custa 180 birr", where breakfast costs 220 and the other dish 180. It is a fault only when
 // the facts give that thing another number of the same kind, and this number to something that the answer does not name.
-const pricedIn = once((f) => { const top = thingsIn(f.slice(0, Math.max(0, f.indexOf('\n')))); return told(f).flatMap((line) => { const row = thingsIn(line); return line.split(PART).filter((x) => x?.trim()).map((x) => { const own = thingsIn(x); return { q: quantities(x, true), own: own.size ? own : row.size ? row : top, free: FREELY.test(x) && !NOT.test(x) }; }); }); });
+const SPAN_DAYS = re(`(?:to|until|till|-|–|hanga|a|à|bis|até|إلى|እስከ)\\s*(?:${DAYS.map((d) => d.source).join('|')})`);
+const pricedIn = once((f) => { const top = thingsIn(f.slice(0, Math.max(0, f.indexOf('\n')))); return told(f).flatMap((line) => { const row = thingsIn(line); return line.split(PART).filter((x) => x?.trim()).map((x) => { const own = thingsIn(x); return { q: quantities(x, true), own: own.size ? own : row.size ? row : top, free: FREELY.test(x) && !NOT.test(x), daily: ALL_WEEK.test(line) || SPAN_DAYS.test(line) }; }); }); });
 const RIVALS = [['small', 'large'], ['single room', 'double room'], ['men', 'women', 'children'], ['used', 'new']], FOR = new Set([...RIVALS.flat(), 'students', 'members', 'guests', 'adults']), WHO = new Set(['men', 'women', 'children', 'students', 'members', 'guests', 'adults']);
 function mispriced(answer, all, asked = '') {
   let parts; const wanted = thingsIn(asked);
@@ -255,6 +256,8 @@ function mispriced(answer, all, asked = '') {
       const at1 = parts.filter((p) => p.q.includes(q) && [...mine].some((t) => p.own.has(t) && !FOR.has(t)));
       if (at1.length && (q[0] === 'm') && [...FOR].some((t) => !row.has(t) && !wanted.has(t) && at1.every((p) => p.own.has(t)) && (RIVALS.some((l) => l.includes(t) && l.some((x) => mine.has(x))) || (WHO.has(t) && parts.some((p) => !at1.includes(p) && !p.own.has(t) && p.q.some((x) => x[0] === 'm') && [...mine].some((m) => !FOR.has(m) && p.own.has(m))))))) return `${q.slice(1)} is only for some of them in the facts`;
       if (about.some((p) => p.q.includes(q)) || !about.some((p) => p.q.some((x) => kind(x) === kind(q)))) continue;
+      // "Served on Wednesday and Friday" says all of its days.
+      if (q[0] === 'y' && !about.some((p) => p.daily) && about.filter((p) => p.q.some((x) => x[0] === 'y')).length > 1 && !NOT.test(b)) return 'the facts give other days for it';
       const with1 = parts.filter((p) => p.q.includes(q)); if (with1.length && with1.every((p) => p.own.size && ![...p.own].some((t) => row.has(t)))) return `${q.slice(1)} belongs to ${[...with1[0].own][0]} in the facts`;
     }
     if (gives && !here.some((q) => q[0] === 'm') && about.length && !about.some((p) => p.free) && about.some((p) => p.q.some((x) => x[0] === 'm')) && parts.some((p) => p.free)) return 'it says that something is free which has a price in the facts';

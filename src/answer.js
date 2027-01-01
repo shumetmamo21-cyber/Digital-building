@@ -101,16 +101,24 @@ const HEALTH = /\b(?:health|medical|medicine|medication|dos(?:e|es|age|ing)|preg
 // look got no reply. Without a no, every look that is switched on has to have said yes.
 // The third look counts as a yes only when it really found what was asked, a fact and an answer. One that says "match" beside "none" contradicts itself.
 const EMPTY_LOOK = /^\W*(?:|none|nothing|unclear|not clear|unknown|n\/?a|no fact|not (?:said|given|stated)|\?+)\W*$/iu;
-// A look that says "match" and names a fault contradicts itself too, and one that names no fault and says no is a no.
+// A look that says "match" and names a fault contradicts itself too, and one that names no fault and says no is a no. See `contradicts` for the one case where it is asked again.
 const CLEAN = /^\W*(?:nothing|none|no|nothing (?:is )?wrong)\W*$/iu;
 // "No fact settles it" and "It does not speak of it" are the same in more words. "No refunds" and "Nothing is taken back" are words of a fact.
 const NO_FACT = /^\W*(?:unclear|not clear|none(?! of)|no (?:\p{L}+ )?facts?|the (?:shop'?s )?facts (?:do not|don't))(?!\p{L})/iu, SILENT = /^\W*(?:(?:it|the reply|the answer) (?:does not|doesn't|did not) (?:speak|say|tell|mention|address|answer)|nothing about (?:it|this|that|what)|none(?! of))(?!\p{L})/iu;
-const agrees = (d) => d.match === true && !NO_FACT.test(d.wants) && !NO_FACT.test(d.decides) && !SILENT.test(d.says) && typeof d.wrong === 'string' && CLEAN.test(d.wrong) && [d.wants, d.decides, d.says].every((x) => typeof x === 'string' && !EMPTY_LOOK.test(x));
+const clean1 = (d) => !NO_FACT.test(d.wants) && !NO_FACT.test(d.decides) && !SILENT.test(d.says) && typeof d.wrong === 'string' && CLEAN.test(d.wrong) && [d.wants, d.decides, d.says].every((x) => typeof x === 'string' && !EMPTY_LOOK.test(x)), agrees = (d) => d.match === true && clean1(d);
+// A no that finds the right fact, reads the answer and names nothing wrong contradicts itself: in the real test of 31 December that was ten of the twelve right
+// answers that this look alone held back. Such a reply is badly made, as one in the wrong shape is, and it is asked for once more. It never counts as a yes by
+// itself. Only for words of the shop or of plain code (`own`), never for the AI's own, and only when the second check said yes.
+const contradicts = (d) => d.match === false && clean1(d);
 // The second check always reads every fact, as the AI did that wrote the answer. In a shop with hundreds of them, the third look gets those that matter,
 // because no choice made by plain code can be sure to find every condition.
 export async function looks(ai, cfg, input, call = (fn) => fn()) {
   const jobs = [cfg.doubleCheck && ['check', () => ai.check(input), (d) => d.supported === true, (d) => String(d.reason || 'the second check did not agree')], cfg.thirdLook && ['look', () => ai.look({ ...input, ...input.near }), agrees, (d) => `${d.wrong && !/^\W*nothing\W*$/i.test(d.wrong) ? `${String(d.wrong).slice(0, 120)}; ` : ''}asked: ${d.wants || '?'}; the fact: ${d.decides || '?'}; the answer: ${d.says || '?'}`]].filter(Boolean);
-  const all = await Promise.all(jobs.map(async ([by, run, yes, why]) => { try { const r = await call(run); return { by, cost: r.cost, ok: yes(r.data), why: why(r.data).slice(0, 300) }; } catch (error) { return { by, cost: 0, error }; } }));
+  const all = await Promise.all(jobs.map(async ([by, run, yes, why]) => { try { const r = await call(run); return { by, cost: r.cost, ok: yes(r.data), why: why(r.data).slice(0, 300), odd: by === 'look' && contradicts(r.data) }; } catch (error) { return { by, cost: 0, error }; } }));
+  const odd = all.find((x) => x.odd);
+  if (odd && input.own && all.some((x) => x.by === 'check' && x.ok)) {
+    try { const r = await call(() => ai.look({ ...input, ...input.near })); odd.cost += r.cost; odd.ok = agrees(r.data); if (!odd.ok) odd.why = jobs.find(([by]) => by === 'look')[3](r.data).slice(0, 300); } catch (e) { odd.cost += e.cost || 0; }
+  }
   const no = all.filter((x) => !x.error && !x.ok), failed = all.filter((x) => x.error);
   // The cost of a failed look comes with its error. The caller adds that one, so only the others are counted here.
   const first = no.length ? null : failed[0]?.error || null, rest = failed.reduce((n, x) => n + (x.error === first ? 0 : x.error.cost || 0), 0);
@@ -269,7 +277,7 @@ async function work(app, shop, question, history, uiLang, before, first) {
       if (missing && (allLeft(question, missing) || nothingAnswered(question, result.text, missing, result.used.map((f) => f.body)))) return pass('unknown', lang);
       // Two looks at the finished answer, at the same time, each with a task of its own. It goes out only when both say yes.
       const near = forLooks(input.facts, result.used.map((f) => f.id), question, result.text), gloss = wordsInAnswer(result.text, `${question} ${result.used.map((f) => `${f.topic} ${f.body}`).join(' ')}`);
-      const seen2 = await looks(ai, config.ai, { ...input, near, answer: result.text, missing, gloss }, call);
+      const seen2 = await looks(ai, config.ai, { ...input, near, answer: result.text, missing, gloss, own: way === 'code' || way === 'quote' }, call);
       if (seen2.no && seen2.failed.length) app.log('ai_failed', { shop: shop.id, error: seen2.failed.join('; ') });
       cost += seen2.cost;
       if (seen2.no) return stop(seen2.no.by, seen2.no.why, result.text);
