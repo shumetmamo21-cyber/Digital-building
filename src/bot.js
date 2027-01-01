@@ -16,8 +16,11 @@ import { T, dot, later, withLang } from './i18n.js';
 import { pw } from './pay-words.js';
 import { botShop, stateOf } from './bot-shop.js';
 import { ow } from './order-words.js';
+import { withoutLinks } from './guard.js';
 
 const MINUTE = 60000, HOUR = 60 * MINUTE;
+// What somebody calls themselves in Telegram goes into a message of the shop's bot to its owner. So it is one line without links, and never cut inside a letter.
+const nameIn = (m) => [...withoutLinks(String(m.from?.first_name || ''), '…').replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim()].slice(0, 60).join('');
 const REPLY_MAX = 1500;
 export const MOST_HELPERS = 3;
 const BAD_TOKEN = later('Telegram does not accept the token of this bot any more, so it no longer answers. Get the token from @BotFather again, and connect the bot below.');
@@ -177,13 +180,13 @@ export function bots(app) {
         if (!safeEqual(link[1], b.link_code)) { await say(b, chat, T('This link was already used or is out of date. Open the Telegram page of your shop and use the newest one.')); return; }
         // The code works once, so a link that leaks later is worth nothing.
         db.run('DELETE FROM bot_helpers WHERE shop_id=? AND chat=?', shopId, chat);
-        db.run('UPDATE bots SET owner_chat=?, owner_name=?, may_chat=?, link_code=? WHERE shop_id=?', chat, String(m.from?.first_name || '').slice(0, 60), chat, randomToken(12), shopId);
+        db.run('UPDATE bots SET owner_chat=?, owner_name=?, may_chat=?, link_code=? WHERE shop_id=?', chat, nameIn(m), chat, randomToken(12), shopId);
         await say(b, chat, `${T`You are connected to ${shop.name}.`}\n\n${T("When a customer asks something the chat can't answer, you get it here. Reply to that message, and your answer goes to the customer.")}\n\n${T('To answer requests, change a price, mark something as sold out or close for today, write /shop.')}\n\n${T('You can also ask me anything a customer would ask, to try it out.')}`);
         return;
       }
       const help = /^\/start helper_([\w-]{8,40})$/.exec(text);
       if (help) {
-        const name = String(m.from?.first_name || '').slice(0, 60);
+        const name = nameIn(m);
         const ok = b.owner_chat !== chat && b.helper_code && safeEqual(help[1], b.helper_code) && db.tx(() => {
           if (helpers(shopId).length >= MOST_HELPERS && !isStaff(b, chat)) return false;
           db.run("UPDATE bots SET helper_code='' WHERE shop_id=?", shopId);
