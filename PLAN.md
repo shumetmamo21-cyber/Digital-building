@@ -22,24 +22,24 @@ Main started at `b4d1d74` (the A to Z round, six green checks). The three real t
   - A shop that writes its hours on both clocks, "8:30 AM to 7:00 PM (2:30 to 1:00 local time)", is read right. Before, the brackets made its opening days look like closed ones, and right answers were stopped
   - **For the planner:** when the third look contradicts itself (it says no, but finds the right fact, reads the answer and names nothing wrong; ten of the twelve right answers that it stopped on 31 December were of this kind), the same look is asked once more, only when the words come from code or the shop and the second check said yes. The answer goes out only on a full yes, and the cost is counted. This changes when an answer can go out, so it stands here for your look
   - The test of the second check has 173 wrong answers now (188 before), because plain code stops more of them itself
-- [ ] B1 photo of a price list
-- [ ] B2 the shop from Telegram
-- [ ] B3 customers who come back
-- [ ] B4 money in birr
-- [ ] B5 check everything, and the rehearsal
-- [ ] B6 the first ten shops
+- [x] B1 photo of a price list (src/photo-list.js, src/pages/photo-list.js; switch on the Setup page, off). One photo, every line beside it, one tick that the owner compared them, a line without a price is refused, and the photo is deleted. Tested with a made-up reply of the AI, in a real browser too, **not with the real AI**. From "Start free" to the first answer: 9 presses and 5 fields with a text (9 and 6 before), 10 presses and 4 fields with a photo (test/first-steps.test.js). Steps were counted, not minutes
+- [x] B2 the shop from Telegram (src/bot-shop.js, `/shop`): requests, paid, questions, one price, sold out or back, close for today. Each change is said in words first, needs one press and can be undone. Tested with a stand-in for Telegram: strangers, groups, people who were removed, double, old and forged presses, "1.500" (test/from-telegram.test.js)
+- [x] B3 customers who come back (src/waits.js, src/customers.js): one message when it is back, by Telegram or by email with a link to confirm, and a list of customers with unpaid sums, a private note and complete deletion (test/come-back.test.js)
+- [x] B4 money in birr (src/paying.js, test/paying-31.test.js). The price in birr stands first as soon as the owner has typed one in. No price was made up. Polar is named only while card payment is on. What should change in the legal pages is in the report
+- [x] B5 check everything, and the rehearsal (src/check.js, src/rehearsal.js). Stand-ins played email, Telegram, the AI and Polar. The certificate of a real address was not tried
+- [x] B6 the first ten shops (src/first-shops.js, src/hand-texts.js, /admin/first-shops). The app sends nothing to strangers
 - [ ] B7 look and feel
 - [ ] C1 attack, C2 break, C3 a month, C4 a clean start, C5 papers
 - [ ] REPORT-1-JAN.md
 
-**Next step:** part A is on main (`1f4c0cb`, six green checks, 810 tests here besides the browser journeys). Then part B, each part on its own branch, B1 first. The files of the answers are frozen (`node scripts/frozen.js`).
+**Next step:** part A is on main as `a54f12c`, and B1 to B6 follow as one version (see REPORT-1-JAN.md). Then B7 and C1 to C5. The files of the answers are frozen (`node scripts/frozen.js`).
 
 What the planner should know about part A:
 - A strict review broke the first version in 12 ways. The worst: plain code wrote "Yes" for "Are you open on Saturday afternoon?" when the shop closes at noon, and a sentence such as "Tax of 15% comes on top" was cut off. Both are repaired, with tests. "Yes" or "no" now stands in front only when the AI said it too and the question asks for just that, and a sentence is left out only when it names another thing of its own and holds no rule.
 - Still open: with one sentence of its own, plain code does not find that a gym and a sauna have changed places ("The gym costs 200 birr"), or a wrong side of an age when both sides stand in the facts ("Children over 5 enter free"). The two looks have to find these.
 - Two lines of the rules for the AI changed: the shop's own words may name other things beside the one asked about, and a product's name stays as the shop writes it.
-- In 10 of 12 right answers that the third look alone stopped on 31 December, it named no fault. A no without a named fault still counts as a no. To change that would loosen a check, so it is for the planner.
-- The test of the second check has 188 wrong answers now (191 before), because plain code stops three more of them itself.
+- In 10 of 12 right answers that the third look alone stopped on 31 December, it named no fault. Since A8 the same look is asked once more in that case, see there.
+- The test of the second check has 173 wrong answers now (191 on 31 December), because plain code stops the others itself.
 - The advice of 31 December to give Pro 12,000 answers was wrong: it would still cost about 48% or more.
 
 **Before that:** the planner's second text for a night, of 26 December 2026, word for word further down in this file. Part A first. When Part A is on main, the answers are frozen again, and `scripts/frozen.js` compares with that commit
