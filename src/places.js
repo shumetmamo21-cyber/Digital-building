@@ -92,6 +92,8 @@ const pattern = (names) => {
 };
 const LIST = ALL.map((p) => ({ ...p, re: pattern(p.names) }));
 
+// Every word of every name, for who looks for other names with a capital letter.
+export const PLACE_WORDS = new Set(ALL.flatMap((p) => p.names).flatMap((n) => n.toLowerCase().split(/[\s-]+/)));
 // The places a text names, as ids.
 export const placesIn = (s) => new Set(LIST.filter((p) => { p.re.lastIndex = 0; return p.re.test(s); }).map((p) => p.id));
 // Their usual Ethiopic spellings, to take them out of a text.

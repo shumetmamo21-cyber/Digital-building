@@ -155,6 +155,12 @@ house cleaning|(?:house|home|office|deep) cleaning|qulqulleess\\p{L}*|limpieza d
 translation|translat\\p{L}*|hiikkaa\\p{L}*|hiikuu\\p{L}*|traducci\\p{L}*|traducir|traductions?|traduire|traduç\\p{L}*|übersetz\\p{L}*|ትርጉም\\p{L}*|መተርጎም\\p{L}*|ترجمة
 ID card|id(?:entity)?(?: cards?)?|waraqaa eenyumm\\p{L}*|eenyummaa\\p{L}*|documento de identidad|dni|carte d'identité|pièce d'identité|documento de identidade|(?:personal)?ausweis\\p{L}*|መታወቂያ\\p{L}*|بطاقة (?:ال)?هوية|الهوية
 a parent|parents?|maatii wajjin|warra (?:isaa|ishee|wajjin)|(?:padre|madre|padres)|pais|parents|eltern\\p{L}*|ወላጅ\\p{L}*|وال\\p{L}*ين|ولي (?:ال)?أمر
+~female|dhal(?:aaf|aan|tuu|aadhaaf|aadhaa)
+~male|korma\\p{L}*
+~opening hours|(?:opening |business |working )?hours|open from|horarios?|horaires|öffnungszeiten|(?:የ)?[ሥስ]ራ ሰዓ\\p{L}*|ሰዓታት|sa'aatii hojii\\p{L}*|ساعات العمل|مواعيد
+office|offices?|waajjir\\p{L}*|biiroo\\p{L}*|oficinas?|bureaux?|escritórios?|büros?|ቢሮ\\p{L}*|مكتب
+warehouse|warehouses?|stores? room|mana kuusaa\\p{L}*|almac[eé]n\\p{L}*|entrepôts?|armazé\\p{L}*|lager|መጋዘን\\p{L}*|مستودع
+factory|factor(?:y|ies)|warshaa\\p{L}*|fábricas?|usines?|fabrik\\p{L}*|ፋብሪካ\\p{L}*|مصنع
 ~holidays|(?:public )?holidays?|ayyaana\\p{L}*|festivos?|feriados?|jours? fériés?|feiertag\\p{L}*|(?:በ|የ)?በዓ[ልላሉ]\\p{L}*|العطل|أعياد|العيد
 ~fresh|fresh(?:ly)?|tikus|haaraa|frescos?|frais|fraîche?s?|frisch\\p{L}*|ትኩስ\\p{L}*|طازج\\p{L}*
 ~once opened|(?:was|is|are|been|not|if|once) (?:not )?(?:opened|unsealed)|unopened|sealed|(?:hin )?ban(?:am|ne|eer)\\p{L}*|(?:sin )?abrir|abiert[oa] el|(?:non|pas) ouvert\\p{L}*|(?:não )?abert[oa]s?|ungeöffnet|(?:nicht )?geöffnet wurde|(?:ያል|የ)?ተከፈተ\\p{L}*|ካልተከፈተ\\p{L}*|ከፍቼ\\p{L}*|مفتوح|مختوم
@@ -170,8 +176,8 @@ reserving|reserv\\p{L}*|qabachi\\p{L}*|réserv\\p{L}*|reservier\\p{L}*|vormerk\\
 
 // What a shop does, allows or asks for. The same deed has one name whatever the words: "we take your old laptop" and "we accept it".
 export const DEEDS = `bring it over|bring(?:ing)? (?!back|your|it back)\\p{L}+ to|send(?:ing)? \\p{L}* ?to
-include|includ\\p{L}*|part of (?:the|it)|inside the price|in the price|comes? with|dabalat\\p{L}*|dabalam\\p{L}*|(?:gatii )?(?:isaa )?keessa (?:hin )?jir\\p{L}*|haammat\\p{L}*|inclu\\p{L}*|incluíd\\p{L}*|compris\\p{L}*|enthalten|inbegriffen|inklusive|ተካት\\p{L}*|ካተት\\p{L}*|ካትታ\\p{L}*|ካተተ\\p{L}*|ያጠቃልላ\\p{L}*|(?:በዚህ|ዋጋው|በዋጋው) ውስጥ|مشمول\\p{L}*|يشمل|تشمل|متضمن\\p{L}*|ضمن السعر
-deliver|deliver\\p{L}*|ship(?:s|ping|ped)?|geess\\p{L}*|geejjib\\p{L}*|entreg\\p{L}*|env[ií]\\p{L}*|livr(?:er|ons|ez|é\\p{L}*|aison\\p{L}*)|liefer\\p{L}*|ማድረስ\\p{L}*|\\p{L}*(?:ና|ታ|ማ|ያ)ደር[ሳሰስ]\\p{L}*|ማድረሻ\\p{L}*|توصيل|نوصل|نوصّل
+include|includ\\p{L}*|part of (?:the|it)|inside the price|in the price|comes? with|dabalat\\p{L}*|dabalam\\p{L}*|(?:gatii )?(?:isaa )?keessa (?:hin )?jir\\p{L}*|haammat\\p{L}*|inclu\\p{L}*|incluíd\\p{L}*|compris\\p{L}*|enthalten|inbegriffen|inklusive|(?:[አይየስ]\\p{L}{0,2})?ተካ[ተት]\\p{L}*|ካተት\\p{L}*|ካትታ\\p{L}*|ካተተ\\p{L}*|ያጠቃልላ\\p{L}*|(?:በዚህ|ዋጋው|በዋጋው) ውስጥ|مشمول\\p{L}*|يشمل|تشمل|متضمن\\p{L}*|ضمن السعر
+deliver|erg(?:in|u|an|it)\\p{L}*|deliver\\p{L}*|ship(?:s|ping|ped)?|geess\\p{L}*|geejjib\\p{L}*|entreg\\p{L}*|env[ií]\\p{L}*|livr(?:er|ons|ez|é\\p{L}*|aison\\p{L}*)|liefer\\p{L}*|ማድረስ\\p{L}*|\\p{L}*(?:ና|ታ|ማ|ያ)ደር[ሳሰስ]\\p{L}*|ማድረሻ\\p{L}*|توصيل|نوصل|نوصّل
 sell|sells?|sold(?! out)|selling|for sale|gurgur\\p{L}*|vend\\p{L}*|verkauf\\p{L}*|ሸጣ\\p{L}*|ሸጥ\\p{L}*|ሽያጭ|نبيع|تبيع|يباع|بيع
 repair|repair\\p{L}*|fix(?:ing|es|ed)?|mend\\p{L}*|suph\\p{L}*|haaroms\\p{L}*|repar\\p{L}*|arregl\\p{L}*|répar\\p{L}*|consert\\p{L}*|reparier\\p{L}*|(?:እን|አን|ት|ይ|መ)?ጠግ[ናን]\\p{L}*|ጥገና\\p{L}*|نصلح|تصليح|إصلاح
 give back|return(?:ed|s|ing)?|(?:come|bring|take|give)s?(?: \\p{L}+)? back|refund\\p{L}*|deebi\\p{L}*|deebis\\p{L}*|devol\\p{L}*|devuel\\p{L}*|reembols\\p{L}*|rembours\\p{L}*|retourn\\p{L}*|rendre|rendus?|zurückg\\p{L}*|zurück|መመለስ\\p{L}*|መልሳ\\p{L}*|መለስ\\p{L}*|መለሳ\\p{L}*|إرجاع|ترجيع|استرجاع|استرداد

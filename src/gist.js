@@ -13,10 +13,11 @@ function ways(s) { const out = []; let deep = 0, from = 0; for (let i = 0; i <= 
 // In Amharic the last letter changes with an ending: ኬክ, ኬኩ, ኬካችን. So it stands for all of its row.
 const row = (w) => { const last = w.at(-1); if (!ETH.test(last) || w.length < 2) return w; const c = (last.codePointAt(0) - 0x1200) & ~7; return `${w.slice(0, -1)}[${String.fromCodePoint(0x1200 + c)}-${String.fromCodePoint(0x1207 + c)}]`; };
 const AM_FRONT = '(?:የ|በ|ለ|ከ|ስለ|እስከ|በየ|ያለ|ባለ|እና)?', AM_END = '(?:ዎች|ዎቹ|ዎችን|ዎቹን|ችን|ችሁ|ዎ|ዎን|ው|ዋ|ውን|ዋን|ን|ና|ም|ስ|ቹ|ች|ቹን|ችን|ቻችን|ቻችሁ|ያችን|ዎም|ውም|ንም|ሽ|ህ)?', AR_FRONT = '(?:و|ف)?(?:ال|بال|لل|كال|ب|ل)?', AR_END = '(?:ها|ه|نا|كم|ك|ات|ين)?';
+const open = (w) => w.replace(/([\u1200-\u135a])(?=\\p\{L\}\*$)/u, (c) => { const k = (c.codePointAt(0) - 0x1200) & ~7; return `[${String.fromCodePoint(0x1200 + k)}-${String.fromCodePoint(0x1207 + k)}]`; });
 const shape = (w) => (ETH.test(w) ? `${AM_FRONT}(?:${/[\\[(?*+]/.test(w) ? w : row(w)})${AM_END}` : LOCAL.test(w) ? `${AR_FRONT}(?:${w})${AR_END}` : w);
 const SPACE = /[ ]|\\s|\(\?[<=!]|\[- \]/;
 // One name for one thing, whichever list it came from.
-const ONE = { delivery: 'deliver', washing: 'wash', homes: 'come to the home', 'home visit': 'come to the home', smoking: 'smoke', installing: 'install', exchanging: 'exchange', 'giving back': 'give back', 'cash back': 'give money back', 'being part of it': 'include', 'an appointment': 'book', reserving: 'book', haircut: 'cut hair', pictures: 'photo', 'paying in parts': 'pay in parts', 'looking at it': 'check-up', 'a driver': 'driver', 'bring it over': 'deliver', 'with the receipt': 'a receipt', 'showroom alone': 'showroom', towels: 'towel' };
+const ONE = { delivery: 'deliver', washing: 'wash', homes: 'come to the home', 'home visit': 'come to the home', smoking: 'smoke', installing: 'install', exchanging: 'exchange', 'giving back': 'give back', 'cash back': 'give money back', 'being part of it': 'include', 'an appointment': 'book', reserving: 'book', haircut: 'cut hair', pictures: 'photo', 'paying in parts': 'pay in parts', 'looking at it': 'check-up', 'a driver': 'driver', 'bring it over': 'deliver', 'with the receipt': 'a receipt', 'showroom alone': 'showroom', towels: 'towel', 'opening hours': 'open' };
 const WORD = [], PHRASE = [], KINDS = new Map();
 function add(line, kind) {
   const [name0, ...parts] = line.split('|'), first = name0.replace(/^[~!]/, ''), name = ONE[first] || first, all = ways(parts.join('|')); if (!KINDS.has(name)) KINDS.set(name, name0[0] === '~' ? 'mark' : kind);
@@ -41,8 +42,8 @@ export const gist = once((text) => {
   const s = text.toLowerCase().replace(/አዲስ አበባ/g, '#######').replace(/(?<=\b(?:years?|months?|days?|weeks?|how)[ -])old\b|(?<=not )older/g, (x) => '#'.repeat(x.length)), hits = [];
   for (const m of s.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu)) { if (/^(?:pain|pan|mel|vin|chat|chats|sale|main|dent|store)$/.test(m[0]) && ENGLISH.test(s)) continue; for (const n of namesOfWord(m[0])) hits.push({ n, at: m.index, end: m.index + m[0].length }); if (/-/.test(m[0])) { let at = m.index; for (const w of m[0].split('-')) { for (const n of namesOfWord(w)) hits.push({ n, at, end: at + w.length }); at += w.length + 1; } } }
   for (const p of PHRASE) { if (!p.hints.some((h) => !h || s.includes(h))) continue; for (const m of s.matchAll(p.re)) hits.push({ n: p.name, at: m.index, end: m.index + m[0].length }); }
-  DAYS.forEach((d, i) => { const m = d.exec(s); if (m) hits.push({ n: `day${i}`, at: m.index, end: m.index + m[0].length }); });
-  const out = new Map(); for (const h of hits) if (!hits.some((o) => o.end - o.at > h.end - h.at && o.at <= h.at && o.end >= h.end && !((KINDS.get(o.n) === 'deed' || o.n === 'cut hair') && KINDS.get(h.n) === 'mark')) && !out.has(h.n)) out.set(h.n, h);
+  const t = s.replace(/(?<!\p{L})በየ(?=\p{L}{2})/gu, '  '); DAYS.forEach((d, i) => { const m = d.exec(t); if (m) hits.push({ n: `day${i}`, at: m.index, end: m.index + m[0].length }); });
+  const out = new Map(); for (const h of hits) if (!hits.some((o) => o.end - o.at > h.end - h.at && o.at <= h.at && o.end >= h.end && !((KINDS.get(o.n) === 'deed' || o.n === 'cut hair') && KINDS.get(h.n) === 'mark') && !/^(?:silver|gold)$/.test(o.n)) && !out.has(h.n)) out.set(h.n, h);
   for (const n of [...out.keys()]) for (const x of TOO.get(n) || []) if (!out.has(x)) out.set(x, out.get(n));
   out.spans = hits; return out;
 }, 20000);
