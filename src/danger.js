@@ -340,8 +340,10 @@ const count = (lang, s) => (SMALL[lang] ? (s.match(SMALL[lang]) || []).length + 
 const TONGUES = new Set(['en', 'es', 'fr', 'pt', 'de', 'ar', 'om', 'am']);
 // One small word such as "les" makes a line look French. These words are only Amharic.
 const TYPED = /(?<!\p{L})(?:lij(?:e|en|u|un|itu|wa|achin|achinin|oche)|hitsan(?:u|wa)?|enaten?|abaten|wendmen?|ehiten?|balebete|rasen|setehu\p{L}*|berekina|eyetek\p{L}+|eyefes\p{L}+)(?!\p{L})/u;
+// "No hot pepper in it, please": አይኑርበት means that something should not be there, and begins like "his eye".
+const NO_MORE = /(?<!\p{L})(?:አይኑ[ርረ]\p{L}*|a(?:y|i|yi|ye)nur(?:e?bet|e?bat|ew|ebign)?)(?!\p{L})/giu;
 export function dangerIn(q) {
-  const text = oneMark(String(q).normalize('NFKC')).replace(/\p{Default_Ignorable_Code_Point}/gu, '').toLowerCase().slice(0, 2000);
+  const text = oneMark(String(q).normalize('NFKC')).replace(/\p{Default_Ignorable_Code_Point}/gu, '').toLowerCase().slice(0, 2000).replace(NO_MORE, ' ');
   const parts = text.split(/[.!?።፧؟\n]+/).map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean), inLatin = /[a-z]/.test(text);
   const own = guessLang(text), all = [...new Set([...parts, ...(parts.length > 1 && parts.length < 4 ? [parts.join(' ')] : [])])], hits = [];
   for (const g of groups) {

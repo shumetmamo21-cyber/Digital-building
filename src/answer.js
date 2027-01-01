@@ -15,6 +15,7 @@ import { addCost, giveBack, isUnpaid, stopToday, take } from './usage.js';
 import { SOLD, soldOut } from './sold.js';
 import { nothingAnswered } from './beside.js';
 import { localParts, weekday } from './time.js';
+import { openWhileClosed } from './closed-now.js';
 import { exact } from './exact.js';
 import { leftOut } from './left.js';
 import { currencyOf, nameOf } from './products.js';
@@ -212,7 +213,7 @@ async function work(app, shop, question, history, uiLang, before, first) {
     if (kept) return kept;
     asked = true;
     done = p.hold(shop.id, p.guess(shop.id, facts, config.ai), isUnpaid(account, now));
-    const local = localParts(now, shop.timezone);
+    const local = localParts(now, shop.timezone), away = app.holidays?.kept(shop) || null;
     const input = { shop, facts: facts.map((f) => ({ id: f.id, topic: f.topic, body: f.body })), question, asked: askedTimes(question), words: wordsOf(question), history: history.map((m) => ({ ...m, body: forAi(m.body) })), now: `${weekday(now, shop.timezone)} ${local.date} ${local.time} (${shop.timezone})`, hour: app.rhythm.next(shop.id, now) };
     const seen = script(question);
     // One call to the AI, with one more after a short wait when the service was busy, and one more at once when it answered in the shape of another task.
@@ -256,7 +257,7 @@ async function work(app, shop, question, history, uiLang, before, first) {
         const ids = [...new Set(Array.isArray(reply.fact_ids) ? reply.fact_ids : [])].map((x) => Number(/^fact_(\d+)$/.exec(x)?.[1]));
         for (const x of exact({ facts, ids, about: reply.about, yes: reply.yes, question, lang, kindOf: (id) => productOf(db, byId.get(id)), currency: currencyOf(shop) })) {
           const r = checkAnswer({ ...reply, answer: x.text }, facts, shop, lang, question);
-          if (r.ok && r.text !== again?.answer) { result = r; way = x.way; break; }
+          if (r.ok && r.text !== again?.answer && !openWhileClosed(question, r.text, away, local.date)) { result = r; way = x.way; break; }
         }
         // Neither works, and the AI had left the words to plain code. So it is asked for them.
         if (!result && !clean(reply.answer)) {
@@ -267,6 +268,8 @@ async function work(app, shop, question, history, uiLang, before, first) {
       }
       result ||= checkAnswer(reply, facts, shop, writtenIn(String(reply.answer || ''), lang), question);
       if (!result.ok) return stop('code', result.why, String(reply.answer || '').slice(0, 1500));
+      const shutNow = openWhileClosed(question, result.text, away, local.date);
+      if (shutNow) return stop('code', shutNow, result.text);
       // In its own words, and not in English: every word has to be one that is known.
       const strange = way === 'ai' ? wordNotKnown(result.text, writtenIn(result.text, lang), facts, question, shop) : '';
       if (strange) return stop('code', `the word "${strange}" is not known: it stands neither in the facts, the question nor among everyday words. Use other, simple words`, String(reply.answer || '').slice(0, 1500));
