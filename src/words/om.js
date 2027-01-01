@@ -2856,4 +2856,9 @@ export default {
   "Go to the line": "Gara sararichaa deemaa",
   "Pick a plan": "Paakeejii filadhaa",
   "Write down a booking": "Beellama barreessaa",
+  "This is deleted": "Kun ni haqama",
+  "One chat": "Haasaa tokko",
+  "{1} chats": "Haasaawwan {1}",
+  "Something changed here since you opened this page, so nothing was deleted. Please look at the list again.": "Erga fuula kana bantanii as keessatti wanti jijjiirame jira, kanaaf homtuu hin haqamne. Maaloo tarree sana irra deebi'aa ilaalaa.",
+  "The same email address stands at another customer too. The app can't tell whether they are one person, so each is kept apart:": "Teessoon imeelii kun maamila biraa birattis jira. Appiin kun nama tokko ta'uu isaanii beekuu hin danda'u, kanaaf adda addatti kaa'amu:",
 };

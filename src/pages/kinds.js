@@ -3,6 +3,7 @@
 import { html } from '../html.js';
 import { T, later } from '../i18n.js';
 import { readyFor } from '../ready.js';
+import { sampleFor } from './parts.js';
 
 export const KINDS = later({
   'handmade-shops': { trade: 'crafts', title: 'A chat for shops that sell handmade things', about: 'Answers questions about sizes, materials, things made to order and delivery for shops that sell pottery, baskets, jewelry and gifts.',
@@ -34,10 +35,10 @@ export const KINDS = later({
     points: [['Hours and night duty', 'Add the days on which you are open longer. The chat knows today\'s date and says what is true today.'], ['What is there', 'Keep a short list of what people ask for, with its price. When something is missing, mark it, or say how long it takes to get it.'], ['Paper from the doctor', 'Write for which medicines people have to bring it. They then come with it the first time.']],
     stays: 'The chat gives no advice of its own on which medicine to take, or how much. A question about somebody\'s health that your facts don\'t answer goes to you. In an emergency, people should call for help and not write in a chat.' },
 });
-export function kindPage(k, { start, inside }) {
+export function kindPage(k, { start, inside, currency }) {
   const go = html`<a class="btn go" href="${start}">${inside ? T('My shop') : T('Start free')}</a>`;
   const v = KINDS[k], list = readyFor({ trade: v.trade }), own = list.filter((q) => q.key.includes('-')), all = list.filter((q) => !q.key.includes('-'));
-  const pairs = (qs) => html`<dl class="asks">${qs.map((q) => html`<div><dt>${q.ask}</dt><dd>${q.sample}</dd></div>`)}</dl>`;
+  const pairs = (qs) => html`<dl class="asks">${qs.map((q) => html`<div><dt>${q.ask}</dt><dd>${sampleFor(q.sample, currency)}</dd></div>`)}</dl>`;
   return html`<div class="wrap prose"><p><a href="/for">All kinds of shops</a></p><h1>${T(v.title)}</h1><p class="lead">${T(v.lead)}</p><p class="row">${go}<a class="btn" href="/#demo-chat">Try the chat</a></p>
 <h2>What it does for you</h2><ul class="lines">${v.points.map(([a, b]) => html`<li><b>${T(a)}</b>${T(b)}</li>`)}</ul>
 <div class="note"><p><b>What stays with you.</b> ${T(v.stays)}</p></div>

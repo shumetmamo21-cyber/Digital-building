@@ -13,6 +13,7 @@ import { privacy, terms } from './legal.js';
 import { checks, howPage, safetyPage } from './trust.js';
 import { reportLang, reportLink, writeCard, writeRoutes } from './write.js';
 import { isDemo } from '../answer.js';
+import { currencyOf } from '../products.js';
 import { N, T, isUi, lang, pageLang } from '../i18n.js';
 
 const n = (x) => x.toLocaleString('en-US');
@@ -68,12 +69,15 @@ export function siteRoutes(app, router) {
   router.get('/safety', (ctx) => open(ctx, { title: config.supportEmail ? T('Safety and contact') : T('Safety'), description: T('What the app does to keep your shop and your customers safe.'), body: safetyPage({ config, cards: app.paying.card(), card: config.supportEmail && writeCard(app, ctx) }) }));
 
   // ---- For each kind of shop
+  // The sums in the examples: in the money of the reader's own shop, and otherwise in birr, as the made-up shop on the front page has them. Only where the app is
+  // run from another country, and nobody pays it in birr, they stay in dollars.
+  const moneyFor = (ctx) => { const s = ctx.account && app.db.get('SELECT currency, timezone FROM shops WHERE account_id=? ORDER BY id LIMIT 1', ctx.account.id); return s ? currencyOf(s) : app.transfers.open || !config.legalCountry || /ethiopia|ኢትዮጵያ/i.test(config.legalCountry) ? 'ETB' : 'USD'; };
   const kinds = () => Object.entries(KINDS).map(([k, v]) => [`/for/${k}`, TRADES[v.trade], v.about, 'bag']);
   router.get('/for', (ctx) => open(ctx, { title: 'For your kind of shop', description: T('What the chat does for shops that sell handmade things, clothes, food or phones, and for salons, guesthouses and pharmacies.'), body: html`<div class="wrap prose"><h1>For your kind of shop</h1><p class="lead">What people ask is different in each shop. Pick the one that is closest to yours.</p>${menu(kinds())}<p>Yours is not here? The chat works for any shop that can write down its answers. <a href="/guides/start">See how to begin</a>.</p></div>` }));
   router.get('/for/:kind', (ctx) => {
     const k = ctx.params.kind;
     if (!Object.hasOwn(KINDS, k)) throw new HttpError(404, 'There is no page at this address.');
-    return open(ctx, { title: KINDS[k].title, description: T(KINDS[k].about), body: kindPage(k, { start: ctx.account ? '/app' : '/signup', inside: !!ctx.account }) });
+    return open(ctx, { title: KINDS[k].title, description: T(KINDS[k].about), body: kindPage(k, { start: ctx.account ? '/app' : '/signup', inside: !!ctx.account, currency: moneyFor(ctx) }) });
   });
   // The price in birr comes first wherever it can be paid. What stands about a way to pay stands there only while that way is on.
   router.get('/pricing', (ctx) => {

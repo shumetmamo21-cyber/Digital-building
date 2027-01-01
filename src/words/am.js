@@ -2856,4 +2856,9 @@ export default {
   "Go to the line": "ወደ መስመሩ ይሂዱ",
   "Pick a plan": "ጥቅል ይምረጡ",
   "Write down a booking": "ቀጠሮ ይጻፉ",
+  "This is deleted": "ይህ ይሰረዛል",
+  "One chat": "አንድ ውይይት",
+  "{1} chats": "{1} ውይይቶች",
+  "Something changed here since you opened this page, so nothing was deleted. Please look at the list again.": "ይህን ገጽ ከከፈቱ በኋላ እዚህ የተቀየረ ነገር አለ፤ ስለዚህ ምንም አልተሰረዘም። እባክዎ ዝርዝሩን እንደገና ይመልከቱ።",
+  "The same email address stands at another customer too. The app can't tell whether they are one person, so each is kept apart:": "ይኸው የኢሜይል አድራሻ በሌላ ደንበኛም አለ። መተግበሪያው አንድ ሰው መሆናቸውን ማወቅ አይችልም፤ ስለዚህ ለየብቻ ይቀመጣሉ፦",
 };

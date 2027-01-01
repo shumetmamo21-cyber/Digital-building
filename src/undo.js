@@ -37,9 +37,9 @@ export function undo(app) {
     fact(shop, f) { const fact = take('facts', 'id=?', f.id), pairs = pairsOf(String(Number(f.id))); return () => { put(fact); join(pairs); }; },
     product(shop, p) {
       const ids = `SELECT id FROM kinds WHERE product_id=${Number(p.id)}`, facts = take('facts', `kind_id IN (${ids})`);
-      const all = [take('products', 'id=?', p.id), take('kinds', 'product_id=?', p.id), facts, take('services', `kind_id IN (${ids})`), take('waits', `kind_id IN (${ids})`)], pairs = pairsOf(facts.rows.map((f) => f.id).join(',') || '0'), lines = db.all(`SELECT rowid id, kind_id kind FROM order_lines WHERE kind_id IN (${ids})`);
+      const all = [take('products', 'id=?', p.id), take('kinds', 'product_id=?', p.id), facts, take('services', `kind_id IN (${ids})`)], waits = take('waits', `kind_id IN (${ids})`), pairs = pairsOf(facts.rows.map((f) => f.id).join(',') || '0'), lines = db.all(`SELECT rowid id, kind_id kind FROM order_lines WHERE kind_id IN (${ids})`);
       return () => {
-        all.forEach(put); join(pairs);
+        all.forEach(put); put({ table: 'waits', rows: waits.rows.filter((w) => app.waits.still(w)) }); join(pairs);
         for (const l of lines) db.run('UPDATE order_lines SET kind_id=? WHERE rowid=? AND kind_id IS NULL', l.kind, l.id);
         // The currency may have changed in this minute, and then the prices read differently.
         const now = db.get('SELECT * FROM shops WHERE id=?', shop.id); if (now.currency !== shop.currency) syncAll(db, now, app.now());

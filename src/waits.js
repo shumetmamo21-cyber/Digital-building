@@ -9,6 +9,7 @@ import { LANGS } from './lang.js';
 import { fill, ow } from './order-words.js';
 import { entitlement } from './plans.js';
 import { currencyOf, nameOf, showPrice, withUnit } from './products.js';
+import { UNDO_MS } from './undo.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 // How long an address waits, how long the link in the email works, and how long something has to be back before anybody hears of it: the owner may have
@@ -24,7 +25,12 @@ export function waits(app) {
   const key = (use, text) => hmac(config.secret, `wait-${use}`, String(text)), wordsOf = (lang) => ow(LANGS.includes(lang) ? lang : 'en');
   // What a trial sends to strangers holds no links of the shop's own.
   const safeFor = (shop) => (entitlement(db.get('SELECT * FROM accounts WHERE id=?', shop.account_id), app.now()).key === 'trial' ? (x) => withoutLinks(x, '…') : (x) => x);
-  const offLink = (shopId, mark, lang) => `${config.baseUrl}/wait/off?s=${shopId}&m=${mark}&k=${key('off', mark)}&lang=${lang}`;
+  // `c` vouches for the shop in the link, so that nobody reads the names of other shops with a link of their own.
+  const offLink = (shopId, mark, lang) => `${config.baseUrl}/wait/off?s=${shopId}&m=${mark}&k=${key('off', mark)}&lang=${lang}&c=${key('off-here', `${shopId}:${mark}`)}`;
+  // Who stopped the emails of one shop only stands in the same list, with the number of that shop behind the mark.
+  const hereOf = (mark, shopId) => `${mark}@${Number(shopId)}`;
+  // Who pressed "stop" in Telegram in the last minutes. A product that was deleted a moment before can come back with everybody who waited for it.
+  const stopped = new Map();
   // "me+2@gmail.com" and "m.e@gmail.com" are one mailbox, so they are one person here: a limit or a "never again" holds for all of them.
   const markOf = (email) => key('mail', app.auth.mailbox(email));
   const isYes = (id, k) => !!k && safeEqual(String(k), key('yes', id));
@@ -68,7 +74,7 @@ export function waits(app) {
       // Each ask counts for the shop, also one that sends nothing. Otherwise what is left of this number tells whether somebody waits already.
       if (!app.limiter.ok(`wait-from:${shop.account_id}`, trial ? FROM.trial : FROM.paid, DAY)) return { error: 'slow' };
       const mark = markOf(email), old = db.get("SELECT * FROM waits WHERE kind_id=? AND email=? AND chat=''", k.id, email), now = app.now(), said = { say: 'tellCheck', name: k.full };
-      if (old?.yes_at || db.get('SELECT 1 FROM waits_off WHERE mark=?', mark)) return said;
+      if (old?.yes_at || self.never(mark) || self.never(mark, shop.id)) return said;
       if (!old && (db.get('SELECT count(*) n FROM waits WHERE mark=? AND yes_at IS NULL', mark).n >= MOST_OPEN || db.get('SELECT count(*) n FROM waits WHERE mark=? AND shop_id=?', mark, shop.id).n >= MOST_MINE)) return said;
       // A finger that presses twice gets one email.
       if (old && Math.abs(now - old.made_at) < 30000) return said;
@@ -85,13 +91,19 @@ export function waits(app) {
     asked(id, k) { const w = /^\d{1,15}$/.test(String(id)) && isYes(id, k) ? db.get('SELECT * FROM waits WHERE id=?', Number(id)) : null; return w && (w.yes_at || w.made_at > app.now() - LINK_MS) ? w : null; },
     yes: (w) => db.run('UPDATE waits SET yes_at=? WHERE id=? AND yes_at IS NULL', app.now(), w.id),
     // Somebody in Telegram changed their mind.
-    stop: (shopId, chat, id) => db.run('DELETE FROM waits WHERE id=? AND shop_id=? AND chat=? AND chat!=\'\'', id, shopId, chat).changes > 0,
+    stop(shopId, chat, id) { const now = app.now(); for (const [k, at] of stopped) if (now - at > 2 * UNDO_MS) stopped.delete(k); stopped.set(`${shopId}:${chat}:${id}`, now); return db.run('DELETE FROM waits WHERE id=? AND shop_id=? AND chat=? AND chat!=\'\'', id, shopId, chat).changes > 0; },
+    // Of those who come back with "Undo": whoever still wants to hear of it, and can.
+    still: (w) => (w.chat ? !stopped.has(`${w.shop_id}:${w.chat}:${w.id}`) && !!app.bots.get(w.shop_id) : !self.never(w.mark) && !self.never(w.mark, w.shop_id)),
     offLink,
     isOff: (mark, k) => /^[\w-]{20,60}$/.test(String(mark)) && !!k && safeEqual(String(k), key('off', mark)),
-    never: (mark) => !!db.get('SELECT 1 FROM waits_off WHERE mark=?', mark),
+    isHere: (mark, shopId, c) => /^\d{1,15}$/.test(String(shopId)) && !!c && safeEqual(String(c), key('off-here', `${shopId}:${mark}`)),
+    never: (mark, shopId = 0) => !!db.get('SELECT 1 FROM waits_off WHERE mark=?', shopId ? hereOf(mark, shopId) : mark),
     // One press in any of these emails: the address goes from every list, and nobody can put it on one again.
     off(mark) { db.tx(() => { db.run('INSERT OR IGNORE INTO waits_off(mark,at) VALUES(?,?)', mark, app.now()); db.run('DELETE FROM waits WHERE mark=?', mark); self.wipe(`%/wait/off?%&m=${mark.replace(/_/g, '\\_')}&%`); }); },
-    allow: (mark) => db.run('DELETE FROM waits_off WHERE mark=?', mark),
+    // The same for the emails of one shop.
+    offHere(mark, shopId) { db.tx(() => { db.run('INSERT OR IGNORE INTO waits_off(mark,at) VALUES(?,?)', hereOf(mark, shopId), app.now()); db.run('DELETE FROM waits WHERE mark=? AND shop_id=?', mark, shopId); self.wipe(`%/wait/off?s=${Number(shopId)}&m=${mark.replace(/_/g, '\\_')}&%`); }); },
+    // Allowed again counts for every shop, also for those that were stopped one by one.
+    allow: (mark) => db.run('DELETE FROM waits_off WHERE mark=? OR substr(mark,1,?)=?', mark, mark.length + 1, `${mark}@`),
     // The list of sent emails holds addresses too. What was not sent yet goes, and the others lose the address.
     wipe(like) { db.run("DELETE FROM outbox WHERE status='waiting' AND off_url LIKE ? ESCAPE '\\'", like); db.run("UPDATE outbox SET to_addr='', off_url=NULL WHERE off_url LIKE ? ESCAPE '\\'", like); },
     forget(shopId) { db.run('DELETE FROM waits WHERE shop_id=?', shopId); self.wipe(`%/wait/off?s=${Number(shopId)}&%`); },
@@ -106,7 +118,7 @@ export function waits(app) {
       // After the clock of the server jumped, nothing that only looks old is deleted.
       if (!app.jobs.unsure()) db.run('DELETE FROM waits WHERE (yes_at IS NULL AND made_at<?) OR made_at<?', now - LINK_MS, now - KEEP_WAIT);
       // "Undo" can bring back a product with everybody who waited for it, also somebody who said "never again" in between.
-      db.run("DELETE FROM waits WHERE mark!='' AND mark IN (SELECT mark FROM waits_off)");
+      db.run("DELETE FROM waits WHERE mark!='' AND (mark IN (SELECT mark FROM waits_off) OR mark||'@'||shop_id IN (SELECT mark FROM waits_off))");
       db.run("UPDATE outbox SET to_addr='', off_url=NULL WHERE status!='waiting' AND off_url LIKE '%/wait/off?%'");
       db.run('UPDATE waits SET back_at=NULL WHERE back_at IS NOT NULL AND (back_at>? OR kind_id IN (SELECT id FROM kinds WHERE stock=0))', now);
       db.run('UPDATE waits SET back_at=? WHERE back_at IS NULL AND yes_at IS NOT NULL AND kind_id IN (SELECT id FROM kinds WHERE stock=1)', now);

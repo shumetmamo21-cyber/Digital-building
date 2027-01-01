@@ -17,7 +17,7 @@ import { currencyOf } from '../products.js';
 import { goTo, way } from './path.js';
 import { report } from '../report.js';
 import { closed, csrf, note, posterPage, signOut } from './layout.js';
-import { head, icon, menu, named, wrong } from './parts.js';
+import { head, icon, menu, named, sampleFor, wrong } from './parts.js';
 import { qrOf } from './admin-tools.js';
 
 
@@ -64,8 +64,6 @@ export function extraRoutes(app, router, { own, row, show, back, text, plan, pla
   };
 
   // ---- Ready questions for this kind of shop, and what is still missing
-  // The examples are written with dollars. An owner in Ethiopia who reads English gets the sums that stand in the Amharic ones.
-  const sampleFor = (text, currency) => (currency === 'ETB' ? text.replace(/\$(\d+)/g, (_, x) => `${(x * 50).toLocaleString('en-US')} birr`) : text);
   const quickPage = (ctx, shop, typed = {}, error = '', status) => {
     const { have, missing } = coverage(db, shop), at = `/app/s/${shop.id}`, open = db.all("SELECT id, body FROM questions WHERE shop_id=? AND status='open' ORDER BY times DESC, id DESC LIMIT 5", shop.id), many = db.get("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'", shop.id).n;
     const field = (q) => html`<div class="field"><label for="${q.key}">${q.ask}</label><textarea id="${q.key}" name="${q.key}" rows="2" maxlength="1500" placeholder="${sampleFor(q.sample, currencyOf(shop))}">${typed[q.key] || ''}</textarea></div>`;

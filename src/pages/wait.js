@@ -43,17 +43,20 @@ ${good ? html`<p class="note good" role="status" data-said>${good}</p>` : k.stoc
     return sheet(lang, W.tellMe, html`<p class="by" dir="auto">${shop.name}</p><h1>${W.tellMe}</h1><p class="note good" role="status" data-said>${W.tellDone}</p><p><a href="/c/${shop.key}">${shop.name}</a></p>`, { look: shop.look });
   });
   const mark = (ctx) => { slow(ctx, 'waitlink', 60); const m = ctx.query.get('m'), k = ctx.query.get('k'); return app.waits.isOff(m, k) ? m : ''; };
+  // The shop that wrote, when the link says so for certain. Links in older emails don't.
+  const shopOf = (ctx, m) => (app.waits.isHere(m, ctx.query.get('s'), ctx.query.get('c')) ? db.get('SELECT id, name FROM shops WHERE id=?', Number(ctx.query.get('s'))) : null);
+  // Two choices: every shop, or only the one that wrote. Each says what it does before the press.
   const offPage = (ctx, m, said = '') => {
-    const lang = langOf(ctx), W = ow(lang), never = app.waits.never(m), self = `/wait/off?s=0&m=${m}&k=${ctx.query.get('k')}&lang=${lang}`;
-    return sheet(lang, W.tellNever, html`<h1>${W.tellNever}</h1>${said || never ? html`<p class="note good" role="status" data-said>${said || W.tellNeverDid}</p>` : html`<p>${W.tellNeverAsk}</p>`}${!said && html`<form method="post" action="${self}">${csrf(ctx)}${never && html`<input type="hidden" name="do" value="allow">`}<button class="${never ? '' : 'go'}">${never ? W.tellAgain : W.tellNever}</button></form>`}`);
+    const lang = langOf(ctx), W = ow(lang), shop = shopOf(ctx, m), all = app.waits.never(m), here = !all && !!shop && app.waits.never(m, shop.id), never = all || here, only = !never && !!shop && ctx.query.get('only') === '1', to = `/wait/off?s=${shop ? shop.id : 0}&m=${m}&k=${ctx.query.get('k')}&lang=${lang}${shop ? `&c=${ctx.query.get('c')}` : ''}`;
+    return sheet(lang, W.tellNever, html`<h1>${W.tellNever}</h1>${said || never ? html`<p class="note good" role="status" data-said>${said || (here ? fill(W.tellHereDid, shop.name) : W.tellNeverDid)}</p>` : html`<p>${only ? fill(W.tellHereAsk, shop.name) : W.tellNeverAsk}</p>${!only && shop && html`<p>${fill(W.tellEvery, shop.name)}</p>`}`}${!said && html`<form method="post" action="${to}">${csrf(ctx)}${(never || only) && html`<input type="hidden" name="do" value="${never ? 'allow' : 'here'}">`}<button class="${never ? '' : 'go'}">${never ? W.tellAgain : W.tellNever}</button></form>`}${!said && !never && !only && shop && html`<p><a href="${to}&only=1">${fill(W.tellHere, shop.name)}</a></p>`}`);
   };
   router.get('/wait/off', (ctx) => { const m = mark(ctx), lang = langOf(ctx); return m ? offPage(ctx, m) : over(lang, ow(lang)); });
   // The button of a mail program sends "List-Unsubscribe=One-Click" without a page of ours. Its link carries its own proof.
   router.post('/wait/off', async (ctx) => {
     const m = mark(ctx), lang = langOf(ctx), W = ow(lang); if (!m) return over(lang, W);
-    const allow = /^application\/x-www-form-urlencoded/i.test(ctx.req.headers['content-type'] || '') && (await ctx.form()).get('do') === 'allow';
-    if (allow) { app.waits.allow(m); return offPage(ctx, m, W.tellAgainDid); }
-    app.waits.off(m);
+    const what = /^application\/x-www-form-urlencoded/i.test(ctx.req.headers['content-type'] || '') ? (await ctx.form()).get('do') : '', shop = what === 'here' && shopOf(ctx, m);
+    if (what === 'allow') { app.waits.allow(m); return offPage(ctx, m, W.tellAgainDid); }
+    if (shop) app.waits.offHere(m, shop.id); else if (what !== 'here') app.waits.off(m);
     return offPage(ctx, m);
   });
 }
