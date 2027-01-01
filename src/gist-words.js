@@ -163,6 +163,7 @@ warehouse|warehouses?|stores? room|mana kuusaa\\p{L}*|almac[eé]n\\p{L}*|entrep�
 factory|factor(?:y|ies)|warshaa\\p{L}*|fábricas?|usines?|fabrik\\p{L}*|ፋብሪካ\\p{L}*|مصنع
 cancelling|cancel\\p{L}*|haq\\p{L}*|cancel\\p{L}*|anul\\p{L}*|annul\\p{L}*|stornier\\p{L}*|absag\\p{L}*|መሰረዝ\\p{L}*|(?:እ|ይ|ት|ብ|ቢ|ከ|ካ)?ሰር[ዝዙዘ]\\p{L}*|إلغاء|ألغي
 ~something missing|missing|lost|damaged|dhabam\\p{L}*|bade\\p{L}*|hir'at\\p{L}*|perdid\\p{L}*|falta|manqu\\p{L}*|perdu\\p{L}*|faltando|fehlt|verloren|የጠፋ\\p{L}*|ጠፍቶ\\p{L}*|የተጎዳ\\p{L}*|مفقود|ضائع
+~same day|same day|har'uma\\p{L}*|guyyuma (?:sana|san)|(?:el )?mismo día|(?:le )?jour même|(?:no )?mesmo dia|(?:am )?(?:selben|gleichen) tag|በዕለቱ|በእለቱ|በዚያው ቀን|በዛው ቀን|ዛሬውኑ|نفس اليوم
 ~holidays|(?:public )?holidays?|ayyaana\\p{L}*|festivos?|feriados?|jours? fériés?|feiertag\\p{L}*|(?:በ|የ)?በዓ[ልላሉ]\\p{L}*|العطل|أعياد|العيد
 ~fresh|fresh(?:ly)?|tikus|haaraa|frescos?|frais|fraîche?s?|frisch\\p{L}*|ትኩስ\\p{L}*|طازج\\p{L}*
 ~once opened|(?:was|is|are|been|not|if|once) (?:not )?(?:opened|unsealed)|unopened|sealed|(?:hin )?ban(?:am|ne|eer)\\p{L}*|(?:sin )?abrir|abiert[oa] el|(?:non|pas) ouvert\\p{L}*|(?:não )?abert[oa]s?|ungeöffnet|(?:nicht )?geöffnet wurde|(?:ያል|የ)?ተከፈተ\\p{L}*|ካልተከፈተ\\p{L}*|ከፍቼ\\p{L}*|مفتوح|مختوم
@@ -183,7 +184,7 @@ deliver|erg(?:in|u|an|it)\\p{L}*|deliver\\p{L}*|ship(?:s|ping|ped)?|geess\\p{L}*
 sell|sells?|sold(?! out)|selling|for sale|gurgur\\p{L}*|vend\\p{L}*|verkauf\\p{L}*|ሸጣ\\p{L}*|ሸጥ\\p{L}*|ሽያጭ|نبيع|تبيع|يباع|بيع
 repair|repair\\p{L}*|fix(?:ing|es|ed)?|mend\\p{L}*|suph\\p{L}*|haaroms\\p{L}*|repar\\p{L}*|arregl\\p{L}*|répar\\p{L}*|consert\\p{L}*|reparier\\p{L}*|(?:እን|አን|ት|ይ|መ)?ጠግ[ናን]\\p{L}*|ጥገና\\p{L}*|نصلح|تصليح|إصلاح
 give back|return(?:ed|s|ing)?|(?:come|bring|take|give)s?(?: \\p{L}+)? back|refund\\p{L}*|deebi\\p{L}*|deebis\\p{L}*|devol\\p{L}*|devuel\\p{L}*|reembols\\p{L}*|rembours\\p{L}*|retourn\\p{L}*|rendre|rendus?|zurückg\\p{L}*|zurück|መመለስ\\p{L}*|መልሳ\\p{L}*|መለስ\\p{L}*|መለሳ\\p{L}*|إرجاع|ترجيع|استرجاع|استرداد
-exchange|exchang\\p{L}*|swap\\p{L}*|jijjiir\\p{L}*|cambi\\p{L}*|échang\\p{L}*|troc\\p{L}*|umtausch\\p{L}*|መቀየር\\p{L}*|መለወጥ\\p{L}*|ቀየራ\\p{L}*|ቀየር\\p{L}*|استبدال|تبديل
+exchange|exchang\\p{L}*|swap\\p{L}*|jijjiir\\p{L}*|cambi\\p{L}*|échang\\p{L}*|troc\\p{L}*|umtausch\\p{L}*|መቀየር\\p{L}*|መለወጥ\\p{L}*|ቀየራ\\p{L}*|ቀየር\\p{L}*|ቀይር\\p{L}*|استبدال|تبديل
 install|install\\p{L}*|(?:dhaab|fe)['i]?\\p{L}*uu\\p{L}*|instal\\p{L}*|installier\\p{L}*|መጫን\\p{L}*|\\p{L}{0,2}ጭና\\p{L}*|መግጠም\\p{L}*|\\p{L}{0,2}ገጥማ\\p{L}*|ተከላ\\p{L}*|መትከል\\p{L}*|تركيب|تثبيت
 smoke|smok\\p{L}*|tamboo\\p{L}*|xuux\\p{L}*|fum(?:ar|er|an|é|e)|rauch\\p{L}*|ማጨስ\\p{L}*|ሲጋራ|تدخين
 come to the home|(?:come|go|visit)(?: \\p{L}+)? (?:to )?(?:your|you at) (?:home|house|place)|(?:mana|manatti) (?:keessan|dhufn)\\p{L}*|(?:vamos|vienen|venimos) a (?:su|tu) casa|a domicilio|à domicile|chez vous|(?:à|a) (?:sua )?casa|ao domicílio|(?:zu ihnen|nach hause)|ቤት ድረስ|ቤትዎ|ቤታችሁ|(?:إلى )?منزلك|بيتك|المنزل

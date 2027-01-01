@@ -12,9 +12,11 @@ const LOCAL = /[\u0600-\u06ff\u1200-\u137f]/, ETH = /[\u1200-\u135a]/;
 function ways(s) { const out = []; let deep = 0, from = 0; for (let i = 0; i <= s.length; i++) { const c = s[i]; if (c === '\\') { i++; continue; } if (c === '(' || c === '[') deep++; else if (c === ')' || c === ']') deep--; else if ((c === '|' && !deep) || i === s.length) { out.push(s.slice(from, i)); from = i + 1; } } return out.filter(Boolean); }
 // In Amharic the last letter changes with an ending: ኬክ, ኬኩ, ኬካችን. So it stands for all of its row.
 const row = (w) => { const last = w.at(-1); if (!ETH.test(last) || w.length < 2) return w; const c = (last.codePointAt(0) - 0x1200) & ~7; return `${w.slice(0, -1)}[${String.fromCodePoint(0x1200 + c)}-${String.fromCodePoint(0x1207 + c)}]`; };
-const AM_FRONT = '(?:የ|በ|ለ|ከ|ስለ|እስከ|በየ|ያለ|ባለ|እና)?', AM_END = '(?:ዎች|ዎቹ|ዎችን|ዎቹን|ችን|ችሁ|ዎ|ዎን|ው|ዋ|ውን|ዋን|ን|ና|ም|ስ|ቹ|ች|ቹን|ችን|ቻችን|ቻችሁ|ያችን|ዎም|ውም|ንም|ሽ|ህ)?', AR_FRONT = '(?:و|ف)?(?:ال|بال|لل|كال|ب|ل)?', AR_END = '(?:ها|ه|نا|كم|ك|ات|ين)?';
-const open = (w) => w.replace(/([\u1200-\u135a])(?=\\p\{L\}\*$)/u, (c) => { const k = (c.codePointAt(0) - 0x1200) & ~7; return `[${String.fromCodePoint(0x1200 + k)}-${String.fromCodePoint(0x1207 + k)}]`; });
-const shape = (w) => (ETH.test(w) ? `${AM_FRONT}(?:${/[\\[(?*+]/.test(w) ? open(w) : row(w)})${AM_END}` : LOCAL.test(w) ? `${AR_FRONT}(?:${w})${AR_END}` : w);
+const AM_VERB = '(?:[የበለከ]|እን|አን|አይ|አት|አል|ይ|ት|ል|ብ|እ|የሚ|የማይ|የምን|የማን|ስን|ሲ|ቢ|እንዲ|ሊ|የተ|የት|ከተ|ካል|ያል)?', AM_FRONT = '(?:የ|በ|ለ|ከ|ስለ|እስከ|በየ|ያለ|ባለ|እና)?', AM_END = '(?:ዎች|ዎቹ|ዎችን|ዎቹን|ችን|ችሁ|ዎ|ዎን|ው|ዋ|ውን|ዋን|ን|ና|ም|ስ|ቹ|ች|ቹን|ችን|ቻችን|ቻችሁ|ያችን|ዎም|ውም|ንም|ሽ|ህ)?', AR_FRONT = '(?:و|ف)?(?:ال|بال|لل|كال|ب|ل)?', AR_END = '(?:ها|ه|نا|كم|ك|ات|ين)?';
+const open = (w) => w.replace(/(?<=[\u1200-\u135a]{2})([\u1200-\u135a])(?=\\p\{L\}\*$)/u, (c) => { const k = (c.codePointAt(0) - 0x1200) & ~7; return `[${String.fromCodePoint(0x1200 + k)}-${String.fromCodePoint(0x1207 + k)}]`; });
+const shape = (w, deed) => (ETH.test(w) ? `${deed ? AM_VERB : AM_FRONT}(?:${/[\\[(?*+]/.test(w) ? open(w) : row(w)})${AM_END}` : LOCAL.test(w) ? `${AR_FRONT}(?:${w})${AR_END}` : w);
+// The letters of a pattern that are there in any case.
+const literal = (w) => { let r = w.replace(/\\p\{L\}|\\./g, ' ').replace(/\[[^\]]*\]/g, ' '), old; do { old = r; r = r.replace(/\([^()]*\)[?*+]?(?:\{[\d,]+\})?/g, ' '); } while (r !== old); return r.replace(/[\p{L}'’-][?*]/gu, ' ').replace(/\{[\d,]+\}/g, ' '); };
 const SPACE = /[ ]|\\s|\(\?[<=!]|\[- \]/;
 // One name for one thing, whichever list it came from.
 const ONE = { delivery: 'deliver', washing: 'wash', homes: 'come to the home', 'home visit': 'come to the home', smoking: 'smoke', installing: 'install', exchanging: 'exchange', 'giving back': 'give back', 'cash back': 'give money back', 'being part of it': 'include', 'an appointment': 'book', reserving: 'book', haircut: 'cut hair', pictures: 'photo', 'paying in parts': 'pay in parts', 'looking at it': 'check-up', 'a driver': 'driver', 'bring it over': 'deliver', 'with the receipt': 'a receipt', 'showroom alone': 'showroom', towels: 'towel', 'opening hours': 'open' };
@@ -22,9 +24,9 @@ const WORD = [], PHRASE = [], KINDS = new Map();
 function add(line, kind) {
   const [name0, ...parts] = line.split('|'), first = name0.replace(/^[~!]/, ''), name = ONE[first] || first, all = ways(parts.join('|')); if (!KINDS.has(name)) KINDS.set(name, name0[0] === '~' ? 'mark' : kind);
   const one = all.filter((w) => !SPACE.test(w)), many = all.filter((w) => SPACE.test(w));
-  if (one.length) WORD.push({ name, re: new RegExp(`^(?:${one.map(shape).join('|')})$`, 'iu') });
+  if (one.length) WORD.push({ name, re: new RegExp(`^(?:${one.map((w) => shape(w, kind === 'deed')).join('|')})$`, 'iu') });
   // A piece of plain letters in a phrase is looked for first, because that is quick.
-  if (many.length) PHRASE.push({ name, re: new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${many.map(shape).join('|')})(?![\\p{L}\\p{M}])`, 'giu'), hints: many.map((w) => (w.replace(/\\p\{L\}|\\d|\([^()]*\)\??|\[[^\]]*\]\??/g, ' ').match(/(?:[\p{L}'](?!\?))+/gu) || []).sort((a, b) => b.length - a.length)[0]?.toLowerCase() || '') });
+  if (many.length) PHRASE.push({ name, re: new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${many.map((w) => shape(w)).join('|')})(?![\\p{L}\\p{M}])`, 'giu'), hints: many.map((w) => (literal(w).match(/(?:[\p{L}'](?!\?))+/gu) || []).sort((a, b) => b.length - a.length)[0]?.toLowerCase() || '') });
 }
 for (const l of GOODS) add(/^single room\|/.test(l) ? `${l}|for (?:one|1) person` : /^double room\|/.test(l) ? `${l}|for (?:two|2) (?:people|persons)` : l, 'thing'); for (const l of LIST) if (/^(?:insurance|a prescription|~a driver|~fuel|~pictures|~towels|~bleach|~a receipt|~women)\|/.test(l)) add(l.replace(/^~/, ''), /women/.test(l) ? 'mark' : 'thing'); for (const l of ALSO) if (!/^(?:Sunday|Saturday|Friday|Monday)\|/.test(l)) add(l, 'thing'); for (const l of MORE) add(l, 'thing'); for (const l of DEEDS) add(l, 'deed');
 // These say of whom or which, and are no thing of their own.
@@ -39,7 +41,7 @@ function namesOfWord(w) { let r = kept.get(w); if (!r) { if (kept.size > 20000) 
 const ENGLISH = /(?<!\p{L})(?:the|is|and|for|about|of|with|you|we|do|have|how|my)(?!\p{L})/u;
 // The names in a text, each with where it stands. The longer phrase wins: "café da manhã" is breakfast and no coffee.
 export const gist = once((text) => {
-  const s = text.toLowerCase().replace(/አዲስ አበባ/g, '#######').replace(/(?<=\b(?:years?|months?|days?|weeks?|how)[ -])old\b|(?<=not )older/g, (x) => '#'.repeat(x.length)), hits = [];
+  const s = text.toLowerCase().replace(/(?<=\bof )course/g, '######').replace(/አዲስ አበባ/g, '#######').replace(/(?<=\b(?:years?|months?|days?|weeks?|how)[ -])old\b|(?<=not )older/g, (x) => '#'.repeat(x.length)), hits = [];
   for (const m of s.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu)) { if (/^(?:pain|pan|mel|vin|chat|chats|sale|main|dent|store)$/.test(m[0]) && ENGLISH.test(s)) continue; for (const n of namesOfWord(m[0])) hits.push({ n, at: m.index, end: m.index + m[0].length }); if (/['’]s$/.test(m[0])) for (const n of namesOfWord(m[0].slice(0, -2))) hits.push({ n, at: m.index, end: m.index + m[0].length - 2 }); if (/-/.test(m[0])) { let at = m.index; for (const w of m[0].split('-')) { for (const n of namesOfWord(w)) hits.push({ n, at, end: at + w.length }); at += w.length + 1; } } }
   for (const p of PHRASE) { if (!p.hints.some((h) => !h || s.includes(h))) continue; for (const m of s.matchAll(p.re)) hits.push({ n: p.name, at: m.index, end: m.index + m[0].length }); }
   const t = s.replace(/(?<!\p{L})በየ(?=\p{L}{2})/gu, '  '); DAYS.forEach((d, i) => { const m = d.exec(t); if (m) hits.push({ n: `day${i}`, at: m.index, end: m.index + m[0].length }); });
