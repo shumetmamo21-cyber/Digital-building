@@ -50,6 +50,7 @@ import { tips } from './tips.js';
 import { hands } from './hand.js';
 import { transfers } from './transfer.js';
 import { worth } from './worth.js';
+import { paying } from './paying.js';
 import { prepared } from './prepared.js';
 import { readyRoutes } from './pages/ready.js';
 import { leafletRoutes } from './pages/leaflet.js';
@@ -96,6 +97,7 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.numbers = numbers(app);
   app.invites = invites(app);
   app.billing = billing(app);
+  app.paying = paying(app);
   app.getpaid = getPaid(app);
   app.bookings = bookings(app);
   app.holidays = holidays(app);
