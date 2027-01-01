@@ -110,12 +110,12 @@ export function alerts(app) {
       f.times++;
       if (f.times >= 5 || (f.times >= 3 && now - f.since >= 2 * MINUTE)) self.raise('ai', error.message || error);
     },
-    // The same for Telegram: called after each call, with the error when Telegram was away or had a fault. Five in a row over five minutes are an outage.
+    // The same for Telegram: called after each call, with the error when Telegram was away or had a fault. Three in a row over five minutes are an outage.
     telegram(error) {
       if (app.closed) return;
       if (!error) { if (away.told) try { self.close('telegram'); away.told = false; } catch { return; } away.times = 0; return; }
       const now = app.now(); if (!away.times++) away.since = now;
-      if (away.times >= 5 && now - away.since >= 5 * MINUTE) { away.told = true; self.keep('telegram', error.message); }
+      if (away.times >= 3 && now - away.since >= 5 * MINUTE) { away.told = true; self.keep('telegram', error.message); }
     },
     // Called once a minute: what has to be looked up, and what could not be told before.
     check() {
