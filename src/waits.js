@@ -98,6 +98,8 @@ export function waits(app) {
       const now = app.now(); if (app.held()) return;
       // After the clock of the server jumped, nothing that only looks old is deleted.
       if (!app.jobs.unsure()) db.run('DELETE FROM waits WHERE (yes_at IS NULL AND made_at<?) OR made_at<?', now - LINK_MS, now - KEEP_WAIT);
+      // "Undo" can bring back a product with everybody who waited for it, also somebody who said "never again" in between.
+      db.run("DELETE FROM waits WHERE mark!='' AND mark IN (SELECT mark FROM waits_off)");
       db.run("UPDATE outbox SET to_addr='', off_url=NULL WHERE status!='waiting' AND off_url LIKE '%/wait/off?%'");
       db.run('UPDATE waits SET back_at=NULL WHERE back_at IS NOT NULL AND (back_at>? OR kind_id IN (SELECT id FROM kinds WHERE stock=0))', now);
       db.run('UPDATE waits SET back_at=? WHERE back_at IS NULL AND yes_at IS NOT NULL AND kind_id IN (SELECT id FROM kinds WHERE stock=1)', now);

@@ -90,6 +90,8 @@ test('after 90 days an address goes without an answer, and with the product, the
   // A product that is deleted by mistake comes back with those who wait for it.
   const r = await o.post(o.at(`/products/${x.kind('Coffee').product_id}/delete`)); assert.equal(waits(x).length, 0); await o.post('/app/undo', { key: /undo=([\w-]+)/.exec(r.headers.get('location'))[1] }); assert.equal(waits(x).length, 1);
   await ask(x, 'c@example.org'); const data = JSON.parse((await o.get('/app/account/data')).html); assert.deepEqual(data.shops[0].waiting_for_products.map((w) => [w.product, w.way]), [['Coffee', 'telegram']]); assert.ok(!JSON.stringify(data).includes('c@example.org'));
+  // "Never again" in the time between the delete and its "Undo" stays said.
+  const was = db.get("SELECT mark m FROM waits WHERE email='c@example.org'").m, r2 = await o.post(o.at(`/products/${x.kind('Coffee').product_id}/delete`)); x.s.app.waits.off(was); await o.post('/app/undo', { key: /undo=([\w-]+)/.exec(r2.headers.get('location'))[1] }); x.s.app.waits.work(); assert.deepEqual(waits(x).map((w) => w.email), ['']); x.s.app.waits.allow(was); await ask(x, 'c@example.org');
   s.clock.t += 89 * DAY; await tick(x); assert.deepEqual(waits(x).map((w) => w.chat), ['71']); s.clock.t += 2 * DAY; await tick(x); assert.equal(waits(x).length, 0);
 });
 test('with the shop or the account goes everybody who waits there', async (t) => {
