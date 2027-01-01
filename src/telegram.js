@@ -25,21 +25,21 @@ export function telegram(app) {
       for (const [k, v] of Object.entries(params)) body.set(k, String(v));
       body.set('photo', new Blob([file.data], { type: file.type }), file.name);
     } else { body = JSON.stringify(params); headers['content-type'] = 'application/json'; }
-    let res, data;
+    let res, data; const fault = (e) => { app.alerts?.telegram(e); return e; };
     try {
       res = await app.fetch(`${app.config.telegramApiUrl}/bot${token}/${method}`, { method: 'POST', headers, body, signal: AbortSignal.timeout(30000) });
       data = await res.json();
     } catch (e) {
       // When no connection was made at all, nothing can have been posted, so trying again is safe.
-      if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'UND_ERR_CONNECT_TIMEOUT'].includes(e?.cause?.code) || (e?.cause?.code === 'ETIMEDOUT' && e.cause.syscall === 'connect')) throw new TelegramError(later('Telegram could not be reached.'), { temporary: true, away: true });
+      if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'UND_ERR_CONNECT_TIMEOUT'].includes(e?.cause?.code) || (e?.cause?.code === 'ETIMEDOUT' && e.cause.syscall === 'connect')) throw fault(new TelegramError(later('Telegram could not be reached.'), { temporary: true, away: true }));
       // The address holds the bot token, so the original error never goes into a message or a log.
-      throw new TelegramError(later('Telegram did not answer.'), { temporary: true, sure: false });
+      throw fault(new TelegramError(later('Telegram did not answer.'), { temporary: true, sure: false }));
     }
-    if (data?.ok) return data.result;
+    if (data?.ok) { app.alerts?.telegram(); return data.result; }
     const code = data?.error_code || res.status;
     if (code === 429) throw new TelegramError(later('Telegram asked us to slow down.'), { retryAfter: Number(data.parameters?.retry_after) || 30, temporary: true });
     // After a fault, Telegram may still have posted it. It is never sent again by itself.
-    if (code >= 500 || !data?.description) throw new TelegramError(later('Telegram had a fault.'), { temporary: true, sure: false });
+    if (code >= 500 || !data?.description) throw fault(new TelegramError(later('Telegram had a fault.'), { temporary: true, sure: false }));
     throw new TelegramError(plainReason(code, data.description), { code });
   };
   return {

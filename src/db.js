@@ -362,6 +362,8 @@ ALTER TABLE prepared ADD COLUMN asked INTEGER NOT NULL DEFAULT 0;
 `];
 
 export const VERSION = MIGRATIONS.length;
+// The disk has no room, or can't be written to right now. What failed for that reason is not broken: it works again when there is room.
+export const noRoom = (e) => [8, 10, 13].includes(e?.errcode & 255) || /disk is full|disk I\/O error|readonly database|ENOSPC/i.test(String(e?.message || e));
 // `upTo` stops at an older version. Only the tests use it, to look at how older data moves on.
 export function openDb(file, upTo = VERSION) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -373,7 +375,7 @@ export function openDb(file, upTo = VERSION) {
     if (!s) cache.set(sql, (s = raw.prepare(sql)));
     return s;
   };
-  let depth = 0;
+  let depth = 0, then = [];
   const db = {
     raw,
     get: (sql, ...a) => prep(sql).get(...a),
@@ -387,8 +389,10 @@ export function openDb(file, upTo = VERSION) {
       try {
         const r = fn();
         raw.exec('COMMIT');
+        const run = then; then = []; for (const f of run) setImmediate(f);
         return r;
       } catch (e) {
+        then = [];
         // On a full disk, SQLite has already taken everything back by itself.
         try { raw.exec('ROLLBACK'); } catch { /* nothing to take back */ }
         throw e;
@@ -396,6 +400,8 @@ export function openDb(file, upTo = VERSION) {
         depth--;
       }
     },
+    // For what goes out to somebody: only once all of it is saved. What was taken back is told to nobody.
+    after(fn) { if (depth) then.push(fn); else fn(); },
     close: () => raw.close(),
   };
   const { user_version: at } = raw.prepare('PRAGMA user_version').get();

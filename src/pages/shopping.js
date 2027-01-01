@@ -282,7 +282,7 @@ ${v.kinds.map((k, i) => html`<fieldset class="kindrow"><legend class="${many ? '
     const shop = own(ctx), f = await ctx.form(), counts = new Map([...f.entries()].filter(([k, n]) => /^k\d{1,15}$/.test(k) && !/^\s*0*\s*$/.test(n)).map(([k, n]) => [Number(k.slice(1)), String(n).trim().slice(0, 4)]));
     const v = { counts, ...Object.fromEntries([['name', 80], ['phone', 40], ['goes', 20], ['place', 200], ['note', 300]].map(([k, most]) => [k, text(f, k, most).replace(/\n/g, ' ')])) };
     if (!app.limiter.ok(`write:${shop.id}`, 200, 3600000)) throw new HttpError(429, 'Please wait a minute, then try again.');
-    const r = app.orders.writeOrder(shop, { ...v, lines: [...counts].map(([kind, n]) => ({ kind, count: /^\d{1,2}$/.test(n) ? Number(n) : 0 })) });
+    const r = app.orders.writeOrder(shop, { ...v, form: ctx.req.sent, lines: [...counts].map(([kind, n]) => ({ kind, count: /^\d{1,2}$/.test(n) ? Number(n) : 0 })) });
     if (r.error) return writePage(ctx, shop, v, T(ORDERED[r.error]), r.error, 422);
     return redirect(`/app/s/${shop.id}/requests?show=confirmed&did=${r.order.id}&ok=orderwritten#r${r.order.id}`);
   });

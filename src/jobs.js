@@ -16,8 +16,10 @@ const why = (all) => {
 export function jobs(app) {
   const { db, config } = app;
   const self = {
+    // In the two days after the clock jumped, nobody hears that their trial or plan ends: it may be wrong, and it is told only once.
     // A card that failed is told by us too, in the owner's language: when it happens, and when the seven days are over.
     cardMail() {
+      if (self.unsure()) return;
       const now = app.now(), after = GRACE_DAYS * DAY;
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND free=0 AND paused_at IS NULL AND plan_status='past_due' AND past_due_at>?", now - after - 3 * DAY)) {
         const p = entitlement(a, now), over = now >= a.past_due_at + after, key = `card_mail_${a.id}_${a.past_due_at}_${over ? 2 : 1}`;
@@ -92,6 +94,7 @@ export function jobs(app) {
     },
     // Both speak of a chat, so somebody who never added a shop gets neither.
     trialMail() {
+      if (self.unsure()) return;
       const now = app.now();
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND EXISTS(SELECT 1 FROM shops WHERE account_id=accounts.id) AND plan_status='none' AND coalesce(hand_next_until,hand_until,0)<=? AND trial_ends_at BETWEEN ? AND ?", now, now, now + 3 * DAY)) {
         if (config.adminEmails.includes(a.email) || db.get('SELECT 1 FROM settings WHERE name=?', `trial_mail_${a.id}`)) continue;
@@ -108,6 +111,7 @@ export function jobs(app) {
     // The trial has ended, and nobody picked a plan: one email then, one a week later, and no more. The switch for helpful emails turns them off.
     // Somebody who had their free trial before has nothing that ended. Who paid once hears of the end of that plan instead.
     trialOverMail() {
+      if (self.unsure()) return;
       const now = app.now();
       if (!app.billing.ready() && !app.transfers.open && !config.supportEmail) return;
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND verified_at IS NOT NULL AND free=0 AND paused_at IS NULL AND EXISTS(SELECT 1 FROM shops WHERE account_id=accounts.id) AND tips_off=0 AND plan='trial' AND plan_status='none' AND hand_plan IS NULL AND paid_at IS NULL AND trial_ends_at<=? AND trial_ends_at>? AND trial_ends_at>verified_at+?", now, now - 10 * DAY, DAY)) {
@@ -192,6 +196,8 @@ export function jobs(app) {
         db.run('UPDATE credits SET next_at=? WHERE next_at>?', now, now + 2 * HOUR);
         for (const t of ['events', 'bot_out', 'brought']) db.run(`UPDATE ${t} SET next_at=? WHERE next_at>?`, now, far);
         db.run('UPDATE questions SET created_at=? WHERE created_at>?', now, now);
+        db.run('UPDATE photo_lists SET at=? WHERE at>?', now, now);
+        app.numbers.unstick();
       });
     },
     // Nothing old is deleted in the two days after the clock jumped. That is time to look at it.
@@ -264,7 +270,7 @@ export function jobs(app) {
         await self.safely('clock', self.clock);
         if (app.now() - (self.looked || 0) >= 600000 || app.now() < self.looked) { self.looked = app.now(); await self.safely('disk', self.room); }
         await self.safely('polar', () => app.billing.work());
-        await self.safely('bots', () => app.bots.check());
+        await self.safely('bots', () => { app.bots.resume(); return app.bots.check(); });
         for (const n of ['questionMail', 'weeklyReports', 'allowanceMail', 'trialMail', 'trialOverMail', 'cardMail']) await self.safely(n, self[n]);
         await self.safely('orders', () => app.orders.mail());
         await self.safely('reminders', () => app.bookings.remind());
@@ -293,6 +299,8 @@ export function jobs(app) {
         if (d !== backupDay && app.now() >= backupAt) { if (self.dailyBackup()) backupDay = d; else backupAt = app.now() + HOUR; }
         if (d === day) return;
         day = d;
+        // The round that looks at the clock comes once a minute. A clock that was set since then is seen before anything is deleted.
+        await self.safely('clock', self.clock);
         await self.safely('cleanUp', self.cleanUp);
         await self.safely('numbers', () => app.numbers.work());
         await self.safely('plans', () => app.billing.refreshAll());

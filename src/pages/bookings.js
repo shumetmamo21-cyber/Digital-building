@@ -46,7 +46,7 @@ ${v.full && html`<label class="check"><input type="checkbox" name="sure" value="
   router.get('/app/s/:shop/bookings', (ctx) => calendar(ctx, own(ctx)));
   router.post('/app/s/:shop/bookings/add', async (ctx) => {
     const shop = own(ctx), f = await ctx.form(), get = (k) => String(f.get(k) || '').trim().slice(0, 300), v = Object.fromEntries(['kind', 'name', 'phone', 'service', 'day', 'time', 'nights', 'note', 'back', 'view'].map((k) => [k, get(k)]));
-    const r = app.orders.write(shop, { ...v, service: Number(v.service) || 0, nights: Number(v.nights), sure: f.get('sure') === 'yes' });
+    const r = app.orders.write(shop, { ...v, form: ctx.req.sent, service: Number(v.service) || 0, nights: Number(v.nights), sure: f.get('sure') === 'yes' });
     if (r.error) return calendar(ctx, shop, { v: { ...v, bad: r.error, full: ['full', 'outside'].includes(r.error) }, error: T(WHY[r.error]) }, 422);
     return back(shop, `bookings?day=${r.order.day}`, 'booked');
   });

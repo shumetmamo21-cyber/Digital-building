@@ -101,7 +101,7 @@ export function transfers(app) {
       const title = (db.get('SELECT tester FROM accounts WHERE id=?', t.account_id)?.tester === 1 ? 'Test account: ' : '') + (changed ? `${t.email} corrected the number of a payment` : `${t.email} says they paid ${showPrice(t.amount, t.currency)}`), link = `${config.baseUrl}/admin/transfers`;
       const text = `${PLANS[t.plan].name}, ${t.months} ${t.months === 1 ? 'month' : 'months'}, ${showPrice(t.amount, t.currency)}.${t.swap ? ` It takes the place of the plan that they have now, and ${showPrice(t.credit, t.currency)} of that one were taken off the price.` : ''}\nThe number of the payment: ${t.ref}\n\nLook into your telebirr or bank account first. When the money is there, press "Received". The plan starts then, and not before.`;
       for (const to of config.adminEmails) app.mail({ to, subject: `${config.appName}: ${title}`, body: `${text}\n\n${link}` });
-      const bot = app.setup.get().alertBot; if (bot?.chat && !app.held()) app.alerts.send(bot, `${title}\n\n${text}\n\n${link}`);
+      const bot = app.setup.get().alertBot; if (bot?.chat && !app.held()) db.after(() => { if (!app.closed) app.alerts.send(bot, `${title}\n\n${text}\n\n${link}`); });
     },
     // "Received". The plan starts, and what was paid is written down like every plan that is paid another way.
     // `ref` is the number that stood on the page. When the customer has corrected it since, nothing is decided about the new one.

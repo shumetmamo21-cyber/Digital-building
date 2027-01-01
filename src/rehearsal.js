@@ -94,7 +94,7 @@ export function rehearsal(app) {
     },
     // Once a minute: what nobody deleted goes by itself after a day.
     async work() {
-      const r = row(), now = app.now(); if (!r || now - r.started_at < LASTS || now < (self.later || 0)) return;
+      const r = row(), now = app.now(); if (!r || now - r.started_at < LASTS || app.jobs.unsure() || now < (self.later || 0)) return;
       self.later = now + 3600000; await self.end(r); self.later = 0;
     },
   };

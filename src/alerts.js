@@ -11,6 +11,7 @@ export const KINDS = {
   budget80: { title: '80% of today\'s AI limit is used', self: true, text: 'If the limit is reached, no shop gets AI answers until midnight UTC (3 AM in Addis Ababa). You can raise the daily limit in the AI step on the Setup page.' },
   budget100: { title: 'Today\'s AI limit is used up', self: true, text: 'No shop gets AI answers until midnight UTC (3 AM in Addis Ababa). Questions go to the shops instead. You can raise the daily limit in the AI step on the Setup page.' },
   mail_stuck: { title: 'Emails are not going out', self: true, text: 'The email service has refused several emails in a row. They are tried again for about three days. Open the Email step on the Setup page, and check your account at the email service.' },
+  telegram: { title: 'Telegram does not answer', self: true, text: 'Messages to Telegram fail, so the bots of the shops are silent right now. What waits is sent again by itself when Telegram is back, and shops get their questions and requests by email. You have nothing to do. If it lasts for hours, look whether your server can reach the internet.' },
   mail: { title: 'An email could not be sent', text: 'The app has given up on at least one email. The email address may not exist. If it happens often, check your account at the email service.' },
   payment: { title: 'A payment message could not be read', text: 'The app tried for a day to learn from Polar what a customer paid for, and gave up. Look at your newest customers in Polar, and compare them with the list on Admin.' },
   payment_lost: { title: 'Someone paid without an account here', text: 'Open Polar, find the newest customers, and refund or cancel the one who has no account in this app.' },
@@ -34,19 +35,22 @@ export function alerts(app) {
   const { db, config } = app;
   // The two calls for one answer are counted apart. If only the second check fails, nobody gets an answer either.
   const failing = {};
-  let telegramAt = 0;
+  let telegramAt = 0; const away = { times: 0, since: 0, told: true };
   const get = (kind) => db.get('SELECT * FROM alerts WHERE kind=?', kind);
   const admins = () => config.adminEmails.filter((e) => db.get('SELECT 1 FROM accounts WHERE email=? AND verified_at IS NOT NULL', e));
   const quiet = (at, now) => at && now - at < QUIET;
   const self = {
     admins,
-    // On a full disk not even this can be written down. Then it goes straight to the owner's Telegram, at most once in six hours.
+    // On a full disk not even this can be written down. Then it goes straight to the owner's Telegram and email, at most once in six hours.
     raise(kind, detail = '') {
       if (app.closed) return;
       try { self.note(kind, detail); } catch (e) {
         app.log('error', { where: 'alert', kind, error: String(e.message || e) });
         const t = app.setup.get().alertBot, now = app.now(), text = /full|disk|readonly|I\/O/i.test(String(e.message)) ? KINDS.disk90 : KINDS[kind];
-        if (t?.chat && !quiet(self.cried, now)) { self.cried = now; self.send(t, `${text.title}\n\n${text.text}\n\n${config.baseUrl}/admin`); }
+        if (quiet(self.cried, now)) return; self.cried = now;
+        if (t?.chat) self.send(t, `${text.title}\n\n${text.text}\n\n${config.baseUrl}/admin`);
+        // An email can't wait in the list now, so it goes straight out.
+        for (const to of admins()) app.mailer.straight(to, `${config.appName}: ${text.title}`, `${text.text}\n\nOpen Admin: ${config.baseUrl}/admin`);
       }
     },
     note(kind, detail) {
@@ -105,6 +109,13 @@ export function alerts(app) {
       const now = app.now(), f = (failing[part] ||= { times: 0, since: now });
       f.times++;
       if (f.times >= 5 || (f.times >= 3 && now - f.since >= 2 * MINUTE)) self.raise('ai', error.message || error);
+    },
+    // The same for Telegram: called after each call, with the error when Telegram was away or had a fault. Three in a row over five minutes are an outage.
+    telegram(error) {
+      if (app.closed) return;
+      if (!error) { if (away.told) try { self.close('telegram'); away.told = false; } catch { return; } away.times = 0; return; }
+      const now = app.now(); if (!away.times++) away.since = now;
+      if (away.times >= 3 && now - away.since >= 5 * MINUTE) { away.told = true; self.keep('telegram', error.message); }
     },
     // Called once a minute: what has to be looked up, and what could not be told before.
     check() {

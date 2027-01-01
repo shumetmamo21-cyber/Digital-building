@@ -31,7 +31,8 @@ export function numbers(app) {
       for (const a of db.all("SELECT * FROM accounts WHERE is_system=0 AND (plan_status!='none' OR hand_until>?)", now)) {
         if (!real(a) || !pays(a, now)) continue;
         customers++;
-        const k = entitlement(a, now).key; plans[k] = (plans[k] || 0) + 1;
+        // Somebody whose card failed for more than a week has no plan that runs, and still counts as a customer of it, as long as Polar tries again.
+        const key = entitlement(a, now).key, k = PAID.includes(key) ? key : a.plan; plans[k] = (plans[k] || 0) + 1;
         if (a.plan_status !== 'none' && PAID.includes(a.plan) && a.polar_scope !== 'sandbox') sums.USD += monthlyOf(a.plan, a.plan_every) * 100;
         for (const r of handNow(a.id, now)) sums[r.currency] = (sums[r.currency] || 0) + r.amount / r.months;
       }
@@ -53,7 +54,8 @@ export function numbers(app) {
     work() {
       const now = app.now();
       db.tx(() => {
-        for (const a of db.all('SELECT * FROM accounts WHERE paid_at IS NOT NULL')) {
+        // After the clock of the server jumped, it may only look as if a plan had ended.
+        if (!app.jobs?.unsure()) for (const a of db.all('SELECT * FROM accounts WHERE paid_at IS NOT NULL')) {
           const p = pays(a, now) ? 1 : 0;
           if (p === a.pays_now || !real(a)) continue;
           db.run('UPDATE accounts SET pays_now=?, paid_since=? WHERE id=?', p, p ? now : null, a.id);
@@ -64,6 +66,16 @@ export function numbers(app) {
         db.run("UPDATE counts SET n=0 WHERE day=? AND what LIKE 'income:%'", today());
         for (const r of list) self.set(`income:${r.currency}`, r.n);
       });
+    },
+    // What was counted for days that have not come yet, because the clock was ahead, happened today. Who pays now is looked up anew.
+    unstick() {
+      const day = today();
+      db.run("DELETE FROM counts WHERE day>? AND (what='customers' OR what LIKE 'income:%')", day);
+      for (const r of db.all('SELECT what, sum(n) n FROM counts WHERE day>? GROUP BY what', day)) self.add(r.what, r.n, day);
+      db.run('DELETE FROM counts WHERE day>?', day);
+      const s = db.get('SELECT count(*) k, sum(cost_micro) c, sum(calls) n, sum(failures) f, sum(free_micro) u FROM spend WHERE day>?', day);
+      if (s.k) db.run('INSERT INTO spend(day,cost_micro,calls,failures,free_micro) VALUES(?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET cost_micro=cost_micro+excluded.cost_micro, calls=calls+excluded.calls, failures=failures+excluded.failures, free_micro=free_micro+excluded.free_micro', day, s.c, s.n, s.f, s.u);
+      db.run('DELETE FROM spend WHERE day>?', day);
     },
     // The sums for some days, both ends included.
     sum(from, to) {

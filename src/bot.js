@@ -5,6 +5,7 @@ import { anyWay } from './getpaid.js';
 import { decrypt, encrypt, randomToken, safeEqual, sha256 } from './crypto.js';
 import { HttpError } from './http.js';
 import { addFact, asked } from './facts.js';
+import { noRoom } from './db.js';
 import { REASONS, ask, inDanger, isPaused, replyToQuestion } from './answer.js';
 import { LANGS, STRINGS, pickLang } from './lang.js';
 import { TelegramError } from './telegram.js';
@@ -31,7 +32,7 @@ const WAITS = [1, 5, 20, 60, 240, 480, 720].map((m) => m * MINUTE);
 export function bots(app) {
   const { db, config } = app;
   const tokenOf = (b) => decrypt(config.secret, b.token_enc);
-  const chains = new Map(), working = new Set();
+  const chains = new Map(), working = new Set(), doing = new Set(), went = new Set();
   // Messages of one person are answered in the order they came. Different people don't wait for each other.
   const inOrder = (key, fn) => {
     const p = (chains.get(key) || Promise.resolve()).then(fn).catch((e) => { if (!app.closed) app.log('bot_failed', { error: String(e.message || e).slice(0, 200) }); });
@@ -82,6 +83,14 @@ export function bots(app) {
     db.run('INSERT INTO chats(shop_id,token_hash,tg_chat,is_test,created_at,last_at) VALUES(?,?,?,?,?,?)', shop.id, key, chat, isOwner ? 1 : 0, now, now);
     if (!isOwner && !shop.live_at) app.numbers.live(shop);
     return find();
+  };
+
+  // A question that was cut off and is taken up again counts once. When its answer was saved, that one is sent. Otherwise it is asked as if for the first time.
+  const cutOff = async (b, row, chat, text, since) => {
+    const mine = since && db.get("SELECT id FROM messages WHERE chat_id=? AND role='visitor' AND body=? AND created_at>=? ORDER BY id LIMIT 1", row.id, text, since); if (!mine) return false;
+    const said = db.get("SELECT role, body FROM messages WHERE chat_id=? AND id>? ORDER BY id LIMIT 1", row.id, mine.id);
+    if (said?.role === 'bot') { await say(b, chat, said.body, { keep: true }); return true; }
+    db.run('DELETE FROM messages WHERE id=?', mine.id); return false;
   };
 
   // The owner's own Telegram, and up to three people who help: they get the same questions and requests.
@@ -150,21 +159,23 @@ export function bots(app) {
       // It is written down first, and wiped once it is answered. So a restart in between loses nothing.
       if (db.run('INSERT OR IGNORE INTO bot_seen(shop_id,update_id,at,body) VALUES(?,?,?,?)', shop.id, u.update_id, app.now(), JSON.stringify(m ? { message: m } : { callback_query: q })).changes) self.handle(shop.id, u.update_id, u);
     },
-    handle(shopId, updateId, { message: m, callback_query: q }) {
+    handle(shopId, updateId, { message: m, callback_query: q }, since = 0) {
+      const key = `${shopId}:${updateId}`; if (doing.has(key)) return; doing.add(key);
       inOrder(`${shopId}:${m?.chat.id ?? q.message.chat.id}`, async () => {
         if (app.closing) return;
-        let done = false;
-        // A message that breaks something is wiped too, so it is not tried for ever. One that was cut off by a stop is kept.
-        try { await withLang(langOf(shopId), () => (q ? self.pressed(shopId, q) : self.message(shopId, m))); done = true; } finally { if (!app.closed && (done || !app.closing)) db.run('UPDATE bot_seen SET body=NULL WHERE shop_id=? AND update_id=?', shopId, updateId); }
-      });
+        let done = false, full = false;
+        // A message that breaks something is wiped too, so it is not tried for ever. One that was cut off by a stop is kept, and so is one that found no
+        // room on the disk: Telegram has its answer and doesn't bring it again.
+        try { await withLang(langOf(shopId), () => (q ? self.pressed(shopId, q) : self.message(shopId, m, since))); done = true; } catch (e) { full = noRoom(e); throw e; } finally { if (!app.closed && !full && (done || !app.closing)) db.run('UPDATE bot_seen SET body=NULL WHERE shop_id=? AND update_id=?', shopId, updateId); }
+      }).finally(() => doing.delete(key));
     },
-    // Picks up what was waiting when the app stopped.
+    // Picks up what was waiting when the app stopped, and once a minute what found no room on the disk.
     resume() {
-      for (const x of db.all('SELECT * FROM bot_seen WHERE body IS NOT NULL AND at>? ORDER BY at, update_id', app.now() - 12 * HOUR)) self.handle(x.shop_id, x.update_id, JSON.parse(x.body));
+      for (const x of db.all('SELECT * FROM bot_seen WHERE body IS NOT NULL AND at>? ORDER BY at, update_id', app.now() - 12 * HOUR)) self.handle(x.shop_id, x.update_id, JSON.parse(x.body), x.at);
       self.send();
     },
 
-    async message(shopId, m) {
+    async message(shopId, m, since = 0) {
       const shop = db.get('SELECT * FROM shops WHERE id=?', shopId), b = get(shopId);
       if (!shop || !b) return;
       const chat = String(m.chat.id), isOwner = isStaff(b, chat), lang = langIn(shop, chat, isOwner, m.from), C = STRINGS[lang];
@@ -174,7 +185,7 @@ export function bots(app) {
       const said = text || (typeof m.caption === 'string' ? m.caption.normalize('NFC') : ''), danger = said && !(isOwner && m.reply_to_message) && inDanger(said);
       if (danger && (isPaused(db, shop) || !shop.chat_on || [...said].length > 500)) { await say(b, chat, danger.alone); return; }
       if (isPaused(db, shop)) { await say(b, chat, C.off); return; }
-      if (danger) { const r = await ask(app, shop, chatRow(shop, chat, isOwner), said, lang); await say(b, chat, r.text, { keep: true }); return; }
+      if (danger) { if (await cutOff(b, chatRow(shop, chat, isOwner), chat, said, since)) return; const r = await ask(app, shop, chatRow(shop, chat, isOwner), said, lang); await say(b, chat, r.text, { keep: true }); return; }
       const link = /^\/start owner_([\w-]{8,40})$/.exec(text);
       if (link) {
         if (!safeEqual(link[1], b.link_code)) { await say(b, chat, T('This link was already used or is out of date. Open the Telegram page of your shop and use the newest one.')); return; }
@@ -222,7 +233,7 @@ export function bots(app) {
       if ([...text].length > 500) { await say(b, chat, C.long); return; }
       if (!app.limiter.ok(`tg:${shopId}:${chat}`, 12, MINUTE) || !app.limiter.ok(`tg-hour:${shopId}:${chat}`, 80, HOUR) || !app.limiter.ok(`shop:${shopId}`, 240, MINUTE)) { await say(b, chat, C.slow); return; }
       app.telegram.call(tokenOf(b), 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
-      const row = chatRow(shop, chat, isOwner);
+      const row = chatRow(shop, chat, isOwner); if (await cutOff(b, row, chat, text, since)) return;
       const r = await ask(app, shop, row, text, lang), gone = app.waits.inAnswer(shop, r);
       await say(b, chat, r.text + (isOwner && r.status === 'passed' ? `\n\n(${T('Only you see this.')} ${plainWhy(r.reason, r.why) || `${T(REASONS[r.reason])}${dot()}`} ${T("A customer's question would now come to you.")})` : ''), { keep: true, ...(gone.length ? { reply_markup: { inline_keyboard: gone.map((k) => [{ text: gone.length > 1 ? `${ow(r.lang).tellMe}: ${k.name}`.slice(0, 60) : ow(r.lang).tellMe, callback_data: `c:wait:${k.id}` }]) } } : {}) });
     },
@@ -350,17 +361,21 @@ export function bots(app) {
     async bring(x) {
       const b = get(x.shop_id);
       let why = T('The bot is no longer connected.'), maybe = false;
-      if (b) try { await sendOne(b, x.chat, x.text, x.kind === 'order' ? app.orders.button(x.question) : x.kind === 'back' ? shopButtons(x) : {}); why = ''; } catch (e) {
+      // It went out, and only the note of it found no room on the disk. Without this it would go out again every few seconds.
+      if (went.has(x.id)) { db.run('DELETE FROM bot_out WHERE id=?', x.id); went.delete(x.id); return true; }
+      if (b) try { await sendOne(b, x.chat, x.text, x.kind === 'order' ? app.orders.button(x.question) : x.kind === 'back' ? shopButtons(x) : {}); why = ''; went.add(x.id); } catch (e) {
         if (app.closed) return false;
         if (!(e instanceof TelegramError)) throw e;
-        // Without a clear answer it may have arrived, so it is tried once more and not again and again. A blocked bot stays blocked.
-        const wait = (e.temporary && (e.sure || x.attempts < 1)) || dead(e) ? WAITS[x.attempts] : 0;
+        // Without a clear answer it may have arrived, so it is tried once more and not again and again. Of a reply or a request that may be lost, the owner
+        // hears by email. Nobody hears of the others, so they are tried for about an hour and a half: somebody would wait for them for nothing.
+        // A blocked bot stays blocked.
+        const wait = (e.temporary && (e.sure || x.attempts < (['reply', 'order'].includes(x.kind) ? 1 : 4))) || dead(e) ? WAITS[x.attempts] : 0;
         if (wait) { db.run('UPDATE bot_out SET attempts=attempts+1, next_at=? WHERE id=?', app.now() + Math.max(wait, e.retryAfter * 1000), x.id); return false; }
         maybe = !e.sure;
         why = maybe ? T('Telegram did not say whether it arrived, so it may be there or not.') : e.code === 403 ? T('This person has blocked your bot, or deleted their Telegram.') : dead(e) ? T('The token of your bot no longer works. Connect the bot again on the Telegram page.') : e.temporary ? T('Telegram could not be reached for a day.') : T('Telegram does not let your bot write to this person. They may not have started the bot you use now.');
       }
       if (app.closed) return false;
-      db.run('DELETE FROM bot_out WHERE id=?', x.id);
+      db.run('DELETE FROM bot_out WHERE id=?', x.id); went.delete(x.id);
       if (why && x.kind === 'order') app.mail({ to: x.email, subject: T`${x.shop_name}: a message about a request did not arrive`, body: `${T`Your customer did not get this message in Telegram: "${x.text.split('\n\n')[0]}"`} ${why}\n\n${T('Please call them. You find the number here:')}\n${config.baseUrl}/app/s/${x.shop_id}/requests` });
       if (why && x.kind === 'reply') app.mail({ to: x.email, subject: T`${x.shop_name}: a reply may not have arrived`, body: `${maybe ? T('Your reply to a customer in Telegram may not have arrived.') : T('Your reply to a customer in Telegram could not be delivered.')} ${why}\n\n${T('They asked:')}\n${x.question.slice(0, 300)}\n\n${T('Your reply:')}\n${x.text.split('\n').slice(1).join('\n')}` });
       return true;
