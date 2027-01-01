@@ -127,3 +127,9 @@ test('every button speaks to people in the polite form', () => {
   const friend = { am: /(?:^|\s)(?:ቀይር|ላክ|ላኩልኝ|አሳይ|አስተዳድር|ክፈት|ሰርዝ|ጻፍ|ምረጥ|አስቀምጥ|ሞክር|አቁም|ዝጋ)$/, om: /(?:^|\s)(?:jijjiiri|ergi|agarsiisi|haqi|barreessi|filadhu|banaadhu|dhaabi|cufi|yaali|ilaali)$/ };
   for (const [l, book] of [['am', am], ['om', om]]) for (const [k, v] of Object.entries(book)) assert.ok(!friend[l].test(v), `${l}: "${k}" is "${v}"`);
 });
+test('the steps at the top of LAUNCH.md name buttons and pages that are there', async (t) => {
+  const s = await startApp(); t.after(s.stop); const b = await s.owner('boss@example.com', { shop: null }); s.app.ai.name = 'anthropic'; s.app.fresh.save((await import('./helpers.js')).freshFile());
+  const text = fs.readFileSync(new URL('../LAUNCH.md', import.meta.url), 'utf8').split('## What to do next')[1].split('\n## ')[0], names = [...text.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1].replace(/\.$/, '')); let all = ''; for (const p of ['/admin', '/admin/plans', '/admin/results', '/admin/check', '/admin/rehearsal']) all += ` ${words(doc((await b.get(p)).html))}`;
+  // "Copy all results" and "Open my app" come only when there is a result, and when every step is done.
+  const later = new Set(['Copy all results', 'Open my app', 'Your next step', 'Setup', 'Does the app run for you already?']); assert.ok(names.length > 12); for (const n of names) assert.ok(later.has(n) || all.includes(n), n);
+});
