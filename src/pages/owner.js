@@ -84,6 +84,7 @@ export function ownerRoutes(app, router) {
   };
 
   // ---- Shops
+  // Two fields are left for most people: the browser knows the time zone, and then app.js folds away what is filled in already. Without it, all of it stays open.
   const zoneSelect = (value, guess) => html`<select id="timezone" name="timezone"${guess ? raw(' data-guess-zone') : ''}>${zones().map((z) => html`<option value="${z}"${z === value ? raw(' selected') : ''}>${zoneName(z)}</option>`)}</select>`;
   const tradeSelect = (value, need = false) => html`<select id="trade" name="trade"${need ? raw(' required') : ''}>${!value && html`<option value="">Please pick one</option>`}${Object.entries(TRADES).map(([k, label]) => html`<option value="${k}"${k === value ? raw(' selected') : ''}>${T(label)}</option>`)}</select>`;
   const langSelect = (value) => html`<select id="language" name="language"><option value="auto">Follow the visitor's browser</option>${LANGS.map((l) => html`<option value="${l}"${value === l ? raw(' selected') : ''}>${STRINGS[l].name}</option>`)}</select>`;
@@ -94,9 +95,9 @@ export function ownerRoutes(app, router) {
     return show(ctx, { title: T('Add a shop'), body: html`${has < plan(ctx).shops && way('shop')}<h1>${has ? T('Add a shop') : T('Tell us about your shop')}</h1>${note('bad', error)}${has >= plan(ctx).shops ? html`<p>${N(plan(ctx).shops, 'Your plan includes {1} shop.', 'Your plan includes {1} shops.')} <a href="/app/billing">See the plans</a></p>` : html`<form class="narrow card" method="post" action="/app/new">${csrf(ctx)}
 <div class="field"><label for="name">Shop name</label><input id="name" name="name" required maxlength="80" value="${v.name || ''}"></div>
 <div class="field"><label for="trade">What kind of shop is it?</label>${tradeSelect(v.trade || '', true)}</div>
-<div class="field"><label for="language">Language that your customers write in <span class="hint">The chat answers each customer in their own language. This sets the buttons.</span></label>${langSelect(v.language || 'auto')}</div>
+<details${v.timezone ? '' : raw(' data-fold')} open><summary>Language, website and time zone</summary><div class="field"><label for="language">Language that your customers write in <span class="hint">The chat answers each customer in their own language. This sets the buttons.</span></label>${langSelect(v.language || 'auto')}</div>
 <div class="field"><label for="website">Website <span class="hint">Leave this empty if you don't have one</span></label><input id="website" name="website" maxlength="200" inputmode="url" placeholder="example.com" value="${v.website || ''}"></div>
-<div class="field"><label for="timezone">Time zone</label>${zoneSelect(v.timezone || 'UTC', !v.timezone)}</div><button class="go">Continue</button></form>`}` }, status);
+<div class="field"><label for="timezone">Time zone</label>${zoneSelect(v.timezone || 'UTC', !v.timezone)}</div></details><button class="go">Continue</button></form>`}` }, status);
   };
   router.get('/app', (ctx) => {
     const a = ctx.need(), shops = db.all('SELECT * FROM shops WHERE account_id=? ORDER BY id', a.id), ok = ctx.query.get('ok');
@@ -714,7 +715,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
   router.get('/app/account/data', (ctx) => {
     const a = ctx.need(), all = (q, ...x) => db.all(q, ...x);
     const shops = all('SELECT * FROM shops WHERE account_id=?', a.id).map((s) => ({
-      ...s, facts: all('SELECT * FROM facts WHERE shop_id=?', s.id), facts_to_check: JSON.parse(db.get('SELECT data FROM finds WHERE shop_id=?', s.id)?.data || '{"facts":[]}').facts, questions: all('SELECT * FROM questions WHERE shop_id=?', s.id),
+      ...s, facts: all('SELECT * FROM facts WHERE shop_id=?', s.id), facts_to_check: JSON.parse(db.get('SELECT data FROM finds WHERE shop_id=?', s.id)?.data || '{"facts":[]}').facts, lines_from_a_photo: app.lists.data(s.id), questions: all('SELECT * FROM questions WHERE shop_id=?', s.id),
       chats: all('SELECT id, language, contact, is_test, created_at, last_at FROM chats WHERE shop_id=?', s.id).map((c) => ({ ...c, messages: all('SELECT role, body, status, helpful, created_at FROM messages WHERE chat_id=? ORDER BY id', c.id) })),
       telegram_bot: db.get('SELECT username, owner_name, created_at FROM bots WHERE shop_id=?', s.id) || null, telegram_helpers: db.all('SELECT name, since FROM bot_helpers WHERE shop_id=?', s.id), closed_days: db.get('SELECT day_from, day_to FROM holidays WHERE shop_id=?', s.id) || null,
       channels: all('SELECT id, kind, title, chat_id, bot_name, created_at FROM channels WHERE shop_id=?', s.id),
@@ -724,7 +725,7 @@ ${ready && html`<p class="soft small">Polar, a payment company, takes the paymen
       requests: all('SELECT * FROM orders WHERE shop_id=? ORDER BY id', s.id).map((o) => ({ ...o, lines: all('SELECT name, unit, price, count FROM order_lines WHERE order_id=?', o.id) })),
       posts: all('SELECT * FROM posts WHERE shop_id=?', s.id).map((p) => ({ ...p, places: all('SELECT channel_id, status, error, remote_id, done_at FROM targets WHERE post_id=?', p.id) })),
     }));
-    return json({ made_at: new Date(app.now()).toISOString(), account: { email: a.email, language: a.lang, plan: a.plan, plan_status: a.plan_status, paid_another_way: app.hands.all(a.id).filter((r) => !r.removed_at).map((r) => ({ plan: r.plan, months: r.months, amount: r.amount / 100, currency: r.currency, taken_over: r.credit / 100, from: r.starts_at, to: r.ended_at || r.ends_at, free_month: r.reason === 'invite' })), paid_by_transfer: app.transfers.data(a.id), invitations: app.invites.data(a.id), phones: app.push.all(a.id).map((d) => ({ name: d.name, tells: d.kinds.split(',').filter(Boolean), quiet_from: d.quiet_from, quiet_to: d.quiet_to, since: d.created_at })), created_at: a.created_at, trial_ends_at: a.trial_ends_at, helpful_emails: !a.tips_off, last_day_here: a.last_day, messages_to_us: app.support.data(a.id) }, usage: all('SELECT month, answers, posts FROM usage WHERE account_id=?', a.id), shops }, 200, { 'content-disposition': 'attachment; filename="my-data.json"' });
+    return json({ made_at: new Date(app.now()).toISOString(), account: { email: a.email, language: a.lang, plan: a.plan, plan_status: a.plan_status, paid_another_way: app.hands.all(a.id).filter((r) => !r.removed_at).map((r) => ({ plan: r.plan, months: r.months, amount: r.amount / 100, currency: r.currency, taken_over: r.credit / 100, from: r.starts_at, to: r.ended_at || r.ends_at, free_month: r.reason === 'invite' })), paid_by_transfer: app.transfers.data(a.id), invitations: app.invites.data(a.id), phones: app.push.all(a.id).map((d) => ({ name: d.name, tells: d.kinds.split(',').filter(Boolean), quiet_from: d.quiet_from, quiet_to: d.quiet_to, since: d.created_at })), created_at: a.created_at, trial_ends_at: a.trial_ends_at, helpful_emails: !a.tips_off, last_day_here: a.last_day, messages_to_us: app.support.data(a.id), our_notes_of_a_visit: app.first.data(a.id) }, usage: all('SELECT month, answers, posts FROM usage WHERE account_id=?', a.id), shops }, 200, { 'content-disposition': 'attachment; filename="my-data.json"' });
   });
   router.post('/app/account/delete', async (ctx) => {
     const a = ctx.need(), f = await ctx.form();

@@ -11,6 +11,7 @@ import { LINK_DAYS, MOST_TESTERS } from '../testers.js';
 import { showTime } from '../time.js';
 import { addCost } from '../usage.js';
 import { PARTS, STEPS, headOf } from '../results.js';
+import { PHOTO_ANSWERS, mostCost } from '../photo-list.js';
 import { csrf, note, ownerPage } from './layout.js';
 
 const n = (x) => Number(x || 0).toLocaleString('en-US');
@@ -49,6 +50,7 @@ ${t?.sizes && html`<p><b>${headOf('Cost test', { ...t, cost: t.cost / 1e6 })}</b
 <div class="scroll" role="region" aria-label="Cost of a plan in one month" tabindex="0"><table><thead><tr><th>Plan at full use</th><th>AI cost</th><th>Part of the price</th><th>At the very worst</th></tr></thead><tbody>${PAID.map((k) => { const m = sale.month(k); return html`<tr><td>${PLANS[k].name}: ${n(PLANS[k].answers)} answers</td><td>${usd(m.full)}</td><td>${percent(m.full / 1e6 / PLANS[k].price)}</td><td>${usd(m.worst)}, ${percent(m.worst / 1e6 / PLANS[k].price)}</td></tr>`; })}</tbody></table></div>
 ${PAID.every((k) => t.sizes[k].steps) && html`<h3>Where the money goes</h3><p class="small soft">One answer in a busy shop with the most facts of its plan, in thousandths of a cent. "From memory" is what the AI still had ready.</p><div class="scroll" role="region" aria-label="Cost of each step" tabindex="0"><table><thead><tr><th>Plan and step</th>${Object.values(PARTS).map((x) => html`<th>${x[0].toUpperCase() + x.slice(1)}</th>`)}<th>In all</th></tr></thead><tbody>${PAID.flatMap((k) => Object.entries(t.sizes[k].steps).map(([step, x]) => html`<tr><td>${PLANS[k].name}, ${STEPS[step].toLowerCase()}</td>${Object.keys(PARTS).map((p) => html`<td>${n(Math.round(x[p] / 10))}</td>`)}<td>${n(Math.round(x.cost / 10))}</td></tr>`))}</tbody></table></div>`}
 <p class="soft small">Some answers fail a check and get one more try. The plans above count this for ${Math.round(sale.again() * 100)} of 100 answers, ${app.setup.accuracy()?.again && sale.again() !== AGAIN ? 'as in your last accuracy test' : 'until your accuracy test shows the real number'}, and at the very worst for all of them.</p>
+<p class="soft small">A photo of a price list counts as ${PHOTO_ANSWERS} answers, and costs at most about ${usd(mostCost(config.ai), 4)}. Photos of a price list are ${app.lists.on() ? 'on' : 'off'}.</p>
 <p class="soft small">Full use: every answer of the month, spread over 12 hours a day, and every shop of the plan has the most facts allowed. The very worst: the questions come so that the AI has to read all facts again as often as possible, day and night.</p>`}`, status);
   };
   router.get('/admin/plans', (ctx) => plansPage(ctx));

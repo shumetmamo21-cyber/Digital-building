@@ -328,6 +328,15 @@ CREATE TABLE holidays(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE
 CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'done', print TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL);
 CREATE INDEX runs_kind ON runs(kind, id);
 INSERT INTO runs(kind,at,data) SELECT CASE name WHEN 'accuracy_test' THEN 'accuracy' WHEN 'second_check' THEN 'second' ELSE 'cost' END, coalesce(json_extract(value,'$.at'),0), value FROM settings WHERE name IN ('accuracy_test','second_check','cost_test') AND json_valid(value) AND json_type(value)='object';
+`,
+// 29: the lines that were read from a photo of a price list, until the owner has checked them. The photo itself is a file and never stands in here. visited: the
+// shops that the app's owner went to, with their own notes. It goes along with a prepared shop (prepared_id) or an account (account_id) when there is one.
+// asked: how many questions somebody asked through the private link of a prepared shop.
+`CREATE TABLE photo_lists(shop_id INTEGER PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, photo TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE visited(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, trade TEXT NOT NULL DEFAULT 'other', lang TEXT NOT NULL DEFAULT 'am', note TEXT NOT NULL DEFAULT '', day TEXT NOT NULL, agreed_at INTEGER, closed_at INTEGER,
+  prepared_id INTEGER REFERENCES prepared(id) ON DELETE SET NULL, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, changed_at INTEGER NOT NULL);
+CREATE UNIQUE INDEX visited_prepared ON visited(prepared_id) WHERE prepared_id IS NOT NULL;
+ALTER TABLE prepared ADD COLUMN asked INTEGER NOT NULL DEFAULT 0;
 `];
 
 export const VERSION = MIGRATIONS.length;

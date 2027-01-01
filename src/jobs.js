@@ -217,6 +217,7 @@ export function jobs(app) {
       ]) part(() => db.run(sql, ...v));
       part(() => app.orders.wipe());
       part(() => app.support.clean());
+      part(() => app.first.clean());
       part(() => {
         for (const p of db.all("SELECT id, shop_id, photo FROM posts WHERE photo IS NOT NULL AND status IN ('sent','reminded','mixed') AND updated_at<?", now - 90 * DAY)) {
           db.run('UPDATE posts SET photo=NULL WHERE id=?', p.id);
@@ -270,6 +271,7 @@ export function jobs(app) {
         await self.safely('hands', () => app.hands.work());
         await self.safely('transfers', () => app.transfers.work());
         await self.safely('prepared', () => app.prepared.work());
+        await self.safely('photo lists', () => app.lists.work());
         await self.safely('credits', () => app.hands.credit());
         await self.safely('invites', () => app.invites.work());
         await self.safely('sale', () => app.sale.check());

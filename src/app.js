@@ -51,6 +51,8 @@ import { hands } from './hand.js';
 import { transfers } from './transfer.js';
 import { worth } from './worth.js';
 import { prepared } from './prepared.js';
+import { photoLists } from './photo-list.js';
+import { firstShops } from './first-shops.js';
 import { readyRoutes } from './pages/ready.js';
 import { leafletRoutes } from './pages/leaflet.js';
 import { numbers } from './numbers.js';
@@ -102,6 +104,8 @@ export function createApp(config, { db = openDb(path.join(config.dataDir, 'app.d
   app.orders = orders(app);
   app.worth = worth(app);
   app.prepared = prepared(app);
+  app.lists = photoLists(app);
+  app.first = firstShops(app);
   app.pages = pages(db);
   app.push = push(app);
   app.undo = undo(app);

@@ -40,6 +40,39 @@
   for (const b of $$('[data-print]')) b.addEventListener('click', () => print());
   addEventListener('pageshow', () => $$('form button').forEach((b) => { b.disabled = false; if (b.dataset.old) b.textContent = b.dataset.old; }));
 
+  // Draws a photo again in a smaller size, as a JPG. Where it was taken is not in the new one. `always`: also when that makes no smaller file.
+  const load = (f) => (window.createImageBitmap ? createImageBitmap(f) : new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }));
+  const shrink = async (f, most, always) => {
+    try {
+      const pic = await load(f), k = Math.min(1, most / Math.max(pic.width, pic.height)), c = document.createElement('canvas');
+      c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(pic, 0, 0, c.width, c.height);
+      const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88));
+      return out && (out.size < f.size || always) ? out : f;
+    } catch { return f; }
+  };
+  // A photo of a price list: one choice sends it, and the page with its lines opens by itself. It stays here until then, so that nobody has to take it twice.
+  const list = $('#list-photo');
+  if (list) {
+    const note = $('#list-photo-note'), again = $('#list-photo-again'); let held = null;
+    const send = async () => {
+      again.hidden = true; list.disabled = true; note.textContent = w('Reading your photo. This can take a minute…');
+      let more = true;
+      try {
+        held = held || await shrink(list.files[0], 2000, true);
+        if (held.size > 3.7e6) { more = false; throw new Error(w('That photo is too large. Pick a smaller one.')); }
+        const r = await fetch(list.dataset.list, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': list.dataset.csrf }, body: held }), d = await r.json();
+        if (!r.ok) { more = !!d.again; throw new Error(d.error); }
+        location.href = d.to; return;
+      } catch (e) { note.textContent = (e.name !== 'TypeError' && e.name !== 'SyntaxError' && e.message) || w('The photo did not arrive. Please try again.'); }
+      again.hidden = !more; list.disabled = false; if (!more) { held = null; list.value = ''; }
+    };
+    list.addEventListener('change', () => { if (list.files[0]) { held = null; send(); } });
+    again.addEventListener('click', send);
+    // After "back", the old answer of this page is over.
+    addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  }
+
   // A page can hold more than one picture. The parts that belong together begin with the same word.
   let going = 0;
   for (const file of $$('input[type=file][data-to$="/photos"]')) {
@@ -58,16 +91,7 @@
     // Phone photos are often far bigger than any network shows. A smaller copy uploads faster, and saves mobile data.
     // A product's photo is only ever shown small, so it is made small, for customers with little data. That also takes out where it was taken.
     const most = Number(file.dataset.most) || 2048;
-    const smaller = async (f) => {
-      if (f.size < 1e6 && !file.dataset.most) return f;
-      try {
-        const pic = await createImageBitmap(f), k = Math.min(1, most / Math.max(pic.width, pic.height)), c = document.createElement('canvas');
-        c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k);
-        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(pic, 0, 0, c.width, c.height);
-        const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88));
-        return out && (out.size < f.size || file.dataset.most) ? out : f;
-      } catch { return f; }
-    };
+    const smaller = (f) => (f.size < 1e6 && !file.dataset.most ? f : shrink(f, most, !!file.dataset.most));
     file.addEventListener('change', async () => {
       const f = file.files[0];
       if (!f) return;
@@ -151,6 +175,6 @@
     // Browsers and servers can use different names for one place, such as Kolkata and Calcutta. This compares what each name stands for.
     const real = (z) => { try { return new Intl.DateTimeFormat('en', { timeZone: z }).resolvedOptions().timeZone; } catch { return ''; } };
     const mine = Intl.DateTimeFormat().resolvedOptions().timeZone, all = [...zone.options], found = all.find((o) => o.value === mine) || all.find((o) => real(o.value) === mine);
-    if (found) zone.value = found.value;
+    if (found) { zone.value = found.value; const fold = $('details[data-fold]'); if (fold) fold.open = false; }
   }
 })();
