@@ -75,14 +75,22 @@ export function ownerRoutes(app, router) {
     const zone = db.get('SELECT timezone FROM shops WHERE account_id=? ORDER BY id', ctx.account.id)?.timezone || 'UTC';
     if (p.pastDue) return html`<div class="note bad" role="alert"><p>Your last payment did not go through. Your plan works until ${showDay(p.graceEnds, 'UTC')}. <a href="/app/billing">Update your card</a></p></div>`;
     if (p.ended && ctx.account.plan_status === 'past_due') return html`<div class="note bad" role="alert"><p>Your plan is paused, because your payment did not go through. The chat passes every question to you, customers can't send orders or ask for a day, and planned posts don't go out. <a href="/app/billing">Update your card</a></p></div>`;
+    // Somebody who has paid already is not sent to pay again. The page for plans says this on its own.
+    const a = ctx.account, sent = a.plan_status === 'none' && ctx.path !== '/app/billing' ? app.transfers.state(a) : null, more = PAID.includes(a.hand_plan) && !billing.ready() && !app.transfers.closed(a) && app.transfers.plans().includes(a.hand_plan) ? html`<a href="/app/billing/transfer?plan=${a.hand_plan}&months=1">${T('Pay for more time')}</a>` : '';
+    const about = sent?.status === 'waiting' ? html`<b>${T('We are looking for your payment')}${dot()}</b> ${T('You get an email when we have seen the money. Please pay nothing more until then.')} <a href="/app/billing/transfer">${T('See what you sent')}</a>` : sent ? html`${T`We could not find the payment with the number ${sent.ref}. Please compare it with the message from telebirr or your bank, and send it again.`} <a href="/app/billing/transfer">${T('Send the right number')}</a>` : '';
     if (p.ended) {
       const say = PAID.includes(ctx.account.plan) || ctx.account.hand_plan ? T('Your plan has ended, so the chat passes every question to you, customers can\'t send orders or ask for a day, and planned posts don\'t go out.') : T('Your free trial has ended, so the chat passes every question to you, customers can\'t send orders or ask for a day, and planned posts don\'t go out.');
       // The page for plans itself says what can be picked there.
-      return ctx.path === '/app/billing' ? html`<div class="note warn"><p>${say}</p></div>` : main ? html`<div class="note warn"><p>${say}</p><p class="goto"><a href="/app/billing">Pick a plan</a></p></div>` : html`<div class="note warn"><p>${say} <a href="/app/billing">Pick a plan</a></p></div>`;
+      return ctx.path === '/app/billing' ? html`<div class="note warn"><p>${say}</p></div>` : about ? html`<div class="note warn"><p>${say}</p><p>${about}</p></div>` : main ? html`<div class="note warn"><p>${say}</p><p class="goto">${more || html`<a href="/app/billing">Pick a plan</a>`}</p></div>` : html`<div class="note warn"><p>${say} ${more || html`<a href="/app/billing">Pick a plan</a>`}</p></div>`;
     }
     if (todayOf(db, ctx.account.id, app.now()).answers >= p.day && u.answers < p.answers) return html`<div class="note warn"><p>Today's ${n(p.day)} AI answers are used, so the chat passes every question to you. It answers again at ${showClock(Math.ceil((app.now() + 1) / 86400000) * 86400000, zone)} (${zoneName(zone)}), and your month still has ${n(p.answers - u.answers)}.</p></div>`;
     if (u.answers >= p.answers) return html`<div class="note warn"><p>This month's AI answers are used up, so the chat passes every question to you. They start again on ${showDay(nextMonth(app.now()), 'UTC')}. <a href="/app/billing">See your plan</a></p></div>`;
-    return '';
+    // On Home, in the last days, as in the emails: not everybody reads their email. Who has paid for more time, or pays by card, reads nothing.
+    if (!main || a.plan_status !== 'none' || a.free || a.is_system) return '';
+    if (about) return html`<div class="note${sent.status === 'refused' ? ' warn' : ''}"><p>${about}</p></div>`;
+    const ends = p.handEnds || p.trialEnds, left = ends - app.now(); if (!ends || !app.paying.open() || app.hands.then(a.id) || left > (p.handEnds ? 7 : 3) * 86400000) return '';
+    const day = showDay(ends, 'UTC'), again = p.handEnds && !app.hands.free(a.id) && more;
+    return html`<div class="note warn"><p>${p.handEnds ? T`Your ${PLANS[a.hand_plan]?.name || ''} plan ends on ${day}. After that, the chat passes every question to you.` : T`Your free trial ends on ${day}. After that, the chat passes every question to you. Nothing is charged by itself.`}${again && html` ${T('To go on without a break, pay again now: a person checks each payment first.')}`}</p><p class="goto">${again || html`<a href="/app/billing">Pick a plan</a>`}</p></div>`;
   };
 
   // ---- Shops

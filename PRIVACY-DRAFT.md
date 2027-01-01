@@ -158,3 +158,11 @@ One sentence for each. Say yes, no, or what to change. The longer texts for the 
 **For practice accounts (1 January 2027), under "If you have an account"**
 
 > We sometimes play through the app with a practice account of our own. It has a made-up address, holds no data of other people, and is deleted after a day at the latest.
+
+**For "Tell me when it is back" (1 January 2027, later), after the sentence about the link that stops these emails**
+
+> On the same page you can choose to stop only the emails of the shop that wrote. Then we delete your address from the list of that shop alone, and keep the scrambled mark together with the number of that shop.
+
+**For paying a shop in its Telegram chat (1 January 2027, later)**
+
+> When you owe a shop money for a request, and you write something into its Telegram chat that looks like the number of a payment, the app asks you whether it is one. Only when you press the button does it go to the shop, together with your request. It does not go to the AI.

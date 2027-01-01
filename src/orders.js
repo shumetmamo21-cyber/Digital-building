@@ -342,7 +342,9 @@ export function orders(app) {
       if (o.paid_at) return `${P.see} ${link}`;
       if (!(amount > 0)) { db.run("UPDATE orders SET due=NULL, pay='' WHERE id=?", o.id); return `${P.see} ${link}`; }
       db.run('UPDATE orders SET due=?, pay=? WHERE id=?', amount, JSON.stringify(w), o.id);
-      return `${app.getpaid.how({ ...o, due: amount }, w, o.lang)}\n\n${P.open} ${link}`;
+      // In Telegram the number of the payment can be typed right there.
+      const here = onAccount(w) && o.chat_id && db.get('SELECT tg_chat t FROM chats WHERE id=?', o.chat_id)?.t;
+      return `${app.getpaid.how({ ...o, due: amount }, w, o.lang)}\n\n${P.open} ${link}${here ? `\n\n${P.refHere}` : ''}`;
     },
     // Says something about a request to the customer, in the chat and in Telegram. Returns how it reaches them, like setStatus.
     say(shop, o, text) {

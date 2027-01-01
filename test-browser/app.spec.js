@@ -467,3 +467,13 @@ test('customers who come back: one waits for a sold out thing, and the owner has
   await page.getByRole('link', { name: 'Open: Sara' }).click(); await page.locator('#note').fill('Likes it strong'); await fits(page, 'one customer'); await accessible(page, 'one customer'); await shot(page, 'customer'); await page.getByRole('button', { name: 'Save the note' }).click(); await expect(page.locator('#note')).toHaveValue('Likes it strong');
   await page.getByRole('link', { name: 'Delete this customer' }).click(); await expect(page.getByRole('heading', { name: 'Delete Sara for good?' })).toBeVisible(); await fits(page, 'delete a customer'); await accessible(page, 'delete a customer'); await page.getByRole('button', { name: 'Delete for good' }).click(); await expect(page.getByText('No customers yet')).toBeVisible();
 });
+
+test('a price in birr stands on one line in each language, on a small phone and on a tablet', async ({ page, s }) => {
+  s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s, 0.1); const boss = await s.owner('boss@example.com', { shop: null });
+  expect((await boss.post('/admin/transfers', { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Example Name', bank0: 'Commercial Bank of Ethiopia', number0: '1000123456789', name0: 'Example Name Trading', rate: '150', price_starter: '2900', price_growth: '5900', price_pro: '14900', password: 'correct horse battery' })).status).toBe(303);
+  for (const lang of ['en', 'am', 'om']) for (const width of [360, 768, 1100]) {
+    await page.context().addCookies([{ name: 'lang', value: lang, url: s.base }]); await page.setViewportSize({ width, height: 900 }); await page.goto(`${s.base}/pricing`); await page.evaluate(() => document.fonts.ready.then(() => null)); await fits(page, `prices ${lang} ${width}`);
+    // The first line of the price, without the small words below it.
+    const lines = await page.locator('.plan .price').evaluateAll((all) => all.map((p) => { const r = document.createRange(); r.selectNodeContents(p.firstChild); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; })); expect(lines, `${lang} ${width}`).toEqual([1, 1, 1]);
+  }
+});

@@ -62,6 +62,8 @@ export function customers(app) {
     note(shop, g, body) {
       db.tx(() => {
         for (const k of g.keys) db.run('DELETE FROM customer_notes WHERE shop_id=? AND who=?', shop.id, k);
+        // From before somebody else gave the same address: this note must not turn up at them.
+        for (const e of g.emails) if (!g.keys.includes(mailKey(e))) db.run('DELETE FROM customer_notes WHERE shop_id=? AND who=? AND instr(?,body)>0', shop.id, mailKey(e), g.note);
         if (body) for (const k of g.keys) db.run('INSERT INTO customer_notes(shop_id,who,body,changed_at) VALUES(?,?,?,?)', shop.id, k, body, app.now());
       });
     },

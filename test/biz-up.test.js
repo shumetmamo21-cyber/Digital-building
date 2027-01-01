@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { bot, keys, shop, two } from './shop.js';
-import { startApp } from './helpers.js';
+import { costTest, startApp } from './helpers.js';
 import { ORDER, fill, ow } from '../src/order-words.js';
 import { KINDS } from '../src/pages/kinds.js';
 import { PAY, pw } from '../src/pay-words.js';
@@ -31,6 +31,11 @@ test('the address of somebody else, typed beside another phone number, joins nob
   s.app.customers.clean(); assert.equal(people(x)[0].note, 'A good customer');
   // Once only she has that address, deleting her deletes all of it.
   await o.post(o.at(`/customers/${left[0].id}/delete`)); assert.equal(waits(x).length, 0); assert.equal(people(x).length, 0); assert.equal(db.get('SELECT count(*) n FROM customer_notes').n, 0);
+});
+
+test('the private note of a customer who is deleted never turns up at somebody with the same address', async (t) => {
+  const x = await shop(t), { o, db } = x; await two(x); await x.on('order', 'visit'); const a = await visit(x, { name: 'Hana', phone: '0911000001', email: 'h@example.org' }); await o.post(o.at(`/customers/r${a.id}/note`), { note: 'Owes me a pot' }); const b = await visit(x, { name: 'Other', phone: '0922000002', email: 'h@example.org', time: '16:00' });
+  await o.post(o.at(`/customers/r${b.id}/note`), { note: 'of the other one' }); assert.equal(people(x).find((g) => g.names[0] === 'Hana').note, 'Owes me a pot'); await o.post(o.at(`/customers/r${a.id}/delete`)); assert.deepEqual(people(x).map((g) => g.note), ['of the other one']); assert.ok(!JSON.stringify(db.all('SELECT * FROM customer_notes')).includes('Owes'));
 });
 
 test('an address that is not certain goes with the order of the same chat, and otherwise stands alone', async (t) => {
@@ -128,4 +133,49 @@ test('a price in Afaan Oromo fits on one line on a tablet and on a phone', () =>
   const css = fs.readFileSync(new URL('../public/app.css', import.meta.url), 'utf8'), rem = (re) => Number(re.exec(css)[1]) * 16, text = 'qarshii 88,888', wide = (px) => 6.64 * px - text.length * 0.04 * px;
   assert.ok(wide(33.6) > 175, 'with the size for the other languages it takes two lines'); const inside = (view, n) => (view - 40 - (n - 1) * 16) / n - 54;
   assert.ok(wide(rem(/max-width:1099px\)\{[^}]*\}\.plans:not\(\.few\) \.price:lang\(om\)\{font-size:([\d.]+)rem\}/)) <= inside(760, 3)); assert.ok(wide(rem(/\n\.plan \.price:lang\(om\)\{font-size:([\d.]+)rem\}/)) <= inside(360, 1)); assert.ok(wide(40) <= inside(1100, 3));
+});
+
+// ---- The walk of a shop owner: signing up, paying, paying late, paying again
+const DAY = 86400000;
+async function sells(t) {
+  const s = await startApp({ plans: 'new' }); t.after(s.stop); s.app.ai = { ...s.app.ai, name: 'anthropic' }; costTest(s, 0.1); for (const k of ['starter', 'growth', 'pro']) s.app.sale.set(k, true); s.app.setup.canSignUp = () => true; s.config.supportEmail = 'help@shop.example';
+  const boss = await s.owner('boss@example.com', { shop: null }); assert.equal((await boss.post('/admin/transfers', { on: 'yes', telebirr: '0911 22 33 44', telebirrName: 'Example', bank0: 'CBE', number0: '1000123456789', name0: 'Example', rate: '150', price_starter: '2900', price_growth: '5900', price_pro: '14900', password: PW })).status, 303);
+  const o = await s.owner('new@example.com', { shop: 'Almaz <i>Shop', website: '' }), home = async () => (await o.get(o.at(''))).html.replace(/data-words="[^"]*"/, '');
+  const send = async (ref, plan = 'growth') => { const q = (await o.get(`/app/billing/transfer?plan=${plan}`)).html.match(/name="quote" value="([^"]+)"/)[1]; assert.equal((await o.post('/app/billing/transfer', { quote: q, ref })).status, 303); return s.db.get('SELECT * FROM transfers ORDER BY id DESC LIMIT 1'); };
+  return { s, boss, o, home, send, decide: async (r, what) => { const x = await (what === 'received' ? s.app.transfers.received(r.id, r.ref) : s.app.transfers.close(r.id, r.ref, what)); assert.ok(!x.error, x.error); } };
+}
+const SOON = /Your free trial ends on|plan ends on/, AGAIN = /\/app\/billing\/transfer\?plan=growth&(?:amp;)?months=1/;
+
+test('Home says in the last days that the trial or the plan ends, and who has paid is never sent to pay again', async (t) => {
+  const { s, o, home, send, decide } = await sells(t); assert.doesNotMatch(await home(), SOON); s.clock.t = o.account().trial_ends_at - 4 * DAY; assert.doesNotMatch(await home(), SOON); s.clock.t += 2 * DAY; let h = await home(); assert.match(h, /Your free trial ends on/); assert.match(h, /href="\/app\/billing">Pick a plan/);
+  // A payment that waits, before the end and after it.
+  const one = await send('CHQ0FJ403O'); h = await home(); assert.match(h, /We are looking for your payment/); assert.doesNotMatch(h, SOON); s.clock.t += 3 * DAY; h = await home(); assert.match(h, /Your free trial has ended/); assert.match(h, /Please pay nothing more until then/); assert.doesNotMatch(h, />Pick a plan</); assert.equal(((await o.get('/app/billing')).html.match(/We are looking for your payment/g) || []).length, 1, 'said once on the page of the plan');
+  assert.match((await o.get('/app/billing/transfer')).html, /hear nothing for a whole day\? Write to help@shop\.example/);
+  // The number was wrong. Then that is what to do, and not another payment.
+  await decide(one, 'refused'); h = await home(); assert.match(h, /could not find the payment with the number CHQ0FJ403O/); assert.match(h, />Send the right number</); assert.doesNotMatch(h, />Pick a plan</);
+  await decide(await send('CHQ0FJ403P'), 'received'); h = await home(); assert.doesNotMatch(h, /has ended|looking for|could not find|ends on/);
+  const end = o.account().hand_until; s.clock.t = end - 8 * DAY; assert.doesNotMatch(await home(), SOON); s.clock.t = end - 2 * DAY; h = await home(); assert.match(h, /Your Growth plan ends on/); assert.match(h, AGAIN); assert.match((await o.get(o.at('/questions'))).html, /^(?![\s\S]*plan ends on)/, 'on Home alone');
+  for (const lang of ['am', 'om']) { await o.post('/language', { lang, back: '/app' }); h = await home(); assert.match(h, AGAIN); assert.doesNotMatch(h, /plan ends on|Pay for more time|undefined|\{\d\}/); } await o.post('/language', { lang: 'en', back: '/app' });
+  // Late: one press leads to the same plan. Paid again before the end: nothing more is said.
+  s.clock.t = end + 2 * DAY; h = await home(); assert.match(h, /Your plan has ended/); assert.match(h, AGAIN); assert.match((await o.get('/app/billing/transfer?plan=growth&months=1')).html, /5,900 birr/); await decide(await send('CHQ0FJ403Q'), 'received'); s.clock.t = o.account().hand_until - 2 * DAY; assert.match(await home(), SOON); await decide(await send('CHQ0FJ403R'), 'received'); assert.doesNotMatch(await home(), SOON);
+});
+
+test('nobody reads about the end where nobody can pay, or with a plan for nothing', async (t) => {
+  const { s, o, home, boss } = await sells(t); s.clock.t = o.account().trial_ends_at - DAY; assert.match(await home(), SOON); s.db.run('UPDATE accounts SET free=1 WHERE id=?', o.account().id); assert.doesNotMatch(await home(), SOON); s.db.run('UPDATE accounts SET free=0 WHERE id=?', o.account().id);
+  s.db.run("DELETE FROM settings WHERE name='transfer'"); for (const k of ['starter', 'growth', 'pro']) s.app.sale.set(k, false); if (!s.app.paying.open()) assert.doesNotMatch(await home(), SOON); void boss;
+});
+
+test('the one who confirms payments sees the shop, since when it waits, and how many wait', async (t) => {
+  const { s, boss, send } = await sells(t), a = await send('CHQ0FJ403O'); const m = (await s.mails()).filter((q) => q.to[0] === 'boss@example.com').at(-1); assert.match(m.text, /Shop: Almaz <i>Shop/); s.clock.t += 5 * 3600000; let h = (await boss.get('/admin/transfers')).html; assert.match(h, /Shop: <b dir="auto">Almaz &lt;i&gt;Shop<\/b>/); assert.match(h, /Sent 5 hours ago/); assert.doesNotMatch(h, /payments wait, the oldest first/);
+  const two = await s.owner('b@example.com', { shop: 'Second' }), q = (await two.get('/app/billing/transfer?plan=starter')).html.match(/name="quote" value="([^"]+)"/)[1]; await two.post('/app/billing/transfer', { quote: q, ref: 'CHQ0FJ403X' }); h = (await boss.get('/admin/transfers')).html; assert.match(h, /2 payments wait, the oldest first/); assert.ok(h.indexOf('Almaz') < h.indexOf('Second')); assert.equal((await two.get('/admin/transfers')).status === 200, false, 'only the owner of the app'); void a;
+});
+
+test('the first steps: what is free stands at the sign-up, a shop without a website begins with its own words, and the link goes to Telegram', async (t) => {
+  const { s, o } = await sells(t), v = s.browser(); const h = (await v.get('/signup')).html; assert.match(h, /14 days free, with 100 AI answers\. No card needed\./); for (const l of ['am', 'om']) { await v.post('/language', { lang: l, back: '/signup' }); assert.doesNotMatch((await v.get('/signup')).html.replace(/data-words="[^"]*"/, ''), /No card needed|\{\d\}/); }
+  const at = (p) => p.indexOf('/facts/start"'), web = (p) => p.indexOf('name="url"'); let p = (await o.get(o.at('/start?at=facts'))).html; assert.ok(at(p) > 0 && at(p) < web(p)); assert.equal(p.split('/facts/start"').length, 2, 'once'); const b = await s.owner('site@example.com', { shop: 'Site' }); p = (await b.get(b.at('/start?at=facts'))).html; assert.ok(at(p) > web(p)); assert.equal(p.split('/facts/start"').length, 2);
+  p = (await o.get(o.at('/start?at=share'))).html; const link = p.match(/href="(https:\/\/t\.me\/share\/url\?[^"]+)"/)[1].replaceAll('&amp;', '&'), u = new URL(link); assert.equal(u.searchParams.get('url'), `${s.base}/c/${o.shop().key}`); assert.equal(u.searchParams.get('text'), 'Almaz <i>Shop');
+});
+
+test('with the way to pay, a customer in Telegram reads that the number can be written there, and nobody else does', async (t) => {
+  const x = await paying(t), o = await inBot(x, 71), k = x.g.sent.length; await yes(x, o); assert.ok(x.g.sent.slice(k).some((m) => m.text.includes(PAY.en.refHere))); const web = await order(x, { total: 90000 }); await yes(x, web); assert.ok(!JSON.stringify(x.db.all('SELECT body FROM messages WHERE chat_id=?', row(x, web).chat_id)).includes(PAY.en.refHere), 'the chat box has its own page for it');
 });
