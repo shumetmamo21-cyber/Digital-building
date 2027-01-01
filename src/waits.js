@@ -37,7 +37,10 @@ export function waits(app) {
     soldOut: (shop) => db.all('SELECT k.id, k.name, p.name product FROM kinds k JOIN products p ON p.id=k.product_id WHERE p.shop_id=? AND k.stock=0 ORDER BY p.name COLLATE NOCASE, k.place, k.id', shop.id).map((k) => ({ id: k.id, name: nameOf({ name: k.product }, k) })),
     // What an answer of the chat called sold out.
     inAnswer(shop, r) {
-      if (!['answered', 'partial'].includes(r.status) || !r.factIds?.length || !self.can(shop)) return [];
+      if (r.danger || !self.can(shop)) return [];
+      // The question went to the shop, and the customer heard that much: this is sold out. The answer has its name alone.
+      if (r.status === 'passed' && r.sold) { const l = self.soldOut(shop).filter((k) => k.name.toLowerCase() === String(r.sold).toLowerCase()); return l.length === 1 ? l : []; }
+      if (!['answered', 'partial'].includes(r.status) || !r.factIds?.length) return [];
       return db.all('SELECT k.id, k.name, p.name product FROM facts f JOIN kinds k ON k.id=f.kind_id JOIN products p ON p.id=k.product_id WHERE f.shop_id=? AND k.stock=0 AND f.id IN (SELECT value FROM json_each(?)) ORDER BY k.id LIMIT 3', shop.id, JSON.stringify(r.factIds)).map((k) => ({ id: k.id, name: nameOf({ name: k.product }, k) }));
     },
     // How many wait for each thing. Only those who said yes count.

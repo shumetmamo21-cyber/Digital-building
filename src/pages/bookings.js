@@ -9,7 +9,7 @@ import { csrf, note, notes } from './layout.js';
 import { empty, icon, named, wrong } from './parts.js';
 
 const WEEK = later(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']), DAYS = [1, 2, 3, 4, 5, 6, 0], dayName = (d) => T(WEEK[d]);
-const LENGTHS = [15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480], length = (m) => (m < 60 ? T`${m} minutes` : m === 60 ? T('1 hour') : m % 60 ? T`${Math.floor(m / 60)} hours and ${m % 60} minutes` : T`${m / 60} hours`);
+const LENGTHS = [15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480], length = (m) => (m < 60 ? T`${m} minutes` : m === 60 ? T('1 hour') : m % 60 ? N(Math.floor(m / 60), '1 hour and {2} minutes', '{1} hours and {2} minutes', m % 60) : T`${m / 60} hours`);
 const WHY = later({ name: 'Please write the name.', phone: 'Please check the phone number, or leave it empty.', day: 'Please pick a day from today on.', time: 'Please pick a time.', nights: 'Please write how many nights.', room: 'Please pick a room.', full: 'Somebody has it already. Pick another one, or tick the box to write it down anyway.', outside: 'That is outside your hours or on a day off. Pick another one, or tick the box to write it down anyway.', far: 'Please pick a day in the next 80 days. Names and phone numbers are deleted after 90 days, as the privacy page says.' });
 
 // The Oromo names of the months are the same in both calendars, so a week writes the day and the month as numbers.

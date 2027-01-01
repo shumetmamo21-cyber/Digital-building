@@ -120,7 +120,7 @@ export function botShop(app, { say, call, isStaff, get, orderTo, questionTo }) {
       const may = self.may(shop.id, chat), n = (sql) => db.get(sql, shop.id).n, wait = app.orders.waiting(shop.id), unpaid = n(`SELECT count(*) n FROM orders WHERE shop_id=? AND ${UNPAID}`), open = n("SELECT count(*) n FROM questions WHERE shop_id=? AND status='open'"), sells = n('SELECT count(*) n FROM products WHERE shop_id=?') > 0, c = may && closing(shop), link = inApp(b, chat, 'telegram');
       return {
         text: [T`${shop.name}: what do you want to do?`, may ? T('Each change is shown to you first, and counts after you press Yes. How customers pay you can only be changed in the app.') : link && `${T('You can also change a price, mark something as sold out and close for today here. Allow it once, on this page:')}\n${link}`].filter(Boolean).join('\n\n'),
-        keys: [[btn(`${T('Waiting requests')}: ${wait}`, 's:req')], [btn(`${T('Not paid yet')}: ${unpaid}`, 's:pay')], [btn(`${T('Open questions')}: ${open}`, 's:ask')], ...(may && sells ? [[btn(T('Change a price'), 's:p:0')], [btn(T('Sold out, or back'), 's:k:0')]] : []), ...(may ? [[c.shut ? btn(T('We are open after all'), 's:open') : btn(T('Close for today'), 's:close')]] : [])],
+        keys: [[btn(`${T('Waiting requests')}: ${wait}`, 's:req')], [btn(`${T('Not paid yet')}: ${unpaid}`, 's:pay')], [btn(`${T('Questions for you')}: ${open}`, 's:ask')], ...(may && sells ? [[btn(T('Change a price'), 's:p:0')], [btn(T('Sold out, or back'), 's:k:0')]] : []), ...(may ? [[c.shut ? btn(T('We are open after all'), 's:open') : btn(T('Close for today'), 's:close')]] : [])],
       };
     },
     // Everything with its price, or with what is sold out, a few at a time.
