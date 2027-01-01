@@ -66,6 +66,9 @@ This makes wrong answers rare, not impossible.
 | `src/jobs.js`, `src/email.js`, `src/limits.js` | Work in the background, emails that wait and try again, limits for each visitor |
 | `src/sale.js`, `src/ai/price.js` | Which plans are for sale, and what each costs in AI |
 | `src/testers.js` | Private sign-up links |
+| `src/check.js`, `src/try-copy.js`, `src/pages/admin-check.js` | "Check everything", the one next step, and the backup that is made only to see that it opens |
+| `src/rehearsal.js` | The made-up account with which the app's owner plays through the app once |
+| `src/paying.js` | The price and the sentences about paying, the same on every page and in every email |
 | `src/alerts.js`, `src/letters.js`, `src/notices.js` | Alerts to the app's owner, news to all account holders, and emails about one account |
 | `src/totp.js` | Two-step sign-in |
 | `src/outside.js` | The daily copy in outside storage, and bringing it back |
