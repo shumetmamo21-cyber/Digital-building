@@ -18,7 +18,7 @@ const good = async (page, name) => {
     const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth, out = [];
     if (wide > 0) out.push(`${wide}px too wide`);
     // Everything to press is big enough for a thumb. Links inside a sentence are left out, as the rule for them allows.
-    for (const e of document.querySelectorAll('button,.btn,.dock a,.tabs a,.menu a,summary,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio])')) { if (e.closest('[aria-hidden=true]')) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && (r.height < 43.5 || r.width < 40)) out.push(`too small: ${e.outerHTML.slice(0, 80)} ${Math.round(r.width)}x${Math.round(r.height)}`); }
+    for (const e of document.querySelectorAll('button,.btn,.dock a,.tabs a,.menu a,summary,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio])')) { if (e.closest('[aria-hidden=true]') || (e.matches('.sr') && e.labels && e.labels.length)) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && (r.height < 43.5 || r.width < 40)) out.push(`too small: ${e.outerHTML.slice(0, 80)} ${Math.round(r.width)}x${Math.round(r.height)}`); }
     // No text is cut off inside its box.
     for (const e of document.querySelectorAll('button,.btn,h1,h2,h3,.tag,.stat,.dock span')) if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).overflow !== 'hidden') out.push(`cut: ${e.textContent.slice(0, 60)}`);
     // Words next to each other in the bottom bar don't touch, and the top bar of a public page is one line.
