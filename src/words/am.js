@@ -2776,4 +2776,10 @@ export default {
   "What was asked for and its value stay in your report, without a name.": "የተጠየቀው ነገርና ዋጋው ያለ ስም በሪፖርትዎ ውስጥ ይቆያሉ።",
   "What stands in your own mailbox or your own Telegram, you delete there. Copies of the database that still hold it are gone after 7 days.": "በራስዎ የመልእክት ሳጥን ወይም በራስዎ Telegram ውስጥ ያለውን እዚያው ይሰርዙ። ይህን የያዙ የመረጃ ቋቱ ቅጂዎች ከ7 ቀን በኋላ ይጠፋሉ።",
   "Keep the customer": "ደንበኛው ይቆይ",
+  "A customer who finds something sold out can ask for one message when it is back, in Telegram or by email. You see how many wait for it under <1>Products</1>, but not who. When you press <2>In stock again</2>, they get that one message a few minutes later, and nothing else.": "የሆነ ዕቃ አልቆ ያገኘ ደንበኛ ተመልሶ ሲገኝ በTelegram ወይም በኢሜይል አንድ መልእክት እንዲደርሰው መጠየቅ ይችላል። ስንት ሰዎች እንደሚጠብቁት በ<1>ዕቃዎች</1> ውስጥ ያያሉ፤ እነማን እንደሆኑ ግን አያዩም። <2>እንደገና አለ</2> የሚለውን ሲጫኑ ያ አንድ መልእክት ከጥቂት ደቂቃዎች በኋላ ይደርሳቸዋል፤ ሌላ ምንም አይላክም።",
+  "Your customers": "ደንበኞችዎ",
+  "Under <1>Customers</1>, you see everybody who asked for something, what is still unpaid, and your own private notes. When somebody asks you to forget them, open their page and press <2>Delete this customer</2>.": "በ<1>ደንበኞች</1> ስር የሆነ ነገር የጠየቁትን ሁሉ፣ ገና ያልተከፈለውን እና የግል ማስታወሻዎችዎን ያያሉ። አንድ ሰው መረጃውን እንዲሰርዙ ሲጠይቅዎ ገጹን ይክፈቱና <2>ይህን ደንበኛ ይሰርዙ</2> የሚለውን ይጫኑ።",
+  "Run your shop from Telegram": "ሱቅዎን ከTelegram ያስተዳድሩ",
+  "Write <1>/shop</1> to your bot. You see the requests and questions that wait and what is unpaid, and you can change a price, mark something as sold out, or close for today. You read each change before it counts, press once to confirm it, and can take it back with <2>Undo</2>.": "ለቦትዎ <1>/shop</1> ብለው ይጻፉ። መልስ የሚጠብቁ ትዕዛዞችንና ጥያቄዎችን እንዲሁም ያልተከፈለውን ያያሉ፤ ዋጋ መቀየር፣ ዕቃ አልቋል ማለት ወይም ለዛሬ መዝጋት ይችላሉ። እያንዳንዱን ለውጥ ከመጽናቱ በፊት ያነባሉ፣ አንዴ በመጫን ያረጋግጣሉ፣ <2>ወደነበረበት ይመልሱ</2> በሚለውም መመለስ ይችላሉ።",
+  "Only you can do this, and helpers whom you allow under <1>Telegram</1> in this app. How customers pay you can't be changed there.": "ይህን ማድረግ የሚችሉት እርስዎ እና በዚህ መተግበሪያ <1>Telegram</1> ስር የፈቀዱላቸው ረዳቶች ብቻ ናችሁ። ደንበኞች እንዴት እንደሚከፍሉዎት እዚያ መቀየር አይቻልም።",
 };
