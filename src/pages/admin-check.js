@@ -26,7 +26,7 @@ export function adminCheck(app, router, { admin }) {
   // ---- Check everything
   router.get('/admin/check', (ctx) => {
     admin(ctx);
-    const lines = app.check.lines(), last = app.check.last(), done = lines.filter((l) => l.ok).length, next = app.check.next();
+    const lines = app.check.lines().sort((a, b) => !!a.ok - !!b.ok), last = app.check.last(), done = lines.filter((l) => l.ok).length, next = app.check.next();
     return show(ctx, 'Is the app ready?', html`${next ? nextBox(app, '/admin/check') : html`<div class="note good"><p><b>Nothing is left to do.</b></p></div>`}
 <p><b>${done} of ${lines.length} are green.</b> ${last ? `Last tried on ${clock(last.at)}.` : 'Nothing was tried yet.'}</p>${checkButton(ctx, app, !next || ['check', 'clock'].includes(next.key) || next.to === '/admin/check')}
 <p class="soft small">It makes a copy of your data, opens it and deletes it again. It sends one email to you and one message to your own Telegram. It asks your AI, your web address and your way of payment whether they answer. None of this costs money.</p>

@@ -57,7 +57,7 @@
   if (list) {
     const note = $('#list-photo-note'), again = $('#list-photo-again'); let held = null;
     const send = async () => {
-      again.hidden = true; list.disabled = true; note.textContent = w('Reading your photo. This can take a minute…');
+      again.hidden = true; list.disabled = true; note.className = 'small'; note.textContent = w('Reading your photo. This can take a minute…');
       let more = true;
       try {
         held = held || await shrink(list.files[0], 2000, true);
@@ -65,7 +65,7 @@
         const r = await fetch(list.dataset.list, { method: 'POST', headers: { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': list.dataset.csrf }, body: held }), d = await r.json();
         if (!r.ok) { more = !!d.again; throw new Error(d.error); }
         location.href = d.to; return;
-      } catch (e) { note.textContent = (e.name !== 'TypeError' && e.name !== 'SyntaxError' && e.message) || w('The photo did not arrive. Please try again.'); }
+      } catch (e) { note.className = 'note bad'; note.textContent = (e.name !== 'TypeError' && e.name !== 'SyntaxError' && e.message) || w('The photo did not arrive. Please try again.'); }
       again.hidden = !more; list.disabled = false; if (!more) { held = null; list.value = ''; }
     };
     list.addEventListener('change', () => { if (list.files[0]) { held = null; send(); } });

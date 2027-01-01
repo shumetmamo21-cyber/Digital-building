@@ -2848,4 +2848,6 @@ export default {
   "Write 0 when it is free for everybody. Leave the price empty when you tell it later. Leave a place empty to remove it.": "Nama hundaaf bilisa yoo ta'e 0 barreessaa. Gatii booda kan himtan yoo ta'e duwwaa dhiisaa. Iddoo tokko haquuf duwwaa dhiisaa.",
   "Add another bank account": "Herrega baankii biraa dabalaa",
   "See the plans": "Paakeejiiwwan ilaalaa",
+  "Go to the line": "Gara sararichaa deemaa",
+  "Pick a plan": "Paakeejii filadhaa",
 };

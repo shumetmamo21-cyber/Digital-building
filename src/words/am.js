@@ -2848,4 +2848,6 @@ export default {
   "Write 0 when it is free for everybody. Leave the price empty when you tell it later. Leave a place empty to remove it.": "ለሁሉም ነጻ ከሆነ 0 ይጻፉ። ዋጋውን በኋላ የሚናገሩ ከሆነ ባዶ ይተዉት። ቦታን ለማስወገድ ባዶ ይተዉት።",
   "Add another bank account": "ሌላ የባንክ ሂሳብ ይጨምሩ",
   "See the plans": "ጥቅሎቹን ይመልከቱ",
+  "Go to the line": "ወደ መስመሩ ይሂዱ",
+  "Pick a plan": "ጥቅል ይምረጡ",
 };

@@ -44,3 +44,22 @@ test('a price is asked for in birr and not in "ETB", each line of a list says wh
   assert.equal(d.querySelectorAll('.checks li').length, 2); assert.match(d.querySelector('.checks').textContent, /Price in birr/); assert.ok(!d.querySelector('.checks').textContent.includes('ETB')); assert.equal(d.querySelector('.checks .use').textContent, 'Use this');
   const full = doc((await o.get('/app/new')).html); assert.equal(full.querySelector('main .go').textContent, 'See the plans'); assert.equal(full.querySelector('main .go').getAttribute('href'), '/app/billing');
 });
+test('a shop with very many products and facts gets them in parts, and a change comes back to the same one', async (t) => {
+  const s = await startApp({ plans: ['pro'] }); t.after(s.stop); const o = await s.owner(), id = o.shopId, ids = [];
+  s.db.tx(() => { for (let i = 0; i < 95; i++) { const p = Number(s.db.run('INSERT INTO products(shop_id,name,about,created_at,updated_at) VALUES(?,?,?,1,1)', id, `Thing ${String(i).padStart(3, '0')}`, '').lastInsertRowid); ids.push(p); s.db.run('INSERT INTO kinds(product_id,name,price,stock,place) VALUES(?,?,100,1,0)', p, ''); s.db.run('INSERT INTO facts(shop_id,topic,body,created_at,updated_at) VALUES(?,?,?,1,1)', id, `Topic ${String(i).padStart(3, '0')}`, 'x'); } });
+  const get = async (p) => doc((await o.get(o.at(p))).html), count = (d, q) => d.querySelectorAll(q).length;
+  let d = await get('/products'); assert.equal(count(d, '.items>.goods'), 30); const more = d.querySelector('a[href*="n=60"]'); assert.equal(more.textContent, 'Show more'); assert.match(d.body.textContent, /30 of 95/); d = doc((await o.get(more.getAttribute('href').split('#')[0])).html); assert.equal(count(d, '.items>.goods'), 60); assert.ok(d.getElementById(more.getAttribute('href').split('#')[1]), 'it goes on where it stopped');
+  assert.equal(count(await get('/products?n=9999'), '.items>.goods'), 95); for (const n of ['-5', 'x', '1e9', '']) assert.equal(count(await get(`/products?n=${n}`), '.items>.goods'), 30);
+  // One that stands far below: marked as sold out, and the page shows it again.
+  const far = (await get('/products?n=9999')).querySelectorAll('.items>.goods')[80].id.slice(1), r = await o.post(o.at(`/products/stock/${s.db.get('SELECT id FROM kinds WHERE product_id=?', far).id}`), { stock: 'no' }), to = r.headers.get('location'); d = doc((await o.get(to.split('#')[0])).html); assert.ok(d.getElementById(to.split('#')[1])); assert.match(d.getElementById(`p${far}`).textContent, /Sold out/);
+  assert.equal(count(await get('/products?q=thing+094'), '.items>.goods'), 1, 'a search looks through all of them'); d = await get('/facts'); assert.equal(count(d, '.items>li[id^=f]'), 30); assert.match(d.body.textContent, /30 of 98/); const last = s.db.get('SELECT max(id) n FROM facts WHERE kind_id IS NULL').n; assert.ok((await get(`/facts?p=${last}`)).getElementById(`f${last}`));
+});
+test('errors stand where they belong: the line of a list, the field of a name, the form of a fact', async (t) => {
+  const s = await startApp(); t.after(s.stop); const o = await s.owner(); let d = doc((await o.post(o.at('/products/save'), { n: ['Shiro', 'Tibs'], k: ['', ''], p: ['120', 'about 5'], u: ['', ''], a: ['', ''], on: ['0', '1'], s: ['0', '1'] })).html);
+  const go = d.querySelector('[role=alert] a'); assert.equal(go.getAttribute('href'), '#p1'); assert.equal(d.querySelector('#p1').getAttribute('aria-invalid'), 'true'); assert.equal(d.querySelector('#p0').getAttribute('aria-invalid'), null); assert.ok(!d.querySelector('.note.warn'), 'one message at a time');
+  d = doc((await o.post(o.at('/products/new'), { name: '', kid: '', kprice: 'about 5', kstock: '0', do: 'save' })).html); assert.equal(d.querySelectorAll('[role=alert]').length, 1); assert.equal(d.querySelector('#name').getAttribute('aria-invalid'), 'true');
+  d = doc((await o.post(o.at('/facts'), { topic: 'Parking', body: '' })).html); assert.equal(d.querySelector('[role=alert]').nextElementSibling.querySelector('#topic').value, 'Parking');
+});
+test('when the plan has ended, picking one is the one main thing on Home', async (t) => {
+  const s = await startApp(); t.after(s.stop); const o = await s.owner(); await s.widget(o.shop(), 'ask', { question: 'Do you wrap gifts?' }); s.db.run('UPDATE accounts SET trial_ends_at=1 WHERE id=?', o.account().id); const d = doc((await o.get(o.at(''))).html); assert.deepEqual([...d.querySelectorAll('main .go')].map((b) => b.textContent), ['Pick a plan']);
+});
