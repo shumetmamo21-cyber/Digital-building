@@ -9,6 +9,7 @@ import { wrongShape } from './ai/prompts.js';
 import { clean } from './guard.js';
 import { randomToken } from './crypto.js';
 import { PAID, PLANS } from './plans.js';
+import { giveBack } from './usage.js';
 import { otherMoney, readPrice } from './products.js';
 
 // A photo costs more than an answer, so it counts as three. Then it stays within what each plan may cost, also when somebody uses all answers for photos.
@@ -119,8 +120,13 @@ export function photoLists(app) {
   const { db, config } = app, root = path.join(config.dataDir, 'lists'), NAME = /^[\w-]{20,60}\.(jpg|png|webp)$/;
   const file = (shopId, name) => (NAME.test(name || '') ? path.join(root, String(Number(shopId)), name) : null), row = (shopId) => db.get('SELECT * FROM photo_lists WHERE shop_id=?', shopId);
   const real = () => ['anthropic', 'openai-compatible'].includes(config.ai.provider);
+  // The app stopped while the AI read a photo. Nothing came of it, so its three answers go back. The mark goes along with the answers that are taken.
+  const MARK = 'photo_read_';
+  for (const r of db.all(`SELECT name, value FROM settings WHERE name LIKE '${MARK}%'`)) db.tx(() => { const [id, at] = r.value.split(':').map(Number); for (let i = 0; i < PHOTO_ANSWERS; i++) giveBack(db, id, 'answers', at); db.run('DELETE FROM settings WHERE name=?', r.name); });
   const self = {
     busy: new Set(), root,
+    begun: (shopId, accountId, at) => db.run('INSERT OR REPLACE INTO settings(name,value) VALUES(?,?)', `${MARK}${shopId}`, `${accountId}:${at}`),
+    ended: (shopId) => db.run('DELETE FROM settings WHERE name=?', `${MARK}${shopId}`),
     // Why the app's owner can't switch it on now, or ''.
     problem() {
       if (!real()) return 'Connect the AI first.';
@@ -136,7 +142,7 @@ export function photoLists(app) {
       if (row(shop.id)) return false;
       const name = `${randomToken(24)}.${ENDING[type]}`, to = file(shop.id, name);
       fs.mkdirSync(path.dirname(to), { recursive: true });
-      try { fs.writeFileSync(to, data, { mode: 0o600 }); db.run('INSERT INTO photo_lists(shop_id,photo,data,at) VALUES(?,?,?,?)', shop.id, name, JSON.stringify(list), app.now()); } catch (e) { fs.rmSync(to, { force: true }); throw e; }
+      try { fs.writeFileSync(to, data, { mode: 0o600 }); db.tx(() => { db.run('INSERT INTO photo_lists(shop_id,photo,data,at) VALUES(?,?,?,?)', shop.id, name, JSON.stringify(list), app.now()); self.ended(shop.id); }); } catch (e) { fs.rmSync(to, { force: true }); throw e; }
       return true;
     },
     // What waits for this shop. Without its photo nobody could compare anything, so then it is gone too.

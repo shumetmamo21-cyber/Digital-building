@@ -26,17 +26,17 @@ export function photoRoutes(app, router, { own, checkPage }) {
   const { db, config, lists } = app;
   const ready = () => { if (!lists.on()) throw new HttpError(404, 'That is not here any more.'); };
   // Three answers, or none of them.
-  const takeThree = (ctx, now) => {
+  const takeThree = (ctx, shop, now) => {
     const a = ctx.account, p = entitlement(a, now), stop = stopToday(db, config, a, now); if (!p.active) return T('Your plan has ended, so the AI can\'t read a photo now.');
     if (stop === 'day' || (!stop && todayOf(db, a.id, now).answers + PHOTO_ANSWERS > p.day)) return T('Your account has reached its limit for today. Please try again tomorrow.');
     if (stop) return T('The AI has reached its limit for today. Please try again tomorrow.');
     if (usageOf(db, a.id, now).answers + PHOTO_ANSWERS > p.answers) return T`A photo uses ${PHOTO_ANSWERS} answers, and you have fewer than that left this month.`;
-    db.tx(() => { for (let i = 0; i < PHOTO_ANSWERS; i++) take(db, a, 'answers', now); });
+    db.tx(() => { for (let i = 0; i < PHOTO_ANSWERS; i++) take(db, a, 'answers', now); lists.begun(shop.id, a.id, now); });
     return '';
   };
   const threeBack = (a, now) => db.tx(() => { for (let i = 0; i < PHOTO_ANSWERS; i++) giveBack(db, a.id, 'answers', now); });
   const readOne = async (ctx, shop, photo) => {
-    const now = app.now(), a = ctx.account, no = takeThree(ctx, now); if (no) return { error: no, status: 429 };
+    const now = app.now(), a = ctx.account, no = takeThree(ctx, shop, now); if (no) return { error: no, status: 429 };
     try {
       const r = await lists.read(photo); app.alerts.ai(); addCost(db, a.id, r.cost, now); return r;
     } catch (e) {
@@ -68,7 +68,7 @@ export function photoRoutes(app, router, { own, checkPage }) {
       // The disk may be full by now. What was read can't be compared without the photo, so it counts for nothing.
       try { lists.keep(shop, look.type, data, { lines: r.lines, more: r.more }); } catch (e) { app.log('error', { job: 'photo list', error: e.stack || String(e) }); threeBack(ctx.account, app.now()); return say(T(WRONG.full), 507); }
       return json({ to: at });
-    } finally { lists.busy.delete(shop.id); }
+    } finally { lists.busy.delete(shop.id); if (!app.closed) lists.ended(shop.id); }
   });
   router.get('/app/s/:shop/products/photo/check', (ctx) => {
     const shop = own(ctx), w = lists.waiting(shop.id); if (!w) return redirect(`/app/s/${shop.id}/${shop.step ? 'start?at=facts' : 'products/many'}`);

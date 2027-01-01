@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { AI_ENV, DAY, aiOf, base, outside } from './real-shop.js';
 import { real, wait } from './real.js';
 import { VERSION, openDb } from '../src/db.js';
@@ -43,11 +44,21 @@ test('a stop in the middle of a payment for the app: one plan, one email', async
   await stopped(t, x, [{ write: 8 }, { write: 13, after: true }], async (r, p) => { p.mem.f ||= { _csrf: await p.csrf(p.boss), do: 'received', ref: p0.ref }; return (await p.boss.raw(`/admin/transfers/${p0.id}`, p.mem.f)).status < 500; }, async (r, o, at) => {
     assert.deepEqual(r.db((d) => d.all('SELECT plan, months, amount FROM hand_plans').map((y) => ({ ...y }))), [{ plan: 'starter', months: 3, amount: 870000 }], at); assert.equal(mine(r, 'SELECT status FROM transfers').status, 'received'); assert.equal(o.mails().filter((m) => /plan is active/.test(m.subject)).length, 1, at); });
 });
+test('a customer wrote the number of their payment, and the app stopped right then: the shop hears of it all the same', async (t) => {
+  const x = await base(); t.after(x.s.stop); await x.order(x.s.base); const id = x.db.get('SELECT id FROM orders').id; await x.o.post(x.o.at(`/requests/${id}`), { from: 'new', to: 'confirmed' }); const { token } = x.db.get('SELECT token FROM orders');
+  await stopped(t, x, [{ write: 3 }, { write: 5 }], async (r, p) => { p.o.jar.clear(); return (await p.o.raw(`/r/${token}`, { ref: 'FT25361ABCD9' })).status === 303; }, async (r, o, at) => { assert.equal(mine(r, 'SELECT ref FROM orders').ref, 'FT25361ABCD9'); assert.equal(o.mails().filter((m) => /FT25361ABCD9/.test(m.text)).length, 1, at); });
+});
 test('a stop in the middle of a question and of a change in Telegram: asked once, changed once, and it can still be taken back', async (t) => {
   const x = await base(); t.after(x.s.stop); const u = x.write(5, 'Do you sell lamps?'), chats = (o, id) => o.g.sent.filter((m) => String(m.chat_id) === String(id));
   await stopped(t, x, [{ write: 7 }, { write: 15 }, { write: 20 }, { call: '/sendMessage' }], async (r) => (await x.bring(u, r.base, 5001)) === 200, async (r, o, at) => { assert.deepEqual([n(r, "questions WHERE status='open'"), n(r, "messages WHERE role='visitor'")], [1, 1], at); assert.ok(chats(o, 5).length >= 1, at); });
   const id = x.kind('Coffee').id; await x.tap(999, `s:pi:${id}`); const yes = (await x.say(999, '900')).at(-1).reply_markup.inline_keyboard.flat().map((b) => b.callback_data).find((k) => k.startsWith('s:yes')), q = x.press(999, yes);
   await stopped(t, x, [{ write: 5 }, { write: 7 }], async (r) => (await x.bring(q, r.base, 5002)) === 200, async (r, o, at) => { assert.equal(mine(r, 'SELECT price FROM kinds WHERE id=?', id).price, 90000, at); assert.equal(mine(r, 'SELECT state FROM bot_acts WHERE code=?', yes.split(':').at(-1)).state, 'done', at); await x.bring(x.press(999, yes.replace('yes', 'undo')), r.base, 5003); assert.ok(await r.until(() => mine(r, 'SELECT price FROM kinds WHERE id=?', id).price === 80050), `taken back after ${at}`); });
+});
+test('a stop while the AI reads the photo of a price list: no answer of the month is lost, the next try counts once, and its list and photo are kept', async (t) => {
+  const chunk = (kind, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length, 0); b.write(kind, 4, 'latin1'); data.copy(b, 8); b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length); return b; }, head = Buffer.alloc(13); head.writeUInt32BE(900, 0); head.writeUInt32BE(1200, 4); head[8] = 8; const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.alloc(1e5))), chunk('IEND', Buffer.alloc(0))]);
+  const x = await base(); t.after(x.s.stop); const dir = x.copy(), o = await outside(x); aiOf(o.w); const env = { ...ENV, ...AI_ENV(o.w), AI_PHOTO_LIST: 'true' }; let r = await real({ dir, s: x.s, world: o.w, fast: 100, env }); t.after(async () => { await r.stop(); await o.w.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const send = async () => { const b = r.as(x.o); return b.raw(b.at('/products/photo'), png, { 'content-type': 'application/octet-stream', accept: 'application/json', 'x-csrf': await b.csrf() }); }, used = () => mine(r, 'SELECT coalesce(sum(answers),0) n FROM usage').n; await r.as(x.o).csrf(); await r.tell({ kill: { call: '/chat/completions' } }); await send().catch(() => {}); assert.equal(await r.end(), 'SIGKILL'); assert.equal(used(), 3);
+  r = await real({ dir, s: x.s, world: o.w, fast: 100, env, on: r.port }); assert.equal(used(), 0); assert.equal((await send()).status, 200); assert.equal(used(), 3); await wait(700); assert.equal(n(r, 'photo_lists'), 1); assert.equal(fs.readdirSync(path.join(dir, 'lists', String(x.o.shopId))).length, 1); await r.stop(); r = await real({ dir, s: x.s, world: o.w, fast: 100, env, on: r.port }); await wait(700); assert.deepEqual([used(), n(r, 'photo_lists')], [3, 1]);
 });
 test('a stop in the middle of a migration: the old data is whole, and the next start goes on', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'real-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const w = { url: 'http://127.0.0.1:1' };
