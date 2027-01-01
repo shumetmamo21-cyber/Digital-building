@@ -245,6 +245,6 @@ ${helpCard(ctx, shop, link)}
   // ---- A poster to print
   router.get('/app/s/:shop/poster', (ctx) => {
     const shop = own(ctx), b = app.bots.get(shop.id), tg = ctx.query.get('to') === 'telegram' && b, link = tg ? app.bots.link(b) : `${config.baseUrl}/c/${shop.key}`, l = pickLang(shop.language === 'auto' ? pageLang() : shop.language);
-    return page(posterPage(app, { title: T`Poster for ${shop.name}`, body: html`<div class="poster-tools"><button type="button" class="go" data-print>Print it</button><a class="btn" href="/app/s/${shop.id}/${tg ? 'telegram' : 'install'}">Back</a></div>${!tg && closed(shop, app.pages.isOn(shop.id))}<main class="poster" lang="${l}"><div class="hem"></div><p class="poster-shop">${shop.name}</p><h1>${STRINGS[l].open}</h1><div class="poster-code">${qrOf(link, T`Code that opens ${link}`)}</div><p class="poster-link">${link.replace(/^https?:\/\//, '')}</p><div class="hem end"></div></main>` }));
+    return page(posterPage(app, { title: T`Poster for ${shop.name}`, body: html`<nav class="poster-tools"><button type="button" class="go" data-print>Print it</button><a class="btn" href="/app/s/${shop.id}/${tg ? 'telegram' : 'install'}">Back</a></nav>${!tg && closed(shop, app.pages.isOn(shop.id))}<main class="poster" lang="${l}"><div class="hem"></div><p class="poster-shop">${shop.name}</p><h1>${STRINGS[l].open}</h1><div class="poster-code">${qrOf(link, T`Code that opens ${link}`)}</div><p class="poster-link">${link.replace(/^https?:\/\//, '')}</p><div class="hem end"></div></main>` }));
   });
 }

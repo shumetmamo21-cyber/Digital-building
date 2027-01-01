@@ -494,3 +494,20 @@ test('the page of a shop can be used within two seconds on a slow 3G phone, and 
   }
   console.log(`on a slow 3G phone: ${JSON.stringify(times)}`); for (const [what, list] of Object.entries(times)) for (const x of list) { expect.soft(x.usable, `${what} in ${x.lang}`).toBeLessThan(MOST_WAIT); expect.soft(x.jumps, `${what} jumps`).toBeLessThan(0.05); }
 });
+test('a customer orders with the keyboard alone: from the page of the shop to the request, and back to where they were', async ({ page, s }) => {
+  const o = await s.owner('keys@example.com', { zone: 'Africa/Addis_Ababa' }), shop = o.shop(); await sells(s, o); await o.post(o.at('/page'), { line: 'Handmade pots', phone: '0911 23 45 67', shown: ['products', 'phone'], do: 'save' }); await o.post(o.at('/page/turn'), { on: 'yes' });
+  // What has the keyboard, and whether a ring shows it. The chat box lives in a part of its own.
+  const at = () => page.evaluate(() => { let e = document.activeElement; if (e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement; const st = getComputedStyle(e); return { id: e.id, open: e.getAttribute('data-open-chat') || '', on: e.closest('.goods li') ? 'goods' : e.closest('.sum') ? 'sum' : '', tag: e.tagName, label: e.getAttribute('aria-label') || e.textContent.trim().slice(0, 40), ring: st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) >= 2 }; });
+  const tabTo = async (what, fits) => { for (let i = 0; i < 60; i++) { await page.keyboard.press('Tab'); const r = await at(); if (fits(r)) { expect(r.ring, `a ring around ${what}`).toBe(true); return r; } } throw new Error(`The keyboard does not reach ${what}`); };
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width, height }); await page.goto(`${s.base}/c/${shop.key}`); const box = page.locator('[data-shop-chat] .box'); await expect(page.locator('[data-shop-chat] .fab')).toHaveCount(1);
+    await tabTo('"Order" at a product', (r) => r.open === 'order' && r.on === 'goods'); await page.keyboard.press('Enter'); await expect(box.locator('.pan .goods')).toBeVisible();
+    await expect.poll(async () => { const r = await at(); return `${r.tag} ${r.on}`; }, 'the product that was pressed has the keyboard').toBe('BUTTON goods'); await page.keyboard.press('Enter'); await expect(box.locator('.sum .go')).toBeEnabled(); await save(page, `keys-pick-${width}`, false);
+    await tabTo('"Next"', (r) => r.on === 'sum'); await page.keyboard.press('Enter'); await expect(box.locator('#f-name')).toBeVisible();
+    // Sent too early: the field that is missing gets the keyboard.
+    await tabTo('the name', (r) => r.id === 'f-name'); await page.keyboard.press('Enter'); await expect(box.locator('#f-err')).toBeVisible(); await expect.poll(async () => (await at()).id).toBe('f-name'); await page.keyboard.type('Sara');
+    await tabTo('the phone number', (r) => r.id === 'f-phone'); await page.keyboard.type('0911234567'); await tabTo('the place', (r) => r.id === 'f-place'); await page.keyboard.type('Bole'); await save(page, `keys-form-${width}`, false); await tabTo('"Send"', (r) => r.tag === 'BUTTON' && !r.on); await page.keyboard.press('Enter');
+    await expect(box.locator('.m.order')).toBeVisible(); await page.keyboard.press('Escape'); await expect(box).toBeHidden(); expect((await at()).open, 'back at the button that opened it').toBe('order');
+  }
+  expect(s.db.get('SELECT count(*) n FROM orders WHERE shop_id=?', shop.id).n, 'two more than the three that were there').toBe(5);
+});

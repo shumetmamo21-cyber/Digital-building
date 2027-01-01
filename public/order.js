@@ -78,6 +78,8 @@
       foot = el('div', { class: 'sum' }, said, next); box.append(foot); show();
       // Somebody who pressed the button beside one product lands on that one.
       const near = about && pan.querySelector(`[data-id="${about}"]`); if (near && near.scrollIntoView) near.scrollIntoView({ block: 'center' });
+      // With the keyboard, the next press already counts for that product.
+      const plus = near && near.querySelector('.step button:last-child'); if (plus) plus.focus({ preventScroll: true });
     };
 
     // An error belongs to one field, and goes when that field is changed.
